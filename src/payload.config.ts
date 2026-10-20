@@ -1,4 +1,5 @@
 import { mongooseAdapter } from '@payloadcms/db-mongodb'
+import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
 import { buildConfig, PayloadRequest } from 'payload'
@@ -17,6 +18,18 @@ import { getServerSideURL } from './utilities/getURL'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
+
+let db
+const dbUrl = process.env.DATABASE_URL
+if (dbUrl.startsWith('mongodb://')) {
+  db = mongooseAdapter({
+    url: dbUrl,
+  })
+} else if (dbUrl.startsWith('file:')) {
+  db = sqliteAdapter({ client: { url: dbUrl } })
+} else {
+  throw new Error('No DATABASE_URL')
+}
 
 export default buildConfig({
   admin: {
@@ -57,9 +70,7 @@ export default buildConfig({
   },
   // This config helps us configure global or default features that the other editors can inherit
   editor: defaultLexical,
-  db: mongooseAdapter({
-    url: process.env.DATABASE_URL || '',
-  }),
+  db: db,
   collections: [Pages, Posts, Media, Categories, Users],
   cors: [getServerSideURL()].filter(Boolean),
   globals: [Header, Footer],
