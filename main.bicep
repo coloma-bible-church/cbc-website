@@ -136,6 +136,7 @@ resource appService 'Microsoft.Web/sites@2025-03-01' = {
       linuxFxVersion: linuxFxVersion
       alwaysOn: alwaysOn
     }
+    reserved: true
     httpsOnly: true
     publicNetworkAccess: 'Enabled'
     outboundVnetRouting: {
