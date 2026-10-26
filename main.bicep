@@ -129,7 +129,7 @@ resource appServicePlan 'Microsoft.Web/serverfarms@2025-03-01' = {
 
 resource appService 'Microsoft.Web/sites@2025-03-01' = {
   name: 'app-${unique}'
-  location: resourceGroup().id
+  location: resourceGroup().location
   properties:{
     serverFarmId: appServicePlan.id
     siteConfig: {
