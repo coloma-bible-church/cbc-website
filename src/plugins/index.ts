@@ -60,7 +60,7 @@ export const plugins: Plugin[] = [
     fields: {
       payment: false,
     },
-    // Email can only be sent from the verified domain, so keep the form's "from" as the reply-to address
+    // Email can only be sent from the website mailbox, so keep the form's "from" as the reply-to address
     beforeEmail: (emails) =>
       emails.map((email) => ({
         ...email,

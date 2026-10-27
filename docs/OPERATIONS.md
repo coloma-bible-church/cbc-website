@@ -13,6 +13,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, a copy of the media, and logs. The website has no key to it, and nothing in it can be deleted or overwritten for 120 days. |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
+| `website@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only.
@@ -119,12 +120,20 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 
 ## Email
 
-Password-reset and form emails are only logged until email is set up:
+The site sends password-reset and form emails as the Microsoft 365 shared mailbox `website@colomabible.org`, through Microsoft Graph:
 
-1. Create a Resend account for the church and add the domain `mail.colomabible.org`. Add the DNS records Resend lists in Cloudflare as DNS only.
-2. Create a sending-only API key and run `gh secret set RESEND_API_KEY`.
-3. Redeploy: `gh workflow run "Deploy to Azure"`.
-4. Test with "Forgot password" on `/admin`.
+- The web app signs in with its managed identity, so there's no password, secret or API key to store, rotate or leak.
+- Exchange Online's "RBAC for Applications" lets that identity send only as `website@colomabible.org`. It can't read mail or send as anyone else.
+- Emails aren't kept in the mailbox's Sent Items. To check whether one went out, use **Exchange admin center → Mail flow → Message trace** (last 90 days).
+- Bounces and replies to password-reset emails land in the mailbox. To read them, give someone access in the Microsoft 365 admin center (Teams & groups → Shared mailboxes).
+
+[`scripts/setup-email.ps1`](../scripts/setup-email.ps1) sets all of this up. Re-run it if the web app is ever recreated (that gives it a new identity), or to finish DKIM:
+
+```powershell
+pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
+```
+
+If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
 
 ## Yearly checklist
 

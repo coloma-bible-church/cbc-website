@@ -1,3 +1,3 @@
-// The sending domain verified in Resend. Emails can only be sent from this address.
-export const EMAIL_FROM_ADDRESS = 'website@mail.colomabible.org'
+// The Microsoft 365 shared mailbox the site sends as. The site's identity can only send as this mailbox.
+export const EMAIL_FROM_ADDRESS = 'website@colomabible.org'
 export const EMAIL_FROM_NAME = 'Coloma Bible Church'

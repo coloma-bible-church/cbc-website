@@ -1,6 +1,5 @@
 import { compatibilityOptions, mongooseAdapter } from '@payloadcms/db-mongodb'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
-import { resendAdapter } from '@payloadcms/email-resend'
 import sharp from 'sharp'
 import path from 'path'
 import { buildConfig, PayloadRequest } from 'payload'
@@ -17,6 +16,7 @@ import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { getServerSideURL } from './utilities/getURL'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from './utilities/email'
+import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -90,10 +90,10 @@ export default buildConfig({
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
   csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),
-  // Without an email adapter, Payload writes emails (including password-reset links) to the log
-  email: process.env.RESEND_API_KEY
-    ? resendAdapter({
-        apiKey: process.env.RESEND_API_KEY,
+  // On App Service, send through Microsoft 365 with the managed identity. Elsewhere (local
+  // development), Payload writes emails, including password-reset links, to the log.
+  email: process.env.IDENTITY_ENDPOINT
+    ? microsoftGraphAdapter({
         defaultFromAddress: EMAIL_FROM_ADDRESS,
         defaultFromName: EMAIL_FROM_NAME,
       })
