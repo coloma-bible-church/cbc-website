@@ -36,15 +36,21 @@ Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.
    - App Service (Linux, B1) running the Node.js app
    - Azure Cosmos DB for MongoDB (free tier, 1000 RU/s shared by all collections)
    - Azure Blob Storage for media uploads
+   - A separate, locked storage account for backups and logs
    - A Logic App that runs Payload's job queue every 5 minutes (scheduled publishing)
+   - Email alerts for downtime, server errors and database load
 3. **build**: `next build` in compile mode, so the build doesn't need the database. Pages are rendered on request.
-4. **deploy**: zip-deploys Next.js's standalone output and checks that `/admin` responds.
+4. **deploy**: zip-deploys Next.js's standalone output and checks that `/api/health` and `/admin` respond.
 
-GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. The workflow needs these repository settings:
+A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml), backs up the database and media every night.
 
-- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`
-- Variables: `AZURE_RESOURCE_GROUP`, and optionally `SITE_URL` once the site has a custom domain
+GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. The workflows need these repository settings:
 
-Don't change `PAYLOAD_SECRET` after launch: it signs login sessions.
+- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, and optionally `RESEND_API_KEY` to send email
+- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, and optionally `SITE_URL` once the site has a custom domain
+
+Changing `PAYLOAD_SECRET` signs every editor out. Rotate it if it may have leaked.
+
+See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for rolling back, alerts, logs, restoring from backups, and what to do if the site is hacked.
 
 Cosmos DB for MongoDB isn't fully MongoDB-compatible, so [`src/payload.config.ts`](src/payload.config.ts) turns on Payload's Cosmos DB compatibility options when `DATABASE_URL` points at Cosmos DB.
