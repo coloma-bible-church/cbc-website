@@ -3,6 +3,7 @@ import { nestedDocsPlugin } from '@payloadcms/plugin-nested-docs'
 import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
 import { searchPlugin } from '@payloadcms/plugin-search'
+import { azureStorage } from '@payloadcms/storage-azure'
 import { Plugin } from 'payload'
 import { revalidateRedirects } from '@/hooks/revalidateRedirects'
 import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
@@ -88,5 +89,16 @@ export const plugins: Plugin[] = [
         return [...defaultFields, ...searchFields]
       },
     },
+  }),
+  // Store uploads in Azure Blob Storage when deployed; local development keeps using public/media
+  azureStorage({
+    enabled: Boolean(process.env.AZURE_STORAGE_CONNECTION_STRING),
+    collections: {
+      media: true,
+    },
+    connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING || '',
+    containerName: process.env.AZURE_STORAGE_CONTAINER_NAME || 'media',
+    baseURL: process.env.AZURE_STORAGE_ACCOUNT_BASEURL || '',
+    allowContainerCreate: false,
   }),
 ]

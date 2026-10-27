@@ -1,0 +1,120 @@
+name: Deploy to Azure
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC login to Azure
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  infra:
+    runs-on: ubuntu-latest
+    outputs:
+      webAppName: ${{ steps.deploy.outputs.webAppName }}
+      siteUrl: ${{ steps.deploy.outputs.siteUrl }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Deploy Bicep
+        id: deploy
+        env:
+          # Read by main.bicepparam
+          PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
+          PREVIEW_SECRET: ${{ secrets.PREVIEW_SECRET }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          set -euo pipefail
+          out=$(az deployment group create \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "cbc-website-${GITHUB_RUN_NUMBER}" \
+            --parameters main.bicepparam \
+            --query properties.outputs -o json)
+          echo "webAppName=$(jq -r .webAppName.value <<<"$out")" >> "$GITHUB_OUTPUT"
+          echo "siteUrl=$(jq -r .siteUrl.value <<<"$out")" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: infra
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # Inlined into the browser bundle at build time
+      NEXT_PUBLIC_SERVER_URL: ${{ needs.infra.outputs.siteUrl }}
+      # Compile mode never connects to the database; these only satisfy payload.config.ts
+      DATABASE_URL: mongodb://placeholder.invalid/build
+      PAYLOAD_SECRET: build-placeholder
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+          cache: pnpm
+      - name: Install dependencies
+        env:
+          # Flat node_modules, so the standalone output contains real folders instead of pnpm symlinks
+          PNPM_CONFIG_NODE_LINKER: hoisted
+        run: pnpm install --frozen-lockfile
+      - name: Type-check
+        # Compile mode skips type checking
+        run: pnpm exec next typegen && pnpm exec tsc --noEmit
+      - name: Build (without a database; pages render on request)
+        run: pnpm build:ci
+      - name: Assemble standalone package
+        run: |
+          set -euo pipefail
+          R="$RUNNER_TEMP/release"
+          mkdir -p "$R/.next" "$R/public" "$R/node_modules/@img"
+          cp -RL .next/standalone/. "$R/"                    # -L dereferences Turbopack's links
+          cp -R .next/static "$R/.next/static"
+          cp -R public/. "$R/public/"
+          cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn't traced
+          test -z "$(find "$R" -type l)"                     # fail if any symlink is left
+          (cd "$R" && node -e "require('sharp')")
+          (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: webapp
+          path: release.zip
+          retention-days: 7
+
+  deploy:
+    needs: [infra, build]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: webapp
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Zip deploy
+        run: |
+          az webapp deploy \
+            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
+            --name "${{ needs.infra.outputs.webAppName }}" \
+            --src-path release.zip --type zip --track-status true
+      - name: Smoke test
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -sL -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/admin" || true)
+            echo "attempt $i: /admin -> $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 10
+          done
+          exit 1

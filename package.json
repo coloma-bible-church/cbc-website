@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "build": "cross-env NODE_OPTIONS=--no-deprecation next build",
+    "build:ci": "cross-env NODE_OPTIONS=--no-deprecation next build --experimental-build-mode compile && next-sitemap --config next-sitemap.config.cjs",
     "postbuild": "next-sitemap --config next-sitemap.config.cjs",
     "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev",
     "dev:prod": "cross-env NODE_OPTIONS=--no-deprecation rm -rf .next && pnpm build && pnpm start",
@@ -33,6 +34,7 @@
     "@payloadcms/plugin-search": "3.91.0",
     "@payloadcms/plugin-seo": "3.91.0",
     "@payloadcms/richtext-lexical": "3.91.0",
+    "@payloadcms/storage-azure": "3.91.0",
     "@payloadcms/ui": "3.91.0",
     "@radix-ui/react-checkbox": "^1.0.4",
     "@radix-ui/react-label": "^2.0.2",
@@ -80,8 +82,8 @@
     "vitest": "4.0.18"
   },
   "engines": {
-    "node": ">=20.18.1",
-    "pnpm": "^9 || ^10 || ^11"
+    "node": ">=22",
+    "pnpm": "^9 || ^10 || ^11 || ^12"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

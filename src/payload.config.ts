@@ -1,4 +1,4 @@
-import { mongooseAdapter } from '@payloadcms/db-mongodb'
+import { compatibilityOptions, mongooseAdapter } from '@payloadcms/db-mongodb'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
@@ -20,15 +20,21 @@ const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 let db
-const dbUrl = process.env.DATABASE_URL
-if (dbUrl.startsWith('mongodb://')) {
+const dbUrl = process.env.DATABASE_URL ?? ''
+const isCosmosDb = dbUrl.includes('.mongo.cosmos.azure.com')
+if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
   db = mongooseAdapter({
     url: dbUrl,
+    // Cosmos DB for MongoDB (RU) has no multi-collection transactions or $lookup pipelines,
+    // rejects multi-field sorts, and only builds unique indexes on empty collections
+    ...(isCosmosDb
+      ? { ...compatibilityOptions.cosmosdb, disableFallbackSort: true, ensureIndexes: true }
+      : {}),
   })
 } else if (dbUrl.startsWith('file:')) {
   db = sqliteAdapter({ client: { url: dbUrl } })
 } else {
-  throw new Error('No DATABASE_URL')
+  throw new Error('DATABASE_URL must start with mongodb://, mongodb+srv:// or file:')
 }
 
 export default buildConfig({
@@ -71,6 +77,8 @@ export default buildConfig({
   // This config helps us configure global or default features that the other editors can inherit
   editor: defaultLexical,
   db: db,
+  // Cosmos DB can only sort on indexed fields
+  indexSortableFields: isCosmosDb,
   collections: [Pages, Posts, Media, Categories, Users],
   cors: [getServerSideURL()].filter(Boolean),
   globals: [Header, Footer],
