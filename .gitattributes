@@ -1,0 +1,2 @@
+# Store and check out text files with LF line endings, whatever each machine's core.autocrlf says
+* text=auto eol=lf
