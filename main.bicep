@@ -299,6 +299,8 @@ resource appService 'Microsoft.Web/sites@2025-03-01' = {
       ftpsState: 'Disabled'
       minTlsVersion: '1.2'
       http20Enabled: true
+      // Pinged every minute on the azurewebsites.net hostname; it must return 200 without redirecting
+      healthCheckPath: '/api/health'
     }
   }
 }
@@ -320,6 +322,8 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
     AZURE_STORAGE_ACCOUNT_BASEURL: storage.properties.primaryEndpoints.blob
     SCM_DO_BUILD_DURING_DEPLOYMENT: 'false'
+    // Start Payload (and connect to the database) while warming up, not on the first visitor's request
+    WEBSITE_WARMUP_PATH: '/api/health'
     NEXT_TELEMETRY_DISABLED: '1'
   }
 }
