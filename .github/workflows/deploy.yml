@@ -54,6 +54,9 @@ jobs:
       # Compile mode never connects to the database; these only satisfy payload.config.ts
       DATABASE_URL: mongodb://placeholder.invalid/build
       PAYLOAD_SECRET: build-placeholder
+      # Flat node_modules, so the standalone output contains real folders instead of pnpm symlinks.
+      # Job-wide: pnpm 12 reinstalls before `pnpm exec`/`pnpm run` if the linker setting differs.
+      PNPM_CONFIG_NODE_LINKER: hoisted
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
@@ -64,9 +67,6 @@ jobs:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
           cache: pnpm
       - name: Install dependencies
-        env:
-          # Flat node_modules, so the standalone output contains real folders instead of pnpm symlinks
-          PNPM_CONFIG_NODE_LINKER: hoisted
         run: pnpm install --frozen-lockfile
       - name: Type-check
         # Compile mode skips type checking
