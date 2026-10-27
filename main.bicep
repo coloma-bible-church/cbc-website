@@ -142,7 +142,7 @@ resource appService 'Microsoft.Web/sites@2025-03-01' = {
     outboundVnetRouting: {
       applicationTraffic: true
     }
-    virtualNetworkSubnetId: vnet.id
+    virtualNetworkSubnetId: vnet::subnet.id
   }
 }
 
