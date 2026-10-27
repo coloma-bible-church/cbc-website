@@ -3,19 +3,52 @@ name: Deploy to Azure
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
-  id-token: write # OIDC login to Azure
 
 concurrency:
-  group: production
-  cancel-in-progress: false
+  # Pull requests only run checks and can be cancelled; deploys queue behind each other
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'production' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    env:
+      # payload.config.ts requires these; nothing connects to a database
+      DATABASE_URL: mongodb://placeholder.invalid/build
+      PAYLOAD_SECRET: build-placeholder
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint Bicep
+        run: az bicep lint --file main.bicep
+      - uses: pnpm/action-setup@v6
+        with:
+          version: 12.14.0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: ESLint
+        run: pnpm lint
+      - name: Prettier
+        run: pnpm exec prettier --check .
+      - name: Type-check
+        run: pnpm exec next typegen && pnpm exec tsc --noEmit
+
   infra:
-    runs-on: ubuntu-latest
+    needs: checks
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure
     outputs:
       webAppName: ${{ steps.deploy.outputs.webAppName }}
       siteUrl: ${{ steps.deploy.outputs.siteUrl }}
@@ -41,12 +74,16 @@ jobs:
             --name "cbc-website-${GITHUB_RUN_NUMBER}" \
             --parameters main.bicepparam \
             --query properties.outputs -o json)
-          echo "webAppName=$(jq -r .webAppName.value <<<"$out")" >> "$GITHUB_OUTPUT"
-          echo "siteUrl=$(jq -r .siteUrl.value <<<"$out")" >> "$GITHUB_OUTPUT"
+          webAppName=$(jq -r .webAppName.value <<<"$out")
+          siteUrl=$(jq -r .siteUrl.value <<<"$out")
+          echo "webAppName=$webAppName" >> "$GITHUB_OUTPUT"
+          echo "siteUrl=$siteUrl" >> "$GITHUB_OUTPUT"
+          echo "Web app: $webAppName ($siteUrl)"
+          echo "Infrastructure deployed: **$webAppName** at $siteUrl" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     needs: infra
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       NEXT_TELEMETRY_DISABLED: '1'
       # Inlined into the browser bundle at build time
@@ -68,9 +105,6 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Type-check
-        # Compile mode skips type checking
-        run: pnpm exec next typegen && pnpm exec tsc --noEmit
       - name: Build (without a database; pages render on request)
         run: pnpm build:ci
       - name: Assemble standalone package
@@ -93,7 +127,10 @@ jobs:
 
   deploy:
     needs: [infra, build]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure
     steps:
       - uses: actions/download-artifact@v8
         with:
@@ -114,7 +151,10 @@ jobs:
           for i in $(seq 1 30); do
             code=$(curl -sL -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/admin" || true)
             echo "attempt $i: /admin -> $code"
-            [ "$code" = "200" ] && exit 0
+            if [ "$code" = "200" ]; then
+              echo "Site is live: ${{ needs.infra.outputs.siteUrl }} (admin: ${{ needs.infra.outputs.siteUrl }}/admin)" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
             sleep 10
           done
           exit 1
