@@ -106,11 +106,3 @@ jobs:
           azcopy sync "https://$src.blob.core.windows.net/media?$src_sas" \
             "https://$bak.blob.core.windows.net/media?$dst_sas" --delete-destination=false --output-level essential
           echo "Media: synced $src/media to $bak/media" >> "$GITHUB_STEP_SUMMARY"
-
-      # A third copy outside Azure. It contains password hashes and form submissions,
-      # so keep the repository private.
-      - uses: actions/upload-artifact@v7
-        with:
-          name: database-backup
-          path: cbc.archive.gz
-          retention-days: 90
