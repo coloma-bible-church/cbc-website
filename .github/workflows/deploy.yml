@@ -75,6 +75,7 @@ jobs:
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
           PREVIEW_SECRET: ${{ secrets.PREVIEW_SECRET }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }} # optional; empty until a Resend account exists
           SITE_URL: ${{ vars.SITE_URL }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
         run: |

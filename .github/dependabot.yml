@@ -1,0 +1,33 @@
+version: 2
+updates:
+  - package-ecosystem: npm # reads pnpm-lock.yaml
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7 # skip brand-new releases; security updates aren't delayed
+    open-pull-requests-limit: 5
+    groups:
+      # Payload packages are pinned to one exact version and must move together.
+      # Don't merge these on green checks alone: CI never touches Cosmos DB. See docs/OPERATIONS.md.
+      payload:
+        patterns: ['payload', '@payloadcms/*']
+      nextjs:
+        patterns:
+          ['next', 'eslint-config-next', 'react', 'react-dom', '@types/react', '@types/react-dom']
+      minor-and-patch:
+        update-types: ['minor', 'patch']
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+    ignore:
+      - dependency-name: '@types/node'
+        versions: ['>=25'] # match the NODE|24-lts runtime
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

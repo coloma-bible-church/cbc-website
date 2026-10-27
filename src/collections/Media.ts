@@ -42,6 +42,15 @@ export const Media: CollectionConfig = {
   upload: {
     // Upload to the public/media directory in Next.js making them publicly accessible even outside of Payload
     staticDir: path.resolve(dirname, '../../public/media'),
+    // No SVG: it can carry scripts, and SVG parsing is where image-processing vulnerabilities tend to be
+    mimeTypes: [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/avif',
+      'application/pdf',
+    ],
     adminThumbnail: 'thumbnail',
     focalPoint: true,
     imageSizes: [

@@ -13,6 +13,7 @@ import { beforeSyncWithSearch } from '@/search/beforeSync'
 
 import { Page, Post } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
+import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from '@/utilities/email'
 
 const generateTitle: GenerateTitle<Post | Page> = ({ doc }) => {
   return doc?.title ? `${doc.title} | Payload Website Template` : 'Payload Website Template'
@@ -59,6 +60,13 @@ export const plugins: Plugin[] = [
     fields: {
       payment: false,
     },
+    // Email can only be sent from the verified domain, so keep the form's "from" as the reply-to address
+    beforeEmail: (emails) =>
+      emails.map((email) => ({
+        ...email,
+        from: `${EMAIL_FROM_NAME} <${EMAIL_FROM_ADDRESS}>`,
+        replyTo: email.replyTo || email.from,
+      })),
     formOverrides: {
       fields: ({ defaultFields }) => {
         return defaultFields.map((field) => {

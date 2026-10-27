@@ -16,6 +16,9 @@ param cronSecret string
 param siteUrl string = ''
 @description('Where alert emails go')
 param alertEmail string
+@description('Resend API key for password-reset and form emails. Leave empty to only log emails.')
+@secure()
+param resendApiKey string = ''
 
 var dbName = 'cbc'
 
@@ -311,6 +314,7 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
+    RESEND_API_KEY: resendApiKey
     NEXT_PUBLIC_SERVER_URL: publicUrl
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name

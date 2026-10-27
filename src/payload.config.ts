@@ -1,5 +1,6 @@
 import { compatibilityOptions, mongooseAdapter } from '@payloadcms/db-mongodb'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
+import { resendAdapter } from '@payloadcms/email-resend'
 import sharp from 'sharp'
 import path from 'path'
 import { buildConfig, PayloadRequest } from 'payload'
@@ -15,6 +16,7 @@ import { Header } from './Header/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { getServerSideURL } from './utilities/getURL'
+import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from './utilities/email'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -36,6 +38,11 @@ if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
 } else {
   throw new Error('DATABASE_URL must start with mongodb://, mongodb+srv:// or file:')
 }
+
+// App Service sets WEBSITE_HOSTNAME to the *.azurewebsites.net host
+const appServiceOrigin = process.env.WEBSITE_HOSTNAME
+  ? `https://${process.env.WEBSITE_HOSTNAME}`
+  : ''
 
 export default buildConfig({
   admin: {
@@ -81,6 +88,20 @@ export default buildConfig({
   indexSortableFields: isCosmosDb,
   collections: [Pages, Posts, Media, Categories, Users],
   cors: [getServerSideURL()].filter(Boolean),
+  // Cookie-authenticated requests are only accepted from these origins
+  csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),
+  // Without an email adapter, Payload writes emails (including password-reset links) to the log
+  email: process.env.RESEND_API_KEY
+    ? resendAdapter({
+        apiKey: process.env.RESEND_API_KEY,
+        defaultFromAddress: EMAIL_FROM_ADDRESS,
+        defaultFromName: EMAIL_FROM_NAME,
+      })
+    : undefined,
+  // The site and the admin use the REST and Local APIs; GraphQL is unused
+  graphQL: {
+    disable: true,
+  },
   globals: [Header, Footer],
   plugins,
   secret: process.env.PAYLOAD_SECRET,
