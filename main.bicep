@@ -34,11 +34,13 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
         locationName: location
       }
     ]
+    // Restoring these needs a paid Azure support ticket; the nightly dump (.github/workflows/backup.yml) is the
+    // self-service restore path. Don't switch to continuous backup: it can't add unique indexes to existing collections.
     backupPolicy: {
       type: 'Periodic'
       periodicModeProperties: {
-        backupIntervalInMinutes: 1440
-        backupRetentionIntervalInHours: 48
+        backupIntervalInMinutes: 240
+        backupRetentionIntervalInHours: 168
         backupStorageRedundancy: 'Geo'
       }
     }
@@ -71,6 +73,7 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
   }
 }
 
+// Media uploads. The website holds this account's key.
 resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   name: 'st${unique}'
   location: location
@@ -85,12 +88,180 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   }
   resource blobService 'blobServices' = {
     name: 'default'
+    properties: {
+      // Payload deletes a media item's files when it's deleted or replaced; keep them recoverable for 120 days
+      deleteRetentionPolicy: {
+        enabled: true
+        days: 120
+      }
+      containerDeleteRetentionPolicy: {
+        enabled: true
+        days: 120
+      }
+      isVersioningEnabled: true
+    }
     resource media 'containers' = {
       name: 'media'
       properties: {
         publicAccess: 'None'
       }
     }
+  }
+  resource lifecycle 'managementPolicies' = {
+    name: 'default'
+    properties: {
+      policy: {
+        rules: [
+          {
+            name: 'expire-old-versions'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: {
+                blobTypes: ['blockBlob']
+              }
+              actions: {
+                version: {
+                  delete: {
+                    daysAfterCreationGreaterThan: 120
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+    dependsOn: [
+      blobService // versioning must be on before the version rule is accepted
+    ]
+  }
+}
+
+// Database dumps, a nightly copy of the media, and the app's logs. The website never gets this account's key,
+// and version-level immutability stops anyone who does have a key from deleting or overwriting anything for 120 days.
+resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
+  name: 'stbak${unique}'
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: false
+    supportsHttpsTrafficOnly: true
+    immutableStorageWithVersioning: {
+      enabled: true
+      immutabilityPolicy: {
+        immutabilityPeriodSinceCreationInDays: 120
+        // Unlocked: changing it needs an Azure login with rights on this account, which the website doesn't have
+        state: 'Unlocked'
+        allowProtectedAppendWrites: true // Azure Monitor appends to its log blobs
+      }
+    }
+  }
+  resource blobService 'blobServices' = {
+    name: 'default'
+    properties: {
+      isVersioningEnabled: true // required by version-level immutability
+    }
+    resource database 'containers' = {
+      name: 'database'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
+    resource mediaCopy 'containers' = {
+      name: 'media'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
+  }
+  resource lifecycle 'managementPolicies' = {
+    name: 'default'
+    properties: {
+      policy: {
+        rules: [
+          {
+            name: 'expire-daily-db-backups'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: {
+                blobTypes: ['blockBlob']
+                prefixMatch: ['database/daily/']
+              }
+              actions: {
+                baseBlob: {
+                  delete: {
+                    daysAfterModificationGreaterThan: 121
+                  }
+                }
+              }
+            }
+          }
+          {
+            name: 'expire-monthly-db-backups'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: {
+                blobTypes: ['blockBlob']
+                prefixMatch: ['database/monthly/']
+              }
+              actions: {
+                baseBlob: {
+                  delete: {
+                    daysAfterModificationGreaterThan: 1095
+                  }
+                }
+              }
+            }
+          }
+          {
+            // Replaced media and expired dumps become previous versions; drop them once they're past the lock
+            name: 'expire-old-versions'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: {
+                blobTypes: ['blockBlob']
+              }
+              actions: {
+                version: {
+                  delete: {
+                    daysAfterCreationGreaterThan: 121
+                  }
+                }
+              }
+            }
+          }
+          {
+            name: 'expire-logs'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: {
+                blobTypes: ['appendBlob']
+                prefixMatch: ['insights-logs-']
+              }
+              actions: {
+                baseBlob: {
+                  delete: {
+                    daysAfterModificationGreaterThan: 121
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+    dependsOn: [
+      blobService
+    ]
   }
 }
 
@@ -163,6 +334,27 @@ resource appLogs 'Microsoft.Web/sites/config@2025-03-01' = {
         retentionInMb: 35
       }
     }
+  }
+}
+
+// Keeps request, console and platform logs for 121 days in the locked backup account, for investigating incidents
+resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+  name: 'archive-logs'
+  scope: appService
+  properties: {
+    storageAccountId: backupStorage.id
+    logs: [
+      for category in [
+        'AppServiceHTTPLogs'
+        'AppServiceConsoleLogs'
+        'AppServiceAppLogs'
+        'AppServiceAuditLogs'
+        'AppServicePlatformLogs'
+      ]: {
+        category: category
+        enabled: true
+      }
+    ]
   }
 }
 
