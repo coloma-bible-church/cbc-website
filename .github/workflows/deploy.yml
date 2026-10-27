@@ -76,6 +76,7 @@ jobs:
           PREVIEW_SECRET: ${{ secrets.PREVIEW_SECRET }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SITE_URL: ${{ vars.SITE_URL }}
+          ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
         run: |
           set -euo pipefail
           out=$(az deployment group create \
@@ -157,9 +158,11 @@ jobs:
       - name: Smoke test
         run: |
           for i in $(seq 1 30); do
+            # /api/health answers 200 only when the app and the database both work
+            health=$(curl -s -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/api/health" || true)
             code=$(curl -sL -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/admin" || true)
-            echo "attempt $i: /admin -> $code"
-            if [ "$code" = "200" ]; then
+            echo "attempt $i: /api/health -> $health, /admin -> $code"
+            if [ "$health" = "200" ] && [ "$code" = "200" ]; then
               echo "Site is live: ${{ needs.infra.outputs.siteUrl }} (admin: ${{ needs.infra.outputs.siteUrl }}/admin)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
             fi

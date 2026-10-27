@@ -14,6 +14,8 @@ param previewSecret string
 param cronSecret string
 @description('Public site URL without a trailing slash. Leave empty to use the azurewebsites.net hostname.')
 param siteUrl string = ''
+@description('Where alert emails go')
+param alertEmail string
 
 var dbName = 'cbc'
 
@@ -398,6 +400,162 @@ resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = {
           }
         }
       }
+    }
+  }
+}
+
+resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = {
+  name: 'ag-cbc-website'
+  location: 'global'
+  properties: {
+    groupShortName: 'cbc-web'
+    enabled: true
+    emailReceivers: [
+      {
+        name: 'webmaster'
+        emailAddress: alertEmail
+        useCommonAlertSchema: true
+      }
+    ]
+  }
+}
+
+// The jobs timer calls the site every 5 minutes, so failed runs mean the site or its database is down.
+// Two failures in 15 minutes avoids paging for a single restart.
+resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-site-down-${unique}'
+  location: 'global'
+  properties: {
+    description: 'The scheduled-jobs call to the website is failing: the site or its database is probably down.'
+    severity: 1
+    enabled: true
+    scopes: [
+      jobsTimer.id
+    ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'RunsFailed'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'RunsFailed'
+          timeAggregation: 'Total'
+          operator: 'GreaterThanOrEqual'
+          threshold: 2
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
+  }
+}
+
+resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-http5xx-${unique}'
+  location: 'global'
+  properties: {
+    description: 'The website returned 5 or more server errors (HTTP 5xx) in 15 minutes.'
+    severity: 2
+    enabled: true
+    scopes: [
+      appService.id
+    ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'Http5xx'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'Http5xx'
+          timeAggregation: 'Total'
+          operator: 'GreaterThanOrEqual'
+          threshold: 5
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
+  }
+}
+
+resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+  name: 'alert-db-saturated-${unique}'
+  location: 'global'
+  properties: {
+    description: 'Cosmos DB has been near its 1000 RU/s free-tier ceiling for 30 minutes, so pages will be slow.'
+    severity: 2
+    enabled: true
+    scopes: [
+      dbAccount.id
+    ]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT30M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'NormalizedRUConsumption'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'NormalizedRUConsumption'
+          timeAggregation: 'Average'
+          operator: 'GreaterThan'
+          threshold: 90
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
+  }
+}
+
+// Azure reports one of this resource group's resources as unavailable or degraded
+resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = {
+  name: 'alert-resource-health-${unique}'
+  location: 'global'
+  properties: {
+    enabled: true
+    scopes: [
+      resourceGroup().id
+    ]
+    condition: {
+      allOf: [
+        {
+          field: 'category'
+          equals: 'ResourceHealth'
+        }
+        {
+          anyOf: [
+            {
+              field: 'properties.currentHealthStatus'
+              equals: 'Unavailable'
+            }
+            {
+              field: 'properties.currentHealthStatus'
+              equals: 'Degraded'
+            }
+          ]
+        }
+      ]
+    }
+    actions: {
+      actionGroups: [
+        {
+          actionGroupId: alertEmails.id
+        }
+      ]
     }
   }
 }
