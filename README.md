@@ -15,7 +15,7 @@ Requirements: Node.js 22 or newer (CI uses 24) and pnpm 12.
 1. Copy the example environment file: `cp .env.example .env`
 2. In `.env`, set `DATABASE_URL`. The simplest option is a local SQLite file: `DATABASE_URL=file:./db.db`. A `mongodb://` connection string also works.
 3. Install and run: `pnpm install && pnpm dev`
-4. Open <http://localhost:3000/admin> to create your first user. The dashboard's **Seed** button can fill the database with demo content; it's disabled in production.
+4. Open <http://localhost:3000/admin> to create your first user, who becomes an admin. The dashboard's **Seed** button can fill the database with demo content; it's disabled in production.
 
 Useful scripts:
 

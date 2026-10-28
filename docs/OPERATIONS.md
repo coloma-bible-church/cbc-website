@@ -20,6 +20,17 @@ The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-iden
 
 Cosmos DB, both storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
 
+## Editors and admins
+
+Every account on `/admin` is an editor or an admin:
+
+- **Editors** manage pages, posts, media, categories, and the header and footer. They can change their own name and password.
+- **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details.
+
+To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
+
+The site always keeps at least one admin: the last admin can't remove their own admin role or delete their account. Give admin only to people who need it.
+
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
