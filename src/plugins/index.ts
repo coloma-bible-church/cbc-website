@@ -11,6 +11,7 @@ import { FixedToolbarFeature, HeadingFeature, lexicalEditor } from '@payloadcms/
 import { searchFields } from '@/search/fieldOverrides'
 import { beforeSyncWithSearch } from '@/search/beforeSync'
 
+import { admins } from '@/access/admins'
 import { Page, Post } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from '@/utilities/email'
@@ -29,6 +30,8 @@ export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ['pages', 'posts'],
     overrides: {
+      // A redirect can send every visitor to another site, so only admins manage them
+      access: { create: admins, update: admins, delete: admins },
       // @ts-expect-error - This is a valid override, mapped fields don't resolve to the same type
       fields: ({ defaultFields }) => {
         return defaultFields.map((field) => {
@@ -67,7 +70,9 @@ export const plugins: Plugin[] = [
         from: `${EMAIL_FROM_NAME} <${EMAIL_FROM_ADDRESS}>`,
         replyTo: email.replyTo || email.from,
       })),
+    // A form's emails decide who receives visitors' submissions, so only admins manage forms
     formOverrides: {
+      access: { create: admins, update: admins, delete: admins },
       fields: ({ defaultFields }) => {
         return defaultFields.map((field) => {
           if ('name' in field && field.name === 'confirmationMessage') {
@@ -88,11 +93,17 @@ export const plugins: Plugin[] = [
         })
       },
     },
+    formSubmissionOverrides: {
+      // Submissions hold visitors' personal details
+      access: { read: admins, delete: admins },
+    },
   }),
   searchPlugin({
     collections: ['posts'],
     beforeSync: beforeSyncWithSearch,
     searchOverrides: {
+      // Search results are generated from posts; only admins edit or delete them by hand
+      access: { update: admins, delete: admins },
       fields: ({ defaultFields }) => {
         return [...defaultFields, ...searchFields]
       },

@@ -1,0 +1,96 @@
+import {
+  APIError,
+  type CollectionBeforeChangeHook,
+  type CollectionBeforeDeleteHook,
+  type Payload,
+  type PayloadRequest,
+} from 'payload'
+
+import { isAdmin } from '@/access/admins'
+import type { User } from '@/payload-types'
+
+const LAST_ADMIN = 'The website needs at least one admin. Make someone else an admin first.'
+
+/**
+ * New accounts are editors, except the very first one (made on /admin/create-first-user, with
+ * nobody to give it a role), which is an admin. Done here rather than with a field defaultValue,
+ * which Payload would also show for accounts saved before roles existed.
+ */
+export const defaultRoles: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
+  if (operation !== 'create') return data
+  const { totalDocs } = await req.payload.count({ collection: 'users', req })
+  if (totalDocs === 0) return { ...data, roles: ['admin'] }
+  return data.roles?.length ? data : { ...data, roles: ['editor'] }
+}
+
+/**
+ * Whether any admin would be left once this one is removed or demoted. A bulk request runs
+ * these hooks for every account at once, so the request remembers which admins it is removing.
+ */
+const anotherAdminRemains = async (req: PayloadRequest, id: number | string) => {
+  const leaving = ((req.context.adminsLeaving as (number | string)[] | undefined) ??= [])
+  leaving.push(id)
+  const { totalDocs } = await req.payload.count({
+    collection: 'users',
+    where: { and: [{ roles: { in: ['admin'] } }, { id: { not_in: [...leaving] } }] },
+    req,
+  })
+  return totalDocs > 0
+}
+
+// Nobody could manage users if the last admin stopped being one
+export const keepAnAdminOnChange: CollectionBeforeChangeHook = async ({
+  data,
+  operation,
+  originalDoc,
+  req,
+}) => {
+  if (
+    operation === 'update' &&
+    data.roles !== undefined &&
+    isAdmin(originalDoc) &&
+    !isAdmin(data) &&
+    !(await anotherAdminRemains(req, originalDoc.id))
+  ) {
+    throw new APIError(LAST_ADMIN, 400)
+  }
+  return data
+}
+
+export const keepAnAdminOnDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  const user = await req.payload.findByID({ collection: 'users', id, depth: 0, req })
+  if (isAdmin(user) && !(await anotherAdminRemains(req, id))) {
+    throw new APIError(LAST_ADMIN, 400)
+  }
+}
+
+/**
+ * Accounts created before roles existed have none stored. While the site has no admin at all,
+ * make them admins so the original owner keeps access. Once anyone is an admin, this does nothing.
+ */
+export async function promoteUsersWithoutRoles(payload: Payload) {
+  try {
+    // Both read what's stored: the Local API's find would fill in defaults
+    const admins = await payload.count({ collection: 'users', where: { roles: { in: ['admin'] } } })
+    if (admins.totalDocs > 0) return
+
+    const { docs } = await payload.db.find<User>({
+      collection: 'users',
+      limit: 0,
+      pagination: false,
+      where: {},
+    })
+    for (const user of docs.filter((user) => !user.roles?.length)) {
+      await payload.update({
+        collection: 'users',
+        id: user.id,
+        data: { roles: ['admin'] },
+        depth: 0,
+      })
+      payload.logger.info(`Made ${user.email} an admin: the account predates user roles`)
+    }
+  } catch (err) {
+    // Don't stop the site from starting over this
+    payload.logger.error({ err, msg: 'Could not check for users without roles' })
+  }
+}
