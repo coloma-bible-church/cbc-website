@@ -1,20 +1,29 @@
 import type { CollectionConfig } from 'payload'
 
+import { admins, adminsFieldLevel } from '../../access/admins'
+import { adminsOrSelf } from '../../access/adminsOrSelf'
 import { authenticated } from '../../access/authenticated'
 import { getServerSideURL } from '../../utilities/getURL'
+import { firstUserIsAdmin, keepAnAdminOnChange, keepAnAdminOnDelete } from './hooks/roles'
 
 export const Users: CollectionConfig = {
   slug: 'users',
   access: {
     admin: authenticated,
-    create: authenticated,
-    delete: authenticated,
+    create: admins,
+    delete: admins,
+    // Editors can see who else edits the site, for example to pick a post's author
     read: authenticated,
-    update: authenticated,
+    unlock: admins,
+    update: adminsOrSelf,
   },
   admin: {
-    defaultColumns: ['name', 'email'],
+    defaultColumns: ['name', 'email', 'roles'],
     useAsTitle: 'name',
+  },
+  hooks: {
+    beforeChange: [firstUserIsAdmin, keepAnAdminOnChange],
+    beforeDelete: [keepAnAdminOnDelete],
   },
   auth: {
     // Lock an account for 15 minutes after 5 wrong passwords
@@ -36,6 +45,26 @@ export const Users: CollectionConfig = {
     {
       name: 'name',
       type: 'text',
+    },
+    {
+      name: 'roles',
+      type: 'select',
+      hasMany: true,
+      defaultValue: ['editor'],
+      options: [
+        { label: 'Admin', value: 'admin' },
+        { label: 'Editor', value: 'editor' },
+      ],
+      saveToJWT: true,
+      // Only admins can give or take away roles; editors see theirs read-only
+      access: {
+        create: adminsFieldLevel,
+        update: adminsFieldLevel,
+      },
+      admin: {
+        description:
+          'Editors manage pages, posts, media and categories. Admins can also manage users, forms, form submissions and redirects.',
+      },
     },
   ],
   timestamps: true,
