@@ -77,8 +77,13 @@ if (-not $dkim.Enabled) {
     "$(($answer | Where-Object Type -eq 'CNAME').NameHost)".TrimEnd('.') -eq "$($dkim."Selector${n}CNAME")".TrimEnd('.')
   }
   if ($published -notcontains $false) {
-    Set-DkimSigningConfig -Identity $Domain -Enabled $true
-    $dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
+    try {
+      Set-DkimSigningConfig -Identity $Domain -Enabled $true
+      $dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
+    } catch {
+      # Microsoft's own DNS check can lag behind public DNS by minutes to days
+      Write-Warning "Microsoft doesn't see the DKIM CNAMEs yet. Re-run this script later to turn DKIM on."
+    }
   } else {
     Write-Host 'Add these CNAMEs in Cloudflare (DNS only, TTL 1 hour), then re-run this script:'
   }
@@ -96,10 +101,11 @@ for ($i = 1; -not (Get-ManagementScope | Where-Object Name -eq $Scope); $i++) {
     New-ManagementScope -Name $Scope -RecipientRestrictionFilter $filter | Out-Null
     Write-Host 'Created'
   } catch {
-    # Enable-OrganizationCustomization can take a few minutes to finish
-    if ($i -eq 20) { throw }
-    Write-Host "Waiting for Exchange to allow custom scopes: $($_.Exception.Message)"
-    Start-Sleep -Seconds 60
+    # After Enable-OrganizationCustomization, Exchange can keep refusing for anywhere from
+    # 20 minutes to a day while it replicates. Microsoft support can help if it's longer.
+    if ($i -eq 144) { throw }
+    Write-Host "$(Get-Date -Format t) Exchange doesn't allow custom scopes yet; retrying in 10 minutes"
+    Start-Sleep -Seconds 600
   }
 }
 if ((Get-ManagementScope -Identity $Scope).RecipientFilter -notmatch [regex]::Escape($Mailbox)) {
