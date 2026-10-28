@@ -35,7 +35,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Lint Bicep
-        run: az bicep lint --file main.bicep
+        run: for f in main.bicep infra/*.bicep; do az bicep lint --file "$f"; done
       - uses: actions/setup-node@v7
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
@@ -82,6 +82,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SITE_URL: ${{ vars.SITE_URL }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
+          COSMOS_FREE_TIER: ${{ vars.COSMOS_FREE_TIER }}
         run: |
           set -euo pipefail
           out=$(az deployment group create \

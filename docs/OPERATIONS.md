@@ -19,7 +19,9 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only.
 
-Cosmos DB and the media and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
+Cosmos DB and the three storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
+
+All of this is in the repository: [`main.bicep`](../main.bicep) has everything the "Deploy to Azure" workflow deploys, [`infra/bootstrap.bicep`](../infra/bootstrap.bicep) the resource groups and the deploy identity, and [`infra/protect.bicep`](../infra/protect.bicep) the locks. The last two need a subscription Owner, so [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) applies them (see [Rebuilding from scratch](#rebuilding-from-scratch)).
 
 ## Editors and admins
 
@@ -97,6 +99,35 @@ Cosmos DB can only build unique indexes on empty collections, so never drop coll
 4. Re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`.
 
 Practice this every quarter against a local MongoDB so it's familiar before it's needed.
+
+## Rebuilding from scratch
+
+For when the resource group or the subscription is lost, or the site moves to another subscription. Everything but the content is rebuilt from the repository; the content comes back from the backup account (`stbakheedy36tgrl2q`, or wherever its copies are).
+
+You need to be an Owner of the Azure subscription and an admin of the GitHub repository, with the Azure CLI, GitHub CLI and Node.js installed and signed in.
+
+1. **Build the site, empty.** From the repository's root:
+
+   ```bash
+   scripts/setup-azure.sh --alert-email webmaster@colomabible.org
+   ```
+
+   It creates the resource groups and the deploy identity, sets the repository's secrets and variables, runs the "Deploy to Azure" workflow and adds the delete locks. Add `--resource-group <name>` to build into a new resource group (its resources get new names), and `--no-free-tier` if another Cosmos DB account in the subscription already has the free tier. Don't sign in to `/admin` yet: the first account made becomes an admin, and the restored users would come in beside it.
+
+2. **Restore the database** into the new Cosmos DB account, as in [The database](#the-database) above, step 3. The deploy has already started the site once, which made the collections and their indexes, so they're empty and ready.
+
+3. **Restore the media and recordings** from the backup account's copies, with a read SAS on the source container and a write SAS on the destination container (`az storage container generate-sas`, as in [`backup.yml`](../.github/workflows/backup.yml)):
+
+   ```bash
+   azcopy copy "https://<backup account>.blob.core.windows.net/media/*?<sas>" "https://<media account>.blob.core.windows.net/media?<sas>" --recursive
+   azcopy copy "https://<backup account>.blob.core.windows.net/sermons/*?<sas>" "https://<audio account>.blob.core.windows.net/sermons?<sas>" --recursive
+   ```
+
+4. **Email.** The new web app has a new identity, so run `scripts/setup-email.ps1` again (see [Email](#email)).
+
+5. **The domain.** Point DNS at the new web app and set the `SITE_URL` variable, then redeploy.
+
+6. **Check** that `/api/health` answers, editors can sign in (everyone's sessions ended with the old `PAYLOAD_SECRET`), a sermon plays and `/podcast.xml` lists episodes. Then run "Back up database" by hand, and update the names in [What's where](#whats-where).
 
 ## If the site is hacked
 

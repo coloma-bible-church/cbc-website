@@ -16,6 +16,8 @@ param cronSecret string
 param siteUrl string = ''
 @description('Where alert emails go')
 param alertEmail string
+@description('Cosmos DB free tier. A subscription gets one free-tier account, so turn this off for a second copy of the site.')
+param cosmosFreeTier bool = true
 
 var dbName = 'cbc'
 
@@ -26,7 +28,8 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
   properties: {
     databaseAccountOfferType: 'Standard'
     // Free tier: 1000 RU/s + 25 GB free. Can only be set when the account is created; one per subscription.
-    enableFreeTier: true
+    // The throughput limit keeps a paid account to the same 1000 RU/s.
+    enableFreeTier: cosmosFreeTier
     capacity: {
       totalThroughputLimit: 1000
     }

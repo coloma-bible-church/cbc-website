@@ -45,10 +45,10 @@ Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.
 
 A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml), backs up the database and media every night.
 
-GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. The workflows need these repository settings:
+GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. [`scripts/setup-azure.sh`](scripts/setup-azure.sh) sets up a new subscription and repository from nothing (see "Rebuilding from scratch" in [`docs/OPERATIONS.md`](docs/OPERATIONS.md)). The workflows need these repository settings:
 
 - Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`
-- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, and optionally `SITE_URL` once the site has a custom domain
+- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, and `COSMOS_FREE_TIER` set to `false` if the subscription's Cosmos DB free tier is taken
 
 Password-reset and form emails are sent from the church's Microsoft 365 mailbox `no-reply@colomabible.org`. The web app signs in to Microsoft Graph with its managed identity, so no email password or API key is stored anywhere. When running locally, emails are written to the log instead.
 
