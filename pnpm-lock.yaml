@@ -166,6 +166,9 @@ importers:
 
   .:
     dependencies:
+      '@azure/storage-blob':
+        specifier: 12.34.0
+        version: 12.34.0(supports-color@7.2.0)
       '@payloadcms/admin-bar':
         specifier: 3.91.0
         version: 3.91.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)

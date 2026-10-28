@@ -12,13 +12,16 @@ export const SERVICES = [
 export type Service = (typeof SERVICES)[number]['value']
 
 /** The calendar date in the church's time zone, as YYYY-MM-DD */
+// Building a formatter is slow; the podcast feed calls this for every episode
+const localDateFormat = new Intl.DateTimeFormat('en-CA', {
+  timeZone: TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+})
+
 export function localDate(date: Date | string): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: TIME_ZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date(date))
+  return localDateFormat.format(new Date(date))
 }
 
 /** The instant at which a local date and time (in the church's time zone) happens */

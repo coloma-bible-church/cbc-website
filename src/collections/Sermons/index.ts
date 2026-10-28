@@ -6,6 +6,7 @@ import { authenticated } from '../../access/authenticated'
 import { authenticatedOrPublished } from '../../access/authenticatedOrPublished'
 import { BOOKS } from '../../sermons/bible'
 import { SERVICES, sermonSlug } from '../../sermons/services'
+import { capPublicReads } from '../../hooks/capPublicReads'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { deriveSermonFields } from './hooks/deriveSermonFields'
 import { revalidateSermon, revalidateSermonDelete } from './hooks/revalidateSermon'
@@ -116,6 +117,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
       name: 'audio',
       type: 'upload',
       relationTo: 'sermon-audio',
+      // The audio redirect looks up which published sermon uses a recording
+      index: true,
     },
     {
       name: 'description',
@@ -146,11 +149,25 @@ export const Sermons: CollectionConfig<'sermons'> = {
     },
     slugField({
       position: 'sidebar',
+      // Keep a slug someone chose (generation switched off), e.g. "-pm" for a second sermon
+      // with the same date and title; otherwise build it from the date and title
       slugify: ({ data }) =>
-        data?.date && data?.title ? sermonSlug(data.date, data.title) : undefined,
+        data?.generateSlug === false && data?.slug
+          ? String(data.slug)
+          : data?.date && data?.title
+            ? sermonSlug(data.date, data.title)
+            : undefined,
     }),
   ],
   hooks: {
+    beforeOperation: [capPublicReads()],
+    // The slug field's own hook fills it in after the required check runs, so do it first
+    beforeValidate: [
+      ({ data }) =>
+        data && !data.slug && data.date && data.title
+          ? { ...data, slug: sermonSlug(data.date, data.title) }
+          : data,
+    ],
     beforeChange: [deriveSermonFields],
     afterChange: [revalidateSermon],
     afterDelete: [revalidateSermonDelete],

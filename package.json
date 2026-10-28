@@ -23,6 +23,7 @@
     "test:int": "cross-env NODE_OPTIONS=--no-deprecation vitest run --config ./vitest.config.mts"
   },
   "dependencies": {
+    "@azure/storage-blob": "12.34.0",
     "@payloadcms/admin-bar": "3.91.0",
     "@payloadcms/db-mongodb": "3.91.0",
     "@payloadcms/db-sqlite": "^3.91.0",

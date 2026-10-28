@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url'
 
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
+import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -39,6 +40,11 @@ export const Media: CollectionConfig = {
       }),
     },
   ],
+  // Series images and speaker photos appear on cached sermon pages
+  hooks: {
+    afterChange: [revalidateSermonLists],
+    afterDelete: [revalidateSermonLists],
+  },
   upload: {
     // Upload to the public/media directory in Next.js making them publicly accessible even outside of Payload
     staticDir: path.resolve(dirname, '../../public/media'),

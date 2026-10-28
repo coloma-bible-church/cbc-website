@@ -3,6 +3,8 @@ import type { CollectionConfig } from 'payload'
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
 import { slugField } from 'payload'
+import { capPublicReads } from '../hooks/capPublicReads'
+import { kebab } from '../sermons/services'
 import { refreshSermonsOnRename, revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
 export const Speakers: CollectionConfig<'speakers'> = {
@@ -47,6 +49,11 @@ export const Speakers: CollectionConfig<'speakers'> = {
     slugField({ useAsSlug: 'name' }),
   ],
   hooks: {
+    beforeOperation: [capPublicReads()],
+    // The slug field's own hook fills it in after the required check runs, so do it first
+    beforeValidate: [
+      ({ data }) => (data && !data.slug && data.name ? { ...data, slug: kebab(data.name) } : data),
+    ],
     afterChange: [refreshSermonsOnRename('speaker', 'name'), revalidateSermonLists],
     afterDelete: [revalidateSermonLists],
   },
