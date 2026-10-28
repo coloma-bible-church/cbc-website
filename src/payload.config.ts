@@ -10,6 +10,10 @@ import { Media } from './collections/Media'
 import { Pages } from './collections/Pages'
 import { Posts } from './collections/Posts'
 import { Users } from './collections/Users'
+import { Sermons } from './collections/Sermons'
+import { Speakers } from './collections/Speakers'
+import { Series } from './collections/Series'
+import { SermonAudio } from './collections/SermonAudio'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
@@ -87,7 +91,7 @@ export default buildConfig({
   db: db,
   // Cosmos DB can only sort on indexed fields
   indexSortableFields: isCosmosDb,
-  collections: [Pages, Posts, Media, Categories, Users],
+  collections: [Pages, Posts, Media, Categories, Users, Sermons, Speakers, Series, SermonAudio],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
   csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),

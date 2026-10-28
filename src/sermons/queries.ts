@@ -1,0 +1,589 @@
+import type { Payload, Where } from 'payload'
+
+import { unstable_cache } from 'next/cache'
+import { getPayload } from 'payload'
+
+import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
+import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
+import type { Sermon, Series, Speaker } from '@/payload-types'
+import {
+  BOOKS,
+  bookByCode,
+  bookIndex,
+  findBook,
+  parseReference,
+  passageChapters,
+  passageRange,
+  type BookCode,
+  type Passage,
+} from './bible'
+import { SERVICES, fromLocal, localDate, type Service } from './services'
+
+export const SERMONS_PER_PAGE = 20
+// A series page lists its sermons in order; longer series link to the full list instead
+export const SERIES_SERMON_LIMIT = 100
+// A speaker page shows their latest sermons and links to the rest
+export const SPEAKER_SERMON_LIMIT = 20
+
+const MAX_QUERY_LENGTH = 100
+// Each word becomes its own pattern match on the search text
+const MAX_WORDS = 8
+
+type SearchParams = Record<string, string | string[] | undefined>
+
+/** A visitor's sermon search, checked and normalized. Nothing in it is passed on unchecked. */
+export type SermonQuery = {
+  /** The search box as typed (trimmed and shortened), to show back in the form */
+  q?: string
+  /** Words to look for in sermons' search text */
+  text?: string
+  /** A Bible reference typed in the search box */
+  reference?: Passage
+  book?: BookCode
+  chapter?: number
+  speaker?: string
+  series?: string
+  service?: Service
+  year?: number
+  page: number
+}
+
+const first = (value: string | string[] | undefined) =>
+  (Array.isArray(value) ? value[0] : value)?.trim() || undefined
+
+const wholeNumber = (value: string | undefined, min: number, max: number) => {
+  if (!value || !/^\d{1,4}$/.test(value)) return undefined
+  const n = Number(value)
+  return n >= min && n <= max ? n : undefined
+}
+
+const slug = (value: string | undefined) =>
+  value && /^[\w-]{1,100}$/.test(value) ? value : undefined
+
+/** The search box's words, normalized the same way as the stored search text */
+export function searchWords(text: string): string | undefined {
+  const words = normalizeSearchText(text)
+    .replace(/[^\p{L}\p{N}'-]+/gu, ' ')
+    .split(' ')
+    .map((word) => word.replace(/^['-]+|['-]+$/g, ''))
+    .filter(Boolean)
+  return [...new Set(words)].slice(0, MAX_WORDS).join(' ') || undefined
+}
+
+// Keeps a typed reference within its book, and drops an end that comes before the start
+function cleanReference(reference: Passage): Passage {
+  const chapters = bookByCode(reference.book)?.chapters ?? 150
+  const cleaned = { ...reference }
+  if (cleaned.endChapter != null && cleaned.endChapter > chapters) {
+    cleaned.endChapter = chapters
+    cleaned.endVerse = undefined
+  }
+  const range = passageRange(cleaned)
+  if (range && range.end < range.start) {
+    cleaned.endChapter = undefined
+    cleaned.endVerse = undefined
+  }
+  return cleaned
+}
+
+/** Reads the sermon list's search parameters, ignoring anything that isn't valid */
+export function parseSermonQuery(params: SearchParams): SermonQuery {
+  const query: SermonQuery = { page: wholeNumber(first(params.page), 1, 9999) ?? 1 }
+
+  const q = first(params.q)?.replace(/\s+/g, ' ').slice(0, MAX_QUERY_LENGTH).trim()
+  if (q) {
+    query.q = q
+    const reference = parseReference(q)
+    if (reference) query.reference = cleanReference(reference)
+    // A book name on its own is often an ordinary word or a name as well ("Mark", "Job", "Acts",
+    // "Song"), so it also matches as text
+    if (!reference || reference.startChapter == null) query.text = searchWords(q)
+  }
+
+  const bookParam = first(params.book)?.slice(0, 30)
+  const book = bookParam ? (bookByCode(bookParam) ?? findBook(bookParam)) : undefined
+  if (book) {
+    query.book = book.code
+    query.chapter = wholeNumber(first(params.chapter), 1, book.chapters)
+  }
+
+  query.speaker = slug(first(params.speaker))
+  query.series = slug(first(params.series))
+  query.service = SERVICES.find(({ value }) => value === first(params.service))?.value
+  query.year = wholeNumber(first(params.year), 1900, 2100)
+
+  // Leave out what isn't set, so equal searches look (and cache) the same
+  for (const key of Object.keys(query) as (keyof SermonQuery)[]) {
+    if (query[key] === undefined) delete query[key]
+  }
+  return query
+}
+
+/** Whether a search narrows the list, as opposed to just paging through it */
+export const isFiltered = (query: SermonQuery) =>
+  Boolean(query.q || query.book || query.speaker || query.series || query.service || query.year)
+
+/** The sermon list's address for a search, on the given page */
+export function sermonListPath(query: Omit<Partial<SermonQuery>, 'page'>, page = 1): string {
+  const params = new URLSearchParams()
+  if (query.q) params.set('q', query.q)
+  if (query.book) params.set('book', query.book)
+  if (query.book && query.chapter) params.set('chapter', String(query.chapter))
+  if (query.speaker) params.set('speaker', query.speaker)
+  if (query.series) params.set('series', query.series)
+  if (query.service) params.set('service', query.service)
+  if (query.year) params.set('year', String(query.year))
+  if (page > 1) params.set('page', String(page))
+  const search = params.toString()
+  return search ? `/sermons?${search}` : '/sermons'
+}
+
+const startOfYear = (year: number) => fromLocal(`${year}-01-01`, '00:00').toISOString()
+
+export type RelatedIds = { speaker?: number | string; series?: number | string }
+
+/**
+ * The database query for a search. Passages are matched through the derived bookKeys and
+ * chapterKeys only: Cosmos DB would match conditions on two fields of the passages array against
+ * different passages. Verse-level matching happens afterwards, in findSermons.
+ */
+export function sermonWhere(query: SermonQuery, ids: RelatedIds = {}): Where {
+  const and: Where[] = []
+
+  if (query.book) {
+    const book = bookIndex(query.book)
+    and.push(
+      query.chapter
+        ? { chapterKeys: { equals: book * 1_000 + query.chapter } }
+        : { bookKeys: { equals: book } },
+    )
+  }
+
+  const { reference, text } = query
+  const words: Where | undefined = text ? { searchText: { like: text } } : undefined
+  if (reference) {
+    const chapters = passageChapters(reference)
+    const passage: Where =
+      chapters.length === 0
+        ? { bookKeys: { equals: bookIndex(reference.book) } }
+        : chapters.length === 1
+          ? { chapterKeys: { equals: chapters[0] } }
+          : { chapterKeys: { in: chapters } }
+    and.push(words ? { or: [passage, words] } : passage)
+  } else if (words) {
+    and.push(words)
+  }
+
+  if (ids.speaker != null) and.push({ speaker: { equals: ids.speaker } })
+  if (ids.series != null) and.push({ series: { equals: ids.series } })
+  if (query.service) and.push({ service: { equals: query.service } })
+  if (query.year) {
+    and.push({
+      date: { greater_than_equal: startOfYear(query.year), less_than: startOfYear(query.year + 1) },
+    })
+  }
+
+  return and.length ? { and } : {}
+}
+
+/** Whether any of a sermon's passages overlaps a reference, verse by verse */
+export function coversReference(
+  passages: Passage[] | null | undefined,
+  reference: Passage,
+): boolean {
+  const wanted = passageRange(reference)
+  if (!wanted) return false
+  return (passages ?? []).some((passage) => {
+    const range = passageRange(passage)
+    return Boolean(range && range.start <= wanted.end && range.end >= wanted.start)
+  })
+}
+
+export type SermonListItem = Pick<
+  Sermon,
+  'id' | 'title' | 'slug' | 'date' | 'service' | 'passageLabel' | 'speaker' | 'series' | 'audio'
+>
+
+export type SermonResults = {
+  docs: SermonListItem[]
+  totalDocs: number
+  page: number
+  totalPages: number
+}
+
+export type SermonFacets = {
+  speakers: Pick<Speaker, 'id' | 'name' | 'slug'>[]
+  series: Pick<Series, 'id' | 'title' | 'slug'>[]
+  books: BookCode[]
+  /** Each book's chapters that have sermons, in order */
+  chapters: Partial<Record<BookCode, number[]>>
+  services: Service[]
+  years: number[]
+}
+
+/** The ids of a search's speaker and series, from their slugs; an unknown one has none */
+export const relatedIds = (
+  query: SermonQuery,
+  facets: Pick<SermonFacets, 'speakers' | 'series'>,
+): RelatedIds => ({
+  speaker: facets.speakers.find((s) => s.slug === query.speaker)?.id,
+  series: facets.series.find((s) => s.slug === query.series)?.id,
+})
+
+// What a sermon list shows. Speakers and series populate only their name or title and slug.
+const listSelect = {
+  title: true,
+  slug: true,
+  date: true,
+  service: true,
+  passageLabel: true,
+  speaker: true,
+  series: true,
+  audio: true,
+} as const
+
+const listOptions = {
+  collection: 'sermons',
+  depth: 1,
+  draft: false,
+  overrideAccess: false,
+  populate: { 'sermon-audio': { duration: true } },
+  select: listSelect,
+} as const
+
+/** One page of the sermons matching a search, newest first. `ids` are from relatedIds. */
+export async function findSermons(
+  payload: Payload,
+  query: SermonQuery,
+  ids: RelatedIds = {},
+  limit = SERMONS_PER_PAGE,
+): Promise<SermonResults> {
+  const page = query.page
+  const results = (docs: SermonListItem[], totalDocs: number) => ({
+    docs,
+    totalDocs,
+    page,
+    totalPages: Math.ceil(totalDocs / limit),
+  })
+
+  // An unknown speaker or series has no sermons
+  if ((query.speaker && ids.speaker == null) || (query.series && ids.series == null)) {
+    return results([], 0)
+  }
+  const where = sermonWhere(query, ids)
+  const reference = query.reference
+
+  if (reference?.startVerse == null) {
+    const found = await payload.find({ ...listOptions, limit, page, sort: '-date', where })
+    return results(found.docs, found.totalDocs)
+  }
+
+  // A verse reference: find the sermons on its chapters, keep those whose passages include the
+  // verses, then fetch just the page being shown
+  const candidates = await payload.find({
+    collection: 'sermons',
+    depth: 0,
+    draft: false,
+    overrideAccess: false,
+    pagination: false,
+    select: { passages: true },
+    sort: '-date',
+    where,
+  })
+  const matches = candidates.docs.filter((sermon) => coversReference(sermon.passages, reference))
+  const pageIds = matches.slice((page - 1) * limit, page * limit).map((sermon) => sermon.id)
+  if (!pageIds.length) return results([], matches.length)
+
+  const found = await payload.find({
+    ...listOptions,
+    pagination: false,
+    sort: '-date',
+    where: { id: { in: pageIds } },
+  })
+  const order = new Map(pageIds.map((id, index) => [String(id), index]))
+  const docs = [...found.docs].sort(
+    (a, b) => (order.get(String(a.id)) ?? 0) - (order.get(String(b.id)) ?? 0),
+  )
+  return results(docs, matches.length)
+}
+
+/** A speaker's or series' sermons, with how many there are in all */
+export async function findSermonsBy(
+  payload: Payload,
+  field: 'speaker' | 'series',
+  id: number | string,
+  { limit, sort }: { limit: number; sort: 'date' | '-date' },
+): Promise<{ docs: SermonListItem[]; totalDocs: number }> {
+  const found = await payload.find({
+    ...listOptions,
+    limit,
+    sort,
+    where: { [field]: { equals: id } },
+  })
+  return { docs: found.docs, totalDocs: found.totalDocs }
+}
+
+/** A published sermon (or, when previewing, its latest draft) by its slug */
+export async function findSermonBySlug(
+  payload: Payload,
+  slug: string,
+  { draft = false }: { draft?: boolean } = {},
+): Promise<Sermon | null> {
+  const found = await payload.find({
+    collection: 'sermons',
+    depth: 1,
+    draft,
+    limit: 1,
+    overrideAccess: draft,
+    pagination: false,
+    where: { slug: { equals: slug } },
+  })
+  return found.docs[0] ?? null
+}
+
+/** A series and up to SERIES_SERMON_LIMIT of its sermons, in the order they were preached */
+export async function findSeries(payload: Payload, slug: string) {
+  const found = await payload.find({
+    collection: 'series',
+    depth: 1,
+    limit: 1,
+    overrideAccess: false,
+    pagination: false,
+    where: { slug: { equals: slug } },
+  })
+  const series = found.docs[0]
+  if (!series) return null
+  const sermons = await findSermonsBy(payload, 'series', series.id, {
+    limit: SERIES_SERMON_LIMIT,
+    sort: 'date',
+  })
+  return { series, sermons }
+}
+
+/** A speaker and their latest SPEAKER_SERMON_LIMIT sermons */
+export async function findSpeaker(payload: Payload, slug: string) {
+  const found = await payload.find({
+    collection: 'speakers',
+    depth: 1,
+    limit: 1,
+    overrideAccess: false,
+    pagination: false,
+    where: { slug: { equals: slug } },
+  })
+  const speaker = found.docs[0]
+  if (!speaker) return null
+  const sermons = await findSermonsBy(payload, 'speaker', speaker.id, {
+    limit: SPEAKER_SERMON_LIMIT,
+    sort: '-date',
+  })
+  return { speaker, sermons }
+}
+
+/**
+ * The choices for the sermon filters: the speakers and series that have published sermons, the
+ * books and chapters those sermons preach from (in canon order), their services and the years they
+ * were preached (newest first).
+ */
+export async function loadSermonFacets(payload: Payload): Promise<SermonFacets> {
+  const [speakers, series, sermons] = await Promise.all([
+    payload.find({
+      collection: 'speakers',
+      depth: 0,
+      overrideAccess: false,
+      pagination: false,
+      select: { name: true, slug: true },
+    }),
+    payload.find({
+      collection: 'series',
+      depth: 0,
+      overrideAccess: false,
+      pagination: false,
+      select: { title: true, slug: true },
+    }),
+    payload.find({
+      collection: 'sermons',
+      depth: 0,
+      draft: false,
+      overrideAccess: false,
+      pagination: false,
+      select: {
+        bookKeys: true,
+        chapterKeys: true,
+        date: true,
+        service: true,
+        speaker: true,
+        series: true,
+      },
+    }),
+  ])
+
+  const books = new Set<number>()
+  const chapters = new Set<number>()
+  const services = new Set<string>()
+  const years = new Set<number>()
+  const used = new Set<string>()
+  for (const sermon of sermons.docs) {
+    for (const book of sermon.bookKeys ?? []) books.add(book)
+    for (const chapter of sermon.chapterKeys ?? []) chapters.add(chapter)
+    if (sermon.service) services.add(sermon.service)
+    if (sermon.date) years.add(Number(localDate(sermon.date).slice(0, 4)))
+    // Ids are numbers on SQLite and strings on MongoDB
+    if (sermon.speaker != null) used.add(`speaker:${String(sermon.speaker)}`)
+    if (sermon.series != null) used.add(`series:${String(sermon.series)}`)
+  }
+
+  // A chapter key is the book's number times 1,000 plus the chapter
+  const byBook: SermonFacets['chapters'] = {}
+  for (const key of [...chapters].sort((a, b) => a - b)) {
+    const code = BOOKS[Math.floor(key / 1_000) - 1]?.code
+    if (code) (byBook[code] ??= []).push(key % 1_000)
+  }
+
+  const byText = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' })
+  return {
+    speakers: speakers.docs
+      .filter((s) => used.has(`speaker:${String(s.id)}`))
+      .sort((a, b) => byText(a.name, b.name)),
+    series: series.docs
+      .filter((s) => used.has(`series:${String(s.id)}`))
+      .sort((a, b) => byText(a.title, b.title)),
+    books: BOOKS.filter((_, index) => books.has(index + 1)).map((book) => book.code),
+    chapters: byBook,
+    services: SERVICES.filter(({ value }) => services.has(value)).map(({ value }) => value),
+    years: [...years].sort((a, b) => b - a),
+  }
+}
+
+/** Whether each of a search's filters is one of the choices; one that isn't can't find anything */
+export function matchesFacets(query: SermonQuery, facets: SermonFacets): boolean {
+  const { book, chapter } = query
+  return (
+    (!query.speaker || facets.speakers.some(({ slug }) => slug === query.speaker)) &&
+    (!query.series || facets.series.some(({ slug }) => slug === query.series)) &&
+    (!book || facets.books.includes(book)) &&
+    (!chapter || Boolean(book && facets.chapters[book]?.includes(chapter))) &&
+    (!query.service || facets.services.includes(query.service)) &&
+    (!query.year || facets.years.includes(query.year))
+  )
+}
+
+/**
+ * Whether a list is kept in the data cache: all sermons, or those picked with one filter (a book
+ * and chapter count as one). Run matchesFacets first: it answers any filter that isn't a choice
+ * with sermons, so a cached first page is never empty. Typed words and passages aren't cached.
+ */
+export function isCachedList(query: SermonQuery, facets: SermonFacets): boolean {
+  if (query.text || query.reference) return false
+  const filters = [query.book, query.speaker, query.series, query.service, query.year]
+  const count = filters.filter((filter) => filter != null).length
+  // Every published sermon has a date, so without years there are none to list yet
+  return count === 1 || (count === 0 && facets.years.length > 0)
+}
+
+type Published = 'sermons' | 'series' | 'speakers'
+
+/** The slugs of a collection's published documents */
+export async function loadSlugs(payload: Payload, collection: Published): Promise<string[]> {
+  const found = await payload.find({
+    collection,
+    depth: 0,
+    draft: false,
+    overrideAccess: false,
+    pagination: false,
+    select: { slug: true },
+  })
+  return found.docs.map((doc) => doc.slug)
+}
+
+// Imported when first needed, so this module can load (in tests, say) before the database is chosen
+const payloadClient = async () => getPayload({ config: (await import('@payload-config')).default })
+
+// Cached until a sermon, speaker or series changes (see revalidateSermon). The hourly refresh
+// catches changes that don't revalidate, such as the importer's.
+const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
+
+// Each new cache key writes another file to Next.js' data cache, which nothing clears out, so only
+// keys that the published sermons limit are cached: the filter choices, published slugs, and the
+// pages that exist of all sermons and of each choice of one filter. Anything else in an address,
+// including other combinations of filters, is answered without the cache.
+//
+// A cached function never calls another: Next.js skips the cache for the inner one, so it would
+// run every time the outer one does.
+
+export const getSermonFacets = unstable_cache(
+  async () => loadSermonFacets(await payloadClient()),
+  ['sermon-facets'],
+  cacheOptions,
+)
+
+// A list picked with the filters, always keyed the same way. Typed searches are never part of it.
+const listKey = ({ page, book, chapter, speaker, series, service, year }: SermonQuery) => ({
+  page,
+  book,
+  chapter,
+  speaker,
+  series,
+  service,
+  year,
+})
+
+// Takes the speaker's and series' ids rather than the filter choices, so they're part of the key
+const getCachedSermons = unstable_cache(
+  async (query: ReturnType<typeof listKey>, ids: RelatedIds) =>
+    findSermons(await payloadClient(), query, ids),
+  ['sermon-list'],
+  cacheOptions,
+)
+
+/** One page of the sermons matching a search */
+export async function getSermons(query: SermonQuery): Promise<SermonResults> {
+  const page = query.page
+  const facets = await getSermonFacets()
+  if (!matchesFacets(query, facets)) return { docs: [], totalDocs: 0, page, totalPages: 0 }
+  const ids = relatedIds(query, facets)
+
+  // Typed words and passages are endless, and so are combinations of filters: they're looked up
+  // afresh each time
+  if (!isCachedList(query, facets)) return findSermons(await payloadClient(), query, ids)
+
+  // The first page tells how many there are. Pages past the end are endless too, and empty.
+  const key = listKey(query)
+  const first = await getCachedSermons({ ...key, page: 1 }, ids)
+  if (page === 1) return first
+  return page <= first.totalPages ? getCachedSermons(key, ids) : { ...first, docs: [], page }
+}
+
+/**
+ * Looks up a published slug through the cache. Any other slug is looked up afresh: it's usually
+ * made up, but it may be one published a moment ago that the cached slugs don't list yet.
+ */
+function publishedLookup<T>(
+  collection: Published,
+  name: string,
+  find: (payload: Payload, slug: string) => Promise<T | null>,
+) {
+  const slugs = unstable_cache(
+    async () => loadSlugs(await payloadClient(), collection),
+    [`${name}-slugs`],
+    cacheOptions,
+  )
+  const cached = unstable_cache(
+    async (slug: string) => find(await payloadClient(), slug),
+    [name],
+    cacheOptions,
+  )
+  return async (slug: string): Promise<T | null> =>
+    (await slugs()).includes(slug) ? cached(slug) : find(await payloadClient(), slug)
+}
+
+export const getSermon = publishedLookup('sermons', 'sermon', (payload, slug) =>
+  findSermonBySlug(payload, slug),
+)
+
+export const getSeries = publishedLookup('series', 'sermon-series', findSeries)
+
+export const getSpeaker = publishedLookup('speakers', 'sermon-speaker', findSpeaker)
+
+/** Uncached, for previews of unpublished changes */
+export const getSermonDraft = async (slug: string) =>
+  findSermonBySlug(await payloadClient(), slug, { draft: true })

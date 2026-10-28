@@ -72,6 +72,10 @@ export interface Config {
     media: Media;
     categories: Category;
     users: User;
+    sermons: Sermon;
+    speakers: Speaker;
+    series: Series;
+    'sermon-audio': SermonAudio;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -94,6 +98,10 @@ export interface Config {
     media: MediaSelect<false> | MediaSelect<true>;
     categories: CategoriesSelect<false> | CategoriesSelect<true>;
     users: UsersSelect<false> | UsersSelect<true>;
+    sermons: SermonsSelect<false> | SermonsSelect<true>;
+    speakers: SpeakersSelect<false> | SpeakersSelect<true>;
+    series: SeriesSelect<false> | SeriesSelect<true>;
+    'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -779,6 +787,196 @@ export interface Form {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermons".
+ */
+export interface Sermon {
+  id: number;
+  title: string;
+  /**
+   * When it was preached. The time orders sermons on the same day.
+   */
+  date: string;
+  service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
+  speaker?: (number | null) | Speaker;
+  series?: (number | null) | Series;
+  /**
+   * Leave the chapter empty for a whole book, or the verses empty for whole chapters.
+   */
+  passages?:
+    | {
+        book:
+          | 'Gen'
+          | 'Exod'
+          | 'Lev'
+          | 'Num'
+          | 'Deut'
+          | 'Josh'
+          | 'Judg'
+          | 'Ruth'
+          | '1Sam'
+          | '2Sam'
+          | '1Kgs'
+          | '2Kgs'
+          | '1Chr'
+          | '2Chr'
+          | 'Ezra'
+          | 'Neh'
+          | 'Esth'
+          | 'Job'
+          | 'Ps'
+          | 'Prov'
+          | 'Eccl'
+          | 'Song'
+          | 'Isa'
+          | 'Jer'
+          | 'Lam'
+          | 'Ezek'
+          | 'Dan'
+          | 'Hos'
+          | 'Joel'
+          | 'Amos'
+          | 'Obad'
+          | 'Jonah'
+          | 'Mic'
+          | 'Nah'
+          | 'Hab'
+          | 'Zeph'
+          | 'Hag'
+          | 'Zech'
+          | 'Mal'
+          | 'Matt'
+          | 'Mark'
+          | 'Luke'
+          | 'John'
+          | 'Acts'
+          | 'Rom'
+          | '1Cor'
+          | '2Cor'
+          | 'Gal'
+          | 'Eph'
+          | 'Phil'
+          | 'Col'
+          | '1Thess'
+          | '2Thess'
+          | '1Tim'
+          | '2Tim'
+          | 'Titus'
+          | 'Phlm'
+          | 'Heb'
+          | 'Jas'
+          | '1Pet'
+          | '2Pet'
+          | '1John'
+          | '2John'
+          | '3John'
+          | 'Jude'
+          | 'Rev';
+        startChapter?: number | null;
+        startVerse?: number | null;
+        endChapter?: number | null;
+        endVerse?: number | null;
+        id?: string | null;
+      }[]
+    | null;
+  audio?: (number | null) | SermonAudio;
+  description?: string | null;
+  outline?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Generated from the passages
+   */
+  passageLabel?: string | null;
+  bookKeys?: number[] | null;
+  chapterKeys?: number[] | null;
+  searchText?: string | null;
+  /**
+   * The sermon’s id in the old Church Plant Media site, if imported from it
+   */
+  legacyId?: number | null;
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "speakers".
+ */
+export interface Speaker {
+  id: number;
+  name: string;
+  /**
+   * For example "Pastor" or "Guest speaker"
+   */
+  role?: string | null;
+  photo?: (number | null) | Media;
+  bio?: string | null;
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series".
+ */
+export interface Series {
+  id: number;
+  title: string;
+  description?: string | null;
+  image?: (number | null) | Media;
+  /**
+   * When enabled, the slug will auto-generate from the title field on save and autosave.
+   */
+  generateSlug?: boolean | null;
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermon-audio".
+ */
+export interface SermonAudio {
+  id: number;
+  /**
+   * Length in seconds, read from the file after it uploads
+   */
+  duration?: number | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+  focalX?: number | null;
+  focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
@@ -986,6 +1184,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'users';
         value: number | User;
+      } | null)
+    | ({
+        relationTo: 'sermons';
+        value: number | Sermon;
+      } | null)
+    | ({
+        relationTo: 'speakers';
+        value: number | Speaker;
+      } | null)
+    | ({
+        relationTo: 'series';
+        value: number | Series;
+      } | null)
+    | ({
+        relationTo: 'sermon-audio';
+        value: number | SermonAudio;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1353,6 +1567,85 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermons_select".
+ */
+export interface SermonsSelect<T extends boolean = true> {
+  title?: T;
+  date?: T;
+  service?: T;
+  speaker?: T;
+  series?: T;
+  passages?:
+    | T
+    | {
+        book?: T;
+        startChapter?: T;
+        startVerse?: T;
+        endChapter?: T;
+        endVerse?: T;
+        id?: T;
+      };
+  audio?: T;
+  description?: T;
+  outline?: T;
+  passageLabel?: T;
+  bookKeys?: T;
+  chapterKeys?: T;
+  searchText?: T;
+  legacyId?: T;
+  generateSlug?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "speakers_select".
+ */
+export interface SpeakersSelect<T extends boolean = true> {
+  name?: T;
+  role?: T;
+  photo?: T;
+  bio?: T;
+  generateSlug?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "series_select".
+ */
+export interface SeriesSelect<T extends boolean = true> {
+  title?: T;
+  description?: T;
+  image?: T;
+  generateSlug?: T;
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermon-audio_select".
+ */
+export interface SermonAudioSelect<T extends boolean = true> {
+  duration?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+  focalX?: T;
+  focalY?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1759,6 +2052,10 @@ export interface TaskSchedulePublish {
       | ({
           relationTo: 'posts';
           value: number | Post;
+        } | null)
+      | ({
+          relationTo: 'sermons';
+          value: number | Sermon;
         } | null);
     global?: string | null;
     user?: {

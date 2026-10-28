@@ -36,7 +36,7 @@ Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.
 2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US):
    - App Service (Linux, B1) running the Node.js app
    - Azure Cosmos DB for MongoDB (free tier, 1000 RU/s shared by all collections)
-   - Azure Blob Storage for media uploads
+   - Azure Blob Storage for media uploads, and a second, public account for sermon recordings
    - A separate, locked storage account for backups and logs
    - A Logic App that runs Payload's job queue every 5 minutes (scheduled publishing)
    - Email alerts for downtime, server errors and database load
@@ -55,5 +55,7 @@ Password-reset and form emails are sent from the church's Microsoft 365 mailbox 
 Changing `PAYLOAD_SECRET` signs every editor out. Rotate it if it may have leaked.
 
 See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for rolling back, alerts, logs, restoring from backups, and what to do if the site is hacked.
+
+Sermons are at `/sermons`, with search by title, speaker, series, Bible passage and date, and a podcast feed at `/podcast.xml`. See [Sermons in `docs/OPERATIONS.md`](docs/OPERATIONS.md#sermons) for adding them, the podcast and importing the old archive.
 
 Cosmos DB for MongoDB isn't fully MongoDB-compatible, so [`src/payload.config.ts`](src/payload.config.ts) turns on Payload's Cosmos DB compatibility options when `DATABASE_URL` points at Cosmos DB.

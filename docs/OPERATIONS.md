@@ -11,20 +11,21 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `app-heedy36tgrl2q`                              | App Service web app running the site and the Payload admin                                                                       |
 | `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database                           |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
-| `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, a copy of the media, and logs. The website has no key to it, and nothing in it can be deleted or overwritten for 120 days. |
+| `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
+| `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. The website has no key to it, and nothing in it can be deleted or overwritten for 120 days. |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only.
 
-Cosmos DB, both storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
+Cosmos DB and the media and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
 
 ## Editors and admins
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, media, categories, and the header and footer. They can change their own name and password.
+- **Editors** manage pages, posts, sermons, media, categories, and the header and footer. They can change their own name and password.
 - **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details.
 
 To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
@@ -65,6 +66,8 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | Database, Cosmos backups  | Inside Cosmos DB, every 4 hours                             | 7 days; restore needs a paid support plan |
 | Media, deleted or replaced | `stheedy36tgrl2q` soft delete and versions                 | 120 days                                 |
 | Media, nightly copy       | `stbakheedy36tgrl2q` → `media`                              | Indefinitely; replaced files' old versions 121 days |
+| Recordings, deleted or replaced | `staudheedy36tgrl2q` soft delete and versions         | 120 days                                 |
+| Recordings, nightly copy  | `stbakheedy36tgrl2q` → `sermons`                            | Indefinitely; replaced files' old versions 121 days |
 
 The "Back up database" workflow runs nightly at 08:17 UTC and proves each dump restores. Run it by hand before risky changes: `gh workflow run "Back up database"`. GitHub emails whoever last edited the workflow if a scheduled run fails.
 
@@ -77,6 +80,8 @@ The dumps contain password hashes and form submissions, so they're kept only in 
 1. In the Azure portal, open `stheedy36tgrl2q` → Containers → `media`, and turn on "Show deleted blobs".
 2. For a deleted file, choose **Undelete**. For a replaced file, open the file's **Versions** tab and choose **Make current version**.
 3. If it's older than 120 days, copy it back from `stbakheedy36tgrl2q` → `media`.
+
+Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with the nightly copy in `stbakheedy36tgrl2q` → `sermons`.
 
 ### The database
 
@@ -117,9 +122,42 @@ for k in primary secondary primaryReadonly secondaryReadonly; do
 done
 az storage account keys renew -g rg-cbc-website -n stheedy36tgrl2q --key primary
 az storage account keys renew -g rg-cbc-website -n stheedy36tgrl2q --key secondary
+az storage account keys renew -g rg-cbc-website -n staudheedy36tgrl2q --key primary
+az storage account keys renew -g rg-cbc-website -n staudheedy36tgrl2q --key secondary
 # Rebuild the app settings with the new values
 gh workflow run "Deploy to Azure"
 ```
+
+## Sermons
+
+Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and **Sermon audio** beside them.
+
+- **Adding one:** create the sermon, then upload its recording (MP3 or M4A) from the **Audio** field. The file goes straight from the browser to `staudheedy36tgrl2q`, and the site reads its length a few seconds after the upload. Add the Bible passages as book, chapter and verses; they drive the passage search. Publish it, or schedule it to publish later.
+- **Two sermons with the same date and title** (a morning and an evening message): the second one's slug clashes. Choose **Unlock** next to the slug in the sidebar and add `-pm` to the end.
+- **Renaming a speaker or series** updates search on all of their sermons. It can take a minute for someone with hundreds of sermons.
+- **Unpublishing** a sermon removes it from the site and the podcast. Its recording's `/sermons/audio/…` address stops working, but the file stays in storage, and its direct Azure address still works for anyone who saved it. Deleting the recording under **Sermon audio** stops that address working too. Copies are still kept, privately: in `staudheedy36tgrl2q` for up to about 240 days (versions, then soft delete), and in the nightly copy in `stbakheedy36tgrl2q` indefinitely. To remove every copy, also delete the file's previous versions and soft-deleted copies in `staudheedy36tgrl2q` → `sermons`, and, once it's more than 120 days old, the file in `stbakheedy36tgrl2q` → `sermons`.
+- Lists, the podcast feed and the sitemap update as soon as a sermon is published or changed, and at least hourly otherwise.
+
+### The podcast
+
+The feed is at `/podcast.xml`, with every published sermon that has a recording, Sunday School included. It's ready to submit to Apple Podcasts (Podcasts Connect) and Spotify (Spotify for Creators), but only after both of these:
+
+1. **The site is on `colomabible.org`.** Directories remember the feed's address, so `feedUrl` in [`src/sermons/podcastConfig.ts`](../src/sermons/podcastConfig.ts) is fixed to `https://colomabible.org/podcast.xml`. Don't submit the `azurewebsites.net` address.
+2. **There's artwork:** a square JPEG or PNG between 1400 and 3000 pixels. Put it under `public/` and set `image` in `podcastConfig.ts`. Give each new version a new file name, because podcast apps cache artwork by its address.
+
+Apple and Spotify send ownership codes to the owner address in `podcastConfig.ts` (`webmaster@colomabible.org`), which is public in the feed.
+
+Episode links in the feed go through `/sermons/audio/<id>.mp3`, which redirects to Azure, so recordings can move without breaking anyone's subscription.
+
+### Importing the old archive
+
+[`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, unless `--overwrite` is given.
+
+- Run it with `--dry-run` first and read the warnings. They point out what the old site leaves unclear, such as two sermons sharing a recording. Settle them by editing the lists at the top of [`src/sermons/importMapping.ts`](../src/sermons/importMapping.ts).
+- To delete an imported sermon for good, add its old id (shown in the sermon's sidebar) to `SKIP_LEGACY_IDS` in `importMapping.ts` first. Otherwise the next run creates it again.
+- Taking a recording off an imported sermon is safe: later runs don't put it back, and don't copy it again if no other sermon uses it. They mention it in a warning, which `AUDIO_OVERRIDES` in `importMapping.ts` can silence.
+- If some recordings fail to copy, run it again later. It links them to their sermons and lists which ones it linked.
+- It writes slowly (`--delay`, 250 ms by default), so the site stays responsive within Cosmos DB's 1000 RU/s while it runs.
 
 ## Upgrading Payload
 

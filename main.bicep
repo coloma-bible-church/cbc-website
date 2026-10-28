@@ -140,6 +140,94 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   }
 }
 
+// Sermon recordings. Public, so browsers and podcast apps download them straight from Azure
+// rather than through the website. Anyone can read a file whose address they know; nobody can list them.
+resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
+  name: 'staud${unique}'
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    accessTier: 'Hot' // cheaper than Cool once recordings are downloaded more than about 26 GB a month
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: true
+    supportsHttpsTrafficOnly: true
+  }
+  resource blobService 'blobServices' = {
+    name: 'default'
+    properties: {
+      // Anonymous requests otherwise get the 2009 API, which doesn't advertise byte ranges.
+      // Players need them to seek, and Apple Podcasts rejects feeds whose audio lacks them.
+      defaultServiceVersion: '2025-01-05'
+      deleteRetentionPolicy: {
+        enabled: true
+        days: 120
+      }
+      containerDeleteRetentionPolicy: {
+        enabled: true
+        days: 120
+      }
+      isVersioningEnabled: true
+      // The admin uploads recordings straight from the browser
+      cors: {
+        corsRules: [
+          {
+            allowedOrigins: union(['https://${appService.properties.defaultHostName}'], empty(siteUrl) ? [] : [siteUrl])
+            allowedMethods: ['PUT', 'OPTIONS']
+            allowedHeaders: ['content-type', 'x-ms-blob-type']
+            exposedHeaders: ['etag']
+            maxAgeInSeconds: 86400
+          }
+        ]
+      }
+    }
+    resource sermons 'containers' = {
+      name: 'sermons'
+      properties: {
+        publicAccess: 'Blob'
+      }
+    }
+    // Staging for imports from the old site
+    resource import 'containers' = {
+      name: 'import'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
+  }
+  resource lifecycle 'managementPolicies' = {
+    name: 'default'
+    properties: {
+      policy: {
+        rules: [
+          {
+            name: 'expire-old-versions'
+            enabled: true
+            type: 'Lifecycle'
+            definition: {
+              filters: {
+                blobTypes: ['blockBlob']
+              }
+              actions: {
+                version: {
+                  delete: {
+                    daysAfterCreationGreaterThan: 120
+                  }
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+    dependsOn: [
+      blobService
+    ]
+  }
+}
+
 // Database dumps, a nightly copy of the media, and the app's logs. The website never gets this account's key,
 // and version-level immutability stops anyone who does have a key from deleting or overwriting anything for 120 days.
 resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
@@ -176,6 +264,12 @@ resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
     }
     resource mediaCopy 'containers' = {
       name: 'media'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
+    resource sermonsCopy 'containers' = {
+      name: 'sermons'
       properties: {
         publicAccess: 'None'
       }
@@ -321,6 +415,10 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
     AZURE_STORAGE_ACCOUNT_BASEURL: storage.properties.primaryEndpoints.blob
+    AZURE_AUDIO_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${audioStorage.name};AccountKey=${audioStorage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
+    AZURE_AUDIO_CONTAINER_NAME: audioStorage::blobService::sermons.name
+    // File URLs are built as <base>/<container>/<file>, so no trailing slash
+    AZURE_AUDIO_ACCOUNT_BASEURL: take(audioStorage.properties.primaryEndpoints.blob, length(audioStorage.properties.primaryEndpoints.blob) - 1)
     SCM_DO_BUILD_DURING_DEPLOYMENT: 'false'
     // Start Payload (and connect to the database) while warming up, not on the first visitor's request
     WEBSITE_WARMUP_PATH: '/api/health'

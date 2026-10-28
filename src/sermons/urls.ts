@@ -1,0 +1,44 @@
+import type { SermonAudio } from '@/payload-types'
+
+/**
+ * The site's own address for a recording, which redirects to wherever the file is stored. Links
+ * and the podcast feed use it, so recordings can move hosts without breaking subscribers' feeds.
+ * Ends in the file's extension, which some podcast apps rely on.
+ */
+export function sermonAudioPath(audio: Pick<SermonAudio, 'id' | 'filename'>): string {
+  return `/sermons/audio/${audio.id}${audioExtension(audio.filename)}`
+}
+
+/** ".m4a" or ".mp3": the extension the site gives a recording */
+export const audioExtension = (filename?: string | null) =>
+  /\.(m4a|mp4)$/i.test(filename ?? '') ? '.m4a' : '.mp3'
+
+/**
+ * A stored file's URL with its path percent-encoded once. The audio storage plugin builds
+ * "<account URL>/<container>/<file name>" without encoding the name, so a "#" or "%" in it would
+ * break the link. Payload's own file route (/api/<collection>/file/<name>, relative unless a
+ * server URL is configured) encodes the name already, so it's left alone.
+ */
+export function storedFileURL(url: string | null | undefined): string | undefined {
+  if (!url) return undefined
+  const [, origin, path = ''] = /^([a-z][\w+.-]*:\/\/[^/]*)(.*)$/i.exec(url) ?? []
+  if (!origin || /^\/api\/[^/]+\/file\//.test(path)) return url
+  try {
+    return origin + path.split('/').map(encodeURIComponent).join('/')
+  } catch {
+    // A lone surrogate, which no URL can carry
+    return undefined
+  }
+}
+
+export const sermonPath = (sermon: { slug?: string | null }) => `/sermons/${sermon.slug}`
+export const seriesPath = (series: { slug?: string | null }) => `/sermons/series/${series.slug}`
+export const speakerPath = (speaker: { slug?: string | null }) =>
+  `/sermons/speakers/${speaker.slug}`
+
+/** "45 min", "1 hr 5 min" */
+export function formatDuration(seconds?: number | null): string | undefined {
+  if (!seconds) return undefined
+  const minutes = Math.round(seconds / 60)
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`
+}

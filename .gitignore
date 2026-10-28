@@ -7,8 +7,9 @@ node_modules
 next-env.d.ts
 .vercel
 
-# Payload default media upload directory
+# Payload default media upload directory, and recordings uploaded without Azure
 public/media/
+public/sermon-audio/
 
 public/robots.txt
 public/sitemap*.xml

@@ -1,0 +1,101 @@
+import type { Metadata } from 'next'
+
+import Link from 'next/link'
+import React from 'react'
+
+import { sermonMetadata } from '@/components/Sermons/format'
+import { HeaderTheme } from '@/components/Sermons/HeaderTheme'
+import { SermonFilters } from '@/components/Sermons/SermonFilters'
+import { SermonList } from '@/components/Sermons/SermonList'
+import { SermonPagination } from '@/components/Sermons/SermonPagination'
+import { formatPassage } from '@/sermons/bible'
+import {
+  getSermonFacets,
+  getSermons,
+  isFiltered,
+  parseSermonQuery,
+  SERMONS_PER_PAGE,
+  sermonListPath,
+  type SermonQuery,
+  type SermonResults,
+} from '@/sermons/queries'
+
+type Args = {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
+
+// "12 sermons on John 3:16", "40 sermons matching “grace” (showing 1–20)"
+function summary(query: SermonQuery, { docs, page, totalDocs }: SermonResults): string {
+  if (!totalDocs) return isFiltered(query) ? 'No sermons match this search.' : 'No sermons yet.'
+  let text = `${totalDocs} ${totalDocs === 1 ? 'sermon' : 'sermons'}`
+  if (query.reference) {
+    text += ` on ${formatPassage(query.reference)}`
+    if (query.text) text += ` or mentioning “${query.q}”`
+  } else if (query.text) {
+    text += ` matching “${query.q}”`
+  }
+  if (docs.length && totalDocs > docs.length) {
+    const first = (page - 1) * SERMONS_PER_PAGE + 1
+    text += ` (showing ${first}–${first + docs.length - 1})`
+  }
+  return text
+}
+
+export default async function SermonsPage({ searchParams }: Args) {
+  const query = parseSermonQuery(await searchParams)
+  const facets = await getSermonFacets()
+  const results = await getSermons(query)
+
+  return (
+    <div className="pt-24 pb-24">
+      <HeaderTheme />
+      <div className="container">
+        <div className="prose dark:prose-invert max-w-none mb-8">
+          <h1>Sermons</h1>
+        </div>
+
+        <SermonFilters facets={facets} query={query} />
+
+        <p className="mt-10 mb-4 text-sm text-muted-foreground" role="status">
+          {summary(query, results)}
+        </p>
+
+        {results.docs.length > 0 ? (
+          <SermonList sermons={results.docs} />
+        ) : (
+          results.totalDocs > 0 && (
+            <p>
+              There are no more sermons after page {results.totalPages}.{' '}
+              <Link className="underline" href={sermonListPath(query)}>
+                Back to the first page
+              </Link>
+            </p>
+          )
+        )}
+        {!results.totalDocs && isFiltered(query) && (
+          <p>
+            Try fewer filters, or{' '}
+            <Link className="underline" href="/sermons">
+              see all sermons
+            </Link>
+            .
+          </p>
+        )}
+
+        <SermonPagination page={results.page} query={query} totalPages={results.totalPages} />
+      </div>
+    </div>
+  )
+}
+
+export async function generateMetadata({ searchParams }: Args): Promise<Metadata> {
+  const query = parseSermonQuery(await searchParams)
+  return sermonMetadata({
+    title: query.reference ? `Sermons on ${formatPassage(query.reference)}` : 'Sermons',
+    description:
+      'Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.',
+    path: '/sermons',
+    // Searches and filtered lists are endless variations of this page
+    noindex: isFiltered(query),
+  })
+}
