@@ -24,6 +24,7 @@ Useful scripts:
 | `pnpm dev`                | Start the development server                              |
 | `pnpm lint`               | Run ESLint                                                |
 | `pnpm build:ci`           | Production build without a database (what CI runs)        |
+| `pnpm test:int`           | Run the tests (uses the `DATABASE_URL` in `.env`)         |
 | `pnpm generate:types`     | Regenerate `src/payload-types.ts` after changing a schema |
 | `pnpm generate:importmap` | Regenerate the admin import map after adding components   |
 
@@ -31,7 +32,7 @@ Useful scripts:
 
 Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-1. **checks**: Bicep lint, ESLint, Prettier and a type-check. Pull requests run only this job.
+1. **checks**: Bicep lint, ESLint, Prettier, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Pull requests run only this job.
 2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US):
    - App Service (Linux, B1) running the Node.js app
    - Azure Cosmos DB for MongoDB (free tier, 1000 RU/s shared by all collections)
