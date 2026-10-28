@@ -1,0 +1,165 @@
+import type { CollectionConfig } from 'payload'
+
+import { slugField } from 'payload'
+
+import { authenticated } from '../../access/authenticated'
+import { authenticatedOrPublished } from '../../access/authenticatedOrPublished'
+import { BOOKS } from '../../sermons/bible'
+import { SERVICES, sermonSlug } from '../../sermons/services'
+import { generatePreviewPath } from '../../utilities/generatePreviewPath'
+import { deriveSermonFields } from './hooks/deriveSermonFields'
+import { revalidateSermon, revalidateSermonDelete } from './hooks/revalidateSermon'
+
+// Filled in by deriveSermonFields; kept out of the editor but still queryable
+const derived = { readOnly: true, hidden: true } as const
+
+export const Sermons: CollectionConfig<'sermons'> = {
+  slug: 'sermons',
+  access: {
+    create: authenticated,
+    delete: authenticated,
+    read: authenticatedOrPublished,
+    update: authenticated,
+  },
+  defaultPopulate: {
+    title: true,
+    slug: true,
+    date: true,
+  },
+  defaultSort: '-date',
+  admin: {
+    group: 'Sermons',
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'date', 'speaker', 'series', '_status'],
+    listSearchableFields: ['title', 'searchText'],
+    preview: (data, { req }) =>
+      generatePreviewPath({
+        slug: data?.slug as string,
+        collection: 'sermons',
+        req,
+      }),
+  },
+  fields: [
+    {
+      name: 'title',
+      type: 'text',
+      required: true,
+      maxLength: 200,
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'date',
+          type: 'date',
+          required: true,
+          index: true,
+          admin: {
+            date: { pickerAppearance: 'dayAndTime' },
+            description: 'When it was preached. The time orders sermons on the same day.',
+          },
+        },
+        {
+          name: 'service',
+          type: 'select',
+          defaultValue: 'morning',
+          options: SERVICES.map(({ value, label }) => ({ value, label })),
+        },
+      ],
+    },
+    {
+      type: 'row',
+      fields: [
+        {
+          name: 'speaker',
+          type: 'relationship',
+          relationTo: 'speakers',
+          index: true,
+        },
+        {
+          name: 'series',
+          type: 'relationship',
+          relationTo: 'series',
+          index: true,
+        },
+      ],
+    },
+    {
+      name: 'passages',
+      type: 'array',
+      maxRows: 6,
+      labels: { singular: 'Passage', plural: 'Passages' },
+      admin: {
+        description:
+          'Leave the chapter empty for a whole book, or the verses empty for whole chapters.',
+      },
+      fields: [
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'book',
+              type: 'select',
+              required: true,
+              options: BOOKS.map(({ code, name }) => ({ value: code, label: name })),
+              admin: { width: '40%' },
+            },
+            { name: 'startChapter', type: 'number', min: 1, max: 150, admin: { width: '15%' } },
+            { name: 'startVerse', type: 'number', min: 1, max: 176, admin: { width: '15%' } },
+            { name: 'endChapter', type: 'number', min: 1, max: 150, admin: { width: '15%' } },
+            { name: 'endVerse', type: 'number', min: 1, max: 176, admin: { width: '15%' } },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'audio',
+      type: 'upload',
+      relationTo: 'sermon-audio',
+    },
+    {
+      name: 'description',
+      type: 'textarea',
+      maxLength: 2000,
+    },
+    {
+      name: 'outline',
+      type: 'richText',
+    },
+    {
+      name: 'passageLabel',
+      type: 'text',
+      admin: { readOnly: true, position: 'sidebar', description: 'Generated from the passages' },
+    },
+    { name: 'bookKeys', type: 'number', hasMany: true, index: true, admin: derived },
+    { name: 'chapterKeys', type: 'number', hasMany: true, index: true, admin: derived },
+    { name: 'searchText', type: 'text', admin: derived },
+    {
+      name: 'legacyId',
+      type: 'number',
+      index: true,
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        description: 'The sermon’s id in the old Church Plant Media site, if imported from it',
+      },
+    },
+    slugField({
+      position: 'sidebar',
+      slugify: ({ data }) =>
+        data?.date && data?.title ? sermonSlug(data.date, data.title) : undefined,
+    }),
+  ],
+  hooks: {
+    beforeChange: [deriveSermonFields],
+    afterChange: [revalidateSermon],
+    afterDelete: [revalidateSermonDelete],
+  },
+  versions: {
+    // No autosave: each autosave writes a version, which costs Cosmos DB throughput
+    drafts: {
+      schedulePublish: true,
+    },
+    maxPerDoc: 10,
+  },
+}

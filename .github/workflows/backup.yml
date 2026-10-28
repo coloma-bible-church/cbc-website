@@ -83,26 +83,32 @@ jobs:
           if [ "$(date -u +%d)" = "01" ]; then up "monthly/$stamp.archive.gz"; fi
           echo "Database: $(du -h cbc.archive.gz | cut -f1) to $bak/database/daily/$stamp.archive.gz" >> "$GITHUB_STEP_SUMMARY"
 
-      # Server-side copy of new and changed media. Deleted media stays in the copy;
-      # replaced files keep their old versions for 120 days.
-      - name: Copy media to the backup account
+      # Server-side copy of new and changed media and sermon recordings. Deleted files stay in
+      # the copy; replaced files keep their old versions for 120 days.
+      - name: Copy media and sermon audio to the backup account
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
           set -euo pipefail
-          src=$(az storage account list -g "$RG" --query "[?starts_with(name,'st') && !starts_with(name,'stbak')].name | [0]" -o tsv)
-          bak=$(az storage account list -g "$RG" --query "[?starts_with(name,'stbak')].name | [0]" -o tsv)
+          account() { az storage account list -g "$RG" --query "[?starts_with(name,'$1')].name | [0]" -o tsv; }
+          bak=$(account stbak)
           expiry=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%MZ)
           sas() {
             local key
             key=$(az storage account keys list -g "$RG" -n "$1" --query "[0].value" -o tsv)
-            az storage container generate-sas --account-name "$1" --account-key "$key" --name media \
-              --permissions "$2" --expiry "$expiry" --https-only -o tsv
+            az storage container generate-sas --account-name "$1" --account-key "$key" --name "$2" \
+              --permissions "$3" --expiry "$expiry" --https-only -o tsv
           }
-          src_sas=$(sas "$src" rl)
-          echo "::add-mask::$src_sas"
-          dst_sas=$(sas "$bak" racwl)
-          echo "::add-mask::$dst_sas"
-          azcopy sync "https://$src.blob.core.windows.net/media?$src_sas" \
-            "https://$bak.blob.core.windows.net/media?$dst_sas" --delete-destination=false --output-level essential
-          echo "Media: synced $src/media to $bak/media" >> "$GITHUB_STEP_SUMMARY"
+          copy() {
+            local src=$1 container=$2 src_sas dst_sas
+            src_sas=$(sas "$src" "$container" rl)
+            echo "::add-mask::$src_sas"
+            dst_sas=$(sas "$bak" "$container" racwl)
+            echo "::add-mask::$dst_sas"
+            azcopy sync "https://$src.blob.core.windows.net/$container?$src_sas" \
+              "https://$bak.blob.core.windows.net/$container?$dst_sas" --delete-destination=false --output-level essential
+            echo "Synced $src/$container to $bak/$container" >> "$GITHUB_STEP_SUMMARY"
+          }
+          # The media account is "st<unique>"; "stbak" and "staud" are the backup and audio accounts
+          copy "$(az storage account list -g "$RG" --query "[?starts_with(name,'st') && !starts_with(name,'stbak') && !starts_with(name,'staud')].name | [0]" -o tsv)" media
+          copy "$(account staud)" sermons

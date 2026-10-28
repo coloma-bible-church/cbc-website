@@ -120,4 +120,17 @@ export const plugins: Plugin[] = [
     baseURL: process.env.AZURE_STORAGE_ACCOUNT_BASEURL || '',
     allowContainerCreate: false,
   }),
+  // Sermon recordings live in a public container, so players and podcast apps download them
+  // straight from Azure. The browser uploads them directly: they're bigger than the server accepts.
+  azureStorage({
+    enabled: Boolean(process.env.AZURE_AUDIO_CONNECTION_STRING),
+    collections: {
+      'sermon-audio': { disablePayloadAccessControl: true },
+    },
+    connectionString: process.env.AZURE_AUDIO_CONNECTION_STRING || '',
+    containerName: process.env.AZURE_AUDIO_CONTAINER_NAME || 'sermons',
+    baseURL: process.env.AZURE_AUDIO_ACCOUNT_BASEURL || '',
+    allowContainerCreate: false,
+    clientUploads: true,
+  }),
 ]
