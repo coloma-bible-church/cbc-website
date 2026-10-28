@@ -8,5 +8,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
     include: ['tests/int/**/*.int.spec.ts'],
+    // Starting Payload and creating a SQLite schema can take longer than the default 10 seconds
+    hookTimeout: 60_000,
   },
 })

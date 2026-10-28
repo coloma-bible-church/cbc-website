@@ -1,37 +1,26 @@
 // @vitest-environment node
-import { rmSync } from 'fs'
-import os from 'os'
-import path from 'path'
-import { getPayload, type Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import type { Payload } from 'payload'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-import { promoteUsersWithoutRoles } from '@/collections/Users/hooks/roles'
 import type { User } from '@/payload-types'
+import { startTestPayload } from '../helpers/testPayload'
 
-// Its own database, so the first-user rule sees an empty users collection
-const dbFile = path.join(os.tmpdir(), `cbc-roles-${process.pid}.db`)
 const password = 'test-password-1'
 // Payload's Forbidden, or NotFound when access is a query that excludes the document
 const DENIED = /not allowed|not found/i
 
 let payload: Payload
+let stop: () => Promise<void>
 let admin: User
 let editor: User
 
+// Its own database, so the first-user rule sees an empty users collection
 beforeAll(async () => {
-  rmSync(dbFile, { force: true })
-  process.env.DATABASE_URL = `file:${dbFile}`
-  const { default: config } = await import('@/payload.config')
-  payload = await getPayload({ config: await config })
+  ;({ payload, stop } = await startTestPayload('roles'))
 })
 
 afterAll(async () => {
-  await payload?.destroy()
-  try {
-    rmSync(dbFile, { force: true })
-  } catch {
-    // Windows can keep the file locked a little longer; it's in the temp folder anyway
-  }
+  await stop?.()
 })
 
 const asUser = (user: User | null) => ({ user, overrideAccess: false }) as const
@@ -164,34 +153,40 @@ describe('user roles', () => {
     })
     expect(steppedDown.roles).toEqual(['editor'])
   })
-})
 
-describe('promoteUsersWithoutRoles', () => {
-  const fakePayload = (docs: Partial<User>[]) =>
-    ({
-      find: vi.fn().mockResolvedValue({ docs }),
-      update: vi.fn().mockResolvedValue({}),
-      logger: { info: vi.fn(), error: vi.fn() },
-    }) as unknown as Payload & { update: ReturnType<typeof vi.fn> }
-
-  it('makes users without roles admins while there is no admin', async () => {
-    const fake = fakePayload([
-      { id: 1, email: 'owner@example.test' },
-      { id: 2, email: 'editor@example.test', roles: ['editor'] },
-    ])
-    await promoteUsersWithoutRoles(fake)
-    expect(fake.update).toHaveBeenCalledTimes(1)
-    expect(fake.update).toHaveBeenCalledWith(
-      expect.objectContaining({ id: 1, data: { roles: ['admin'] } }),
+  it('keeps an admin when several are removed in one request', async () => {
+    // editor is an admin now; add two more
+    const more = await Promise.all(
+      ['b@example.test', 'c@example.test'].map((email) =>
+        payload.create({ collection: 'users', data: { email, password, roles: ['admin'] } }),
+      ),
     )
-  })
+    const adminIds = [editor.id, ...more.map((user) => user.id)]
+    const admins = { roles: { in: ['admin'] } }
+    // Access checks use the user object they're given, so reload it with its new role
+    const actor = await payload.findByID({ collection: 'users', id: editor.id })
 
-  it('does nothing once anyone is an admin', async () => {
-    const fake = fakePayload([
-      { id: 1, email: 'owner@example.test' },
-      { id: 2, roles: ['admin'] },
-    ])
-    await promoteUsersWithoutRoles(fake)
-    expect(fake.update).not.toHaveBeenCalled()
+    const demoted = await payload.update({
+      collection: 'users',
+      where: { id: { in: adminIds } },
+      data: { roles: ['editor'] },
+      ...asUser(actor),
+    })
+    expect(demoted.errors).toHaveLength(1)
+    expect((await payload.count({ collection: 'users', where: admins })).totalDocs).toBe(1)
+
+    const lastAdmin = (await payload.find({ collection: 'users', where: admins })).docs[0]
+    await payload.update({
+      collection: 'users',
+      where: { id: { in: adminIds } },
+      data: { roles: ['admin'] },
+    })
+    const deleted = await payload.delete({
+      collection: 'users',
+      where: { id: { in: adminIds } },
+      ...asUser(lastAdmin),
+    })
+    expect(deleted.errors).toHaveLength(1)
+    expect((await payload.count({ collection: 'users', where: admins })).totalDocs).toBe(1)
   })
 })

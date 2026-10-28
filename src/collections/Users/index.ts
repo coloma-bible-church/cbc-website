@@ -4,7 +4,7 @@ import { admins, adminsFieldLevel } from '../../access/admins'
 import { adminsOrSelf } from '../../access/adminsOrSelf'
 import { authenticated } from '../../access/authenticated'
 import { getServerSideURL } from '../../utilities/getURL'
-import { firstUserIsAdmin, keepAnAdminOnChange, keepAnAdminOnDelete } from './hooks/roles'
+import { defaultRoles, keepAnAdminOnChange, keepAnAdminOnDelete } from './hooks/roles'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -22,7 +22,7 @@ export const Users: CollectionConfig = {
     useAsTitle: 'name',
   },
   hooks: {
-    beforeChange: [firstUserIsAdmin, keepAnAdminOnChange],
+    beforeChange: [defaultRoles, keepAnAdminOnChange],
     beforeDelete: [keepAnAdminOnDelete],
   },
   auth: {
@@ -50,7 +50,6 @@ export const Users: CollectionConfig = {
       name: 'roles',
       type: 'select',
       hasMany: true,
-      defaultValue: ['editor'],
       options: [
         { label: 'Admin', value: 'admin' },
         { label: 'Editor', value: 'editor' },

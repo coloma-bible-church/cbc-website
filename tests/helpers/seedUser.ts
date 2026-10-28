@@ -6,14 +6,11 @@ export const testUser = {
   password: 'test',
 }
 
-/**
- * Seeds a test user for e2e admin tests.
- */
-export async function seedTestUser(): Promise<void> {
+// Deletes straight from the database: the test user may be the only admin, and the site
+// refuses to delete its last admin
+async function deleteTestUser(): Promise<void> {
   const payload = await getPayload({ config })
-
-  // Delete existing test user if any
-  await payload.delete({
+  await payload.db.deleteMany({
     collection: 'users',
     where: {
       email: {
@@ -21,6 +18,16 @@ export async function seedTestUser(): Promise<void> {
       },
     },
   })
+}
+
+/**
+ * Seeds a test user for e2e admin tests.
+ */
+export async function seedTestUser(): Promise<void> {
+  const payload = await getPayload({ config })
+
+  // Delete existing test user if any
+  await deleteTestUser()
 
   // Create fresh test user
   await payload.create({
@@ -33,14 +40,5 @@ export async function seedTestUser(): Promise<void> {
  * Cleans up test user after tests
  */
 export async function cleanupTestUser(): Promise<void> {
-  const payload = await getPayload({ config })
-
-  await payload.delete({
-    collection: 'users',
-    where: {
-      email: {
-        equals: testUser.email,
-      },
-    },
-  })
+  await deleteTestUser()
 }

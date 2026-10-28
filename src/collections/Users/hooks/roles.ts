@@ -7,23 +7,35 @@ import {
 } from 'payload'
 
 import { isAdmin } from '@/access/admins'
+import type { User } from '@/payload-types'
 
 const LAST_ADMIN = 'The website needs at least one admin. Make someone else an admin first.'
 
-// The account made on /admin/create-first-user has nobody to give it a role, so it becomes an admin
-export const firstUserIsAdmin: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
+/**
+ * New accounts are editors, except the very first one (made on /admin/create-first-user, with
+ * nobody to give it a role), which is an admin. Done here rather than with a field defaultValue,
+ * which Payload would also show for accounts saved before roles existed.
+ */
+export const defaultRoles: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
   if (operation !== 'create') return data
   const { totalDocs } = await req.payload.count({ collection: 'users', req })
-  return totalDocs === 0 ? { ...data, roles: ['admin'] } : data
+  if (totalDocs === 0) return { ...data, roles: ['admin'] }
+  return data.roles?.length ? data : { ...data, roles: ['editor'] }
 }
 
-const otherAdmins = async (req: PayloadRequest, id: number | string) => {
+/**
+ * Whether any admin would be left once this one is removed or demoted. A bulk request runs
+ * these hooks for every account at once, so the request remembers which admins it is removing.
+ */
+const anotherAdminRemains = async (req: PayloadRequest, id: number | string) => {
+  const leaving = ((req.context.adminsLeaving as (number | string)[] | undefined) ??= [])
+  leaving.push(id)
   const { totalDocs } = await req.payload.count({
     collection: 'users',
-    where: { and: [{ roles: { in: ['admin'] } }, { id: { not_equals: id } }] },
+    where: { and: [{ roles: { in: ['admin'] } }, { id: { not_in: [...leaving] } }] },
     req,
   })
-  return totalDocs
+  return totalDocs > 0
 }
 
 // Nobody could manage users if the last admin stopped being one
@@ -38,7 +50,7 @@ export const keepAnAdminOnChange: CollectionBeforeChangeHook = async ({
     data.roles !== undefined &&
     isAdmin(originalDoc) &&
     !isAdmin(data) &&
-    (await otherAdmins(req, originalDoc.id)) === 0
+    !(await anotherAdminRemains(req, originalDoc.id))
   ) {
     throw new APIError(LAST_ADMIN, 400)
   }
@@ -47,20 +59,27 @@ export const keepAnAdminOnChange: CollectionBeforeChangeHook = async ({
 
 export const keepAnAdminOnDelete: CollectionBeforeDeleteHook = async ({ id, req }) => {
   const user = await req.payload.findByID({ collection: 'users', id, depth: 0, req })
-  if (isAdmin(user) && (await otherAdmins(req, id)) === 0) {
+  if (isAdmin(user) && !(await anotherAdminRemains(req, id))) {
     throw new APIError(LAST_ADMIN, 400)
   }
 }
 
 /**
- * Accounts created before roles existed have none. While the site has no admin at all, make them
- * admins so the original owner keeps access. Once anyone is an admin, this does nothing.
+ * Accounts created before roles existed have none stored. While the site has no admin at all,
+ * make them admins so the original owner keeps access. Once anyone is an admin, this does nothing.
  */
 export async function promoteUsersWithoutRoles(payload: Payload) {
   try {
-    const { docs } = await payload.find({ collection: 'users', depth: 0, pagination: false })
-    if (docs.some((user) => isAdmin(user))) return
+    // Both read what's stored: the Local API's find would fill in defaults
+    const admins = await payload.count({ collection: 'users', where: { roles: { in: ['admin'] } } })
+    if (admins.totalDocs > 0) return
 
+    const { docs } = await payload.db.find<User>({
+      collection: 'users',
+      limit: 0,
+      pagination: false,
+      where: {},
+    })
     for (const user of docs.filter((user) => !user.roles?.length)) {
       await payload.update({
         collection: 'users',

@@ -75,10 +75,6 @@ export const plugins: Plugin[] = [
       access: { create: admins, update: admins, delete: admins },
       fields: ({ defaultFields }) => {
         return defaultFields.map((field) => {
-          // Forms are public so pages can show them, but not their notification addresses
-          if ('name' in field && field.name === 'emails') {
-            return { ...field, access: { read: ({ req: { user } }) => Boolean(user) } }
-          }
           if ('name' in field && field.name === 'confirmationMessage') {
             return {
               ...field,
