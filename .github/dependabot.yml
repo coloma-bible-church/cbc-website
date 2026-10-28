@@ -24,10 +24,15 @@ updates:
       - dependency-name: '@types/node'
         versions: ['>=25'] # match the NODE|24-lts runtime
 
+  # Updates the commit SHAs the workflows pin actions to, along with their version comments. The
+  # docker ecosystem only reads Dockerfiles and Kubernetes manifests, so backup.yml's MongoDB
+  # service image is updated by hand.
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    cooldown:
+      default-days: 7 # skip brand-new releases; security updates aren't delayed
     groups:
       actions:
         patterns: ['*']

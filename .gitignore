@@ -1,8 +1,10 @@
 build
-dist / media
+/dist
+/media
 node_modules
 .DS_Store
-.env
+.env*
+!.env.example
 .next
 next-env.d.ts
 .vercel
@@ -22,4 +24,13 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 
-/db.db
+# Local databases, database dumps (docs/OPERATIONS.md) and the old site's exports that scripts/import-sermons.ts
+# reads. Dumps hold password hashes and visitors' details, and this repository may become public.
+*.db
+*.db-*
+*.sqlite*
+*.archive.gz
+*.bson
+cms-export*.json
+cms-new-audio*.json
+*.tsv

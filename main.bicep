@@ -231,8 +231,10 @@ resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   }
 }
 
-// Database dumps, a nightly copy of the media, and the app's logs. The website never gets this account's key,
-// and version-level immutability stops anyone who does have a key from deleting or overwriting anything for 120 days.
+// Database dumps, a nightly copy of the media, and the app's logs. The website never gets this account's key.
+// Version-level immutability blocks deleting or overwriting anything for 120 days, but while it's Unlocked anyone
+// holding the account's key can lift it from a blob and then delete the blob, and a Contributor on this resource
+// group (the deploy identity included) can fetch that key or shorten the policy.
 resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   name: 'stbak${unique}'
   location: location
@@ -248,7 +250,9 @@ resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
       enabled: true
       immutabilityPolicy: {
         immutabilityPeriodSinceCreationInDays: 120
-        // Unlocked: changing it needs an Azure login with rights on this account, which the website doesn't have
+        // 'Locked' would close that gap for blobs written from then on, but irreversibly: the period could then
+        // only grow, and nobody, not even an Owner, could delete one early. Blobs written before keep their unlocked
+        // policies until they expire. So it's the subscription Owner's call (docs/OPERATIONS.md).
         state: 'Unlocked'
         allowProtectedAppendWrites: true // Azure Monitor appends to its log blobs
       }
@@ -401,6 +405,19 @@ resource appService 'Microsoft.Web/sites@2025-03-01' = {
       healthCheckPath: '/api/health'
     }
   }
+  // Deploys sign in with Entra ID, so turn off the publish profile's static FTP and Kudu (SCM) passwords
+  resource ftpBasicAuth 'basicPublishingCredentialsPolicies' = {
+    name: 'ftp'
+    properties: {
+      allow: false
+    }
+  }
+  resource scmBasicAuth 'basicPublishingCredentialsPolicies' = {
+    name: 'scm'
+    properties: {
+      allow: false
+    }
+  }
 }
 
 var publicUrl = empty(siteUrl) ? 'https://${appService.properties.defaultHostName}' : siteUrl
@@ -448,7 +465,7 @@ resource appLogs 'Microsoft.Web/sites/config@2025-03-01' = {
   }
 }
 
-// Keeps request, console and platform logs for 121 days in the locked backup account, for investigating incidents
+// Keeps request, console and platform logs for 121 days in the backup account, for investigating incidents
 resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
   name: 'archive-logs'
   scope: appService

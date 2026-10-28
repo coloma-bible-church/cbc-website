@@ -4,7 +4,16 @@ import { redirectsPlugin } from '@payloadcms/plugin-redirects'
 import { seoPlugin } from '@payloadcms/plugin-seo'
 import { searchPlugin } from '@payloadcms/plugin-search'
 import { azureStorage } from '@payloadcms/storage-azure'
-import { Endpoint, Plugin } from 'payload'
+import {
+  APIError,
+  type CollectionBeforeValidateHook,
+  Endpoint,
+  type Field,
+  Plugin,
+  type TextFieldSingleValidation,
+} from 'payload'
+import { text } from 'payload/shared'
+import { capPublicReads } from '@/hooks/capPublicReads'
 import { revalidateRedirects } from '@/hooks/revalidateRedirects'
 import { GenerateTitle, GenerateURL } from '@payloadcms/plugin-seo/types'
 import { FixedToolbarFeature, HeadingFeature, lexicalEditor } from '@payloadcms/richtext-lexical'
@@ -13,6 +22,7 @@ import { beforeSyncWithSearch } from '@/search/beforeSync'
 
 import { admins } from '@/access/admins'
 import { assertAudioFile } from '@/collections/SermonAudio'
+import { MAX_RECIPIENTS, toRecipients } from '@/email/microsoftGraphAdapter'
 import { Page, Post } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from '@/utilities/email'
@@ -60,6 +70,61 @@ export const onlyAudioClientUploads: Plugin = (config) => ({
   ),
 })
 
+/**
+ * The form builder fills a form email's {{field}} placeholders in with the visitor's answers. In
+ * To, CC or BCC that would let anyone send the church's email wherever they like, so those hold
+ * fixed addresses only (the reply-to can still be the visitor's).
+ */
+export const fixedRecipients: TextFieldSingleValidation = (value, options) => {
+  if (value?.includes('{{')) {
+    return "Recipients can't come from the form's answers. Enter fixed email addresses."
+  }
+  const { emailTo, cc, bcc } = (options.siblingData ?? {}) as Record<string, string | undefined>
+  const addresses = [emailTo, cc, bcc].filter((list): list is string => Boolean(list))
+  if (value && toRecipients(addresses).length > MAX_RECIPIENTS) {
+    return `An email can go to at most ${MAX_RECIPIENTS} addresses across To, CC and BCC.`
+  }
+  return text(value, options)
+}
+
+const RECIPIENT_FIELDS = ['emailTo', 'cc', 'bcc']
+
+const withFixedRecipients = (fields: Field[]): Field[] =>
+  fields.map((field) => {
+    if (field.type === 'row') return { ...field, fields: withFixedRecipients(field.fields) }
+    if (field.type === 'text' && !field.hasMany && RECIPIENT_FIELDS.includes(field.name)) {
+      return { ...field, validate: fixedRecipients }
+    }
+    return field
+  })
+
+// Far more than any of the church's forms needs, but a submission can't store megabytes
+const MAX_ANSWERS = 50
+const MAX_ANSWER_LENGTH = 10_000
+const MAX_FIELD_NAME_LENGTH = 100
+
+const size = (value: unknown) =>
+  typeof value === 'string' ? value.length : (JSON.stringify(value) ?? '').length
+
+/** Anyone can submit a form, so turn away submissions with too many or too long answers */
+export const limitSubmissionSize: CollectionBeforeValidateHook = ({ data }) => {
+  const answers: unknown = data?.submissionData
+  if (!Array.isArray(answers)) return data
+  if (answers.length > MAX_ANSWERS) {
+    throw new APIError(`A form can send at most ${MAX_ANSWERS} answers.`, 400)
+  }
+  for (const answer of answers) {
+    const { field, value } = (answer ?? {}) as { field?: unknown; value?: unknown }
+    if (size(field) > MAX_FIELD_NAME_LENGTH) {
+      throw new APIError(`A field name can be at most ${MAX_FIELD_NAME_LENGTH} characters.`, 400)
+    }
+    if (size(value) > MAX_ANSWER_LENGTH) {
+      throw new APIError(`An answer can be at most ${MAX_ANSWER_LENGTH} characters.`, 400)
+    }
+  }
+  return data
+}
+
 export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ['pages', 'posts'],
@@ -81,6 +146,7 @@ export const plugins: Plugin[] = [
         })
       },
       hooks: {
+        beforeOperation: [capPublicReads()],
         afterChange: [revalidateRedirects],
       },
     },
@@ -107,8 +173,14 @@ export const plugins: Plugin[] = [
     // A form's emails decide who receives visitors' submissions, so only admins manage forms
     formOverrides: {
       access: { create: admins, update: admins, delete: admins },
+      hooks: {
+        beforeOperation: [capPublicReads()],
+      },
       fields: ({ defaultFields }) => {
         return defaultFields.map((field) => {
+          if (field.type === 'array' && field.name === 'emails') {
+            return { ...field, fields: withFixedRecipients(field.fields) }
+          }
           if ('name' in field && field.name === 'confirmationMessage') {
             return {
               ...field,
@@ -130,6 +202,9 @@ export const plugins: Plugin[] = [
     formSubmissionOverrides: {
       // Submissions hold visitors' personal details
       access: { read: admins, delete: admins },
+      hooks: {
+        beforeValidate: [limitSubmissionSize],
+      },
     },
   }),
   searchPlugin({
@@ -138,6 +213,9 @@ export const plugins: Plugin[] = [
     searchOverrides: {
       // Search results are generated from posts; only admins edit or delete them by hand
       access: { update: admins, delete: admins },
+      hooks: {
+        beforeOperation: [capPublicReads()],
+      },
       fields: ({ defaultFields }) => {
         return [...defaultFields, ...searchFields]
       },

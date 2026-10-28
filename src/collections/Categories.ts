@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
+import { capPublicReads } from '../hooks/capPublicReads'
 import { slugField } from 'payload'
 
 export const Categories: CollectionConfig = {
@@ -25,4 +26,7 @@ export const Categories: CollectionConfig = {
       position: undefined,
     }),
   ],
+  hooks: {
+    beforeOperation: [capPublicReads()],
+  },
 }

@@ -21,6 +21,7 @@ import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
 import { getSermon, getSermonDraft, sermonListPath } from '@/sermons/queries'
 import { seriesPath, speakerPath } from '@/sermons/urls'
+import { getPreviewUser } from '@/utilities/drafts'
 
 // The newest sermons are built ahead of time; older ones are built when first visited
 const PREBUILT = 100
@@ -192,8 +193,8 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
   })
 }
 
-// Published sermons come from the cache; previews read the latest draft
+// Published sermons come from the cache; a signed-in user previewing reads the latest draft
 const querySermonBySlug = cache(async (slug: string) => {
-  const { isEnabled: draft } = await draftMode()
-  return draft ? getSermonDraft(slug) : getSermon(slug)
+  const user = await getPreviewUser(await getPayload({ config: configPromise }))
+  return user ? getSermonDraft(slug, user) : getSermon(slug)
 })

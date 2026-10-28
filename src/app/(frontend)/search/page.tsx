@@ -10,11 +10,24 @@ import { CardPostData } from '@/components/Card'
 
 type Args = {
   searchParams: Promise<{
-    q: string
+    q?: string | string[]
   }>
 }
+
+// Each word becomes its own pattern match on four fields, so keep searches short
+const MAX_QUERY_LENGTH = 100
+const MAX_WORDS = 8
+
 export default async function Page({ searchParams: searchParamsPromise }: Args) {
-  const { q: query } = await searchParamsPromise
+  const { q } = await searchParamsPromise
+  const query = (Array.isArray(q) ? q[0] : q)
+    ?.replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, MAX_QUERY_LENGTH)
+    .split(' ')
+    .slice(0, MAX_WORDS)
+    .join(' ')
+    .trim()
   const payload = await getPayload({ config: configPromise })
 
   const posts = await payload.find({

@@ -25,7 +25,9 @@ jobs:
     services:
       # Throwaway MongoDB to prove every dump actually restores
       mongo:
-        image: mongo:7.0
+        # 7.0.45. Dependabot doesn't update service images: refresh the digest by hand, from
+        # `docker buildx imagetools inspect mongo:7.0`.
+        image: mongo:7.0@sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4
         ports: ['27017:27017']
     steps:
       - name: Install MongoDB Database Tools
@@ -36,7 +38,7 @@ jobs:
           tar -xzf tools.tgz
           echo "$PWD/$TOOLS/bin" >> "$GITHUB_PATH"
 
-      - uses: azure/login@v3
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -51,20 +53,30 @@ jobs:
           uri=$(az cosmosdb keys list -g "$RG" -n "$account" --type connection-strings \
             --query "connectionStrings[?keyKind=='PrimaryReadonly'].connectionString | [0]" -o tsv)
           echo "::add-mask::$uri"
-          mongodump --uri="$uri" --db="$DB_NAME" --archive=cbc.archive.gz --gzip
+          # The tools' own logs list every collection and its size, so they stay on the runner
+          if ! mongodump --uri="$uri" --db="$DB_NAME" --archive=cbc.archive.gz --gzip >dump.log 2>&1; then
+            grep 'Failed:' dump.log || echo 'mongodump failed'
+            exit 1
+          fi
+          awk '/done dumping/ { gsub(/[()]/, ""); n++; docs += $(NF-1) }
+            END { printf "Dumped %d collections, %d documents\n", n, docs }' dump.log
           ls -l cbc.archive.gz
 
       - name: Test-restore into a scratch MongoDB
         run: |
           set -euo pipefail
-          mongorestore --uri=mongodb://localhost:27017 --archive=cbc.archive.gz --gzip \
-            --nsInclude="$DB_NAME.*" --noIndexRestore 2>&1 | tee restore.log
+          if ! mongorestore --uri=mongodb://localhost:27017 --archive=cbc.archive.gz --gzip \
+            --nsInclude="$DB_NAME.*" --noIndexRestore >restore.log 2>&1; then
+            grep 'Failed:' restore.log || echo 'mongorestore failed'
+            exit 1
+          fi
+          # Just the totals, as in "8 document(s) restored successfully. 0 document(s) failed to restore."
+          grep -o '[0-9]* document(s) restored successfully.*' restore.log
           grep -q ' 0 document(s) failed to restore' restore.log
           # Every working site has at least one admin user
           users=$(docker exec "${{ job.services.mongo.id }}" mongosh --quiet \
             --eval "db.getSiblingDB('$DB_NAME').users.countDocuments()")
-          echo "users restored: $users"
-          test "$users" -gt 0
+          if [ "$users" -gt 0 ]; then echo 'users present: yes'; else echo 'users present: no'; exit 1; fi
 
       # The backup account is immutable: nothing can be overwritten or deleted for 120 days,
       # so every file name is unique.
@@ -96,6 +108,7 @@ jobs:
           sas() {
             local key
             key=$(az storage account keys list -g "$RG" -n "$1" --query "[0].value" -o tsv)
+            echo "::add-mask::$key" >&2 # stdout is the SAS token; the runner reads both
             az storage container generate-sas --account-name "$1" --account-key "$key" --name "$2" \
               --permissions "$3" --expiry "$expiry" --https-only -o tsv
           }

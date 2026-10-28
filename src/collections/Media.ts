@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url'
 
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
+import { capPublicReads } from '../hooks/capPublicReads'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
 const filename = fileURLToPath(import.meta.url)
@@ -40,8 +41,9 @@ export const Media: CollectionConfig = {
       }),
     },
   ],
-  // Series images and speaker photos appear on cached sermon pages
   hooks: {
+    beforeOperation: [capPublicReads()],
+    // Series images and speaker photos appear on cached sermon pages
     afterChange: [revalidateSermonLists],
     afterDelete: [revalidateSermonLists],
   },

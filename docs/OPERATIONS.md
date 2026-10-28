@@ -12,7 +12,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database                           |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
-| `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. The website has no key to it, and nothing in it can be deleted or overwritten for 120 days. |
+| `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. The website has no key to it. Nothing in it can be deleted or overwritten for 120 days, unless someone with the account's key or Contributor rights lifts that protection first (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
@@ -33,6 +33,8 @@ Every account on `/admin` is an editor or an admin:
 To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
 
 The site always keeps at least one admin: the last admin can't remove their own admin role or delete their account. Give admin only to people who need it.
+
+On an empty database, the first account made on `/admin` becomes an admin. In production the site allows that only while the web app's `ALLOW_FIRST_USER` setting is `true`, which only a brand-new site with nothing to restore needs: set it with `az webapp config appsettings set -g rg-cbc-website -n app-heedy36tgrl2q --settings ALLOW_FIRST_USER=true`, create the account, then remove it with `az webapp config appsettings delete -g rg-cbc-website -n app-heedy36tgrl2q --setting-names ALLOW_FIRST_USER`. (The next deploy removes it too.)
 
 ## Deploying and rolling back
 
@@ -63,7 +65,7 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 
 | What                      | Where                                                       | Kept                                     |
 | ------------------------- | ----------------------------------------------------------- | ---------------------------------------- |
-| Database, daily dump      | `stbakheedy36tgrl2q` → `database/daily/`                    | 121 days (locked for the first 120)      |
+| Database, daily dump      | `stbakheedy36tgrl2q` → `database/daily/`                    | 121 days (immutable for the first 120)   |
 | Database, monthly dump    | `stbakheedy36tgrl2q` → `database/monthly/` (1st of month)   | 3 years                                  |
 | Database, Cosmos backups  | Inside Cosmos DB, every 4 hours                             | 7 days; restore needs a paid support plan |
 | Media, deleted or replaced | `stheedy36tgrl2q` soft delete and versions                 | 120 days                                 |
@@ -74,6 +76,10 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 The "Back up database" workflow runs nightly at 08:17 UTC and proves each dump restores. Run it by hand before risky changes: `gh workflow run "Back up database"`. GitHub emails whoever last edited the workflow if a scheduled run fails.
 
 The dumps contain password hashes and form submissions, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
+
+Everything in `stbakheedy36tgrl2q` is immutable for 120 days: deleting or overwriting it fails, even with the account's key, so neither a mistake nor the website can destroy a backup. But the immutability policy is **unlocked**. Anyone holding the account's key can lift it from a file and then delete that file, and any Contributor on `rg-cbc-website`, the deploy identity included, can fetch that key or shorten the policy. So the backups don't survive someone who takes over the Azure subscription, or GitHub (any workflow run on `main` can sign in as the deploy identity). The delete lock only stops the account itself from being deleted.
+
+Locking the policy would close that gap: change `state: 'Unlocked'` to `'Locked'` in [`main.bicep`](../main.bicep) and deploy. It can't be undone. From then on the 120 days can only be lengthened, nobody (not even a subscription Owner) can delete a backup or log written after the lock before it's 120 days old, and Azure won't delete the account while it holds any. Files written before the lock keep their unlocked policies, so the gap closes fully 120 days after locking (or sooner, by locking each existing file's policy with `az storage blob immutability-policy set --policy-mode Locked`). That's for the subscription's Owner to decide, and it hasn't been done. Afterwards, `az storage account show -g rg-cbc-website -n stbakheedy36tgrl2q --query immutableStorageWithVersioning.immutabilityPolicy.state` should print `Locked`, which only describes files written from then on.
 
 ## Restoring
 
@@ -89,14 +95,16 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
 
 Cosmos DB can only build unique indexes on empty collections, so never drop collections. Empty them and restore the data into them.
 
-1. Download a dump, for example the last one before the problem started:
+1. Download a dump into a folder outside the repository, so it can't be committed by mistake. For example, the last one before the problem started:
    ```bash
+   mkdir -p ~/cbc-restore && cd ~/cbc-restore
    az storage blob list --account-name stbakheedy36tgrl2q --auth-mode key -c database --prefix daily/ --query "[].name" -o tsv
    az storage blob download --account-name stbakheedy36tgrl2q --auth-mode key -c database -n daily/<name> -f cbc.archive.gz
    ```
 2. Inspect it locally first: `docker run -d -p 27017:27017 mongo:7.0`, then `mongorestore --uri mongodb://localhost:27017 --archive=cbc.archive.gz --gzip --noIndexRestore`.
-3. Restore into production during a quiet time. Disable the Logic App, then empty every collection with `mongosh` (`db.getCollectionNames().forEach(c => db[c].deleteMany({}))` against the `cbc` database), then run `mongorestore --uri "<primary connection string>" --nsInclude "cbc.*" --archive=cbc.archive.gz --gzip --noIndexRestore`. Get the connection string with `az cosmosdb keys list -g rg-cbc-website -n db-account-heedy36tgrl2q --type connection-strings`.
-4. Re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`.
+3. Restore into production during a quiet time. Stop the web app (`az webapp stop -g rg-cbc-website -n app-heedy36tgrl2q`) and disable the Logic App, so nobody uses the site while its collections are empty. Then empty every collection with `mongosh` (`db.getCollectionNames().forEach(c => db[c].deleteMany({}))` against the `cbc` database), then run `mongorestore --uri "<primary connection string>" --nsInclude "cbc.*" --archive=cbc.archive.gz --gzip --noIndexRestore`. Get the connection string with `az cosmosdb keys list -g rg-cbc-website -n db-account-heedy36tgrl2q --type connection-strings`.
+4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`), then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
+5. Delete `~/cbc-restore`: the dump holds password hashes and form submissions.
 
 Practice this every quarter against a local MongoDB so it's familiar before it's needed.
 
@@ -112,9 +120,11 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
    scripts/setup-azure.sh --alert-email webmaster@colomabible.org
    ```
 
-   It creates the resource groups and the deploy identity, sets the repository's secrets and variables, runs the "Deploy to Azure" workflow and adds the delete locks. Add `--resource-group <name>` to build into a new resource group (its resources get new names), and `--no-free-tier` if another Cosmos DB account in the subscription already has the free tier. Don't sign in to `/admin` yet: the first account made becomes an admin, and the restored users would come in beside it.
+   It creates the resource groups and the deploy identity, sets the repository's secrets and variables, runs the "Deploy to Azure" workflow and adds the delete locks. Add `--resource-group <name>` to build into a new resource group (its resources get new names), and `--no-free-tier` if another Cosmos DB account in the subscription already has the free tier.
 
-2. **Restore the database** into the new Cosmos DB account, as in [The database](#the-database) above, step 3. The deploy has already started the site once, which made the collections and their indexes, so they're empty and ready.
+   The deploy starts the site once, which makes the collections and their indexes. Then stop it until the database is restored, so nobody uses an empty site: `az webapp stop -g <resource group> -n <web app>`. Don't create an account on `/admin` or set `ALLOW_FIRST_USER`: everyone's accounts come back with the database.
+
+2. **Restore the database** into the new Cosmos DB account, as in [The database](#the-database) above, steps 3 to 5. The collections are already empty and the web app is already stopped.
 
 3. **Restore the media and recordings** from the backup account's copies, with a read SAS on the source container and a write SAS on the destination container (`az storage container generate-sas`, as in [`backup.yml`](../.github/workflows/backup.yml)):
 
@@ -125,13 +135,13 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 
 4. **Email.** The new web app has a new identity, so run `scripts/setup-email.ps1` again (see [Email](#email)).
 
-5. **The domain.** Point DNS at the new web app and set the `SITE_URL` variable, then redeploy.
+5. **The domain.** Point DNS at the new web app and set the `SITE_URL` variable, then redeploy. Until then, search engines are kept away: `robots.txt` disallows everything while the site is built for its `azurewebsites.net` address, and that hostname always answers with `X-Robots-Tag: noindex`.
 
 6. **Check** that `/api/health` answers, editors can sign in (everyone's sessions ended with the old `PAYLOAD_SECRET`), a sermon plays and `/podcast.xml` lists episodes. Then run "Back up database" by hand, and update the names in [What's where](#whats-where).
 
 ## If the site is hacked
 
-1. **Don't delete anything.** Request logs are already archived in the locked backup account.
+1. **Don't delete anything.** Request logs are already archived in the backup account.
 2. **Rotate every key and secret** (below). This signs everyone out and cuts off anything the attacker took.
 3. **Fix the cause**, usually a dependency update (see Dependabot alerts in the repository's Security tab), and deploy.
 4. **Review admin users** in Payload and remove anyone unexpected.
@@ -166,7 +176,10 @@ Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and *
 - **Adding one:** create the sermon, then upload its recording (MP3 or M4A) from the **Audio** field. The file goes straight from the browser to `staudheedy36tgrl2q`, and the site reads its length a few seconds after the upload. Add the Bible passages as book, chapter and verses; they drive the passage search. Publish it, or schedule it to publish later.
 - **Two sermons with the same date and title** (a morning and an evening message): the second one's slug clashes. Choose **Unlock** next to the slug in the sidebar and add `-pm` to the end.
 - **Renaming a speaker or series** updates search on all of their sermons. It can take a minute for someone with hundreds of sermons.
-- **Unpublishing** a sermon removes it from the site and the podcast. Its recording's `/sermons/audio/…` address stops working, but the file stays in storage, and its direct Azure address still works for anyone who saved it. Deleting the recording under **Sermon audio** stops that address working too. Copies are still kept, privately: in `staudheedy36tgrl2q` for up to about 240 days (versions, then soft delete), and in the nightly copy in `stbakheedy36tgrl2q` indefinitely. To remove every copy, also delete the file's previous versions and soft-deleted copies in `staudheedy36tgrl2q` → `sermons`, and, once it's more than 120 days old, the file in `stbakheedy36tgrl2q` → `sermons`.
+- **Unpublishing** a sermon removes it from the site and the podcast. Its recording's `/sermons/audio/…` address stops working, but the file stays in storage, and its direct Azure address still works for anyone who saved it. Deleting the recording under **Sermon audio** stops that address working too, but copies are kept:
+  - **Still public, for up to 120 days.** A deleted or replaced recording becomes a previous version in `staudheedy36tgrl2q`, and anyone with its version id can still download it by adding `?versionid=<id>` to its old address. Azure sends the id with every download, so anyone who downloaded the recording may have it. Visitors can't list versions, so nobody else can find it.
+  - **Privately, for longer:** after that, for 120 days in soft delete in `staudheedy36tgrl2q`, and indefinitely in the nightly copy in `stbakheedy36tgrl2q`.
+  - **To make it disappear now,** open `staudheedy36tgrl2q` → Containers → `sermons` in the Azure portal, turn on "Show deleted blobs", open the file, and delete its previous versions on its **Versions** tab. They then stay in soft delete, privately, for 120 days; nothing can remove them sooner. To remove the last copy, delete the file in `stbakheedy36tgrl2q` → `sermons` once it's more than 120 days old.
 - Lists, the podcast feed and the sitemap update as soon as a sermon is published or changed, and at least hourly otherwise.
 
 ### The podcast
