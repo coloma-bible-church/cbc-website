@@ -29,7 +29,7 @@ jobs:
   checks:
     runs-on: ubuntu-26.04
     env:
-      # payload.config.ts requires these; nothing connects to a database
+      # payload.config.ts requires these; only the Tests step uses a database
       DATABASE_URL: mongodb://placeholder.invalid/build
       PAYLOAD_SECRET: build-placeholder
     steps:
@@ -50,6 +50,11 @@ jobs:
         run: pnpm exec prettier --check .
       - name: Type-check
         run: pnpm exec next typegen && pnpm exec tsc --noEmit
+      - name: Tests
+        run: pnpm test:int
+        env:
+          # A throwaway SQLite database. Outside production, Payload creates the tables itself.
+          DATABASE_URL: file:${{ runner.temp }}/test.db
 
   infra:
     needs: checks
