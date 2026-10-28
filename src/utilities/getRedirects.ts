@@ -5,10 +5,13 @@ import { unstable_cache } from 'next/cache'
 export async function getRedirects(depth = 1) {
   const payload = await getPayload({ config: configPromise })
 
+  // As a visitor sees them, so a redirect to an unpublished page doesn't reveal its slug
   const { docs: redirects } = await payload.find({
     collection: 'redirects',
     depth,
+    draft: false,
     limit: 0,
+    overrideAccess: false,
     pagination: false,
   })
 

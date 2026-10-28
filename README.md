@@ -4,7 +4,7 @@ This is the source code for Coloma Bible Church's upcoming website.
 
 Design work is in progress at https://www.figma.com/design/2IT4Lc1iTPImJCnFQwWJWo/
 
-The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**.
+The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**, hidden from search engines until it moves to colomabible.org.
 
 It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16, starting from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website). See the template's documentation for how pages, posts, the layout builder, drafts, live preview, search, redirects and scheduled publishing work.
 
@@ -37,7 +37,7 @@ Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.
    - App Service (Linux, B1) running the Node.js app
    - Azure Cosmos DB for MongoDB (free tier, 1000 RU/s shared by all collections)
    - Azure Blob Storage for media uploads, and a second, public account for sermon recordings
-   - A separate, locked storage account for backups and logs
+   - A separate storage account for backups and logs, which the website has no key to, with 120-day immutability (see [Backups](docs/OPERATIONS.md#backups) for what that does and doesn't stop)
    - A Logic App that runs Payload's job queue every 5 minutes (scheduled publishing)
    - Email alerts for downtime, server errors and database load
 3. **build**: `next build` in compile mode, so the build doesn't need the database. Pages are rendered on request.
@@ -50,11 +50,13 @@ GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are 
 - Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`
 - Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, and `COSMOS_FREE_TIER` set to `false` if the subscription's Cosmos DB free tier is taken
 
+Until `SITE_URL` is set, the site is built for its `azurewebsites.net` address, and [`next-sitemap.config.cjs`](next-sitemap.config.cjs) writes a `robots.txt` that disallows everything. Whatever `SITE_URL` says, [`next.config.ts`](next.config.ts) sends `X-Robots-Tag: noindex` from the `azurewebsites.net` hostname, so search engines only list the real domain.
+
 Password-reset and form emails are sent from the church's Microsoft 365 mailbox `no-reply@colomabible.org`. The web app signs in to Microsoft Graph with its managed identity, so no email password or API key is stored anywhere. When running locally, emails are written to the log instead.
 
 Changing `PAYLOAD_SECRET` signs every editor out. Rotate it if it may have leaked.
 
-See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for rolling back, alerts, logs, restoring from backups, and what to do if the site is hacked.
+See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for rolling back, alerts, logs, restoring from backups, and what to do if the site is hacked. To report a security problem, see [`SECURITY.md`](SECURITY.md).
 
 Sermons are at `/sermons`, with search by title, speaker, series, Bible passage and date, and a podcast feed at `/podcast.xml`. See [Sermons in `docs/OPERATIONS.md`](docs/OPERATIONS.md#sermons) for adding them, the podcast and importing the old archive.
 

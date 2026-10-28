@@ -36,7 +36,8 @@ export const contactForm: RequiredDataFromCollectionSlug<'forms'> = {
   emails: [
     {
       emailFrom: '"Payload" \u003Cdemo@payloadcms.com\u003E',
-      emailTo: '{{email}}',
+      // A fixed address: recipients can't come from a visitor's answers (src/plugins/index.ts)
+      emailTo: 'contact@example.test',
       message: {
         root: {
           type: 'root',

@@ -2,6 +2,7 @@ import {
   APIError,
   type CollectionBeforeChangeHook,
   type CollectionBeforeDeleteHook,
+  type CollectionBeforeOperationHook,
   type Payload,
   type PayloadRequest,
 } from 'payload'
@@ -21,6 +22,28 @@ export const defaultRoles: CollectionBeforeChangeHook = async ({ data, operation
   const { totalDocs } = await req.payload.count({ collection: 'users', req })
   if (totalDocs === 0) return { ...data, roles: ['admin'] }
   return data.roles?.length ? data : { ...data, roles: ['editor'] }
+}
+
+/**
+ * Only /admin/create-first-user (Payload's first-register endpoint) makes accounts without a
+ * signed-in admin, and that account becomes an admin. In production it's switched off unless the
+ * ALLOW_FIRST_USER app setting is 'true', so a rebuilt or emptied site can't be claimed by whoever
+ * finds it first. Scripts use the Local API and aren't affected.
+ */
+export const guardFirstUser: CollectionBeforeOperationHook = ({ args, operation, req }) => {
+  if (
+    operation === 'create' &&
+    !req.user &&
+    req.payloadAPI !== 'local' &&
+    process.env.NODE_ENV === 'production' &&
+    process.env.ALLOW_FIRST_USER !== 'true'
+  ) {
+    throw new APIError(
+      'Creating the first account is switched off. Set ALLOW_FIRST_USER=true on the server while setting up the site.',
+      403,
+    )
+  }
+  return args
 }
 
 /**

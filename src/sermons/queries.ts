@@ -1,4 +1,4 @@
-import type { Payload, Where } from 'payload'
+import type { Payload, TypedUser, Where } from 'payload'
 
 import { unstable_cache } from 'next/cache'
 import { getPayload } from 'payload'
@@ -6,6 +6,7 @@ import { getPayload } from 'payload'
 import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
 import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import type { Sermon, Series, Speaker } from '@/payload-types'
+import { draftOptions } from '@/utilities/drafts'
 import {
   BOOKS,
   bookByCode,
@@ -323,18 +324,20 @@ export async function findSermonsBy(
   return { docs: found.docs, totalDocs: found.totalDocs }
 }
 
-/** A published sermon (or, when previewing, its latest draft) by its slug */
+/**
+ * A published sermon by its slug or, for a signed-in user previewing, its latest draft as they may
+ * see it
+ */
 export async function findSermonBySlug(
   payload: Payload,
   slug: string,
-  { draft = false }: { draft?: boolean } = {},
+  { user = null }: { user?: TypedUser | null } = {},
 ): Promise<Sermon | null> {
   const found = await payload.find({
     collection: 'sermons',
     depth: 1,
-    draft,
+    ...draftOptions(user),
     limit: 1,
-    overrideAccess: draft,
     pagination: false,
     where: { slug: { equals: slug } },
   })
@@ -584,6 +587,6 @@ export const getSeries = publishedLookup('series', 'sermon-series', findSeries)
 
 export const getSpeaker = publishedLookup('speakers', 'sermon-speaker', findSpeaker)
 
-/** Uncached, for previews of unpublished changes */
-export const getSermonDraft = async (slug: string) =>
-  findSermonBySlug(await payloadClient(), slug, { draft: true })
+/** Uncached, for a signed-in user's preview of unpublished changes */
+export const getSermonDraft = async (slug: string, user: TypedUser) =>
+  findSermonBySlug(await payloadClient(), slug, { user })

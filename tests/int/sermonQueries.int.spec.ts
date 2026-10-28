@@ -13,7 +13,7 @@ import {
 } from 'vitest'
 
 import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
-import type { Sermon } from '@/payload-types'
+import type { Sermon, User } from '@/payload-types'
 import type { Passage } from '@/sermons/bible'
 import { kebab, sermonSlug } from '@/sermons/services'
 import {
@@ -537,9 +537,15 @@ describe('sermon queries on a database', () => {
   const slugs: Record<string, string> = {}
   const ids: Record<string, number> = {}
   const context = { disableRevalidate: true }
+  // Drafts are only read for a signed-in user
+  let editor: User
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('sermon-queries'))
+    editor = await payload.create({
+      collection: 'users',
+      data: { email: 'editor@example.com', password: 'test-password', roles: ['editor'] },
+    })
 
     const speaker = (name: string) =>
       payload.create({ collection: 'speakers', data: { name, slug: kebab(name) }, context })
@@ -788,7 +794,7 @@ describe('sermon queries on a database', () => {
     })
   })
 
-  it('finds a sermon by slug, and drafts only when previewing', async () => {
+  it('finds a sermon by slug, and drafts only for a signed-in user', async () => {
     const sermon = await findSermonBySlug(payload, slugs.bornAgain)
     expect(sermon).toMatchObject({
       title: 'Born Again',
@@ -796,7 +802,7 @@ describe('sermon queries on a database', () => {
       series: { title: 'The Gospel of John' },
     })
     expect(await findSermonBySlug(payload, slugs.draft)).toBeNull()
-    expect(await findSermonBySlug(payload, slugs.draft, { draft: true })).toMatchObject({
+    expect(await findSermonBySlug(payload, slugs.draft, { user: editor })).toMatchObject({
       title: 'Secret Draft',
     })
     expect(await findSermonBySlug(payload, 'no-such-sermon')).toBeNull()
@@ -1016,7 +1022,7 @@ describe('sermon queries on a database', () => {
 
     it('reads previews afresh', async () => {
       const calls = dataCache.calls
-      expect(await getSermonDraft(slugs.draft)).toMatchObject({ title: 'Secret Draft' })
+      expect(await getSermonDraft(slugs.draft, editor)).toMatchObject({ title: 'Secret Draft' })
       expect(dataCache.calls).toBe(calls)
     })
 

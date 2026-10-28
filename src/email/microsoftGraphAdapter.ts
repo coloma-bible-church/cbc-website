@@ -18,6 +18,10 @@ type Args = {
 
 const GRAPH = 'https://graph.microsoft.com'
 
+// Payload's own emails go to one address and a form's to a few staff. More would mean a form's
+// recipients came from what a visitor typed, making the church's mailbox a relay for spam.
+export const MAX_RECIPIENTS = 5
+
 /**
  * Sends Payload's emails through Microsoft Graph as one Microsoft 365 mailbox, signed in with the
  * App Service managed identity, so there is no secret to store or rotate. Exchange Online
@@ -99,6 +103,16 @@ export function toGraphMessage(
   const replyTo = toRecipients(message.replyTo).filter(
     ({ emailAddress }) => emailAddress.address.toLowerCase() !== defaultFromAddress.toLowerCase(),
   )
+  const to = toRecipients(message.to)
+  const cc = toRecipients(message.cc)
+  const bcc = toRecipients(message.bcc)
+  const recipients = to.length + cc.length + bcc.length
+  if (recipients > MAX_RECIPIENTS) {
+    throw new APIError(
+      `An email can go to at most ${MAX_RECIPIENTS} addresses, not ${recipients}`,
+      400,
+    )
+  }
   return {
     // Graph sends as the mailbox in the URL; only the display name can vary
     from: {
@@ -107,9 +121,9 @@ export function toGraphMessage(
         name: fromName(message.from) || defaultFromName,
       },
     },
-    toRecipients: toRecipients(message.to),
-    ccRecipients: toRecipients(message.cc),
-    bccRecipients: toRecipients(message.bcc),
+    toRecipients: to,
+    ccRecipients: cc,
+    bccRecipients: bcc,
     replyTo: replyTo.length ? replyTo : toRecipients(defaultReplyTo),
     subject: message.subject ?? '',
     body: html

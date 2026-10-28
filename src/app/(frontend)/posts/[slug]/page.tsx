@@ -11,6 +11,7 @@ import RichText from '@/components/RichText'
 import type { Post } from '@/payload-types'
 
 import { PostHero } from '@/heros/PostHero'
+import { draftOptions, getPreviewUser } from '@/utilities/drafts'
 import { generateMeta } from '@/utilities/generateMeta'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
@@ -87,15 +88,14 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
 }
 
 const queryPostBySlug = cache(async ({ slug }: { slug: string }) => {
-  const { isEnabled: draft } = await draftMode()
-
   const payload = await getPayload({ config: configPromise })
+  // Drafts only for a signed-in user; draft mode on its own shows what's published
+  const user = await getPreviewUser(payload)
 
   const result = await payload.find({
     collection: 'posts',
-    draft,
+    ...draftOptions(user),
     limit: 1,
-    overrideAccess: draft,
     pagination: false,
     where: {
       slug: {

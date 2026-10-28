@@ -4,7 +4,12 @@ import { admins, adminsFieldLevel } from '../../access/admins'
 import { adminsOrSelf } from '../../access/adminsOrSelf'
 import { authenticated } from '../../access/authenticated'
 import { getServerSideURL } from '../../utilities/getURL'
-import { defaultRoles, keepAnAdminOnChange, keepAnAdminOnDelete } from './hooks/roles'
+import {
+  defaultRoles,
+  guardFirstUser,
+  keepAnAdminOnChange,
+  keepAnAdminOnDelete,
+} from './hooks/roles'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -22,6 +27,7 @@ export const Users: CollectionConfig = {
     useAsTitle: 'name',
   },
   hooks: {
+    beforeOperation: [guardFirstUser],
     beforeChange: [defaultRoles, keepAnAdminOnChange],
     beforeDelete: [keepAnAdminOnDelete],
   },
@@ -34,6 +40,9 @@ export const Users: CollectionConfig = {
       secure: getServerSideURL().startsWith('https://'),
     },
     forgotPassword: {
+      // At most one reset email per account every 15 minutes, so nobody can flood an inbox.
+      // Requests in between quietly send nothing, with the same answer as for an unknown email.
+      minRequestInterval: 15 * 60 * 1000,
       generateEmailSubject: () => 'Reset your Coloma Bible Church website password',
       generateEmailHTML: (args) => {
         const url = `${getServerSideURL()}/admin/reset/${args?.token}`

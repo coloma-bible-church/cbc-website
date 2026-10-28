@@ -29,7 +29,10 @@ export const ArchiveBlock: React.FC<
     const fetchedPosts = await payload.find({
       collection: 'posts',
       depth: 1,
+      // Only published posts, with a visitor's access: drafts and scheduled posts stay hidden
+      draft: false,
       limit,
+      overrideAccess: false,
       ...(flattenedCategories && flattenedCategories.length > 0
         ? {
             where: {
