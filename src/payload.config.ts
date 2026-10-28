@@ -15,7 +15,7 @@ import { Header } from './Header/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { getServerSideURL } from './utilities/getURL'
-import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from './utilities/email'
+import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 
 const filename = fileURLToPath(import.meta.url)
@@ -96,6 +96,7 @@ export default buildConfig({
     ? microsoftGraphAdapter({
         defaultFromAddress: EMAIL_FROM_ADDRESS,
         defaultFromName: EMAIL_FROM_NAME,
+        defaultReplyTo: EMAIL_REPLY_TO,
       })
     : undefined,
   // The site and the admin use the REST and Local APIs; GraphQL is unused

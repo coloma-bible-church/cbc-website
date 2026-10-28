@@ -1,4 +1,4 @@
-# Lets the website send email as website@colomabible.org through Microsoft Graph, and as nothing else.
+# Lets the website send email as no-reply@colomabible.org through Microsoft Graph, and as nothing else.
 # Re-run it whenever the web app is recreated (that gives it a new managed identity), or to finish DKIM
 # once its two CNAMEs are in Cloudflare. Safe to re-run.
 #
@@ -10,8 +10,10 @@
 
 param(
   [Parameter(Mandatory)] [string] $Admin,
-  [string] $Mailbox = 'website@colomabible.org',
-  [string] $ResourceGroup = 'rg-cbc-website'
+  [string] $Mailbox = 'no-reply@colomabible.org',
+  [string] $ResourceGroup = 'rg-cbc-website',
+  # Sign in through the web browser instead of the Windows sign-in window
+  [switch] $DisableWAM
 )
 $ErrorActionPreference = 'Stop'
 $Domain = $Mailbox.Split('@')[1]
@@ -31,14 +33,14 @@ Write-Host "$webApp : app ID $appId, object ID $objectId"
 $appRoles = @(Invoke-Az rest --method GET --url "https://graph.microsoft.com/v1.0/servicePrincipals/$objectId/appRoleAssignments" --query 'value[].appRoleId' -o tsv)
 if ($appRoles.Count) { throw "The identity holds $($appRoles.Count) Entra app role(s). Remove them; permissions come from Exchange only." }
 
-Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false
+Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false -DisableWAM:$DisableWAM
 
 Step "Shared mailbox $Mailbox"
 # A shared mailbox needs no licence. Hidden from the address book so staff don't pick it by mistake.
 $filter = "EmailAddresses -eq '$Mailbox'"
 $existing = @(Get-Recipient -Filter $filter -IncludeSoftDeletedRecipients)
 if ($existing.Count -eq 0) {
-  New-Mailbox -Shared -Name 'Website' -DisplayName 'Coloma Bible Church' -Alias $Mailbox.Split('@')[0] `
+  New-Mailbox -Shared -Name 'No Reply' -DisplayName 'Coloma Bible Church' -Alias $Mailbox.Split('@')[0] `
     -PrimarySmtpAddress $Mailbox | Out-Null
   Write-Host 'Created'
 } elseif ($existing.Count -gt 1 -or $existing[0].RecipientTypeDetails -ne 'SharedMailbox') {
@@ -54,11 +56,34 @@ if (-not $mbx.HiddenFromAddressListsEnabled) { Set-Mailbox -Identity $Mailbox -H
 # Nobody signs in to a shared mailbox; Microsoft recommends blocking its account
 Invoke-Az ad user update --id $mbx.ExternalDirectoryObjectId --account-enabled false | Out-Null
 Write-Host 'Hidden from address lists, sign-in blocked'
+# Nobody reads this mailbox, so delete whatever arrives; the site's emails send replies elsewhere.
+# An inbox rule rather than a mail flow rule, which would delete the message for every recipient.
+$rule = 'Discard incoming mail'
+if (-not (Get-InboxRule -Mailbox $Mailbox | Where-Object Name -eq $rule)) {
+  New-InboxRule -Mailbox $Mailbox -Name $rule -PermanentDelete $true -StopProcessingRules $true -Confirm:$false | Out-Null
+}
+Write-Host 'Incoming mail is deleted on arrival'
 
 Step "Management scope '$Scope'"
-if (-not (Get-ManagementScope | Where-Object Name -eq $Scope)) {
-  New-ManagementScope -Name $Scope -RecipientRestrictionFilter $filter | Out-Null
-  Write-Host 'Created'
+if ((Get-OrganizationConfig).IsDehydrated) {
+  # Small tenants start "dehydrated" and can't have custom scopes until this one-time step
+  Enable-OrganizationCustomization
+  Write-Host 'Enabled organization customization'
+}
+for ($i = 1; -not (Get-ManagementScope | Where-Object Name -eq $Scope); $i++) {
+  try {
+    New-ManagementScope -Name $Scope -RecipientRestrictionFilter $filter | Out-Null
+    Write-Host 'Created'
+  } catch {
+    # Enable-OrganizationCustomization can take a few minutes to finish
+    if ($i -eq 20) { throw }
+    Write-Host "Waiting for Exchange to allow custom scopes: $($_.Exception.Message)"
+    Start-Sleep -Seconds 60
+  }
+}
+if ((Get-ManagementScope -Identity $Scope).RecipientFilter -notmatch [regex]::Escape($Mailbox)) {
+  Set-ManagementScope -Identity $Scope -RecipientRestrictionFilter $filter
+  Write-Host "Now limited to $Mailbox"
 }
 $inScope = @(Get-Recipient -RecipientPreviewFilter $filter)
 if ($inScope.Count -ne 1) { throw "The scope matches $($inScope.Count) recipients; expected only $Mailbox." }

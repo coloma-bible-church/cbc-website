@@ -12,6 +12,8 @@ type Args = {
   /** The Microsoft 365 mailbox every email is sent from */
   defaultFromAddress: string
   defaultFromName: string
+  /** Where replies go when an email doesn't set its own reply-to (the sending mailbox discards mail) */
+  defaultReplyTo: string
 }
 
 const GRAPH = 'https://graph.microsoft.com'
@@ -21,10 +23,8 @@ const GRAPH = 'https://graph.microsoft.com'
  * App Service managed identity, so there is no secret to store or rotate. Exchange Online
  * (RBAC for Applications) only lets the identity send as that mailbox; see docs/OPERATIONS.md.
  */
-export const microsoftGraphAdapter = ({
-  defaultFromAddress,
-  defaultFromName,
-}: Args): PayloadEmailAdapter => {
+export const microsoftGraphAdapter = (args: Args): PayloadEmailAdapter => {
+  const { defaultFromAddress, defaultFromName } = args
   const getToken = managedIdentityToken(GRAPH)
   const url = `${GRAPH}/v1.0/users/${encodeURIComponent(defaultFromAddress)}/sendMail`
 
@@ -34,7 +34,7 @@ export const microsoftGraphAdapter = ({
     defaultFromName,
     sendEmail: async (message) => {
       const body = JSON.stringify({
-        message: toGraphMessage(message, defaultFromAddress, defaultFromName),
+        message: toGraphMessage(message, args),
         // Password-reset links shouldn't sit in a mailbox. Exchange's message trace still
         // shows what was sent.
         saveToSentItems: false,
@@ -92,10 +92,13 @@ function managedIdentityToken(resource: string) {
 
 export function toGraphMessage(
   message: SendEmailOptions,
-  defaultFromAddress: string,
-  defaultFromName: string,
+  { defaultFromAddress, defaultFromName, defaultReplyTo }: Args,
 ) {
   const html = message.html?.toString()
+  // A reply to the sending mailbox would be discarded, so send it to the default instead
+  const replyTo = toRecipients(message.replyTo).filter(
+    ({ emailAddress }) => emailAddress.address.toLowerCase() !== defaultFromAddress.toLowerCase(),
+  )
   return {
     // Graph sends as the mailbox in the URL; only the display name can vary
     from: {
@@ -107,7 +110,7 @@ export function toGraphMessage(
     toRecipients: toRecipients(message.to),
     ccRecipients: toRecipients(message.cc),
     bccRecipients: toRecipients(message.bcc),
-    replyTo: toRecipients(message.replyTo),
+    replyTo: replyTo.length ? replyTo : toRecipients(defaultReplyTo),
     subject: message.subject ?? '',
     body: html
       ? { contentType: 'HTML', content: html }

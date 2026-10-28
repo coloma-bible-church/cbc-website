@@ -13,7 +13,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, a copy of the media, and logs. The website has no key to it, and nothing in it can be deleted or overwritten for 120 days. |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
-| `website@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
+| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only.
@@ -120,12 +120,13 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 
 ## Email
 
-The site sends password-reset and form emails as the Microsoft 365 shared mailbox `website@colomabible.org`, through Microsoft Graph:
+The site sends password-reset and form emails as the Microsoft 365 shared mailbox `no-reply@colomabible.org`, through Microsoft Graph:
 
 - The web app signs in with its managed identity, so there's no password, secret or API key to store, rotate or leak.
-- Exchange Online's "RBAC for Applications" lets that identity send only as `website@colomabible.org`. It can't read mail or send as anyone else.
-- Emails aren't kept in the mailbox's Sent Items. To check whether one went out, use **Exchange admin center → Mail flow → Message trace** (last 90 days).
-- Bounces and replies to password-reset emails land in the mailbox. To read them, give someone access in the Microsoft 365 admin center (Teams & groups → Shared mailboxes).
+- Exchange Online's "RBAC for Applications" lets that identity send only as `no-reply@colomabible.org`. It can't read mail or send as anyone else.
+- Nobody reads the mailbox. An inbox rule on it deletes everything that arrives, including bounces, without telling the sender.
+- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)), except form notifications, whose reply-to is the visitor who filled in the form.
+- Emails aren't kept in Sent Items. To check whether one was delivered or bounced, use **Exchange admin center → Mail flow → Message trace** (last 90 days).
 
 [`scripts/setup-email.ps1`](../scripts/setup-email.ps1) sets all of this up. Re-run it if the web app is ever recreated (that gives it a new identity), or to finish DKIM:
 

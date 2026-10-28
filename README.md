@@ -49,7 +49,7 @@ GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are 
 - Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`
 - Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, and optionally `SITE_URL` once the site has a custom domain
 
-Password-reset and form emails are sent from the church's Microsoft 365 mailbox `website@colomabible.org`. The web app signs in to Microsoft Graph with its managed identity, so no email password or API key is stored anywhere. When running locally, emails are written to the log instead.
+Password-reset and form emails are sent from the church's Microsoft 365 mailbox `no-reply@colomabible.org`. The web app signs in to Microsoft Graph with its managed identity, so no email password or API key is stored anywhere. When running locally, emails are written to the log instead.
 
 Changing `PAYLOAD_SECRET` signs every editor out. Rotate it if it may have leaked.
 

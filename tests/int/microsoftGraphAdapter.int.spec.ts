@@ -3,7 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { microsoftGraphAdapter, toGraphMessage, toRecipients } from '@/email/microsoftGraphAdapter'
 
-const SENDER = 'website@example.org'
+const SENDER = 'no-reply@example.org'
+const ARGS = {
+  defaultFromAddress: SENDER,
+  defaultFromName: 'Church',
+  defaultReplyTo: 'office@example.org',
+}
 
 describe('toRecipients', () => {
   it('parses strings, lists, display names and address objects', () => {
@@ -39,8 +44,7 @@ describe('toGraphMessage', () => {
         html: '<p>Hi</p>',
         text: 'Hi',
       },
-      SENDER,
-      'Church',
+      ARGS,
     )
     expect(message.from).toEqual({ emailAddress: { address: SENDER, name: 'Someone' } })
     expect(message.replyTo).toEqual([{ emailAddress: { address: 'visitor@example.com' } }])
@@ -48,10 +52,18 @@ describe('toGraphMessage', () => {
   })
 
   it('falls back to the default name and plain text', () => {
-    const message = toGraphMessage({ to: 'ann@example.org', text: 'Hi' }, SENDER, 'Church')
+    const message = toGraphMessage({ to: 'ann@example.org', text: 'Hi' }, ARGS)
     expect(message.from.emailAddress.name).toBe('Church')
     expect(message.body).toEqual({ contentType: 'Text', content: 'Hi' })
     expect(message.subject).toBe('')
+  })
+
+  it('sends replies to the default instead of the mailbox, which discards them', () => {
+    const office = [{ emailAddress: { address: 'office@example.org' } }]
+    expect(toGraphMessage({ to: 'ann@example.org' }, ARGS).replyTo).toEqual(office)
+    expect(
+      toGraphMessage({ to: 'ann@example.org', replyTo: 'No-Reply@example.org' }, ARGS).replyTo,
+    ).toEqual(office)
   })
 
   it('base64-encodes attachments', () => {
@@ -60,8 +72,7 @@ describe('toGraphMessage', () => {
         to: 'ann@example.org',
         attachments: [{ filename: 'a.txt', content: 'hi', contentType: 'text/plain' }],
       },
-      SENDER,
-      'Church',
+      ARGS,
     )
     expect(message.attachments).toEqual([
       {
@@ -96,7 +107,7 @@ describe('microsoftGraphAdapter', () => {
     })
 
   const sendEmail = () =>
-    microsoftGraphAdapter({ defaultFromAddress: SENDER, defaultFromName: 'Church' })({
+    microsoftGraphAdapter(ARGS)({
       payload: {} as never,
     }).sendEmail
 
@@ -117,7 +128,7 @@ describe('microsoftGraphAdapter', () => {
     expect(tokenInit?.headers).toEqual({ 'X-IDENTITY-HEADER': 'header-value' })
 
     const [url, init] = fetchMock.mock.calls[1]
-    expect(url).toBe('https://graph.microsoft.com/v1.0/users/website%40example.org/sendMail')
+    expect(url).toBe('https://graph.microsoft.com/v1.0/users/no-reply%40example.org/sendMail')
     expect(init?.headers).toMatchObject({ Authorization: 'Bearer token-1' })
     expect(JSON.parse(init?.body as string)).toMatchObject({
       message: { toRecipients: [{ emailAddress: { address: 'ann@example.org' } }], subject: 'Hi' },
