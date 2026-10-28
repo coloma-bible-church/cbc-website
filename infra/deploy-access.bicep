@@ -1,5 +1,5 @@
-// Lets the deploy identity manage this resource group only (see bootstrap.bicep). Contributor can't
-// grant access or add locks, so protect.bicep is applied by an Owner.
+// Lets an identity from bootstrap.bicep manage this resource group only. Contributor can't grant
+// access or add locks, so protect.bicep is applied by an Owner.
 param principalId string
 
 var contributor = subscriptionResourceId(

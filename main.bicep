@@ -18,6 +18,10 @@ param siteUrl string = ''
 param alertEmail string
 @description('Cosmos DB free tier. A subscription gets one free-tier account, so turn this off for a second copy of the site.')
 param cosmosFreeTier bool = true
+@description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive, and reachable only from allowedIpAddresses')
+param drill bool = false
+@description('For a drill copy: the IPv4 addresses that may reach its web app and database')
+param allowedIpAddresses array = []
 
 var dbName = 'cbc'
 
@@ -25,45 +29,53 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
   name: 'db-account-${unique}'
   location: location
   kind: 'MongoDB'
-  properties: {
-    databaseAccountOfferType: 'Standard'
-    // Free tier: 1000 RU/s + 25 GB free. Can only be set when the account is created; one per subscription.
-    // The throughput limit keeps a paid account to the same 1000 RU/s.
-    enableFreeTier: cosmosFreeTier
-    capacity: {
-      totalThroughputLimit: 1000
-    }
-    locations: [
-      {
-        failoverPriority: 0
-        locationName: location
+  properties: union(
+    {
+      databaseAccountOfferType: 'Standard'
+      // Free tier: 1000 RU/s + 25 GB free. Can only be set when the account is created; one per subscription.
+      // The throughput limit keeps a paid account to the same 1000 RU/s.
+      enableFreeTier: cosmosFreeTier
+      capacity: {
+        totalThroughputLimit: 1000
       }
-    ]
-    // Restoring these needs a paid Azure support ticket; the nightly dump (.github/workflows/backup.yml) is the
-    // self-service restore path. Don't switch to continuous backup: it can't add unique indexes to existing collections.
-    backupPolicy: {
-      type: 'Periodic'
-      periodicModeProperties: {
-        backupIntervalInMinutes: 240
-        backupRetentionIntervalInHours: 168
-        backupStorageRedundancy: 'Geo'
+      locations: [
+        {
+          failoverPriority: 0
+          locationName: location
+        }
+      ]
+      // Restoring these needs a paid Azure support ticket; the nightly dump (.github/workflows/backup.yml) is the
+      // self-service restore path. Don't switch to continuous backup: it can't add unique indexes to existing collections.
+      backupPolicy: {
+        type: 'Periodic'
+        periodicModeProperties: {
+          backupIntervalInMinutes: 240
+          backupRetentionIntervalInHours: 168
+          backupStorageRedundancy: 'Geo'
+        }
       }
-    }
-    capabilities: [
-      {
-        name: 'EnableMongo'
+      capabilities: [
+        {
+          name: 'EnableMongo'
+        }
+        {
+          name: 'DisableRateLimitingResponses'
+        }
+      ]
+      apiProperties: {
+        // Payload's MongoDB driver requires at least 4.2
+        serverVersion: '7.0'
       }
-      {
-        name: 'DisableRateLimitingResponses'
-      }
-    ]
-    apiProperties: {
-      // Payload's MongoDB driver requires at least 4.2
-      serverVersion: '7.0'
-    }
-    minimalTlsVersion: 'Tls12'
-    publicNetworkAccess: 'Enabled'
-  }
+      minimalTlsVersion: 'Tls12'
+      publicNetworkAccess: 'Enabled'
+    },
+    drill
+      ? {
+          // A drill copy takes connections only from Azure (its web app) and the drill's runner
+          ipRules: concat([{ ipAddressOrRange: '0.0.0.0' }], map(allowedIpAddresses, ip => { ipAddressOrRange: ip }))
+        }
+      : {}
+  )
   resource db 'mongodbDatabases' = {
     name: dbName
     properties: {
@@ -235,7 +247,7 @@ resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
 // Version-level immutability blocks deleting or overwriting anything for 120 days, but while it's Unlocked anyone
 // holding the account's key can lift it from a blob and then delete the blob, and a Contributor on this resource
 // group (the deploy identity included) can fetch that key or shorten the policy.
-resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
+resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (!drill) {
   name: 'stbak${unique}'
   location: location
   kind: 'StorageV2'
@@ -393,17 +405,32 @@ resource appService 'Microsoft.Web/sites@2025-03-01' = {
     reserved: true
     httpsOnly: true
     clientAffinityEnabled: false
-    siteConfig: {
-      linuxFxVersion: linuxFxVersion
-      alwaysOn: alwaysOn
-      // Next.js standalone output. App Service sets HOSTNAME to the container name, so override it.
-      appCommandLine: 'HOSTNAME=0.0.0.0 node server.js'
-      ftpsState: 'Disabled'
-      minTlsVersion: '1.2'
-      http20Enabled: true
-      // Pinged every minute on the azurewebsites.net hostname; it must return 200 without redirecting
-      healthCheckPath: '/api/health'
-    }
+    siteConfig: union(
+      {
+        linuxFxVersion: linuxFxVersion
+        alwaysOn: alwaysOn
+        // Next.js standalone output. App Service sets HOSTNAME to the container name, so override it.
+        appCommandLine: 'HOSTNAME=0.0.0.0 node server.js'
+        ftpsState: 'Disabled'
+        minTlsVersion: '1.2'
+        http20Enabled: true
+        // Pinged every minute on the azurewebsites.net hostname; it must return 200 without redirecting
+        healthCheckPath: '/api/health'
+      },
+      drill
+        ? {
+            // A drill copy answers only the drill's runner, on the site and its deployment endpoint alike
+            ipSecurityRestrictionsDefaultAction: 'Deny'
+            ipSecurityRestrictions: map(allowedIpAddresses, ip => {
+              name: 'drill-runner'
+              ipAddress: '${ip}/32'
+              action: 'Allow'
+              priority: 100
+            })
+            scmIpSecurityRestrictionsUseMain: true
+          }
+        : {}
+    )
   }
   // Deploys sign in with Entra ID, so turn off the publish profile's static FTP and Kudu (SCM) passwords
   resource ftpBasicAuth 'basicPublishingCredentialsPolicies' = {
@@ -438,7 +465,10 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     AZURE_AUDIO_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${audioStorage.name};AccountKey=${audioStorage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_AUDIO_CONTAINER_NAME: audioStorage::blobService::sermons.name
     // File URLs are built as <base>/<container>/<file>, so no trailing slash
-    AZURE_AUDIO_ACCOUNT_BASEURL: take(audioStorage.properties.primaryEndpoints.blob, length(audioStorage.properties.primaryEndpoints.blob) - 1)
+    AZURE_AUDIO_ACCOUNT_BASEURL: take(
+      audioStorage.properties.primaryEndpoints.blob,
+      length(audioStorage.properties.primaryEndpoints.blob) - 1
+    )
     SCM_DO_BUILD_DURING_DEPLOYMENT: 'false'
     // Start Payload (and connect to the database) while warming up, not on the first visitor's request
     WEBSITE_WARMUP_PATH: '/api/health'
@@ -466,7 +496,7 @@ resource appLogs 'Microsoft.Web/sites/config@2025-03-01' = {
 }
 
 // Keeps request, console and platform logs for 121 days in the backup account, for investigating incidents
-resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = {
+resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!drill) {
   name: 'archive-logs'
   scope: appService
   properties: {
@@ -487,7 +517,7 @@ resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview
 }
 
 // Runs Payload's job queue (scheduled publishing) every 5 minutes
-resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = {
+resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
   name: 'logic-jobs-${unique}'
   location: location
   properties: {
@@ -530,7 +560,7 @@ resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = {
   }
 }
 
-resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = {
+resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = if (!drill) {
   name: 'ag-cbc-website'
   location: 'global'
   properties: {
@@ -548,7 +578,7 @@ resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = {
 
 // The jobs timer calls the site every 5 minutes, so failed runs mean the site or its database is down.
 // Two failures in 15 minutes avoids paging for a single restart.
-resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
   name: 'alert-site-down-${unique}'
   location: 'global'
   properties: {
@@ -581,7 +611,7 @@ resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
-resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
   name: 'alert-http5xx-${unique}'
   location: 'global'
   properties: {
@@ -614,7 +644,7 @@ resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
   }
 }
 
-resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
+resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
   name: 'alert-db-saturated-${unique}'
   location: 'global'
   properties: {
@@ -648,7 +678,7 @@ resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = {
 }
 
 // Azure reports one of this resource group's resources as unavailable or degraded
-resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = {
+resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = if (!drill) {
   name: 'alert-resource-health-${unique}'
   location: 'global'
   properties: {
