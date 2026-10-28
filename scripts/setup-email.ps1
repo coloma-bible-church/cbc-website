@@ -64,6 +64,27 @@ if (-not (Get-InboxRule -Mailbox $Mailbox | Where-Object Name -eq $rule)) {
 }
 Write-Host 'Incoming mail is deleted on arrival'
 
+Step "DKIM for $Domain"
+$dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
+if (-not $dkim) {
+  New-DkimSigningConfig -DomainName $Domain -Enabled $false -KeySize 2048 | Out-Null
+  $dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
+}
+if (-not $dkim.Enabled) {
+  # Only switch on once both CNAMEs resolve, or Exchange refuses
+  $published = foreach ($n in 1, 2) {
+    $answer = Resolve-DnsName "selector$n._domainkey.$Domain" -Type CNAME -Server 1.1.1.1 -DnsOnly -ErrorAction SilentlyContinue
+    "$(($answer | Where-Object Type -eq 'CNAME').NameHost)".TrimEnd('.') -eq "$($dkim."Selector${n}CNAME")".TrimEnd('.')
+  }
+  if ($published -notcontains $false) {
+    Set-DkimSigningConfig -Identity $Domain -Enabled $true
+    $dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
+  } else {
+    Write-Host 'Add these CNAMEs in Cloudflare (DNS only, TTL 1 hour), then re-run this script:'
+  }
+}
+$dkim | Format-List Domain, Enabled, Status, Selector1CNAME, Selector2CNAME, Selector1KeySize | Out-Host
+
 Step "Management scope '$Scope'"
 if ((Get-OrganizationConfig).IsDehydrated) {
   # Small tenants start "dehydrated" and can't have custom scopes until this one-time step
@@ -123,26 +144,5 @@ $tooBroad = @(Test-ServicePrincipalAuthorization -Identity $appId -Resource $oth
     Where-Object { $_.GrantedPermissions -match 'Mail\.Send' -and "$($_.InScope)" -ne 'False' })
 if ($tooBroad) { throw "The identity may also send as $Admin. Its roles are too broad: $($tooBroad.RoleName)" }
 Write-Host "OK: it may send as $Mailbox and not as $Admin"
-
-Step "DKIM for $Domain"
-$dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
-if (-not $dkim) {
-  New-DkimSigningConfig -DomainName $Domain -Enabled $false -KeySize 2048 | Out-Null
-  $dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
-}
-if (-not $dkim.Enabled) {
-  # Only switch on once both CNAMEs resolve, or Exchange refuses
-  $published = foreach ($n in 1, 2) {
-    $answer = Resolve-DnsName "selector$n._domainkey.$Domain" -Type CNAME -Server 1.1.1.1 -DnsOnly -ErrorAction SilentlyContinue
-    "$(($answer | Where-Object Type -eq 'CNAME').NameHost)".TrimEnd('.') -eq "$($dkim."Selector${n}CNAME")".TrimEnd('.')
-  }
-  if ($published -notcontains $false) {
-    Set-DkimSigningConfig -Identity $Domain -Enabled $true
-    $dkim = Get-DkimSigningConfig | Where-Object Domain -eq $Domain
-  } else {
-    Write-Host 'Add these CNAMEs in Cloudflare (DNS only, TTL 1 hour), then re-run this script:'
-  }
-}
-$dkim | Format-List Domain, Enabled, Status, Selector1CNAME, Selector2CNAME, Selector1KeySize | Out-Host
 
 Disconnect-ExchangeOnline -Confirm:$false
