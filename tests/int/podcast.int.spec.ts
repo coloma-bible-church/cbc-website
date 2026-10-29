@@ -8,6 +8,7 @@ import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { Sermon } from '@/payload-types'
+import { IMPORT_CONTEXT } from '@/sermons/importMapping'
 import {
   audioRedirectURL,
   buildPodcastFeed,
@@ -504,12 +505,13 @@ describe('with the database', () => {
       date: string,
       data: Partial<Sermon>,
       status: 'published' | 'draft' = 'published',
+      writeContext: Record<string, unknown> = context,
     ) => {
       await payload.create({
         collection: 'sermons',
         data: { title, date, slug: date.slice(0, 13), _status: status, ...data },
         draft: status === 'draft',
-        context,
+        context: writeContext,
       })
     }
     await sermon('morning', '2024-01-07T16:00:00Z', {
@@ -525,8 +527,16 @@ describe('with the database', () => {
     draftAudio = await audio('draft.mp3')
     await sermon('draft', '2024-01-09T16:00:00Z', { audio: draftAudio }, 'draft')
     unusedAudio = await audio('unused.mp3')
+    // Two sermons with one recording: editors can't publish that, but the old site had some and
+    // the import keeps them
     await sermon('shared older', '2024-01-10T16:00:00Z', { audio: shared })
-    await sermon('shared newer', '2024-01-11T16:00:00Z', { audio: shared })
+    await sermon(
+      'shared newer',
+      '2024-01-11T16:00:00Z',
+      { audio: shared },
+      'published',
+      IMPORT_CONTEXT,
+    )
     await sermon('next year', `${new Date().getUTCFullYear() + 1}-01-01T16:00:00Z`, {
       audio: await audio('early.mp3'),
     })

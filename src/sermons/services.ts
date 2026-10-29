@@ -24,6 +24,12 @@ export function localDate(date: Date | string): string {
   return localDateFormat.format(new Date(date))
 }
 
+/** The date some days before or after a YYYY-MM-DD date */
+export function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
 /** The instant at which a local date and time (in the church's time zone) happens */
 export function fromLocal(date: string, time: string): Date {
   const [y, m, d] = date.split('-').map(Number)

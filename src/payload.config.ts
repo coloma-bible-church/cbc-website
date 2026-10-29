@@ -124,6 +124,19 @@ export default buildConfig({
     disable: true,
   },
   globals: [Header, Footer],
+  i18n: {
+    translations: {
+      en: {
+        version: {
+          // All the admin's Restore button says when a restore fails. A sermon restored as a draft
+          // isn't checked for duplicates until it's published, and publishing says what's wrong.
+          problemRestoringVersion:
+            'There was a problem restoring this version. If it’s a sermon, it may be a duplicate: ' +
+            'choose Restore as draft instead, then publish it to see why.',
+        },
+      },
+    },
+  },
   onInit: promoteUsersWithoutRoles,
   plugins,
   secret: process.env.PAYLOAD_SECRET,

@@ -3,6 +3,7 @@ import {
   type SanitizedServerEditorConfig,
 } from '@payloadcms/richtext-lexical'
 
+import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
 import type { Sermon } from '@/payload-types'
 import { findBook, type Passage } from './bible'
 import { recordingDate } from './recordingDate'
@@ -242,6 +243,13 @@ export const AUDIO_OVERRIDES: Record<number, string | null> = {}
  * the next run, which otherwise creates it again.
  */
 export const SKIP_LEGACY_IDS: number[] = []
+
+/**
+ * The context the import writes with. Revalidation needs Next.js; the site picks up imported
+ * sermons when it's next built or revalidated. The duplicate checks would turn away the old site's
+ * duplicates, which the import keeps so editors can see and settle them.
+ */
+export const IMPORT_CONTEXT = { disableRevalidate: true, [SKIP_DUPLICATE_CHECKS]: true } as const
 
 export const serviceTime = (service: Service) =>
   SERVICES.find((s) => s.value === service)?.time ?? '12:00'

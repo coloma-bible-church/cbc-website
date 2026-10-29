@@ -16,6 +16,7 @@ import {
   cleanText,
   existingSermonWrite,
   idRanges,
+  IMPORT_CONTEXT,
   isThrottled,
   keepsDeletedIds,
   mapPassage,
@@ -1247,7 +1248,8 @@ describe('with Payload', () => {
     JSDOM: new (html: string) => { window: { document: Document } }
   }
   const plan = planImport(EXPORT, (id) => AUDIO[id], NO_OVERRIDES)
-  const WRITE = { overrideAccess: true, depth: 0, context: { disableRevalidate: true } } as const
+  // As the import writes
+  const WRITE = { overrideAccess: true, depth: 0, context: IMPORT_CONTEXT } as const
   let editorConfig: ReturnType<typeof editorConfigFactory.fromField>
 
   beforeAll(async () => {

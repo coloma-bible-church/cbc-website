@@ -72,10 +72,12 @@ beforeAll(async () => {
       context,
     })
   slugs.hash = (await sermon('Grace', { audio: audio.hash, _status: 'published' })).slug!
-  // A slug someone typed, which a download's name mustn't carry as it is
+  // A slug someone typed, which a download's name mustn't carry as it is. The evening sermon:
+  // the morning service has one.
   slugs.percent = (
     await sermon('Truth', {
       audio: audio.percent,
+      service: 'evening',
       _status: 'published',
       slug: 'grace "and" truth—1',
       generateSlug: false,

@@ -1,6 +1,7 @@
 import {
   APIError,
   type CollectionAfterChangeHook,
+  type CollectionBeforeDeleteHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
 } from 'payload'
@@ -12,6 +13,7 @@ import { authenticated } from '../access/authenticated'
 import { capPublicReads } from '../hooks/capPublicReads'
 import type { SermonAudio as SermonAudioDoc } from '../payload-types'
 import { audioDurationFromUrl } from '../sermons/audioDuration'
+import { findDuplicateRecording } from '../sermons/duplicates'
 import { storedFileURL } from '../sermons/urls'
 import { getServerSideURL } from '../utilities/getURL'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
@@ -43,7 +45,8 @@ const onlyAudioFiles: CollectionBeforeValidateHook<SermonAudioDoc> = ({ data }) 
   return data
 }
 
-// Reads the length once a new file is in place. Written straight to the database, so it doesn't
+// Reads the length once a new file is in place, and notes a recording it may duplicate: one of
+// about the same length and size uploaded lately. Written straight to the database, so it doesn't
 // run the hooks again or count as an edit.
 const setDuration: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   doc,
@@ -55,16 +58,27 @@ const setDuration: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   const url = stored.startsWith('http') ? stored : `${getServerSideURL()}${stored}`
   const duration = await audioDurationFromUrl(url, doc.mimeType, doc.filesize)
   if (duration) {
-    await req.payload.db.updateOne({
-      collection: 'sermon-audio',
-      id: doc.id,
-      data: { duration },
-      req,
-    })
-    return { ...doc, duration }
+    const possibleDuplicateOf =
+      (await findDuplicateRecording(req, { id: doc.id, duration, filesize: doc.filesize })) ?? null
+    // A new file is a new match, so an editor's earlier Not a duplicate no longer applies
+    const found = { duration, possibleDuplicateOf, notADuplicate: false }
+    await req.payload.db.updateOne({ collection: 'sermon-audio', id: doc.id, data: found, req })
+    return { ...doc, ...found }
   }
   req.payload.logger.warn(`Couldn't read the length of ${doc.filename}`)
   return doc
+}
+
+// Deleting the extra copy is how editors settle a duplicate upload. MongoDB would keep pointing at
+// it (SQLite clears the reference itself). One update, on the indexed possibleDuplicateOf.
+const forgetTwin: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  await req.payload.db.updateMany({
+    collection: 'sermon-audio',
+    where: { possibleDuplicateOf: { equals: id } },
+    data: { possibleDuplicateOf: null, notADuplicate: false },
+    returning: false,
+    req,
+  })
 }
 
 export const SermonAudio: CollectionConfig<'sermon-audio'> = {
@@ -95,9 +109,41 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     {
       name: 'duration',
       type: 'number',
+      // Finding a recording uploaded twice compares lengths
+      index: true,
       admin: {
         readOnly: true,
         description: 'Length in seconds, read from the file after it uploads',
+      },
+    },
+    {
+      name: 'possibleDuplicateOf',
+      label: 'Possible duplicate of',
+      type: 'relationship',
+      relationTo: 'sermon-audio',
+      // The sermon editor looks up recordings that may duplicate its own
+      index: true,
+      // Never filled in when read: only its id is needed
+      maxDepth: 0,
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.possibleDuplicateOf),
+        description:
+          'Another recording uploaded within a week of this one, of almost the same length and ' +
+          'size: maybe the same sermon uploaded twice. If so, keep one, and delete the other once ' +
+          'no sermon uses it. If not, tick Not a duplicate.',
+      },
+    },
+    {
+      // Sermons of about the same length are common, so editors can dismiss a wrong match
+      name: 'notADuplicate',
+      label: 'Not a duplicate',
+      type: 'checkbox',
+      admin: {
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.possibleDuplicateOf),
+        description: 'The two are different sermons, so their sermons’ notes leave this out',
       },
     },
   ],
@@ -106,6 +152,7 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     beforeValidate: [onlyAudioFiles],
     // A new file gets a new address, so cached pages and the feed must pick it up
     afterChange: [setDuration, revalidateSermonLists],
+    beforeDelete: [forgetTwin],
     afterDelete: [revalidateSermonLists],
   },
   upload: {

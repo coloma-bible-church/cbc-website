@@ -8,7 +8,9 @@ import { BOOKS } from '../../sermons/bible'
 import { SERVICES, sermonSlug } from '../../sermons/services'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
+import { possibleDuplicatesEndpoint } from './endpoints/possibleDuplicates'
 import { deriveSermonFields } from './hooks/deriveSermonFields'
+import { noteRestoreAsDraft, preventDuplicates } from './hooks/preventDuplicates'
 import { revalidateSermon, revalidateSermonDelete } from './hooks/revalidateSermon'
 
 // Filled in by deriveSermonFields; kept out of the editor but still queryable
@@ -28,6 +30,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
     date: true,
   },
   defaultSort: '-date',
+  endpoints: [possibleDuplicatesEndpoint],
   admin: {
     group: 'Sermons',
     useAsTitle: 'title',
@@ -119,6 +122,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
       relationTo: 'sermon-audio',
       // The audio redirect looks up which published sermon uses a recording
       index: true,
+      // A recording belongs to one sermon, so a copy of a sermon starts without one
+      hooks: { beforeDuplicate: [() => null] },
     },
     {
       name: 'description',
@@ -128,6 +133,16 @@ export const Sermons: CollectionConfig<'sermons'> = {
     {
       name: 'outline',
       type: 'richText',
+    },
+    {
+      // Other sermons that look like this one entered twice, as the editor fills it in
+      name: 'possibleDuplicates',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        disableListColumn: true,
+        components: { Field: '@/collections/Sermons/PossibleDuplicates#PossibleDuplicates' },
+      },
     },
     {
       name: 'passageLabel',
@@ -160,7 +175,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
     }),
   ],
   hooks: {
-    beforeOperation: [capPublicReads()],
+    beforeOperation: [capPublicReads(), noteRestoreAsDraft],
     // The slug field's own hook fills it in after the required check runs, so do it first
     beforeValidate: [
       ({ data }) =>
@@ -168,7 +183,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
           ? { ...data, slug: sermonSlug(data.date, data.title) }
           : data,
     ],
-    beforeChange: [deriveSermonFields],
+    // Turning a duplicate away first saves deriving the rest
+    beforeChange: [preventDuplicates, deriveSermonFields],
     afterChange: [revalidateSermon],
     afterDelete: [revalidateSermonDelete],
   },
