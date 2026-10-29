@@ -120,6 +120,25 @@ export function parseSermonQuery(params: SearchParams): SermonQuery {
   return query
 }
 
+/**
+ * The list's address without the request's empty parameters and page=1, or nothing if it has none.
+ * Without JavaScript the search form sends every field, filled in or not.
+ */
+export function withoutEmptyParams(params: SearchParams, path = '/sermons'): string | undefined {
+  const kept = new URLSearchParams()
+  let removed = false
+  for (const [key, value] of Object.entries(params)) {
+    for (const item of [value ?? []].flat()) {
+      const empty = !item.trim() || (key === 'page' && item.trim() === '1')
+      if (empty) removed = true
+      else kept.append(key, item)
+    }
+  }
+  if (!removed) return undefined
+  const search = kept.toString()
+  return search ? `${path}?${search}` : path
+}
+
 /** Whether a search narrows the list, as opposed to just paging through it */
 export const isFiltered = (query: SermonQuery) =>
   Boolean(query.q || query.book || query.speaker || query.series || query.service || query.year)
@@ -212,20 +231,23 @@ export type SermonResults = {
   totalPages: number
 }
 
+/** How many published sermons a choice has, and when the latest of them was preached */
+export type Tally = { count: number; latest: string }
+
 export type SermonFacets = {
-  speakers: Pick<Speaker, 'id' | 'name' | 'slug'>[]
-  series: Pick<Series, 'id' | 'title' | 'slug'>[]
+  speakers: (Pick<Speaker, 'id' | 'name' | 'slug'> & Tally)[]
+  series: (Pick<Series, 'id' | 'title' | 'slug'> & Tally)[]
   books: BookCode[]
   /** Each book's chapters that have sermons, in order */
   chapters: Partial<Record<BookCode, number[]>>
-  services: Service[]
+  services: ({ value: Service } & Tally)[]
   years: number[]
 }
 
 /** The ids of a search's speaker and series, from their slugs; an unknown one has none */
 export const relatedIds = (
   query: SermonQuery,
-  facets: Pick<SermonFacets, 'speakers' | 'series'>,
+  facets: { speakers: Pick<Speaker, 'id' | 'slug'>[]; series: Pick<Series, 'id' | 'slug'>[] },
 ): RelatedIds => ({
   speaker: facets.speakers.find((s) => s.slug === query.speaker)?.id,
   series: facets.series.find((s) => s.slug === query.series)?.id,
@@ -385,7 +407,8 @@ export async function findSpeaker(payload: Payload, slug: string) {
 /**
  * The choices for the sermon filters: the speakers and series that have published sermons, the
  * books and chapters those sermons preach from (in canon order), their services and the years they
- * were preached (newest first).
+ * were preached (newest first). Speakers, series and services come with their tallies, for the
+ * pages that list them.
  */
 export async function loadSermonFacets(payload: Payload): Promise<SermonFacets> {
   const [speakers, series, sermons] = await Promise.all([
@@ -422,18 +445,33 @@ export async function loadSermonFacets(payload: Payload): Promise<SermonFacets> 
 
   const books = new Set<number>()
   const chapters = new Set<number>()
-  const services = new Set<string>()
   const years = new Set<number>()
-  const used = new Set<string>()
+  const tallies = new Map<string, Tally>()
+  const tally = (key: string, date: string) => {
+    const found = tallies.get(key)
+    if (!found) tallies.set(key, { count: 1, latest: date })
+    else {
+      found.count++
+      // Payload gives every date as an ISO string in UTC, so they sort as text
+      if (date > found.latest) found.latest = date
+    }
+  }
   for (const sermon of sermons.docs) {
     for (const book of sermon.bookKeys ?? []) books.add(book)
     for (const chapter of sermon.chapterKeys ?? []) chapters.add(chapter)
-    if (sermon.service) services.add(sermon.service)
     if (sermon.date) years.add(Number(localDate(sermon.date).slice(0, 4)))
+    const date = sermon.date ?? ''
+    if (sermon.service) tally(`service:${sermon.service}`, date)
     // Ids are numbers on SQLite and strings on MongoDB
-    if (sermon.speaker != null) used.add(`speaker:${String(sermon.speaker)}`)
-    if (sermon.series != null) used.add(`series:${String(sermon.series)}`)
+    if (sermon.speaker != null) tally(`speaker:${String(sermon.speaker)}`, date)
+    if (sermon.series != null) tally(`series:${String(sermon.series)}`, date)
   }
+  // Each document with its tally, leaving out those without sermons
+  const tallied = <T extends object>(docs: T[], key: (doc: T) => string) =>
+    docs.flatMap((doc) => {
+      const found = tallies.get(key(doc))
+      return found ? [{ ...doc, ...found }] : []
+    })
 
   // A chapter key is the book's number times 1,000 plus the chapter
   const byBook: SermonFacets['chapters'] = {}
@@ -444,15 +482,18 @@ export async function loadSermonFacets(payload: Payload): Promise<SermonFacets> 
 
   const byText = (a: string, b: string) => a.localeCompare(b, 'en', { sensitivity: 'base' })
   return {
-    speakers: speakers.docs
-      .filter((s) => used.has(`speaker:${String(s.id)}`))
-      .sort((a, b) => byText(a.name, b.name)),
-    series: series.docs
-      .filter((s) => used.has(`series:${String(s.id)}`))
-      .sort((a, b) => byText(a.title, b.title)),
+    speakers: tallied(speakers.docs, (s) => `speaker:${String(s.id)}`).sort((a, b) =>
+      byText(a.name, b.name),
+    ),
+    series: tallied(series.docs, (s) => `series:${String(s.id)}`).sort((a, b) =>
+      byText(a.title, b.title),
+    ),
     books: BOOKS.filter((_, index) => books.has(index + 1)).map((book) => book.code),
     chapters: byBook,
-    services: SERVICES.filter(({ value }) => services.has(value)).map(({ value }) => value),
+    services: tallied(
+      SERVICES.map(({ value }) => ({ value })),
+      ({ value }) => `service:${value}`,
+    ),
     years: [...years].sort((a, b) => b - a),
   }
 }
@@ -465,7 +506,7 @@ export function matchesFacets(query: SermonQuery, facets: SermonFacets): boolean
     (!query.series || facets.series.some(({ slug }) => slug === query.series)) &&
     (!book || facets.books.includes(book)) &&
     (!chapter || Boolean(book && facets.chapters[book]?.includes(chapter))) &&
-    (!query.service || facets.services.includes(query.service)) &&
+    (!query.service || facets.services.some(({ value }) => value === query.service)) &&
     (!query.year || facets.years.includes(query.year))
   )
 }

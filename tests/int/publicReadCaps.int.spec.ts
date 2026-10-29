@@ -5,6 +5,13 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
+// Outside Next.js there's no data cache: cached functions just run
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}))
+
 let payload: Payload
 let stop: () => Promise<void>
 let admin: User

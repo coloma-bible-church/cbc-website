@@ -20,7 +20,7 @@ import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
 import { getSermon, getSermonDraft, sermonListPath } from '@/sermons/queries'
-import { seriesPath, speakerPath } from '@/sermons/urls'
+import { seriesPath, servicePath, speakerPath } from '@/sermons/urls'
 import { getPreviewUser } from '@/utilities/drafts'
 
 // The newest sermons are built ahead of time; older ones are built when first visited
@@ -104,7 +104,14 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
             <dt className="text-muted-foreground">Preached</dt>
             <dd>
               <time dateTime={sermon.date}>{formatSermonDate(sermon.date)}</time>
-              {service && `, ${service}`}
+              {sermon.service && service && (
+                <>
+                  ,{' '}
+                  <Link className="underline" href={servicePath(sermon.service)}>
+                    {service}
+                  </Link>
+                </>
+              )}
             </dd>
 
             {speaker && (

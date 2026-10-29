@@ -1,4 +1,3 @@
-import Form from 'next/form'
 import Link from 'next/link'
 import React from 'react'
 
@@ -9,6 +8,7 @@ import { BOOKS, type BookCode } from '@/sermons/bible'
 import { sermonListPath, type SermonFacets, type SermonQuery } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
 import { cn } from '@/utilities/ui'
+import { SearchForm } from './SearchForm'
 
 // Styled like the template's Input. Native selects, so the form works without JavaScript.
 const selectClass =
@@ -26,7 +26,7 @@ const Field: React.FC<{
   </div>
 )
 
-/** The sermon search. A plain GET form: each search has its own address. */
+/** The sermon search. A GET form: each search has its own address, without the empty fields. */
 export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery }> = ({
   facets,
   query,
@@ -40,7 +40,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
   )
 
   return (
-    <Form
+    <SearchForm
       action="/sermons"
       aria-label="Search sermons"
       className="grid grid-cols-2 gap-4 lg:grid-cols-6"
@@ -161,6 +161,6 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
           <Link href="/sermons">Clear</Link>
         </Button>
       </div>
-    </Form>
+    </SearchForm>
   )
 }

@@ -11,6 +11,7 @@ import { sermonMetadata, summarize } from '@/components/Sermons/format'
 import { HeaderTheme } from '@/components/Sermons/HeaderTheme'
 import { SermonList } from '@/components/Sermons/SermonList'
 import { getSeries, sermonListPath } from '@/sermons/queries'
+import { SERIES_LIST_PATH } from '@/sermons/urls'
 
 export async function generateStaticParams() {
   const payload = await getPayload({ config: configPromise })
@@ -57,6 +58,10 @@ export default async function SeriesPage({ params: paramsPromise }: Args) {
         <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-foreground">
           <Link className="hover:underline" href="/sermons">
             Sermons
+          </Link>
+          <span aria-hidden="true"> / </span>
+          <Link className="hover:underline" href={SERIES_LIST_PATH}>
+            Series
           </Link>
         </nav>
 

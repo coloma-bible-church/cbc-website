@@ -4,7 +4,14 @@ import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
 import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
-import { sermonPath } from '@/sermons/urls'
+import { SERVICES } from '@/sermons/services'
+import {
+  SERIES_LIST_PATH,
+  SERVICES_LIST_PATH,
+  SPEAKERS_LIST_PATH,
+  sermonPath,
+  servicePath,
+} from '@/sermons/urls'
 
 const getSermonsSitemap = unstable_cache(
   async () => {
@@ -28,6 +35,7 @@ const getSermonsSitemap = unstable_cache(
       },
       select: {
         slug: true,
+        service: true,
         updatedAt: true,
       },
     })
@@ -43,7 +51,28 @@ const getSermonsSitemap = unstable_cache(
           }))
       : []
 
-    return sitemap
+    // The lists of sermons, each changed when one of its sermons last was. A service without
+    // sermons is left out: its page has nothing to find.
+    const lastChange = (docs: { updatedAt: string }[]) =>
+      docs.reduce((last, doc) => (doc.updatedAt > last ? doc.updatedAt : last), '')
+    const lists = [
+      ...['/sermons', SERIES_LIST_PATH, SPEAKERS_LIST_PATH, SERVICES_LIST_PATH].map((path) => ({
+        path,
+        docs: results.docs,
+      })),
+      ...SERVICES.map(({ value }) => ({
+        path: servicePath(value),
+        docs: results.docs.filter((sermon) => sermon.service === value),
+      })),
+    ]
+    const listSitemap = lists
+      .filter(({ docs }) => docs.length > 0)
+      .map(({ path, docs }) => ({
+        loc: `${SITE_URL}${path}`,
+        lastmod: lastChange(docs) || dateFallback,
+      }))
+
+    return [...listSitemap, ...sitemap]
   },
   ['sermons-sitemap'],
   {

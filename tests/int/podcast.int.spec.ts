@@ -757,7 +757,8 @@ describe('with the database', () => {
     const published = docs.filter((doc) => doc._status === 'published')
 
     expect(published).toHaveLength(6)
-    expect(sitemap.match(/<loc>/g)).toHaveLength(6)
+    // The sermons themselves, after the list pages
+    expect(sitemap.match(/<loc>[^<]*\/sermons\/\d{4}-\d{2}-\d{2}-/g)).toHaveLength(6)
     for (const doc of published) expect(sitemap).toContain(`/sermons/${doc.slug}</loc>`)
     expect(sitemap).not.toContain(`/sermons/${draft.slug}<`)
   })

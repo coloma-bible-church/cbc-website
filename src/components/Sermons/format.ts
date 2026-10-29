@@ -10,9 +10,13 @@ const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZon
 /** "October 26, 2026", on the church's calendar */
 export const formatSermonDate = (date: string | Date) => dateFormat.format(new Date(date))
 
+/** "Morning worship", "Other": a service's name, for its own page */
+export const serviceName = (service?: string | null) =>
+  SERVICES.find(({ value }) => value === service)?.label
+
 /** "Morning worship"; nothing for "Other", which says nothing useful in a list */
 export const serviceLabel = (service?: string | null) =>
-  service === 'other' ? undefined : SERVICES.find(({ value }) => value === service)?.label
+  service === 'other' ? undefined : serviceName(service)
 
 /** "42 MB" */
 export function formatFileSize(bytes?: number | null): string | undefined {
@@ -29,7 +33,7 @@ export function summarize(text: string, length = 160): string {
   return `${flat.slice(0, length).replace(/\s+\S*$/, '')}…`
 }
 
-/** Title, description and Open Graph tags for a sermon page */
+/** Title, description, canonical address and Open Graph tags for a sermon page */
 export function sermonMetadata({
   title,
   description,
@@ -45,6 +49,7 @@ export function sermonMetadata({
   return {
     title: fullTitle,
     description: description || undefined,
+    alternates: { canonical: path },
     openGraph: mergeOpenGraph({ title: fullTitle, description: description || '', url: path }),
     ...(noindex ? { robots: { index: false, follow: true } } : {}),
   }

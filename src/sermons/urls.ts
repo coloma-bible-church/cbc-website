@@ -1,4 +1,5 @@
 import type { SermonAudio } from '@/payload-types'
+import type { Service } from './services'
 
 /**
  * The site's own address for a recording, which redirects to wherever the file is stored. Links
@@ -35,6 +36,12 @@ export const sermonPath = (sermon: { slug?: string | null }) => `/sermons/${serm
 export const seriesPath = (series: { slug?: string | null }) => `/sermons/series/${series.slug}`
 export const speakerPath = (speaker: { slug?: string | null }) =>
   `/sermons/speakers/${speaker.slug}`
+export const servicePath = (service: Service) => `/sermons/services/${service}`
+
+// The lists of the series, speakers and services that have sermons
+export const SERIES_LIST_PATH = '/sermons/series'
+export const SPEAKERS_LIST_PATH = '/sermons/speakers'
+export const SERVICES_LIST_PATH = '/sermons/services'
 
 /** "45 min", "1 hr 5 min" */
 export function formatDuration(seconds?: number | null): string | undefined {

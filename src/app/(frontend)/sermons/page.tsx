@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 
 import Link from 'next/link'
+import { permanentRedirect } from 'next/navigation'
 import React from 'react'
 
 import { sermonMetadata } from '@/components/Sermons/format'
@@ -16,9 +17,11 @@ import {
   parseSermonQuery,
   SERMONS_PER_PAGE,
   sermonListPath,
+  withoutEmptyParams,
   type SermonQuery,
   type SermonResults,
 } from '@/sermons/queries'
+import { SERIES_LIST_PATH, SERVICES_LIST_PATH, SPEAKERS_LIST_PATH } from '@/sermons/urls'
 
 type Args = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -42,7 +45,12 @@ function summary(query: SermonQuery, { docs, page, totalDocs }: SermonResults): 
 }
 
 export default async function SermonsPage({ searchParams }: Args) {
-  const query = parseSermonQuery(await searchParams)
+  const params = await searchParams
+  // A search sent without JavaScript has every field in its address, filled in or not
+  const clean = withoutEmptyParams(params)
+  if (clean) permanentRedirect(clean)
+
+  const query = parseSermonQuery(params)
   const facets = await getSermonFacets()
   const results = await getSermons(query)
 
@@ -52,6 +60,11 @@ export default async function SermonsPage({ searchParams }: Args) {
       <div className="container">
         <div className="prose dark:prose-invert max-w-none mb-8">
           <h1>Sermons</h1>
+          <nav aria-label="Browse sermons">
+            Browse by <Link href={SERIES_LIST_PATH}>series</Link>,{' '}
+            <Link href={SPEAKERS_LIST_PATH}>speaker</Link> or{' '}
+            <Link href={SERVICES_LIST_PATH}>service</Link>
+          </nav>
         </div>
 
         <SermonFilters facets={facets} query={query} />
@@ -94,7 +107,8 @@ export async function generateMetadata({ searchParams }: Args): Promise<Metadata
     title: query.reference ? `Sermons on ${formatPassage(query.reference)}` : 'Sermons',
     description:
       'Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.',
-    path: '/sermons',
+    // The page's own address, written the one way the site links to it
+    path: sermonListPath(query, query.page),
     // Searches and filtered lists are endless variations of this page
     noindex: isFiltered(query),
   })
