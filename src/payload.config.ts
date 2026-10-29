@@ -37,6 +37,20 @@ if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
     ...(isCosmosDb
       ? { ...compatibilityOptions.cosmosdb, disableFallbackSort: true, ensureIndexes: true }
       : {}),
+    connectOptions: { monitorCommands: true },
+    afterOpenConnection: (adapter) => {
+      if (!adapter.connection) return
+
+      adapter.connection.getClient().on('commandStarted', ({ commandName, command }) => {
+        if (commandName !== 'find') return
+
+        const collection = command.find
+        if (collection !== '_sermons_versions' && collection !== 'sermons') return
+
+        const sort = command.sort instanceof Map ? Object.fromEntries(command.sort) : command.sort
+        console.info('[mongo-find]', JSON.stringify({ collection, sort }))
+      })
+    },
   })
 } else if (dbUrl.startsWith('file:')) {
   db = sqliteAdapter({ client: { url: dbUrl } })
