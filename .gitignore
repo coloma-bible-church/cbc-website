@@ -35,3 +35,6 @@ cms-export*.json
 cms-new-audio*.json
 cms-old-site*.json
 *.tsv
+
+# TypeScript's incremental build cache
+*.tsbuildinfo
