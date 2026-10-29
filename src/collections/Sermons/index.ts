@@ -156,10 +156,26 @@ export const Sermons: CollectionConfig<'sermons'> = {
       name: 'legacyId',
       type: 'number',
       index: true,
+      // A copy is a new sermon, not the old site's
+      hooks: { beforeDuplicate: [() => null] },
       admin: {
         readOnly: true,
         position: 'sidebar',
         description: 'The sermon’s id in the old Church Plant Media site, if imported from it',
+      },
+    },
+    {
+      name: 'oldSiteRecord',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        disableListColumn: true,
+        components: {
+          Field: {
+            path: '@/collections/OldSiteRecordLink#OldSiteRecordLink',
+            clientProps: { kind: 'sermon' },
+          },
+        },
       },
     },
     slugField({

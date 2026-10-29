@@ -65,6 +65,7 @@ export type WarningKind =
   | 'slug'
   | 'audio-not-linked'
   | 'audio-removed'
+  | 'recording-left-out'
 
 export type ImportWarning = { kind: WarningKind; legacyId?: number; message: string }
 
@@ -243,6 +244,32 @@ export const AUDIO_OVERRIDES: Record<number, string | null> = {}
  * the next run, which otherwise creates it again.
  */
 export const SKIP_LEGACY_IDS: number[] = []
+
+/**
+ * Recordings that --old-site doesn't bring over although no sermon uses them, by file name.
+ * Deleting one of those under Sermon audio needs its name here before the next run, which
+ * otherwise copies it again. sample-audio.mp3 is Church Plant Media's own example.
+ */
+export const SKIP_RECORDINGS: string[] = ['sample-audio.mp3']
+
+/**
+ * The old site's recordings that none of its sermons uses, from its export: one may never have been
+ * given a sermon, or be the same sermon uploaded again. Each file name once, with its lowest old
+ * id, leaving out SKIP_RECORDINGS and names the import can't use.
+ */
+export function unusedRecordings(
+  files: Map<string, number>,
+  planned: Set<string>,
+  skip: string[] = SKIP_RECORDINGS,
+): { fileName: string; oldId: number }[] {
+  const skipped = new Set(skip.map((name) => name.toLowerCase()))
+  return [...files]
+    .filter(
+      ([name]) => AUDIO_FILE.test(name) && !planned.has(name) && !skipped.has(name.toLowerCase()),
+    )
+    .map(([fileName, oldId]) => ({ fileName, oldId }))
+    .sort((a, b) => a.oldId - b.oldId)
+}
 
 /**
  * The context the import writes with. Revalidation needs Next.js; the site picks up imported
