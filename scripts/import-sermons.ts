@@ -74,6 +74,7 @@ import {
   cleanText,
   existingSermonWrite,
   idRanges,
+  IMPORT_CONTEXT,
   isThrottled,
   keepsDeletedIds,
   newSermon,
@@ -456,8 +457,8 @@ async function copyRecordings(list: Recording[]) {
 // --- Payload
 
 const payload: Payload = await getPayload({ config })
-// Revalidation needs Next.js; the site picks up imported sermons when it's next built or revalidated
-const WRITE = { overrideAccess: true, depth: 0, context: { disableRevalidate: true } } as const
+// Without revalidation (it needs Next.js) or the duplicate checks: see IMPORT_CONTEXT
+const WRITE = { overrideAccess: true, depth: 0, context: IMPORT_CONTEXT } as const
 // How many versions of a sermon Payload keeps; 0 is all of them
 const maxVersions = getVersionsMax(payload.collections.sermons.config) || Infinity
 

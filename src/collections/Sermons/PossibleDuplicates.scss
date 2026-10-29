@@ -1,0 +1,55 @@
+@import '@payloadcms/ui/scss';
+
+// Coloured like Payload's warning banners
+.possible-duplicates {
+  margin-bottom: base(1);
+  padding: base(0.5);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-warning-150);
+  color: var(--theme-warning-800);
+
+  // A heading for screen readers' heading navigation, sized like the rest of the note
+  &__heading {
+    margin: 0 0 base(0.25);
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 600;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    & li + li {
+      margin-top: base(0.25);
+    }
+
+    & a {
+      color: inherit;
+      text-decoration: underline;
+    }
+  }
+
+  &__detail,
+  &__help {
+    color: var(--theme-warning-650);
+  }
+
+  &__help {
+    margin: base(0.25) 0 0;
+  }
+
+  // Read by screen readers, not shown, and out of the sidebar's layout
+  &__hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border: 0;
+  }
+}

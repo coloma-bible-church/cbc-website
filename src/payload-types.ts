@@ -963,6 +963,15 @@ export interface SermonAudio {
    * Length in seconds, read from the file after it uploads
    */
   duration?: number | null;
+  /**
+   * Another recording uploaded within a week of this one, of almost the same length and size: maybe the same sermon uploaded twice. If so, keep one, and delete the other once no sermon uses it. If not, tick Not a duplicate.
+   */
+  possibleDuplicateOf?: (number | null) | SermonAudio;
+  /**
+   * The two are different sermons, so their sermons’ notes leave this out
+   */
+  notADuplicate?: boolean | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1635,6 +1644,9 @@ export interface SeriesSelect<T extends boolean = true> {
  */
 export interface SermonAudioSelect<T extends boolean = true> {
   duration?: T;
+  possibleDuplicateOf?: T;
+  notADuplicate?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
