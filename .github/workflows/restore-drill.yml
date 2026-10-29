@@ -182,7 +182,23 @@ jobs:
           APP: ${{ steps.copy.outputs.app }}
         run: |
           set -euo pipefail
-          az webapp deploy -g "$DRILL_RG" -n "$APP" --src-path "$RUNNER_TEMP/release.zip" --type zip --track-status true
+          # The site was only just made: wait until it runs, and retry the deploy, which Kudu can refuse
+          # (HTTP 502) while the site restarts with its first settings. Deploying the same zip again is safe.
+          for i in $(seq 1 30); do
+            [ "$(az webapp show -g "$DRILL_RG" -n "$APP" --query state -o tsv)" = Running ] && break
+            sleep 10
+          done
+          for attempt in 1 2 3; do
+            if az webapp deploy -g "$DRILL_RG" -n "$APP" --src-path "$RUNNER_TEMP/release.zip" --type zip --track-status true; then
+              break
+            fi
+            if [ "$attempt" = 3 ]; then
+              echo "::error::Couldn't deploy to the copy"
+              exit 1
+            fi
+            echo "Deploy attempt $attempt failed; trying again in a minute"
+            sleep 60
+          done
           for i in $(seq 1 60); do
             [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")" = 200 ] && exit 0
             sleep 10
