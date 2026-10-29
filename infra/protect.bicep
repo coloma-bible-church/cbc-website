@@ -101,22 +101,72 @@ resource serviceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = 
   }
 }
 
-// The restore drill restores the newest dump and copies of the media and recordings
+// The restore drill reads the newest dump and the copies of the media and recordings: those three
+// containers only, not the archived logs beside them. Signing its own read-only links (a user
+// delegation SAS) needs the account-wide delegator role, which reads nothing by itself.
 resource drillIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
   scope: resourceGroup(identityResourceGroup)
   name: 'id-cbc-website-drill'
+}
+
+resource backupBlobs 'Microsoft.Storage/storageAccounts/blobServices@2025-06-01' existing = {
+  parent: backups
+  name: 'default'
+  resource database 'containers' existing = {
+    name: 'database'
+  }
+  resource mediaCopy 'containers' existing = {
+    name: 'media'
+  }
+  resource sermonsCopy 'containers' existing = {
+    name: 'sermons'
+  }
 }
 
 var blobDataReader = subscriptionResourceId(
   'Microsoft.Authorization/roleDefinitions',
   '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1'
 )
+var blobDelegator = subscriptionResourceId(
+  'Microsoft.Authorization/roleDefinitions',
+  'db58b8e5-c6ad-4a2a-8342-4190687cbf4a'
+)
 
-resource drillReadsBackups 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
-  scope: backups
-  name: guid(backups.id, drillIdentity.id, blobDataReader)
+resource drillReadsDumps 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: backupBlobs::database
+  name: guid(backupBlobs::database.id, drillIdentity.id, blobDataReader)
   properties: {
     roleDefinitionId: blobDataReader
+    principalId: drillIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource drillReadsMedia 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: backupBlobs::mediaCopy
+  name: guid(backupBlobs::mediaCopy.id, drillIdentity.id, blobDataReader)
+  properties: {
+    roleDefinitionId: blobDataReader
+    principalId: drillIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource drillReadsRecordings 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: backupBlobs::sermonsCopy
+  name: guid(backupBlobs::sermonsCopy.id, drillIdentity.id, blobDataReader)
+  properties: {
+    roleDefinitionId: blobDataReader
+    principalId: drillIdentity.properties.principalId
+    principalType: 'ServicePrincipal'
+  }
+}
+
+resource drillSignsLinks 'Microsoft.Authorization/roleAssignments@2022-04-01' = {
+  scope: backups
+  name: guid(backups.id, drillIdentity.id, blobDelegator)
+  properties: {
+    roleDefinitionId: blobDelegator
     principalId: drillIdentity.properties.principalId
     principalType: 'ServicePrincipal'
   }

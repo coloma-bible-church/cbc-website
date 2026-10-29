@@ -71,8 +71,11 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
     },
     drill
       ? {
-          // A drill copy takes connections only from Azure (its web app) and the drill's runner
-          ipRules: concat([{ ipAddressOrRange: '0.0.0.0' }], map(allowedIpAddresses, ip => { ipAddressOrRange: ip }))
+          // A drill copy takes connections only from its own web app and the drill's runner
+          ipRules: map(
+            union(split(appService.properties.possibleOutboundIpAddresses, ','), allowedIpAddresses),
+            ip => { ipAddressOrRange: ip }
+          )
         }
       : {}
   )
