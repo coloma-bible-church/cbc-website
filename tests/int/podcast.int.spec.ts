@@ -33,12 +33,17 @@ vi.hoisted(() => {
   delete process.env.AZURE_STORAGE_CONNECTION_STRING
 })
 
-// The feed route caches through Next.js, which isn't running here; record how it asks to cache
-const { unstableCache } = vi.hoisted(() => ({
-  unstableCache: vi.fn((fn: unknown, _keys?: string[], _options?: unknown) => fn),
+// The feed route caches through Next.js, which isn't running here; record how it asks to cache.
+// In a list of our own, not a mock's call history: the routes ask when an earlier test first
+// imports them, and Vitest clears mocks' histories before each test.
+const { cacheCalls } = vi.hoisted(() => ({
+  cacheCalls: [] as { keys?: string[]; opts?: unknown }[],
 }))
 vi.mock('next/cache', () => ({
-  unstable_cache: unstableCache,
+  unstable_cache: (fn: unknown, keys?: string[], opts?: unknown) => {
+    cacheCalls.push({ keys, opts })
+    return fn
+  },
   revalidatePath: vi.fn(),
   revalidateTag: vi.fn(),
 }))
@@ -761,11 +766,10 @@ describe('with the database', () => {
     // The importer turns revalidation off, so the cache must expire on its own as well
     await import('@/app/(frontend)/podcast.xml/route')
     await import('@/app/(frontend)/(sitemaps)/sermons-sitemap.xml/route')
-    const options = unstableCache.mock.calls.map(([, keys, opts]) => ({ keys, opts }))
-    expect(options.map((o) => o.keys?.[0])).toEqual(
+    expect(cacheCalls.map((o) => o.keys?.[0])).toEqual(
       expect.arrayContaining(['podcast-episodes', expect.stringMatching(/sitemap/)]),
     )
-    for (const { opts } of options) {
+    for (const { opts } of cacheCalls) {
       expect(opts).toMatchObject({ tags: expect.arrayContaining(['sermons']), revalidate: 3600 })
     }
   })
