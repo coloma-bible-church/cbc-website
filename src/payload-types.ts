@@ -76,6 +76,7 @@ export interface Config {
     speakers: Speaker;
     series: Series;
     'sermon-audio': SermonAudio;
+    'old-site-records': OldSiteRecord;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -102,6 +103,7 @@ export interface Config {
     speakers: SpeakersSelect<false> | SpeakersSelect<true>;
     series: SeriesSelect<false> | SeriesSelect<true>;
     'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
+    'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -971,7 +973,10 @@ export interface SermonAudio {
    * The two are different sermons, so their sermons’ notes leave this out
    */
   notADuplicate?: boolean | null;
-  _objectKey?: string | null;
+  /**
+   * The file’s id in the old Church Plant Media site, if imported from it
+   */
+  legacyId?: number | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -983,6 +988,50 @@ export interface SermonAudio {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * Every sermon and file of the old Church Plant Media site, with everything its admin showed for it, kept as the import found it. Search finds any of it, e.g. who uploaded a file.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "old-site-records".
+ */
+export interface OldSiteRecord {
+  id: number;
+  kind: 'sermon' | 'file';
+  oldId: number;
+  /**
+   * The sermon’s title or the file’s name on the old site
+   */
+  title?: string | null;
+  sermon?: (number | null) | Sermon;
+  recording?: (number | null) | SermonAudio;
+  /**
+   * Its row in the old admin’s list, every field of its page there, and any other details the page showed, such as who uploaded a file and when
+   */
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * What the recording says about itself (its ID3 or MP4 tags), e.g. a preacher’s name as its artist. The copy on this site has them too.
+   */
+  fileTags?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  searchText?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1209,6 +1258,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'sermon-audio';
         value: number | SermonAudio;
+      } | null)
+    | ({
+        relationTo: 'old-site-records';
+        value: number | OldSiteRecord;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1646,7 +1699,7 @@ export interface SermonAudioSelect<T extends boolean = true> {
   duration?: T;
   possibleDuplicateOf?: T;
   notADuplicate?: T;
-  _objectKey?: T;
+  legacyId?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -1658,6 +1711,22 @@ export interface SermonAudioSelect<T extends boolean = true> {
   height?: T;
   focalX?: T;
   focalY?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "old-site-records_select".
+ */
+export interface OldSiteRecordsSelect<T extends boolean = true> {
+  kind?: T;
+  oldId?: T;
+  title?: T;
+  sermon?: T;
+  recording?: T;
+  data?: T;
+  fileTags?: T;
+  searchText?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

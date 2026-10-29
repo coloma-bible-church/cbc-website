@@ -146,6 +146,32 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
         description: 'The two are different sermons, so their sermons’ notes leave this out',
       },
     },
+    {
+      name: 'legacyId',
+      type: 'number',
+      index: true,
+      // A copy is a new recording, not the old site's
+      hooks: { beforeDuplicate: [() => null] },
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        description: 'The file’s id in the old Church Plant Media site, if imported from it',
+      },
+    },
+    {
+      name: 'oldSiteRecord',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        disableListColumn: true,
+        components: {
+          Field: {
+            path: '@/collections/OldSiteRecordLink#OldSiteRecordLink',
+            clientProps: { kind: 'file' },
+          },
+        },
+      },
+    },
   ],
   hooks: {
     beforeOperation: [capPublicReads()],

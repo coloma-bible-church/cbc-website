@@ -225,6 +225,16 @@ Episode links in the feed go through `/sermons/audio/<id>.mp3`, which redirects 
 - If some recordings fail to copy, run it again later. It links them to their sermons and lists which ones it linked.
 - It writes slowly (`--delay`, 250 ms by default), so the site stays responsive within Cosmos DB's 1000 RU/s while it runs.
 
+#### Keeping everything the old site knew
+
+[`scripts/export-old-site.js`](../scripts/export-old-site.js) saves every sermon's and file's page in the old admin as `cms-old-site.json`: every field (video, notes and featured included), and what a file's page shows, such as who uploaded it and when. Sign in to the old admin, paste the script into the browser's console, and wait a few minutes for the download. It only reads.
+
+Passing that file to the import as `--old-site` then:
+
+- Keeps each page as an **Old site record** (under Sermons in the admin), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
+- Gives each recording its old file id.
+- Brings over the recordings no sermon on the old site uses, so editors can give them sermons. Church Plant Media's `sample-audio.mp3` is left out. To delete one of these for good, add its file name to `SKIP_RECORDINGS` in `importMapping.ts` first; otherwise the next run copies it again.
+
 ## Upgrading Payload
 
 Dependabot opens a grouped pull request for Payload packages each month. CI never connects to Cosmos DB, so a green check isn't enough:

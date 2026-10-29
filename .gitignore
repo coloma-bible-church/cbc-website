@@ -33,4 +33,5 @@ node_modules/
 *.bson
 cms-export*.json
 cms-new-audio*.json
+cms-old-site*.json
 *.tsv
