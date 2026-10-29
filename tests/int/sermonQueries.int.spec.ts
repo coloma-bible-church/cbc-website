@@ -39,6 +39,7 @@ import {
   SERMONS_PER_PAGE,
   sermonListPath,
   sermonWhere,
+  withoutEmptyParams,
   type SermonFacets,
 } from '@/sermons/queries'
 import { startTestPayload } from '../helpers/testPayload'
@@ -219,6 +220,39 @@ describe('parseSermonQuery', () => {
     )
     expect(sermonListPath({})).toBe('/sermons')
     expect(sermonListPath({ series: 'romans' }, 1)).toBe('/sermons?series=romans')
+  })
+})
+
+describe('withoutEmptyParams', () => {
+  it('leaves an address without empty parameters alone', () => {
+    expect(withoutEmptyParams({})).toBeUndefined()
+    expect(withoutEmptyParams({ q: 'grace', page: '2' })).toBeUndefined()
+    expect(withoutEmptyParams({ service: ['morning', 'evening'] })).toBeUndefined()
+  })
+
+  it('drops the empty fields of a form sent without JavaScript', () => {
+    expect(
+      withoutEmptyParams({
+        q: '',
+        series: '',
+        speaker: '',
+        service: '',
+        book: '',
+        chapter: '',
+        year: '',
+      }),
+    ).toBe('/sermons')
+    expect(
+      withoutEmptyParams({ q: 'John 3:16', series: '', speaker: 'pat', book: ' ', year: '2024' }),
+    ).toBe('/sermons?q=John+3%3A16&speaker=pat&year=2024')
+  })
+
+  it('drops the first page, and keeps the order and anything else', () => {
+    expect(withoutEmptyParams({ page: '1' })).toBe('/sermons')
+    expect(withoutEmptyParams({ year: '2024', page: '1', utm_source: 'x' })).toBe(
+      '/sermons?year=2024&utm_source=x',
+    )
+    expect(withoutEmptyParams({ service: ['', 'morning'] })).toBe('/sermons?service=morning')
   })
 })
 
@@ -424,12 +458,16 @@ describe('findSermons paging', () => {
   })
 })
 
+const tally = { count: 1, latest: '2025-01-05T16:00:00.000Z' }
 const choices: SermonFacets = {
-  speakers: [{ id: 1, name: 'Pat', slug: 'pat' }],
-  series: [{ id: 2, title: 'Romans', slug: 'romans' }],
+  speakers: [{ id: 1, name: 'Pat', slug: 'pat', ...tally }],
+  series: [{ id: 2, title: 'Romans', slug: 'romans', ...tally }],
   books: ['John', 'Rom'],
   chapters: { John: [3], Rom: [1, 8] },
-  services: ['morning', 'evening'],
+  services: [
+    { value: 'morning', ...tally },
+    { value: 'evening', ...tally },
+  ],
   years: [2025, 2024],
 }
 
@@ -780,16 +818,41 @@ describe('sermon queries on a database', () => {
     expect(await titles({ speaker: 'nobody' })).toEqual([])
   })
 
-  it('lists the filter choices that have sermons', () => {
+  it('lists the filter choices that have sermons, with how many and the latest', () => {
     expect(facets).toEqual({
       speakers: [
-        { id: ids.andrew, name: 'Andrew Adams', slug: slugs.andrew },
-        { id: ids.beth, name: 'Beth Brown', slug: slugs.beth },
+        {
+          id: ids.andrew,
+          name: 'Andrew Adams',
+          slug: slugs.andrew,
+          count: 4,
+          latest: '2025-02-02T16:00:00.000Z',
+        },
+        {
+          id: ids.beth,
+          name: 'Beth Brown',
+          slug: slugs.beth,
+          count: 3,
+          latest: '2025-01-05T23:00:00.000Z',
+        },
       ],
-      series: [{ id: ids.john, title: 'The Gospel of John', slug: slugs.john }],
+      series: [
+        {
+          id: ids.john,
+          title: 'The Gospel of John',
+          slug: slugs.john,
+          count: 2,
+          latest: '2025-02-02T16:00:00.000Z',
+        },
+      ],
       books: ['Ps', 'Mark', 'John', 'Eph'],
       chapters: { Ps: [37], Mark: [1], John: [3, 4], Eph: [2] },
-      services: ['sunday-school', 'morning', 'evening', 'other'],
+      services: [
+        { value: 'sunday-school', count: 1, latest: '2024-01-01T03:00:00.000Z' },
+        { value: 'morning', count: 4, latest: '2025-02-02T16:00:00.000Z' },
+        { value: 'evening', count: 1, latest: '2025-01-05T23:00:00.000Z' },
+        { value: 'other', count: 1, latest: '2024-06-01T16:00:00.000Z' },
+      ],
       years: [2025, 2024, 2023],
     })
   })
