@@ -1356,6 +1356,10 @@ describe('with Payload', () => {
       collection: 'sermon-audio',
       data: { filename, mimeType: 'audio/mpeg', filesize: 41_000_000, duration: 2843 },
     })
+  // Deletes a recording without the check that turns away deleting one a sermon still has. The
+  // import must still cope when that happens outside the admin.
+  const deletePastTheCheck = (id: number) =>
+    payload.db.deleteOne({ collection: 'sermon-audio', where: { id: { equals: id } } })
   const isPublic = async (legacyId: number) =>
     (
       await payload.find({
@@ -1767,7 +1771,8 @@ describe('with Payload', () => {
     const audio = await recording(fileName)
     const d = toData(planned(666), { title: 'Unpublished', legacyId: 566, audio: audio.id })
     const doc = await create(d)
-    // The admin's Unpublish, then deleting the recording, as OPERATIONS.md suggests
+    // The admin's Unpublish, then deleting the recording it still has. The admin turns that
+    // delete away now, so it's done past the check, as from the database or before it existed.
     await payload.update({
       collection: 'sermons',
       id: doc.id,
@@ -1775,7 +1780,7 @@ describe('with Payload', () => {
       unpublishAllLocales: true,
       ...WRITE,
     })
-    await payload.delete({ collection: 'sermon-audio', id: audio.id, ...WRITE })
+    await deletePastTheCheck(audio.id)
     // Unpublishing rewrote the one version in place, and SQLite cleared the recording from it
     const versions = await versionsOf(doc.id)
     expect(versions.map((v) => [v.version.audio, v.version._status])).toEqual([[null, 'draft']])
@@ -1794,7 +1799,7 @@ describe('with Payload', () => {
     const audio = await recording('7-25-2021-a-m.mp3')
     const d = toData(planned(666), { title: 'Deleted With It', legacyId: 565, audio: audio.id })
     const doc = await create(d)
-    await payload.delete({ collection: 'sermon-audio', id: audio.id, ...WRITE })
+    await deletePastTheCheck(audio.id)
     expect(await reread(doc.id)).toMatchObject({ audio: null })
     expect(await historyOf(doc.id)).toEqual({ kind: 'never' })
   })
