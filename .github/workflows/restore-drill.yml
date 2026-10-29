@@ -167,6 +167,14 @@ jobs:
           fi
           echo "app=$(jq -r .webAppName.value <<<"$out")" >> "$GITHUB_OUTPUT"
 
+      # GitHub's token for azure/login lasts about 5 minutes, and deploying the copy took longer:
+      # the zip deploy needs a new Azure token (for App Service), and so do the storage steps below
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
       # Starting the site makes the database's collections and their indexes, which Cosmos DB can
       # only build while a collection is empty
       - name: Start the copy
@@ -182,8 +190,7 @@ jobs:
           echo "::error::The copy didn't start"
           exit 1
 
-      # GitHub's token for azure/login lasts about 5 minutes, and the storage steps need a new
-      # Azure token long after the first login
+      # Starting the copy can take a while too
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
@@ -297,11 +304,12 @@ jobs:
           test -s "$RUNNER_TEMP/episodes.txt"
           src=$(from sermons); echo "::add-mask::$src"
           dst=$(to "$audio" sermons); echo "::add-mask::$dst"
+          # azcopy reads its stdin, which would swallow the rest of the list
           while read -r episode; do
             location=$(curl -s -o /dev/null -w '%{redirect_url}' "$episode")
             blob=${location#*/sermons/}
             azcopy copy "https://$BACKUP_ACCOUNT.blob.core.windows.net/sermons/$blob?$src" \
-              "https://$audio.blob.core.windows.net/sermons/$blob?$dst" --output-level quiet
+              "https://$audio.blob.core.windows.net/sermons/$blob?$dst" --output-level quiet < /dev/null
           done < "$RUNNER_TEMP/episodes.txt"
 
       - name: Check the copy works
@@ -356,8 +364,9 @@ jobs:
         run: |
           scripts/empty-drill-group.sh
           echo "The copy is deleted." >> "$GITHUB_STEP_SUMMARY"
+      # Only once the drill passed: "Re-run failed jobs" reuses it, and it expires in a day anyway
       - name: Delete the build
-        if: always()
+        if: always() && needs.drill.result == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
