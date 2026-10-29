@@ -663,7 +663,17 @@ describe('with Payload', () => {
           notADuplicate: true,
         })
 
-        // Deleting the other recording, as for a real duplicate, clears the note on this one
+        // Deleting the other recording, as for a real duplicate, clears the note on this one. A
+        // recording a sermon still has can't be deleted, so it comes off its sermon first.
+        await expect(
+          payload.delete({ collection: 'sermon-audio', id: closest, context }),
+        ).rejects.toThrow(/^This recording is on “Joy”/)
+        await payload.update({
+          collection: 'sermons',
+          id: first.id,
+          data: { audio: null },
+          context,
+        })
         await payload.delete({ collection: 'sermon-audio', id: closest, context })
         expect(await payload.findByID({ collection: 'sermon-audio', id: again.id })).toMatchObject({
           possibleDuplicateOf: null,

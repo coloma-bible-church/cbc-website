@@ -981,7 +981,8 @@ export const keepsDeletedIds = (adapterName: string) => adapterName === 'mongoos
  * createdAt and updatedAt together, and moves only updatedAt when it rewrites one in place, as
  * unpublishing does. That leaves one case SQLite gets wrong: a recording deleted under Sermon audio
  * while a sermon nobody had changed since the import still had it reads as 'never', so the next
- * run gives it back (copying it into storage again).
+ * run gives it back (copying it into storage again). The admin turns that delete away, so it
+ * happens only outside it, e.g. straight from the database.
  */
 export function audioHistory(
   versions: SermonVersion[],

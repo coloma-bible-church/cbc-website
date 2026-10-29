@@ -21,7 +21,8 @@
  * audio from every version that had it, so there the import only links a missing recording to a
  * sermon nobody has saved, unpublished or otherwise changed since it was created (and warns about
  * the rest), and a recording deleted while such a sermon still had it comes back on the next run
- * (see audioHistory).
+ * (see audioHistory). The admin turns that delete away, so it happens only outside it, e.g. straight
+ * from the database.
  *
  * Deleting an imported sermon: add its old id to SKIP_LEGACY_IDS in src/sermons/importMapping.ts
  * before the next run, or that run creates it again. Each run lists the sermons it created, so

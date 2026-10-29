@@ -16,6 +16,7 @@ import { audioDurationFromUrl } from '../sermons/audioDuration'
 import { findDuplicateRecording } from '../sermons/duplicates'
 import { storedFileURL } from '../sermons/urls'
 import { getServerSideURL } from '../utilities/getURL'
+import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
 const filename = fileURLToPath(import.meta.url)
@@ -178,7 +179,7 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     beforeValidate: [onlyAudioFiles],
     // A new file gets a new address, so cached pages and the feed must pick it up
     afterChange: [setDuration, revalidateSermonLists],
-    beforeDelete: [forgetTwin],
+    beforeDelete: [keepWhatSermonsUse('audio', 'recording'), forgetTwin],
     afterDelete: [revalidateSermonLists],
   },
   upload: {
