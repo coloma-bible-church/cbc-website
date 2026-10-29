@@ -12,7 +12,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database                           |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
-| `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. The website has no key to it. Nothing in it can be deleted or overwritten for 120 days, unless someone with the account's key or Contributor rights lifts that protection first (see [Backups](#backups)). |
+| `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
@@ -54,6 +54,7 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | Database near its limit    | Cosmos DB has been above 90% of its free 1000 RU/s for 30 minutes, so pages will be slow.                     |
 | Resource health            | Azure reports a resource in this group as unavailable or degraded. Usually an Azure-side problem.            |
 | Service health             | Azure outages, planned maintenance and retirements affecting this subscription's services in Central US.     |
+| Backup late                | The newest database dump is over 2 days old, or the check can't list the dumps. See [Backups](#backups).   |
 
 ## Logs
 
@@ -73,13 +74,15 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | Recordings, deleted or replaced | `staudheedy36tgrl2q` soft delete and versions         | 120 days                                 |
 | Recordings, nightly copy  | `stbakheedy36tgrl2q` → `sermons`                            | Indefinitely; replaced files' old versions 121 days |
 
-The "Back up database" workflow runs nightly at 08:17 UTC and proves each dump restores. Run it by hand before risky changes: `gh workflow run "Back up database"`. GitHub emails whoever last edited the workflow if a scheduled run fails.
+The "Back up database" workflow runs nightly at 08:17 UTC. It proves each dump restores, and compares a random sample of the media and recording copies with their sources, byte for byte. Run it by hand before risky changes: `gh workflow run "Back up database"`. GitHub emails whoever last edited the workflow if a scheduled run fails.
+
+Azure watches too, in case GitHub stops running the workflow: every 6 hours the `logic-backup-check-heedy36tgrl2q` Logic App lists the daily dumps, and the "Backup late" alert emails when the newest is over 2 days old. It lists them with a link that can only list that container and lasts a year from the latest deploy, so if nothing has been deployed for a year, the alert fires until the next deploy renews it.
 
 The dumps contain password hashes and form submissions, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
 
-Everything in `stbakheedy36tgrl2q` is immutable for 120 days: deleting or overwriting it fails, even with the account's key, so neither a mistake nor the website can destroy a backup. But the immutability policy is **unlocked**. Anyone holding the account's key can lift it from a file and then delete that file, and any Contributor on `rg-cbc-website`, the deploy identity included, can fetch that key or shorten the policy. So the backups don't survive someone who takes over the Azure subscription, or GitHub (any workflow run on `main` can sign in as the deploy identity). The delete lock only stops the account itself from being deleted.
+Everything in `stbakheedy36tgrl2q` is immutable for 120 days, and the policy is **locked** (since 2026-10-29): deleting or overwriting anything in it fails for its first 120 days, whoever tries, a subscription Owner or someone with the account's key included. So neither a mistake, the website, nor someone who takes over the Azure subscription or GitHub can destroy a recent backup. Files that were there before the lock had their own policies locked the same day. Locking can't be undone: the 120 days can only be lengthened, and Azure won't delete the account while it holds protected files, so retiring it means stopping the backups and waiting 121 days. The delete lock stops the account from being deleted by mistake meanwhile.
 
-Locking the policy would close that gap: change `state: 'Unlocked'` to `'Locked'` in [`main.bicep`](../main.bicep) and deploy. It can't be undone. From then on the 120 days can only be lengthened, nobody (not even a subscription Owner) can delete a backup or log written after the lock before it's 120 days old, and Azure won't delete the account while it holds any. Files written before the lock keep their unlocked policies, so the gap closes fully 120 days after locking (or sooner, by locking each existing file's policy with `az storage blob immutability-policy set --policy-mode Locked`). That's for the subscription's Owner to decide, and it hasn't been done. Afterwards, `az storage account show -g rg-cbc-website -n stbakheedy36tgrl2q --query immutableStorageWithVersioning.immutabilityPolicy.state` should print `Locked`, which only describes files written from then on.
+The account is geo-redundant: Azure keeps a copy in East US 2, the region paired with Central US, so the backups survive the loss of Central US. If that happens, Microsoft fails the account over, or you can (`az storage account failover`), and the restore steps below then work as written.
 
 ## Restoring
 
