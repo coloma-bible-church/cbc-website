@@ -22,6 +22,8 @@ param cosmosFreeTier bool = true
 param drill bool = false
 @description('For a drill copy: the IPv4 addresses that may reach its web app and database')
 param allowedIpAddresses array = []
+@description('When this deploy runs; each deploy renews the backup check\'s link for a year from then')
+param now string = utcNow('u')
 
 var dbName = 'cbc'
 
@@ -246,16 +248,15 @@ resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   }
 }
 
-// Database dumps, a nightly copy of the media, and the app's logs. The website never gets this account's key.
-// Version-level immutability blocks deleting or overwriting anything for 120 days, but while it's Unlocked anyone
-// holding the account's key can lift it from a blob and then delete the blob, and a Contributor on this resource
-// group (the deploy identity included) can fetch that key or shorten the policy.
+// Database dumps, nightly copies of the media and recordings, and the app's logs. The website never gets this
+// account's key. Version-level immutability, locked, stops anyone, an Owner or someone with the key included, from
+// deleting or overwriting anything in it for 120 days. Geo-redundant, so the backups outlive the loss of the region.
 resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (!drill) {
   name: 'stbak${unique}'
   location: location
   kind: 'StorageV2'
   sku: {
-    name: 'Standard_LRS'
+    name: 'Standard_GRS'
   }
   properties: {
     minimumTlsVersion: 'TLS1_2'
@@ -265,10 +266,9 @@ resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (!dri
       enabled: true
       immutabilityPolicy: {
         immutabilityPeriodSinceCreationInDays: 120
-        // 'Locked' would close that gap for blobs written from then on, but irreversibly: the period could then
-        // only grow, and nobody, not even an Owner, could delete one early. Blobs written before keep their unlocked
-        // policies until they expire. So it's the subscription Owner's call (docs/OPERATIONS.md).
-        state: 'Unlocked'
+        // Locked on 2026-10-29, at the Owner's request. It can't be undone: the period can only grow, and Azure
+        // won't delete the account while it holds protected blobs (docs/OPERATIONS.md, "Backups").
+        state: 'Locked'
         allowProtectedAppendWrites: true // Azure Monitor appends to its log blobs
       }
     }
@@ -716,6 +716,128 @@ resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' =
         }
       ]
     }
+  }
+}
+
+// Checks from inside Azure that the nightly database backup keeps arriving, so a late backup is noticed even if
+// GitHub stops running the workflow (it can turn scheduled workflows off without telling anyone). Every 6 hours it
+// lists the daily dumps and fails, which the alert below watches, when the newest is over 2 days old or it can't
+// list them at all. It lists with a link that can do nothing else and lasts a year from the latest deploy.
+var dumpListSas = backupStorage!.listServiceSas('2025-06-01', {
+  canonicalizedResource: '/blob/${backupStorage!.name}/database'
+  signedResource: 'c'
+  signedPermission: 'l'
+  signedProtocol: 'https'
+  signedExpiry: dateTimeAdd(now, 'P1Y', 'yyyy-MM-ddTHH:mm:ssZ')
+}).serviceSasToken
+
+resource backupCheck 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
+  name: 'logic-backup-check-${unique}'
+  location: location
+  properties: {
+    state: 'Enabled'
+    parameters: {
+      listDumpsUrl: {
+        value: '${backupStorage!.properties.primaryEndpoints.blob}database?restype=container&comp=list&prefix=daily/&${dumpListSas}'
+      }
+    }
+    definition: {
+      '$schema': 'https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#'
+      contentVersion: '1.0.0.0'
+      parameters: {
+        listDumpsUrl: {
+          type: 'SecureString'
+        }
+      }
+      triggers: {
+        every6Hours: {
+          type: 'Recurrence'
+          recurrence: {
+            frequency: 'Hour'
+            interval: 6
+          }
+        }
+      }
+      actions: {
+        listDumps: {
+          type: 'Http'
+          inputs: {
+            method: 'GET'
+            uri: '@parameters(\'listDumpsUrl\')'
+          }
+        }
+        // Dumps are named daily/<yyyy-mm-dd>T<hhmm>Z.archive.gz and listed in name order, so the last is the newest
+        newest: {
+          type: 'Compose'
+          runAfter: {
+            listDumps: ['Succeeded']
+          }
+          inputs: '@last(xpath(xml(body(\'listDumps\')), \'/EnumerationResults/Blobs/Blob/Name/text()\'))'
+        }
+        takenAt: {
+          type: 'Compose'
+          runAfter: {
+            newest: ['Succeeded']
+          }
+          inputs: '@concat(substring(outputs(\'newest\'), 6, 13), \':\', substring(outputs(\'newest\'), 19, 2), \':00Z\')'
+        }
+        isLate: {
+          type: 'If'
+          runAfter: {
+            takenAt: ['Succeeded']
+          }
+          expression: '@less(ticks(outputs(\'takenAt\')), ticks(addHours(utcNow(), -48)))'
+          actions: {
+            late: {
+              type: 'Terminate'
+              inputs: {
+                runStatus: 'Failed'
+                runError: {
+                  code: 'BackupLate'
+                  message: 'The newest database backup is more than 2 days old'
+                }
+              }
+            }
+          }
+          else: {
+            actions: {}
+          }
+        }
+      }
+    }
+  }
+}
+
+resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+  name: 'alert-backup-late-${unique}'
+  location: 'global'
+  properties: {
+    description: 'The newest database backup is more than 2 days old, or the backup check can\'t list the backups. Check the "Back up database" workflow in GitHub Actions (docs/OPERATIONS.md, "Backups").'
+    severity: 1
+    enabled: true
+    scopes: [
+      backupCheck.id
+    ]
+    evaluationFrequency: 'PT1H'
+    windowSize: 'PT6H'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'RunsFailed'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'RunsFailed'
+          timeAggregation: 'Total'
+          operator: 'GreaterThanOrEqual'
+          threshold: 1
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
   }
 }
 

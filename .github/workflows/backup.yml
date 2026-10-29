@@ -125,3 +125,47 @@ jobs:
           # The media account is "st<unique>"; "stbak" and "staud" are the backup and audio accounts
           copy "$(az storage account list -g "$RG" --query "[?starts_with(name,'st') && !starts_with(name,'stbak') && !starts_with(name,'staud')].name | [0]" -o tsv)" media
           copy "$(account staud)" sermons
+
+      # Copies must match their sources, not just exist: compare a random sample, byte for byte.
+      # Names and contents stay out of the log; only counts are reported.
+      - name: Check a sample of the copies against their sources
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          SAMPLE: 5
+        run: |
+          set -euo pipefail
+          account() { az storage account list -g "$RG" --query "[?starts_with(name,'$1')].name | [0]" -o tsv; }
+          bak=$(account stbak)
+          expiry=$(date -u -d '+1 hour' +%Y-%m-%dT%H:%MZ)
+          sas() {
+            local key
+            key=$(az storage account keys list -g "$RG" -n "$1" --query "[0].value" -o tsv)
+            echo "::add-mask::$key" >&2 # stdout is the SAS token; the runner reads both
+            az storage container generate-sas --account-name "$1" --account-key "$key" --name "$2" \
+              --permissions rl --expiry "$expiry" --https-only -o tsv
+          }
+          digest() { curl -fsS "$1" < /dev/null | sha256sum | cut -d' ' -f1; }
+          checked=0
+          compare() {
+            local src=$1 container=$2 src_sas bak_sas name path
+            src_sas=$(sas "$src" "$container"); echo "::add-mask::$src_sas"
+            bak_sas=$(sas "$bak" "$container"); echo "::add-mask::$bak_sas"
+            # From the copy's own list: it keeps files deleted from the source, which are skipped
+            az storage blob list --account-name "$bak" -c "$container" --sas-token "$bak_sas" \
+              --num-results '*' --query "[].name" -o tsv > "$RUNNER_TEMP/names.txt"
+            shuf -n "$SAMPLE" "$RUNNER_TEMP/names.txt" > "$RUNNER_TEMP/sample.txt" || true
+            while read -r name; do
+              path=$(jq -rn --arg n "$name" '$n | split("/") | map(@uri) | join("/")')
+              status=$(curl -s -o /dev/null -w '%{http_code}' -I "https://$src.blob.core.windows.net/$container/$path?$src_sas")
+              [ "$status" = 200 ] || continue
+              if [ "$(digest "https://$src.blob.core.windows.net/$container/$path?$src_sas")" != \
+                   "$(digest "https://$bak.blob.core.windows.net/$container/$path?$bak_sas")" ]; then
+                echo "::error::A copy in $bak/$container doesn't match its source"
+                exit 1
+              fi
+              checked=$((checked + 1))
+            done < "$RUNNER_TEMP/sample.txt"
+          }
+          compare "$(az storage account list -g "$RG" --query "[?starts_with(name,'st') && !starts_with(name,'stbak') && !starts_with(name,'staud')].name | [0]" -o tsv)" media
+          compare "$(account staud)" sermons
+          echo "Compared $checked copies with their sources, byte for byte: all match" >> "$GITHUB_STEP_SUMMARY"
