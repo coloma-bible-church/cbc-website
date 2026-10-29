@@ -2,7 +2,7 @@ import { compatibilityOptions, mongooseAdapter } from '@payloadcms/db-mongodb'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
-import { buildConfig, PayloadRequest } from 'payload'
+import { buildConfig, getQueryDraftsSort, PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Categories } from './collections/Categories'
@@ -37,19 +37,20 @@ if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
     ...(isCosmosDb
       ? { ...compatibilityOptions.cosmosdb, disableFallbackSort: true, ensureIndexes: true }
       : {}),
-    connectOptions: { monitorCommands: true },
-    afterOpenConnection: (adapter) => {
-      if (!adapter.connection) return
-
-      adapter.connection.getClient().on('commandStarted', ({ commandName, command }) => {
-        if (commandName !== 'find') return
-
-        const collection = command.find
-        if (collection !== '_sermons_versions' && collection !== 'sermons') return
-
-        const sort = command.sort instanceof Map ? Object.fromEntries(command.sort) : command.sort
-        console.info('[mongo-find]', JSON.stringify({ collection, sort }))
-      })
+    afterCreateConnection: (adapter) => {
+      const queryDrafts = adapter.queryDrafts.bind(adapter)
+      adapter.queryDrafts = (args) => {
+        if (args.sort) {
+          return queryDrafts(args)
+        } else {
+          return queryDrafts({
+            ...args,
+            sort: getQueryDraftsSort({
+              collectionConfig: adapter.payload.collections[args.collection].config,
+            }),
+          })
+        }
+      }
     },
   })
 } else if (dbUrl.startsWith('file:')) {
