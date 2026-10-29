@@ -17,7 +17,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 
-The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only.
+The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
 Cosmos DB and the three storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
 
@@ -106,7 +106,7 @@ Cosmos DB can only build unique indexes on empty collections, so never drop coll
 4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`), then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
 5. Delete `~/cbc-restore`: the dump holds password hashes and form submissions.
 
-Practice this every quarter against a local MongoDB so it's familiar before it's needed.
+The restore drill rehearses this every month. Still, practise it yourself against a local MongoDB now and then, so it's familiar before it's needed.
 
 ## Rebuilding from scratch
 
@@ -138,6 +138,24 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 5. **The domain.** Point DNS at the new web app and set the `SITE_URL` variable, then redeploy. Until then, search engines are kept away: `robots.txt` disallows everything while the site is built for its `azurewebsites.net` address, and that hostname always answers with `X-Robots-Tag: noindex`.
 
 6. **Check** that `/api/health` answers, editors can sign in (everyone's sessions ended with the old `PAYLOAD_SECRET`), a sermon plays and `/podcast.xml` lists episodes. Then run "Back up database" by hand, and update the names in [What's where](#whats-where).
+
+## The restore drill
+
+On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](../.github/workflows/restore-drill.yml)) proves that the backups bring the site back. In the empty resource group `rg-cbc-website-drill`, it:
+
+1. Builds a copy of the site from `main.bicep`, with `drill=true`: no alerts, scheduled jobs or backup account, and a paid Cosmos DB account, since the site has the subscription's one free tier. Only the workflow's own runner can reach the copy's web app, and only the runner and that web app can reach its database.
+2. Starts the copy, and restores the newest nightly dump into it.
+3. Checks that the backup account has every media file and recording the restored database names, then copies the media and the newest recordings into the copy.
+4. Checks that pages, sermons, the podcast feed and playback work, and that signing in works, as a temporary admin it adds straight to the copy's database.
+5. Deletes everything in the resource group ([`scripts/empty-drill-group.sh`](../scripts/empty-drill-group.sh)), even when an earlier step fails or times out. That script refuses any resource group whose name doesn't end in `-drill`.
+
+It takes about an hour and costs a few cents: the copy's database is billed by the hour. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
+
+It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy.
+
+If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $2 a day.
+
+Once the repository is public, GitHub turns off scheduled workflows after 60 days without activity in it, without telling anyone. That would stop the nightly backups as well as the drill. If a scheduled run is overdue, check the Actions tab and turn it back on with `gh workflow enable "Back up database"` and `gh workflow enable "Restore drill"`.
 
 ## If the site is hacked
 

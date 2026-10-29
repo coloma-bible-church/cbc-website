@@ -1,9 +1,10 @@
-// The identity GitHub Actions deploys as, trusted only for workflow runs on main (see bootstrap.bicep)
+// An identity GitHub Actions signs in as, trusted only for workflow runs on main (see bootstrap.bicep)
 param location string = resourceGroup().location
+param name string = 'id-cbc-website-github'
 param githubSubject string
 
 resource identity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
-  name: 'id-cbc-website-github'
+  name: name
   location: location
   resource main 'federatedIdentityCredentials' = {
     name: 'github-main'

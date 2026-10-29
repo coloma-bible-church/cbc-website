@@ -43,7 +43,7 @@ Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.
 3. **build**: `next build` in compile mode, so the build doesn't need the database. Pages are rendered on request.
 4. **deploy**: zip-deploys Next.js's standalone output and checks that `/api/health` and `/admin` respond.
 
-A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml), backs up the database and media every night.
+A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml), backs up the database and media every night, and a third, [`.github/workflows/restore-drill.yml`](.github/workflows/restore-drill.yml), proves every month that those backups restore.
 
 GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. [`scripts/setup-azure.sh`](scripts/setup-azure.sh) sets up a new subscription and repository from nothing (see "Rebuilding from scratch" in [`docs/OPERATIONS.md`](docs/OPERATIONS.md)). The workflows need these repository settings:
 

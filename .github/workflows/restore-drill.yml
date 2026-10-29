@@ -1,0 +1,376 @@
+name: Restore drill
+
+# Proves every month that the backups bring the site back: builds a disposable copy of the site from
+# main.bicep in its own resource group, restores the newest database dump and the media into it,
+# checks that it works (signing in included) and that the backups have every file the database
+# names, then deletes it all. docs/OPERATIONS.md ("The restore drill") has the details.
+#
+# The jobs that sign in to Azure (plan, drill, cleanup) run no third-party JavaScript: GitHub's
+# OIDC token for main is also trusted by the deploy identity. The site is built in a job that can't
+# sign in, as in deploy.yml.
+on:
+  schedule:
+    - cron: '41 9 3 * *' # the 3rd of each month at 09:41 UTC, after that night's backup
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: restore-drill
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 12.14.0
+  TOOLS: mongodb-database-tools-ubuntu2604-x86_64-100.19.1
+  TOOLS_SHA256: 1913e492316f71869cd8149ec6b1491558b04c647ebee40c191ef97f6c899324
+  # Recordings copied into the copy and played back through it; the rest are only checked for
+  RECORDING_SAMPLE: 5
+  DRILL_RG: ${{ vars.AZURE_DRILL_RESOURCE_GROUP }}
+  SITE_RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+  BACKUP_ACCOUNT: ${{ vars.AZURE_BACKUP_ACCOUNT }}
+  # Sets git's init.defaultBranch, which silences the "initial branch name" hint in actions/checkout
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  # Where the copy will be, so the build can bake in its address
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure, as the drill's own identity
+    outputs:
+      url: ${{ steps.plan.outputs.url }}
+    steps:
+      - name: Check the drill is set up
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$DRILL_RG" ] || [ -z "$BACKUP_ACCOUNT" ]; then
+            echo "::error::The restore drill isn't set up yet: run scripts/setup-azure.sh (see docs/OPERATIONS.md, \"The restore drill\")"
+            exit 1
+          fi
+          case "$DRILL_RG" in *-drill) ;; *) echo "::error::$DRILL_RG isn't a drill resource group"; exit 1 ;; esac
+          if [ "$DRILL_RG" = "$SITE_RG" ]; then echo "::error::$DRILL_RG is the site's own"; exit 1; fi
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # The web app's name, as main.bicep makes it, from a template that creates nothing
+      - name: Work out the copy's address
+        id: plan
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/plan.json" <<'EOF'
+          {"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#","contentVersion":"1.0.0.0","resources":[],
+           "outputs":{"url":{"type":"string","value":"[format('https://app-{0}.azurewebsites.net', uniqueString(resourceGroup().id))]"}}}
+          EOF
+          url=$(az deployment group create -g "$DRILL_RG" -n "restore-drill-plan-$GITHUB_RUN_ID" \
+            --template-file "$RUNNER_TEMP/plan.json" --query properties.outputs.url.value -o tsv)
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+  # As deploy.yml builds the site, with the copy's address built in. No Azure access.
+  build:
+    needs: plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      NEXT_PUBLIC_SERVER_URL: ${{ needs.plan.outputs.url }}
+      DATABASE_URL: mongodb://placeholder.invalid/build
+      PAYLOAD_SECRET: build-placeholder
+      # Flat node_modules, as in deploy.yml. Job-wide: pnpm 12 reinstalls before `pnpm exec`/`pnpm run`
+      # if the linker setting differs.
+      PNPM_CONFIG_NODE_LINKER: hoisted
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build
+        run: |
+          set -euo pipefail
+          pnpm build:ci
+          R="$RUNNER_TEMP/release"
+          mkdir -p "$R/.next" "$R/public" "$R/node_modules/@img"
+          cp -RL .next/standalone/. "$R/"
+          cp -R .next/static "$R/.next/static"
+          cp -R public/. "$R/public/"
+          cp -RL node_modules/@img/. "$R/node_modules/@img/"
+          test -z "$(find "$R" -type l)"
+          (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: restore-drill-release
+          path: release.zip
+          retention-days: 1 # the cleanup job deletes it sooner
+
+  drill:
+    needs: [plan, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      URL: ${{ needs.plan.outputs.url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: restore-drill-release
+          path: ${{ runner.temp }}
+      - name: Install MongoDB Database Tools
+        run: |
+          set -euo pipefail
+          curl -fsSL -o tools.tgz "https://fastdl.mongodb.org/tools/db/$TOOLS.tgz"
+          echo "$TOOLS_SHA256  tools.tgz" | sha256sum -c
+          tar -xzf tools.tgz
+          echo "$PWD/$TOOLS/bin" >> "$GITHUB_PATH"
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # In case an earlier drill couldn't clean up
+      - name: Empty the drill's resource group
+        run: scripts/empty-drill-group.sh
+
+      - name: Deploy a disposable copy of the site
+        id: copy
+        run: |
+          set -euo pipefail
+          ip=$(curl -fsS https://api.ipify.org)
+          secret() { openssl rand -hex 32; }
+          payload_secret=$(secret) preview_secret=$(secret) cron_secret=$(secret)
+          for s in "$payload_secret" "$preview_secret" "$cron_secret"; do echo "::add-mask::$s"; done
+          # No free tier (the site has the subscription's one), no alerts, jobs or backups, and
+          # only this runner can reach it
+          out=$(az deployment group create -g "$DRILL_RG" -n "restore-drill-$GITHUB_RUN_ID" \
+            --template-file main.bicep \
+            --parameters drill=true cosmosFreeTier=false alertEmail= "allowedIpAddresses=[\"$ip\"]" \
+              payloadSecret="$payload_secret" previewSecret="$preview_secret" cronSecret="$cron_secret" \
+            --query properties.outputs -o json)
+          site=$(jq -r .siteUrl.value <<<"$out")
+          if [ "$site" != "$URL" ]; then
+            echo "::error::The copy is at $site, but it was built for $URL"
+            exit 1
+          fi
+          echo "app=$(jq -r .webAppName.value <<<"$out")" >> "$GITHUB_OUTPUT"
+
+      # GitHub's token for azure/login lasts about 5 minutes, and deploying the copy took longer:
+      # the zip deploy needs a new Azure token (for App Service), and so do the storage steps below
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # Starting the site makes the database's collections and their indexes, which Cosmos DB can
+      # only build while a collection is empty
+      - name: Start the copy
+        env:
+          APP: ${{ steps.copy.outputs.app }}
+        run: |
+          set -euo pipefail
+          az webapp deploy -g "$DRILL_RG" -n "$APP" --src-path "$RUNNER_TEMP/release.zip" --type zip --track-status true
+          for i in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "::error::The copy didn't start"
+          exit 1
+
+      # Starting the copy can take a while too
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Restore the newest database dump
+        env:
+          APP: ${{ steps.copy.outputs.app }}
+        run: |
+          set -euo pipefail
+          name=$(az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+            --prefix daily/ --num-results '*' --query "sort_by(@, &properties.creationTime)[-1].name" -o tsv)
+          az storage blob download --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+            -n "$name" -f "$RUNNER_TEMP/cbc.archive.gz" --only-show-errors -o none
+          uri=$(az webapp config appsettings list -g "$DRILL_RG" -n "$APP" \
+            --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
+          echo "::add-mask::$uri"
+          echo "DRILL_DB=$uri" >> "$GITHUB_ENV"
+          # Kept off the log, which would list every collection
+          mongorestore --uri="$uri" --nsInclude="cbc.*" --archive="$RUNNER_TEMP/cbc.archive.gz" \
+            --gzip --noIndexRestore > "$RUNNER_TEMP/restore.log" 2>&1 || true
+          summary=$(grep -E 'document\(s\) (restored successfully|failed to restore)' "$RUNNER_TEMP/restore.log" | tail -1 || true)
+          echo "$summary"
+          grep -q ' 0 document(s) failed to restore' <<<"$summary"
+          echo "Restored \`$name\`: $(sed -E 's/^[^[:space:]]+[[:space:]]+//' <<<"$summary")" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check the backups have every file the database names
+        run: |
+          set -euo pipefail
+          export LC_ALL=C # comm needs both lists sorted the same way
+          count() { mongoexport --uri="$DRILL_DB" --collection="$1" --fields=_id --quiet | wc -l; }
+          counts=""
+          for collection in users pages posts media sermons sermon-audio speakers series; do
+            counts="$counts, $collection $(count "$collection")"
+          done
+          echo "Restored documents: ${counts#, }" >> "$GITHUB_STEP_SUMMARY"
+          test "$(count users)" -gt 0
+          # Each upload's files: its name and its resized images' names, after its prefix (the
+          # folder a browser upload gets)
+          files() {
+            mongoexport --uri="$DRILL_DB" --collection="$1" --fields=filename,prefix,sizes --jsonArray --quiet \
+              | jq -r '.[] | (.prefix // "") as $p
+                  | ([.filename] + [(.sizes // {}) | .[]? | .filename?]) | .[]
+                  | select(. != null and . != "") | if $p == "" then . else "\($p)/\(.)" end' \
+              | sort -u
+          }
+          missing=0
+          for pair in media:media sermon-audio:sermons; do
+            collection=${pair%%:*} container=${pair#*:}
+            files "$collection" > "$RUNNER_TEMP/named-$container.txt"
+            az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c "$container" \
+              --num-results '*' --query "[].name" -o tsv | sort -u > "$RUNNER_TEMP/backed-up-$container.txt"
+            gone=$(comm -23 "$RUNNER_TEMP/named-$container.txt" "$RUNNER_TEMP/backed-up-$container.txt" | wc -l)
+            echo "- $container: $(wc -l < "$RUNNER_TEMP/named-$container.txt") files named, $gone missing from the backup" >> "$GITHUB_STEP_SUMMARY"
+            missing=$((missing + gone))
+          done
+          test "$missing" = 0
+
+      # Straight into the database, hashed as Payload 3 hashes passwords, so nothing runs Payload
+      # while this job is signed in to Azure
+      - name: Add a temporary admin
+        run: |
+          set -euo pipefail
+          email="drill-$GITHUB_RUN_ID@example.invalid"
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          salt=$(openssl rand -hex 32)
+          hash=$(openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "pass:$password" -kdfopt "salt:$salt" \
+            -kdfopt iter:600000 PBKDF2 | tr -d ':\r\n' | tr 'A-F' 'a-f')
+          now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+          jq -n --arg email "$email" --arg hash "pbkdf2-sha256-v1:$hash" --arg salt "$salt" --arg now "$now" \
+            '{email: $email, hash: $hash, salt: $salt, roles: ["admin"], name: "Restore drill",
+              loginAttempts: 0, createdAt: {"$date": $now}, updatedAt: {"$date": $now}}' > "$RUNNER_TEMP/admin.json"
+          mongoimport --uri="$DRILL_DB" --collection=users --file="$RUNNER_TEMP/admin.json" --quiet
+          rm "$RUNNER_TEMP/admin.json"
+          {
+            echo "DRILL_EMAIL=$email"
+            echo "DRILL_PASSWORD=$password"
+          } >> "$GITHUB_ENV"
+
+      - name: Copy the media and some recordings into the copy
+        run: |
+          set -euo pipefail
+          expiry=$(date -u -d '+2 hours' +%Y-%m-%dT%H:%MZ)
+          # Read from the backups with the drill identity's own access; write with the copy's keys.
+          # Mask commands go to stderr: stdout is the SAS the caller captures.
+          from() {
+            az storage container generate-sas --account-name "$BACKUP_ACCOUNT" --as-user --auth-mode login \
+              --name "$1" --permissions rl --expiry "$expiry" --https-only -o tsv
+          }
+          to() {
+            local key
+            key=$(az storage account keys list -g "$DRILL_RG" -n "$1" --query "[0].value" -o tsv)
+            echo "::add-mask::$key" >&2
+            az storage container generate-sas --account-name "$1" --account-key "$key" --name "$2" \
+              --permissions racwl --expiry "$expiry" --https-only -o tsv
+          }
+          account() { az storage account list -g "$DRILL_RG" --query "[?starts_with(name,'$1')].name | [0]" -o tsv; }
+          media=$(az storage account list -g "$DRILL_RG" --query "[?starts_with(name,'st') && !starts_with(name,'staud')].name | [0]" -o tsv)
+          audio=$(account staud)
+          src=$(from media); echo "::add-mask::$src"
+          dst=$(to "$media" media); echo "::add-mask::$dst"
+          azcopy copy "https://$BACKUP_ACCOUNT.blob.core.windows.net/media/*?$src" \
+            "https://$media.blob.core.windows.net/media?$dst" --recursive --output-level quiet
+          # The newest episodes' recordings, as the copy's own podcast feed names them. Read from a
+          # file: head on a pipe would stop curl early, which pipefail treats as a failure.
+          curl -fsS "$URL/podcast.xml" -o "$RUNNER_TEMP/feed.xml"
+          grep -o '<enclosure url="[^"]*"' "$RUNNER_TEMP/feed.xml" | sed 's/<enclosure url="//; s/"$//' \
+            | awk -v n="$RECORDING_SAMPLE" 'NR <= n' > "$RUNNER_TEMP/episodes.txt"
+          test -s "$RUNNER_TEMP/episodes.txt"
+          src=$(from sermons); echo "::add-mask::$src"
+          dst=$(to "$audio" sermons); echo "::add-mask::$dst"
+          # azcopy reads its stdin, which would swallow the rest of the list
+          while read -r episode; do
+            location=$(curl -s -o /dev/null -w '%{redirect_url}' "$episode")
+            blob=${location#*/sermons/}
+            azcopy copy "https://$BACKUP_ACCOUNT.blob.core.windows.net/sermons/$blob?$src" \
+              "https://$audio.blob.core.windows.net/sermons/$blob?$dst" --output-level quiet < /dev/null
+          done < "$RUNNER_TEMP/episodes.txt"
+
+      - name: Check the copy works
+        run: |
+          set -euo pipefail
+          check() { echo "- $1" >> "$GITHUB_STEP_SUMMARY"; }
+          status() { curl -s -o /dev/null -w '%{http_code}' "$@"; }
+          for path in / /sermons /posts /podcast.xml /admin/login; do
+            test "$(status "$URL$path")" = 200
+          done
+          check "Pages, sermons, the podcast feed and the sign-in page load"
+          sermon=$(grep -o '<link>[^<]*/sermons/[^<]*</link>' "$RUNNER_TEMP/feed.xml" | sed 's/<[^>]*>//g' | awk 'NR == 1')
+          test "$(status "$sermon")" = 200
+          check "The newest sermon's page loads"
+          while read -r episode; do
+            location=$(curl -s -o /dev/null -w '%{redirect_url}' "$episode")
+            test "$(status -r 0-1023 "$location")" = 206
+          done < "$RUNNER_TEMP/episodes.txt"
+          check "The newest $(wc -l < "$RUNNER_TEMP/episodes.txt") recordings play"
+          image=$(awk 'NR == 1' "$RUNNER_TEMP/named-media.txt")
+          if [ -n "$image" ]; then
+            test "$(status "$URL/api/media/file/$(jq -rn --arg n "${image##*/}" '$n|@uri')")" = 200
+            check "Media files load"
+          fi
+          # Signing in, as the temporary admin
+          token=$(jq -n --arg email "$DRILL_EMAIL" --arg password "$DRILL_PASSWORD" '{email: $email, password: $password}' \
+            | curl -fsS -H 'content-type: application/json' --data @- "$URL/api/users/login" | jq -r .token)
+          echo "::add-mask::$token"
+          test "$(curl -fsS -H "Authorization: JWT $token" "$URL/api/users/me" | jq -r .user.email)" = "$DRILL_EMAIL"
+          test "$(status -H "Authorization: JWT $token" "$URL/api/form-submissions?limit=1")" = 200
+          test "$(status "$URL/api/form-submissions?limit=1")" = 403
+          check "Signing in works, and an admin can read what visitors can't"
+
+  # Its own job, so it runs even when the drill times out, with a fresh login
+  cleanup:
+    needs: [plan, build, drill]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write
+      actions: write # to delete the build
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Delete the copy
+        run: |
+          scripts/empty-drill-group.sh
+          echo "The copy is deleted." >> "$GITHUB_STEP_SUMMARY"
+      # Only once the drill passed: "Re-run failed jobs" reuses it, and it expires in a day anyway
+      - name: Delete the build
+        if: always() && needs.drill.result == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
+            -q '.artifacts[] | select(.name == "restore-drill-release") | .id'); do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
