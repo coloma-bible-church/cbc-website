@@ -1,20 +1,38 @@
 import type { Metadata } from 'next'
+import { permanentRedirect } from 'next/navigation'
 
 import React from 'react'
 
 import { sermonMetadata } from '@/components/Sermons/format'
-import { SermonIndex } from '@/components/Sermons/SermonIndex'
-import { getSermonFacets } from '@/sermons/queries'
+import { indexOrder, SermonIndex, sortEntries } from '@/components/Sermons/SermonIndex'
+import { getSermonFacets, withoutEmptyParams, type SearchParams } from '@/sermons/queries'
 import { SPEAKERS_LIST_PATH, speakerPath } from '@/sermons/urls'
 
 const TITLE = 'Sermons by speaker'
 
-export default async function SpeakersListPage() {
-  // In order of name
-  const { speakers } = await getSermonFacets()
-  const entries = speakers.map((speaker) => ({ ...speaker, href: speakerPath(speaker) }))
+type Args = { searchParams?: Promise<SearchParams> }
 
-  return <SermonIndex empty="No speakers yet." entries={entries} title={TITLE} />
+export default async function SpeakersListPage({ searchParams }: Args = {}) {
+  const params = (await searchParams) ?? {}
+  const clean = withoutEmptyParams(params, SPEAKERS_LIST_PATH)
+  if (clean) permanentRedirect(clean)
+
+  // Whoever preached most recently first, unless asked for A–Z
+  const order = indexOrder(params)
+  const { speakers } = await getSermonFacets()
+  const entries = sortEntries(
+    speakers.map((speaker) => ({ ...speaker, href: speakerPath(speaker) })),
+    order,
+  )
+
+  return (
+    <SermonIndex
+      empty="No speakers yet."
+      entries={entries}
+      sort={{ order, path: SPEAKERS_LIST_PATH }}
+      title={TITLE}
+    />
+  )
 }
 
 export const metadata: Metadata = sermonMetadata({
