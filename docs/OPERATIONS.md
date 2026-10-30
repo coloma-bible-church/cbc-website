@@ -214,10 +214,13 @@ When a sermon has a recording, the note under its speaker says who the recording
 
 It never changes the speaker itself.
 
-- **How it hears.** It listens to a 10-second stretch at each tenth of the recording (MP3s only), turns each into a voiceprint, and averages them, leaving out stretches unlike the rest (a reading by someone else, music).
+- **How it hears.** It listens to a 10-second stretch at each tenth of the recording (MP3s only: the 14 M4A phone recordings get no suggestion), turns each into a voiceprint, and averages them, leaving out stretches unlike the rest (a reading by someone else, music).
   - **Known voices** are the recordings of published sermons that name their speaker.
   - **A speaker with three or more of those** is compared with their average voice; one with fewer, such as a guest heard once, with each recording.
-  - **Strong** is a similarity of 0.75 or more, and **possible** 0.55 or more. On this church's recordings the same speaker almost always scores above 0.85 and different speakers below 0.40.
+  - **Strong** is a similarity of 0.75 or more, and **possible** 0.55 or more. Measured on this church's 947 recordings with a known speaker (2026-10-30), holding each out in turn:
+    - **Own speaker:** at least 0.76, and above 0.86 for 99% of them.
+    - **Best other speaker:** never above 0.50.
+    - **Result:** every speaker with two or more recordings was recognised, with no wrong suggestion.
 - **First time per recording.** A recording is listened to the first time someone asks, which takes some seconds, and its voiceprint is kept. [`scripts/voiceprints.ts`](../scripts/voiceprints.ts) listens to all of them in one go (run it after importing many). New uploads are listened to when a sermon first uses them.
 - **Speaker check.** The dashboard lists published sermons whose recording sounds strongly like someone other than their speaker, and not like them: likely a slip when the sermon was entered.
 - **Voiceprints are kept private.** They identify people, so they're kept in a collection nobody can read through the API or see in the admin. They're deleted with their recording, or when its file is replaced, and used only for these suggestions. They're derived data: deleting them all loses nothing, since they're made again from the recordings.
