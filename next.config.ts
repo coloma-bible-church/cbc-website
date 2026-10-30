@@ -32,6 +32,9 @@ const nextConfig: NextConfig = {
   // Self-contained server.js for App Service (see .github/workflows/deploy.yml)
   output: 'standalone',
   poweredByHeader: false,
+  // Loaded by Node as they are: the speaker model's native runtime, and an MP3 decoder whose
+  // WebAssembly is inside its JavaScript. The deploy copies the runtime's Linux binaries in.
+  serverExternalPackages: ['onnxruntime-node', 'mpg123-decoder'],
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },

@@ -205,6 +205,24 @@ Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and *
   - **To make it disappear now,** open `staudheedy36tgrl2q` → Containers → `sermons` in the Azure portal, turn on "Show deleted blobs", open the file, and delete its previous versions on its **Versions** tab. They then stay in soft delete, privately, for 120 days; nothing can remove them sooner. To remove the last copy, delete the file in `stbakheedy36tgrl2q` → `sermons` once it's more than 120 days old.
 - Lists, the podcast feed and the sitemap update as soon as a sermon is published or changed, and at least hourly otherwise.
 
+### Speaker suggestions
+
+When a sermon has a recording, the note under its speaker says who the recording sounds like, using voiceprints from [the voice model](#the-voice-model):
+- **Every strong or possible match**, best first, each with a **Use** button.
+- **"Close"** when the top two are near each other.
+- **A warning** when the speaker chosen doesn't sound like the recording.
+
+It never changes the speaker itself.
+
+- **How it hears.** It listens to a 10-second stretch at each tenth of the recording (MP3s only), turns each into a voiceprint, and averages them, leaving out stretches unlike the rest (a reading by someone else, music).
+  - **Known voices** are the recordings of published sermons that name their speaker.
+  - **A speaker with three or more of those** is compared with their average voice; one with fewer, such as a guest heard once, with each recording.
+  - **Strong** is a similarity of 0.75 or more, and **possible** 0.55 or more. On this church's recordings the same speaker almost always scores above 0.85 and different speakers below 0.40.
+- **First time per recording.** A recording is listened to the first time someone asks, which takes some seconds, and its voiceprint is kept. [`scripts/voiceprints.ts`](../scripts/voiceprints.ts) listens to all of them in one go (run it after importing many). New uploads are listened to when a sermon first uses them.
+- **Speaker check.** The dashboard lists published sermons whose recording sounds strongly like someone other than their speaker, and not like them: likely a slip when the sermon was entered.
+- **Voiceprints are kept private.** They identify people, so they're kept in a collection nobody can read through the API or see in the admin. They're deleted with their recording, or when its file is replaced, and used only for these suggestions. They're derived data: deleting them all loses nothing, since they're made again from the recordings.
+- **A new model or new slicing** gives new voiceprints, kept beside the old ones, which are no longer compared. Run `scripts/voiceprints.ts` after deploying it, then delete the old ones.
+
 ### The voice model
 
 The admin suggests who preached a sermon from its recording's voice, with SpeechBrain's ECAPA speaker model ([speechbrain/spkrec-ecapa-voxceleb](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), Apache-2.0) exported to ONNX.
@@ -216,8 +234,8 @@ The admin suggests who preached a sermon from its recording's voice, with Speech
 
   It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ.
 - **Where it's kept.** The `voice-models` container in `staudheedy36tgrl2q` (private) holds `ecapa-<sha256>.onnx`, plus the files it was built from, in case they leave Hugging Face. The nightly backup copies that container like the recordings.
-- **Rebuilding.** Building again from the same pins gives a byte-identical file; the workflow's summary says whether it matched the one the site uses.
-- **Changing the model.** Change the pins, run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's.
+- **Rebuilding.** Building again from the same pins on the same runner gives the same file; the workflow's summary says whether it matched the one the site uses. (A build on Windows differs in its bytes, though not in its results.)
+- **Changing the model.** Change the pins, run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's; see [Speaker suggestions](#speaker-suggestions).
 
 ### The podcast
 

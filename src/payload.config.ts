@@ -15,6 +15,7 @@ import { Speakers } from './collections/Speakers'
 import { Series } from './collections/Series'
 import { SermonAudio } from './collections/SermonAudio'
 import { OldSiteRecords } from './collections/OldSiteRecords'
+import { Voiceprints } from './collections/Voiceprints'
 import { Bulletins } from './collections/Bulletins'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
@@ -74,7 +75,7 @@ export default buildConfig({
       beforeLogin: ['@/components/BeforeLogin'],
       // The `BeforeDashboard` component renders the 'welcome' block that you see after logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below.
-      beforeDashboard: ['@/components/BeforeDashboard'],
+      beforeDashboard: ['@/components/VoiceCheck#VoiceCheck', '@/components/BeforeDashboard'],
     },
     importMap: {
       baseDir: path.resolve(dirname),
@@ -119,6 +120,7 @@ export default buildConfig({
     Series,
     SermonAudio,
     OldSiteRecords,
+    Voiceprints,
     Bulletins,
   ],
   cors: [getServerSideURL()].filter(Boolean),
