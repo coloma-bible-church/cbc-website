@@ -220,6 +220,14 @@ Episode links in the feed go through `/sermons/audio/<id>.mp3`, which redirects 
 
 [`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, unless `--overwrite` is given.
 
+To bring over sermons added to the old site since the last run, take a fresh export (below) and run it with that alone, pointing `DATABASE_URL` and the `AZURE_AUDIO_*` settings at the site:
+
+```bash
+pnpm payload run scripts/import-sermons.ts -- --old-site cms-old-site.json --dry-run
+```
+
+Then again without `--dry-run`. Don't pass `--overwrite`: sermons have been corrected on this site since they were imported (speakers, dates, recordings), and it would put the old site's values back.
+
 - Run it with `--dry-run` first and read the warnings. They point out what the old site leaves unclear, such as two sermons sharing a recording. Settle them by editing the lists at the top of [`src/sermons/importMapping.ts`](../src/sermons/importMapping.ts).
 - To delete an imported sermon for good, add its old id (shown in the sermon's sidebar) to `SKIP_LEGACY_IDS` in `importMapping.ts` first. Otherwise the next run creates it again.
 - Taking a recording off an imported sermon is safe: later runs don't put it back, and don't copy it again if no other sermon uses it. They mention it in a warning, which `AUDIO_OVERRIDES` in `importMapping.ts` can silence.
@@ -228,9 +236,11 @@ Episode links in the feed go through `/sermons/audio/<id>.mp3`, which redirects 
 
 #### Keeping everything the old site knew
 
-[`scripts/export-old-site.js`](../scripts/export-old-site.js) saves every sermon's and file's page in the old admin as `cms-old-site.json`: every field (video, notes and featured included), and what a file's page shows, such as who uploaded it and when. Sign in to the old admin, paste the script into the browser's console, and wait a few minutes for the download. It only reads.
+[`scripts/export-old-site.js`](../scripts/export-old-site.js) saves every sermon's and file's page in the old admin as `cms-old-site.json`: every field (video, notes, featured and tags included), and what a file's page shows, such as who uploaded it and when. Sign in to the old admin, paste the script into the browser's console, and wait a few minutes for the download. It only reads. The old admin's lists skip some sermons that share a date with another, so the script also opens every id the lists left out.
 
 Passing that file to the import as `--old-site` then:
+
+- Gives it the sermons and recordings to import, in place of the older `cms-export.json` and audio records.
 
 - Keeps each page as an **Old site record** (under Sermons in the admin), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
 - Gives each recording its old file id.
