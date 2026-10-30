@@ -12,9 +12,6 @@ param payloadSecret string
 param previewSecret string
 @secure()
 param cronSecret string
-@secure()
-@description('The church\'s GroupMe bot id, for posting announcements from the admin (see GroupMe announcements in docs/OPERATIONS.md). Anyone who has it can post as the bot. Empty until the bot is made, which leaves posting switched off; a drill copy never gets it.')
-param groupmeBotId string = ''
 @description('Public site URL without a trailing slash. Leave empty to use the azurewebsites.net hostname.')
 param siteUrl string = ''
 @description('Where alert emails go')
@@ -478,7 +475,6 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
-    GROUPME_BOT_ID: groupmeBotId
     NEXT_PUBLIC_SERVER_URL: publicUrl
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
