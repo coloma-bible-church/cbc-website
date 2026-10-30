@@ -216,6 +216,14 @@ resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
         publicAccess: 'None'
       }
     }
+    // The speaker-recognition model, named by its SHA-256, and the files it was built from
+    // (.github/workflows/voice-model.yml). The site reads it with the account's connection string.
+    resource voiceModels 'containers' = {
+      name: 'voice-models'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
   }
   resource lifecycle 'managementPolicies' = {
     name: 'default'
@@ -292,6 +300,12 @@ resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (!dri
     }
     resource sermonsCopy 'containers' = {
       name: 'sermons'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
+    resource voiceModelsCopy 'containers' = {
+      name: 'voice-models'
       properties: {
         publicAccess: 'None'
       }

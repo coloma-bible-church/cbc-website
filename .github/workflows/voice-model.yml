@@ -1,0 +1,89 @@
+name: Voice model
+
+# Builds the speaker-recognition model (scripts/voice/export-model.py) from its pinned sources and
+# stores it, named by its SHA-256, in the audio account's private voice-models container, with the
+# files it was built from. The site loads the model whose SHA-256 src/sermons/voice/model.ts names.
+# Run by hand; building again from the same pins should give the same file, and the summary says
+# whether it did.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: voice-model
+  cancel-in-progress: false
+
+env:
+  # speechbrain/spkrec-ecapa-voxceleb on Hugging Face, the commit of 2025-02-18
+  REVISION: 0f99f2d0ebe89ac095bcc5903c4dd8f72b367286
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.11'
+
+      - name: Install the pinned packages
+        run: |
+          set -euo pipefail
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps \
+            --extra-index-url https://download.pytorch.org/whl/cpu -r scripts/voice/requirements.txt
+
+      - name: Build and check the model
+        id: build
+        run: |
+          set -euo pipefail
+          "$RUNNER_TEMP/venv/bin/python" -I scripts/voice/export-model.py --revision "$REVISION" \
+            --out "$RUNNER_TEMP/model.onnx" --upstream "$RUNNER_TEMP/upstream" | tail -1 > "$RUNNER_TEMP/build.json"
+          cat "$RUNNER_TEMP/build.json"
+          echo "sha256=$(jq -r .sha256 "$RUNNER_TEMP/build.json")" >> "$GITHUB_OUTPUT"
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Store the model and its sources
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          SHA256: ${{ steps.build.outputs.sha256 }}
+        run: |
+          set -euo pipefail
+          account=$(az storage account list -g "$RG" --query "[?starts_with(name,'staud')].name | [0]" -o tsv)
+          key=$(az storage account keys list -g "$RG" -n "$account" --query "[0].value" -o tsv)
+          echo "::add-mask::$key"
+          blob() { az storage blob "$@" --account-name "$account" --account-key "$key" --container-name voice-models; }
+          name="ecapa-$SHA256.onnx"
+          if [ "$(blob exists --name "$name" --query exists -o tsv)" = true ]; then
+            stored="already stored"
+          else
+            blob upload --name "$name" --file "$RUNNER_TEMP/model.onnx" --content-type application/octet-stream --no-progress -o none
+            blob upload --name "ecapa-$SHA256.json" --file "$RUNNER_TEMP/build.json" --content-type application/json --no-progress -o none
+            stored="stored"
+          fi
+          # The files it was built from, in case they ever leave Hugging Face
+          for file in "$RUNNER_TEMP"/upstream/*; do
+            path="upstream/spkrec-ecapa-voxceleb/$REVISION/$(basename "$file")"
+            if [ "$(blob exists --name "$path" --query exists -o tsv)" != true ]; then
+              blob upload --name "$path" --file "$file" --no-progress -o none
+            fi
+          done
+          pinned=$(grep -o 'ecapa-[0-9a-f]\{64\}' src/sermons/voice/model.ts | head -1 || true)
+          if [ "$pinned" = "ecapa-$SHA256" ]; then same="the same file the site uses"; else same="not the file the site uses (${pinned:-none pinned})"; fi
+          {
+            echo "Model **$name**: $stored in $account/voice-models."
+            echo "This build is $same."
+            echo '```json'
+            cat "$RUNNER_TEMP/build.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

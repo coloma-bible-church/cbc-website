@@ -95,9 +95,9 @@ jobs:
           if [ "$(date -u +%d)" = "01" ]; then up "monthly/$stamp.archive.gz"; fi
           echo "Database: $(du -h cbc.archive.gz | cut -f1) to $bak/database/daily/$stamp.archive.gz" >> "$GITHUB_STEP_SUMMARY"
 
-      # Server-side copy of new and changed media and sermon recordings. Deleted files stay in
-      # the copy; replaced files keep their old versions for 120 days.
-      - name: Copy media and sermon audio to the backup account
+      # Server-side copy of new and changed media, sermon recordings and voice models. Deleted files
+      # stay in the copy; replaced files keep their old versions for 120 days.
+      - name: Copy media, sermon audio and voice models to the backup account
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
@@ -125,6 +125,7 @@ jobs:
           # The media account is "st<unique>"; "stbak" and "staud" are the backup and audio accounts
           copy "$(az storage account list -g "$RG" --query "[?starts_with(name,'st') && !starts_with(name,'stbak') && !starts_with(name,'staud')].name | [0]" -o tsv)" media
           copy "$(account staud)" sermons
+          copy "$(account staud)" voice-models
 
       # Copies must match their sources, not just exist: compare a random sample, byte for byte.
       # Names and contents stay out of the log; only counts are reported.
