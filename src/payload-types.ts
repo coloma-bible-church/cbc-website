@@ -78,6 +78,7 @@ export interface Config {
     'sermon-audio': SermonAudio;
     'old-site-records': OldSiteRecord;
     voiceprints: Voiceprint;
+    'groupme-posts': GroupMePost;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -106,6 +107,7 @@ export interface Config {
     'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
     'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
     voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
+    'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -1051,6 +1053,37 @@ export interface Voiceprint {
   createdAt: string;
 }
 /**
+ * Announcements posted to the church’s GroupMe group from here, and how each went. The website only posts: it never sees what anyone else writes in the group.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "groupme-posts".
+ */
+export interface GroupMePost {
+  id: number;
+  text: string;
+  /**
+   * Its first line, for lists
+   */
+  summary?: string | null;
+  outcome: 'sending' | 'sent' | 'failed';
+  /**
+   * How many GroupMe messages it was split into
+   */
+  messages: number;
+  /**
+   * How many of them GroupMe took, from the first
+   */
+  messagesSent?: number | null;
+  /**
+   * The HTTP status GroupMe turned a message away with
+   */
+  statusCode?: number | null;
+  error?: string | null;
+  postedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
@@ -1283,6 +1316,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'voiceprints';
         value: number | Voiceprint;
+      } | null)
+    | ({
+        relationTo: 'groupme-posts';
+        value: number | GroupMePost;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1760,6 +1797,22 @@ export interface VoiceprintsSelect<T extends boolean = true> {
   slices?: T;
   voice?: T;
   error?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "groupme-posts_select".
+ */
+export interface GroupmePostsSelect<T extends boolean = true> {
+  text?: T;
+  summary?: T;
+  outcome?: T;
+  messages?: T;
+  messagesSent?: T;
+  statusCode?: T;
+  error?: T;
+  postedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
