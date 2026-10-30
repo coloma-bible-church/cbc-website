@@ -23,7 +23,6 @@ import { VoiceSuggestions as VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8 }
 import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0 } from '@/collections/Sermons/PossibleDuplicates'
 import { OldSiteRecordLink as OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543 } from '@/collections/OldSiteRecordLink'
 import { RowLabel as RowLabel_abb549ede447a69d7452945894df2ace } from '@/collections/Bulletins/RowLabel'
-import { PostToGroupMe as PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe } from '@/collections/GroupMePosts/PostToGroupMe'
 import { LinkToDoc as LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
 import { ReindexButton as ReindexButton_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
 import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
@@ -83,8 +82,6 @@ export const importMap = {
   '@/collections/OldSiteRecordLink#OldSiteRecordLink':
     OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543,
   '@/collections/Bulletins/RowLabel#RowLabel': RowLabel_abb549ede447a69d7452945894df2ace,
-  '@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe':
-    PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe,
   '@payloadcms/plugin-search/client#LinkToDoc': LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634,
   '@payloadcms/plugin-search/client#ReindexButton': ReindexButton_aead06e4cbf6b2620c5c51c9ab283634,
   '@payloadcms/next/client#FolderTypeField': FolderTypeField_2b8867833a34864a02ddf429b0728a40,

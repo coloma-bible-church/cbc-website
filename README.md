@@ -47,7 +47,7 @@ A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml
 
 GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. [`scripts/setup-azure.sh`](scripts/setup-azure.sh) sets up a new subscription and repository from nothing (see "Rebuilding from scratch" in [`docs/OPERATIONS.md`](docs/OPERATIONS.md)). The workflows need these repository settings:
 
-- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, and `GROUPME_BOT_ID` once the church's GroupMe bot is made (see [GroupMe announcements](docs/OPERATIONS.md#groupme-announcements))
+- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`
 - Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, and `COSMOS_FREE_TIER` set to `false` if the subscription's Cosmos DB free tier is taken
 
 Until `SITE_URL` is set, the site is built for its `azurewebsites.net` address, and [`next-sitemap.config.cjs`](next-sitemap.config.cjs) writes a `robots.txt` that disallows everything. Whatever `SITE_URL` says, [`next.config.ts`](next.config.ts) sends `X-Robots-Tag: noindex` from the `azurewebsites.net` hostname, so search engines only list the real domain.
