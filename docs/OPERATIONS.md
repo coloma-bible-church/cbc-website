@@ -205,6 +205,20 @@ Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and *
   - **To make it disappear now,** open `staudheedy36tgrl2q` → Containers → `sermons` in the Azure portal, turn on "Show deleted blobs", open the file, and delete its previous versions on its **Versions** tab. They then stay in soft delete, privately, for 120 days; nothing can remove them sooner. To remove the last copy, delete the file in `stbakheedy36tgrl2q` → `sermons` once it's more than 120 days old.
 - Lists, the podcast feed and the sitemap update as soon as a sermon is published or changed, and at least hourly otherwise.
 
+### The voice model
+
+The admin suggests who preached a sermon from its recording's voice, with SpeechBrain's ECAPA speaker model ([speechbrain/spkrec-ecapa-voxceleb](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), Apache-2.0) exported to ONNX.
+
+- **Building it.** The **Voice model** workflow (run by hand) builds it with [`scripts/voice/export-model.py`](../scripts/voice/export-model.py). It pins everything:
+  - the model's Hugging Face commit;
+  - the exact Python packages, by hash, in [`scripts/voice/requirements.txt`](../scripts/voice/requirements.txt);
+  - Python 3.11.
+
+  It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ.
+- **Where it's kept.** The `voice-models` container in `staudheedy36tgrl2q` (private) holds `ecapa-<sha256>.onnx`, plus the files it was built from, in case they leave Hugging Face. The nightly backup copies that container like the recordings.
+- **Rebuilding.** Building again from the same pins gives a byte-identical file; the workflow's summary says whether it matched the one the site uses.
+- **Changing the model.** Change the pins, run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's.
+
 ### The podcast
 
 The feed is at `/podcast.xml`, with every published sermon that has a recording, Sunday School included. It's ready to submit to Apple Podcasts (Podcasts Connect) and Spotify (Spotify for Creators), but only after both of these:
