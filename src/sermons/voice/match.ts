@@ -27,29 +27,55 @@ export function voiceOf(slices: Float32Array[]): Float32Array | undefined {
 /** A recording whose speaker is known: on a published sermon with that speaker */
 export type Reference = { recording: string; speaker: string; voice: Float32Array }
 
+/**
+ * The known voices by speaker, with each speaker's voices summed once, so a speaker's average
+ * without one recording is a subtraction rather than a new sum: the speaker check compares every
+ * known recording with every speaker
+ */
+export type VoiceIndex = Map<string, { sum: Float32Array; voices: Map<string, Float32Array> }>
+
+export function indexVoices(references: Reference[]): VoiceIndex {
+  const index: VoiceIndex = new Map()
+  for (const { recording, speaker, voice } of references) {
+    let entry = index.get(speaker)
+    if (!entry) {
+      entry = { sum: new Float32Array(voice.length), voices: new Map() }
+      index.set(speaker, entry)
+    }
+    entry.voices.set(recording, voice)
+    for (let i = 0; i < voice.length; i++) entry.sum[i] += voice[i]
+  }
+  return index
+}
+
 export type Strength = 'strong' | 'possible'
 export type Suggestion = { speaker: string; score: number; strength: Strength }
 
 export const strengthOf = (score: number): Strength | undefined =>
   score >= STRONG ? 'strong' : score >= POSSIBLE ? 'possible' : undefined
 
-/** How much the voice sounds like each speaker the references know, leaving out `exclude`'s */
+/** How much the voice sounds like each speaker the index knows, leaving out `exclude`'s voice */
 export function scoreSpeakers(
   voice: Float32Array,
-  references: Reference[],
+  index: VoiceIndex,
   exclude?: string,
 ): Map<string, number> {
-  const bySpeaker = new Map<string, Float32Array[]>()
-  for (const r of references) {
-    if (r.recording === exclude) continue
-    bySpeaker.set(r.speaker, [...(bySpeaker.get(r.speaker) ?? []), r.voice])
-  }
   const scores = new Map<string, number>()
-  for (const [speaker, voices] of bySpeaker) {
-    const score =
-      voices.length >= AVERAGE_FROM
-        ? dot(voice, meanOf(voices))
-        : Math.max(...voices.map((v) => dot(voice, v)))
+  for (const [speaker, { sum, voices }] of index) {
+    const left = exclude !== undefined ? voices.get(exclude) : undefined
+    const count = voices.size - (left ? 1 : 0)
+    if (count === 0) continue
+    let score: number
+    if (count >= AVERAGE_FROM) {
+      // The average of the rest: their sum, at length 1
+      const rest = left ? sum.map((x, i) => x - left[i]) : sum
+      score = dot(voice, rest) / Math.sqrt(dot(rest, rest))
+    } else {
+      score = -Infinity
+      for (const [recording, v] of voices) {
+        if (recording !== exclude) score = Math.max(score, dot(voice, v))
+      }
+    }
     scores.set(speaker, score)
   }
   return scores
@@ -61,11 +87,11 @@ export function scoreSpeakers(
  */
 export function suggestSpeakers(
   voice: Float32Array,
-  references: Reference[],
+  index: VoiceIndex,
   exclude?: string,
 ): { suggestions: Suggestion[]; closeCall: boolean } {
   // Ordered and compared unrounded; rounded only for showing
-  const ranked = [...scoreSpeakers(voice, references, exclude)]
+  const ranked = [...scoreSpeakers(voice, index, exclude)]
     .filter(([, score]) => strengthOf(score))
     .sort((a, b) => b[1] - a[1])
   const closeCall = ranked.length > 1 && ranked[0][1] - ranked[1][1] < CLOSE
@@ -84,10 +110,10 @@ export function suggestSpeakers(
 export function mismatch(
   voice: Float32Array,
   speaker: string,
-  references: Reference[],
+  index: VoiceIndex,
   recording: string,
 ): { soundsLike: string; score: number; ownScore: number } | undefined {
-  const scores = scoreSpeakers(voice, references, recording)
+  const scores = scoreSpeakers(voice, index, recording)
   const own = scores.get(speaker)
   if (own === undefined || own >= POSSIBLE) return undefined
   let best: { speaker: string; score: number } | undefined

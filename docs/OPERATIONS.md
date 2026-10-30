@@ -16,6 +16,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
+| The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
@@ -27,7 +28,7 @@ All of this is in the repository: [`main.bicep`](../main.bicep) has everything t
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, bulletins, media, categories, and the header and footer. They can change their own name and password.
+- **Editors** manage pages, posts, sermons, bulletins, media, categories, and the header and footer, and post announcements to GroupMe. They can change their own name and password.
 - **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details.
 
 To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
@@ -190,6 +191,8 @@ az storage account keys renew -g rg-cbc-website -n staudheedy36tgrl2q --key seco
 gh workflow run "Deploy to Azure"
 ```
 
+The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing the bot id](#changing-the-bot-id).
+
 ## Sermons
 
 Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and **Sermon audio** beside them.
@@ -214,10 +217,13 @@ When a sermon has a recording, the note under its speaker says who the recording
 
 It never changes the speaker itself.
 
-- **How it hears.** It listens to a 10-second stretch at each tenth of the recording (MP3s only), turns each into a voiceprint, and averages them, leaving out stretches unlike the rest (a reading by someone else, music).
+- **How it hears.** It listens to a 10-second stretch at each tenth of the recording (MP3s only: the 14 M4A phone recordings get no suggestion), turns each into a voiceprint, and averages them, leaving out stretches unlike the rest (a reading by someone else, music).
   - **Known voices** are the recordings of published sermons that name their speaker.
   - **A speaker with three or more of those** is compared with their average voice; one with fewer, such as a guest heard once, with each recording.
-  - **Strong** is a similarity of 0.75 or more, and **possible** 0.55 or more. On this church's recordings the same speaker almost always scores above 0.85 and different speakers below 0.40.
+  - **Strong** is a similarity of 0.75 or more, and **possible** 0.55 or more. Measured on this church's 947 recordings with a known speaker (2026-10-30), holding each out in turn:
+    - **Own speaker:** at least 0.76, and above 0.86 for 99% of them.
+    - **Best other speaker:** never above 0.50.
+    - **Result:** every speaker with two or more recordings was recognised, with no wrong suggestion.
 - **First time per recording.** A recording is listened to the first time someone asks, which takes some seconds, and its voiceprint is kept. [`scripts/voiceprints.ts`](../scripts/voiceprints.ts) listens to all of them in one go (run it after importing many). New uploads are listened to when a sermon first uses them.
 - **Speaker check.** The dashboard lists published sermons whose recording sounds strongly like someone other than their speaker, and not like them: likely a slip when the sermon was entered.
 - **Voiceprints are kept private.** They identify people, so they're kept in a collection nobody can read through the API or see in the admin. They're deleted with their recording, or when its file is replaced, and used only for these suggestions. They're derived data: deleting them all loses nothing, since they're made again from the recordings.
@@ -319,6 +325,49 @@ pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
 ```
 
 If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
+
+## GroupMe announcements
+
+Editors and admins post announcements to the church's GroupMe group from **GroupMe posts** in the admin. They write the announcement, check the preview of the messages it will go out as, choose **Post to GroupMe…**, and confirm. Below the form, a list records every post: the text, how many messages it became, who posted it, when, and whether GroupMe took it. Nobody can change or delete those records, admins included.
+
+- **How it posts.** The website posts as a GroupMe bot, through GroupMe's Bots API (`POST https://api.groupme.com/v3/bots/post`), from the server: the browser never sees the bot's id.
+- **Long announcements.** GroupMe takes up to 1,000 characters a message, so a longer announcement goes out as several messages, a second apart and in order. It's split between paragraphs, or between sentences or lines when a paragraph is too long; the preview shows exactly where. An announcement can be up to 5,000 characters.
+- **Double posts.** The same text can't be posted again until 10 minutes after the first time, so a double click or a second editor doesn't send it twice. A post GroupMe took none of can be tried again straight away.
+- **When GroupMe doesn't take it,** the editor sees why, and the record keeps GroupMe's HTTP status. A long announcement stops at the first message GroupMe turns away, and the editor is told how many went out, so they can post just the rest. A 429 means wait a few minutes, and a 5xx is GroupMe's own problem. Any other 4xx usually means the bot was deleted or `GROUPME_BOT_ID` is wrong (see [Changing the bot id](#changing-the-bot-id)). The app's logs say "GroupMe didn't take an announcement", with the status.
+- **Until it's set up,** or when `GROUPME_BOT_ID` is empty, the form says GroupMe isn't set up and won't post. That's normal for local development. Don't put the real bot id in a local `.env`: anything posted goes to the whole group. Copies made by [the restore drill](#the-restore-drill) never get it either, so they can't post.
+
+### Setting it up
+
+Once, by someone in the church's GroupMe group. The bot id is a secret: anyone who has it can post to the group as the bot. Keep it out of email, chat and the repository.
+
+1. Sign in at [dev.groupme.com/bots](https://dev.groupme.com/bots) with your GroupMe account, and choose **Create Bot**.
+2. Fill it in:
+   - **Group:** the church's group. Check it's the right one: a bot only ever posts to the group it was made in.
+   - **Name:** what members see as the sender, such as "Coloma Bible Church".
+   - **Avatar URL:** optional.
+   - **Callback URL: leave it empty.** See [Why there's no callback](#why-theres-no-callback).
+3. Copy the new bot's **Bot ID** from the list of your bots, and save it as the repository's `GROUPME_BOT_ID` secret: run `gh secret set GROUPME_BOT_ID` and paste it when asked (or in GitHub: **Settings → Secrets and variables → Actions → New repository secret**).
+4. Redeploy: `gh workflow run "Deploy to Azure"`. The deploy gives the web app the secret as its `GROUPME_BOT_ID` setting.
+5. Post a short test announcement from the admin, and check that it arrives.
+
+The bot belongs to the GroupMe account that made it, and only that account can delete it or see its id. If that person stops helping, have someone else make a new bot and change the id, as below.
+
+### Changing the bot id
+
+GroupMe can't give a bot a new id, so to change it (because it may have leaked, or the bot's owner is leaving), replace the bot:
+
+1. Make a new bot, as in [Setting it up](#setting-it-up), steps 1 and 2.
+2. Run `gh secret set GROUPME_BOT_ID` with the new bot's id, then `gh workflow run "Deploy to Azure"`.
+3. Once the deploy has finished, the old bot's owner deletes it at [dev.groupme.com/bots](https://dev.groupme.com/bots). Its id stops working, so whoever has it can't post.
+4. Post a test announcement.
+
+To switch posting off, delete the secret (`gh secret delete GROUPME_BOT_ID`) and redeploy.
+
+### Why there's no callback
+
+A GroupMe bot can have a callback URL, to which GroupMe sends every message anyone posts in the group. The church's group carries prayer requests and other personal news meant only for its members. With no callback, GroupMe never sends any of it to the website, so none of it can end up in the site's database, logs or backups, or leak from them. The website only posts: it has no address for GroupMe to call, and of GroupMe's answer to each post it reads only the status code. All the website keeps is what editors post from the admin.
+
+So keep the callback empty. If anyone ever sets one, GroupMe starts sending every message in the group to that address, whoever it belongs to.
 
 ## Yearly checklist
 

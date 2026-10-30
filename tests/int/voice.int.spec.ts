@@ -1,10 +1,18 @@
 // @vitest-environment node
-import { readFileSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync } from 'fs'
+import os from 'os'
+import path from 'path'
 import { fileURLToPath } from 'url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-import { mismatch, scoreSpeakers, suggestSpeakers, voiceOf } from '@/sermons/voice/match'
-import { embed, VOICE_MODEL } from '@/sermons/voice/model'
+import {
+  indexVoices,
+  mismatch,
+  scoreSpeakers,
+  suggestSpeakers,
+  voiceOf,
+} from '@/sermons/voice/match'
+import { embed, releaseVoiceModel, VOICE_MODEL } from '@/sermons/voice/model'
 import { decodeMp3, firstFrame, frameLength } from '@/sermons/voice/mp3'
 import { MODEL_RATE, resampleTo16k } from '@/sermons/voice/resample'
 import { dot, fromBase64, meanOf, toBase64, unit } from '@/sermons/voice/vectors'
@@ -105,6 +113,7 @@ describe('matching voices', () => {
     ...[0, 1, 2, 3].map((k) => ({ recording: `p${k}`, speaker: 'pruitt', voice: near(a, k) })),
     { recording: 'g', speaker: 'guest', voice: b },
   ]
+  const index = indexVoices(references)
 
   it('takes a recording’s voice from its stretches, leaving out those unlike the rest', () => {
     const voice = voiceOf([a, a, near(a, 1), b])!
@@ -115,47 +124,65 @@ describe('matching voices', () => {
   })
 
   it('compares with a regular speaker’s average voice, and with a guest’s one recording', () => {
-    const scores = scoreSpeakers(a, references)
+    const scores = scoreSpeakers(a, index)
     expect(scores.get('pruitt')).toBeCloseTo(
       dot(a, meanOf(references.slice(0, 4).map((r) => r.voice))),
       5,
     )
-    expect(scoreSpeakers(b, references).get('guest')).toBeCloseTo(1, 5)
+    expect(scoreSpeakers(b, index).get('guest')).toBeCloseTo(1, 5)
+    // Leaving a recording out of the average: the average of the other three
+    expect(scoreSpeakers(a, index, 'p0').get('pruitt')).toBeCloseTo(
+      dot(a, meanOf(references.slice(1, 4).map((r) => r.voice))),
+      5,
+    )
   })
 
   it('suggests every strong or possible match, best first, and says when two are close', () => {
-    expect(suggestSpeakers(a, references)).toEqual({
+    expect(suggestSpeakers(a, index)).toEqual({
       suggestions: [{ speaker: 'pruitt', score: 1, strength: 'strong' }],
       closeCall: false,
     })
-    const both = suggestSpeakers(halfway, references)
+    const both = suggestSpeakers(halfway, index)
     expect(both.suggestions.map((s) => [s.speaker, s.strength])).toEqual([
       ['guest', 'possible'],
       ['pruitt', 'possible'],
     ])
     expect(both.closeCall).toBe(true)
-    expect(suggestSpeakers(basis(100), references)).toEqual({ suggestions: [], closeCall: false })
+    expect(suggestSpeakers(basis(100), index)).toEqual({ suggestions: [], closeCall: false })
   })
 
   it('leaves the recording itself out, so a guest’s only recording doesn’t suggest them', () => {
-    expect(suggestSpeakers(b, references, 'g').suggestions).toEqual([])
+    expect(suggestSpeakers(b, index, 'g').suggestions).toEqual([])
   })
 
   it('flags a speaker the recording doesn’t sound like when it strongly sounds like another', () => {
-    expect(
-      mismatch(a, 'guest', [...references, { recording: 'x', speaker: 'guest', voice: a }], 'x'),
-    ).toEqual({
+    const given = indexVoices([...references, { recording: 'x', speaker: 'guest', voice: a }])
+    expect(mismatch(a, 'guest', given, 'x')).toEqual({
       soundsLike: 'pruitt',
       score: expect.closeTo(1, 2),
       ownScore: expect.closeTo(0, 5),
     })
-    expect(mismatch(a, 'pruitt', references, 'x')).toBeUndefined()
+    expect(mismatch(a, 'pruitt', index, 'x')).toBeUndefined()
     // A speaker with no other recordings can't be judged
-    expect(mismatch(a, 'nobody', references, 'x')).toBeUndefined()
+    expect(mismatch(a, 'nobody', index, 'x')).toBeUndefined()
   })
 })
 
 describe('the model', () => {
+  // Never the real model a machine may have downloaded: a cache of the test's own, and the model
+  // loaded afresh for each test
+  let cache: string
+  beforeAll(() => {
+    cache = mkdtempSync(path.join(os.tmpdir(), 'cbc-voice-model-'))
+    process.env.VOICE_MODEL_CACHE = cache
+  })
+  afterAll(async () => {
+    await releaseVoiceModel()
+    delete process.env.VOICE_MODEL_CACHE
+    rmSync(cache, { recursive: true, force: true })
+  })
+  beforeEach(() => releaseVoiceModel())
+
   it('needs a file or the audio account to load from', async () => {
     const saved = {
       path: process.env.VOICE_MODEL_PATH,

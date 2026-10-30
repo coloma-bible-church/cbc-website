@@ -80,6 +80,7 @@ jobs:
           PAYLOAD_SECRET: ${{ secrets.PAYLOAD_SECRET }}
           PREVIEW_SECRET: ${{ secrets.PREVIEW_SECRET }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          GROUPME_BOT_ID: ${{ secrets.GROUPME_BOT_ID }}
           SITE_URL: ${{ vars.SITE_URL }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           COSMOS_FREE_TIER: ${{ vars.COSMOS_FREE_TIER }}
@@ -133,7 +134,7 @@ jobs:
           cp -R .next/static "$R/.next/static"
           cp -R public/. "$R/public/"
           cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn't traced
-          scripts/copy-voice-runtime.sh "$R"                 # nor the speaker model's runtime
+          bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
           test -z "$(find "$R" -type l)"                     # fail if any symlink is left
           (cd "$R" && node -e "require('sharp')")
           (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)

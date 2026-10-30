@@ -11,6 +11,11 @@ import { buildSearchText } from './deriveSermonFields'
 
 // Lists, filters and the podcast feed are cached under this tag
 export const SERMONS_TAG = 'sermons'
+// Who preached which recording, for speaker suggestions and the speaker check (src/sermons/voice).
+// Expired at once rather than refreshed in the background, so a speaker just corrected shows in
+// the check on the next look, not the one after.
+export const VOICES_TAG = 'voices'
+const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
 
 export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({
   doc,
@@ -36,6 +41,7 @@ export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({
       revalidatePath(`/sermons/${previousDoc.slug}`)
       revalidateTag(SERMONS_TAG, doc._status === 'published' ? 'max' : { expire: 0 })
     }
+    if (doc._status === 'published' || previousDoc?._status === 'published') expireVoices()
   }
   return doc
 }
@@ -47,6 +53,7 @@ export const revalidateSermonDelete: CollectionAfterDeleteHook<Sermon> = ({
   if (!context.disableRevalidate) {
     revalidatePath(`/sermons/${doc?.slug}`)
     revalidateTag(SERMONS_TAG, { expire: 0 })
+    expireVoices()
   }
 
   return doc
@@ -60,7 +67,11 @@ export const revalidateSermonLists = ({
   doc: unknown
   req: { context: Record<string, unknown> }
 }) => {
-  if (!context.disableRevalidate) revalidateTag(SERMONS_TAG, 'max')
+  if (!context.disableRevalidate) {
+    revalidateTag(SERMONS_TAG, 'max')
+    // Speakers' names, and recordings, are part of what the voices cache holds
+    expireVoices()
+  }
   return doc
 }
 

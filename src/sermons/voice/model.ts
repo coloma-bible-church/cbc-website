@@ -26,12 +26,13 @@ const sha256 = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest(
 
 /**
  * The model's bytes: VOICE_MODEL_PATH's file as it is (for development and tests), or the pinned
- * file, kept in the temporary folder after its first download and checked against its SHA-256
+ * file, kept after its first download in VOICE_MODEL_CACHE (the temporary folder by default) and
+ * checked against its SHA-256
  */
 async function modelBytes(): Promise<Uint8Array> {
   const local = process.env.VOICE_MODEL_PATH
   if (local) return readFileSync(local)
-  const cached = path.join(os.tmpdir(), MODEL_FILE)
+  const cached = path.join(process.env.VOICE_MODEL_CACHE || os.tmpdir(), MODEL_FILE)
   if (existsSync(cached)) {
     const bytes = readFileSync(cached)
     if (sha256(bytes) === VOICE_MODEL.sha256) return bytes
@@ -67,13 +68,17 @@ function loaded(): Promise<InferenceSession> {
   return session
 }
 
+/** Lets go of the model now; the next voiceprint loads it again, from where it's set to come from */
+export async function releaseVoiceModel() {
+  if (idle) clearTimeout(idle)
+  const done = session
+  session = undefined
+  await (await done?.catch(() => undefined))?.release()
+}
+
 function releaseLater() {
   if (idle) clearTimeout(idle)
-  idle = setTimeout(async () => {
-    const done = session
-    session = undefined
-    await (await done?.catch(() => undefined))?.release()
-  }, IDLE_MS)
+  idle = setTimeout(releaseVoiceModel, IDLE_MS)
   idle.unref?.()
 }
 
