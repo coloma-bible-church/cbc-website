@@ -217,11 +217,11 @@ describe('speaker suggestions', () => {
     const res = await api('/sermons/voice-check')
     expect(res.status).toBe(200)
     const { mismatches } = (await res.json()) as {
-      mismatches: { id: number; speaker: string; soundsLike: string }[]
+      mismatches: { id: string; speaker: string; soundsLike: string }[]
     }
     expect(mismatches).toEqual([
       expect.objectContaining({
-        id: wrong.id,
+        id: String(wrong.id),
         speaker: 'William Brown',
         soundsLike: 'Robert Pruitt',
       }),

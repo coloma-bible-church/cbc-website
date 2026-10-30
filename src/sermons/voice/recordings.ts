@@ -106,8 +106,11 @@ export async function forgetVoiceprints(payload: Payload, recording: number | st
   })
 }
 
+/** A known recording's sermon, for listing it in the speaker check */
+export type KnownSermon = { id: string; title: string; date: string }
+
 type StoredReferences = {
-  references: { recording: string; speaker: string; voice: string }[]
+  references: { recording: string; speaker: string; voice: string; sermon: KnownSermon }[]
   speakers: Record<string, string>
 }
 
@@ -130,7 +133,7 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
     await payload.find({
       collection: 'sermons',
       where: { _status: { equals: 'published' } },
-      select: { audio: true, speaker: true },
+      select: { audio: true, speaker: true, title: true, date: true },
       depth: 0,
       pagination: false,
       overrideAccess: true,
@@ -144,18 +147,25 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
     }),
   ]
   const speakerOf = new Map<string, string | null>()
+  const sermonOf = new Map<string, KnownSermon>()
   for (const sermon of sermons.docs) {
     const recording = idOf(sermon.audio)
     const speaker = idOf(sermon.speaker)
     if (!recording || !speaker) continue
     const before = speakerOf.get(recording)
     speakerOf.set(recording, before === undefined || before === speaker ? speaker : null)
+    if (!sermonOf.has(recording)) {
+      sermonOf.set(recording, { id: String(sermon.id), title: sermon.title, date: sermon.date })
+    }
   }
   const references: StoredReferences['references'] = []
   for (const print of prints.docs) {
     const recording = idOf(print.recording)
     const speaker = speakerOf.get(recording)
-    if (speaker && print.voice) references.push({ recording, speaker, voice: print.voice })
+    const sermon = sermonOf.get(recording)
+    if (speaker && sermon && print.voice) {
+      references.push({ recording, speaker, voice: print.voice, sermon })
+    }
   }
   return {
     references,
@@ -173,14 +183,14 @@ const cachedReferences = unstable_cache(
 
 /** loadReferences, cached between requests, as vectors */
 export async function getReferences(): Promise<{
-  references: Reference[]
+  references: (Reference & { sermon: KnownSermon })[]
   speakers: Record<string, string>
 }> {
   const { references, speakers } = await cachedReferences()
   return {
-    references: references.flatMap(({ recording, speaker, voice }) => {
+    references: references.flatMap(({ voice, ...rest }) => {
       const [v] = fromBase64(voice, VOICE_MODEL.dimensions)
-      return v ? [{ recording, speaker, voice: v }] : []
+      return v ? [{ ...rest, voice: v }] : []
     }),
     speakers,
   }
