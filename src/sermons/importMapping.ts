@@ -248,9 +248,17 @@ export const SKIP_LEGACY_IDS: number[] = []
 /**
  * Recordings that --old-site doesn't bring over although no sermon uses them, by file name.
  * Deleting one of those under Sermon audio needs its name here before the next run, which
- * otherwise copies it again. sample-audio.mp3 is Church Plant Media's own example.
+ * otherwise copies it again. sample-audio.mp3 is Church Plant Media's own example; the others are
+ * exact second uploads of recordings the site has.
  */
-export const SKIP_RECORDINGS: string[] = ['sample-audio.mp3']
+export const SKIP_RECORDINGS: string[] = [
+  'sample-audio.mp3',
+  // #537's 5-16-2021-a-m.mp3
+  '5_16_21-a-m.mp3',
+  // 9-8-19-a-m.mp3 and 9-8-19-p-m.mp3
+  '9-8-19-a-m-copy.mp3',
+  '9-8-19-p-m-copy.mp3',
+]
 
 /**
  * The old site's recordings that none of its sermons uses, from its export: one may never have been
