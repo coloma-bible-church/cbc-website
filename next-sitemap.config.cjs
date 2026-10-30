@@ -16,9 +16,11 @@ module.exports = {
     '/posts-sitemap.xml',
     '/pages-sitemap.xml',
     '/sermons-sitemap.xml',
+    '/bulletins-sitemap.xml',
     '/*',
     '/posts/*',
     '/sermons/*',
+    '/bulletins/*',
   ],
   robotsTxtOptions: {
     policies: [
@@ -31,6 +33,7 @@ module.exports = {
       `${SITE_URL}/pages-sitemap.xml`,
       `${SITE_URL}/posts-sitemap.xml`,
       `${SITE_URL}/sermons-sitemap.xml`,
+      `${SITE_URL}/bulletins-sitemap.xml`,
     ],
     // Replaces the whole file, so it doesn't point crawlers at the sitemaps either
     transformRobotsTxt: async (_config, robotsTxt) =>

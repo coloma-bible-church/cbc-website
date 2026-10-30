@@ -222,3 +222,28 @@ html[data-theme='dark'],
 html[data-theme='light'] {
   opacity: initial;
 }
+
+/*
+ * A bulletin prints like the paper one: the bulletin alone, without the site's header, footer and
+ * admin bar, black on white even when the site is dark, in its two columns (see BulletinView).
+ */
+@media print {
+  html:has(.bulletin) {
+    --background: oklch(100% 0 0deg);
+    --foreground: oklch(0% 0 0deg);
+    --muted-foreground: oklch(35% 0 0deg);
+    --border: oklch(70% 0 0deg);
+  }
+
+  body:has(.bulletin) :is(header, footer, .admin-bar):not(.bulletin *) {
+    display: none;
+  }
+
+  .bulletin {
+    page: bulletin;
+  }
+}
+
+@page bulletin {
+  margin: 0.5in;
+}

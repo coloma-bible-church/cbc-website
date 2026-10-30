@@ -77,6 +77,7 @@ export interface Config {
     series: Series;
     'sermon-audio': SermonAudio;
     'old-site-records': OldSiteRecord;
+    bulletins: Bulletin;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -104,6 +105,7 @@ export interface Config {
     series: SeriesSelect<false> | SeriesSelect<true>;
     'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
     'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
+    bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -1034,6 +1036,72 @@ export interface OldSiteRecord {
   createdAt: string;
 }
 /**
+ * The weekly bulletin: each service’s order, the congregational reading and the announcements. Published bulletins are public at /bulletins, and the latest at /bulletin.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bulletins".
+ */
+export interface Bulletin {
+  id: number;
+  /**
+   * The Sunday it’s for. Its address on the site is /bulletins/ and this date.
+   */
+  date: string;
+  /**
+   * Shown under the date, e.g. a change to the usual services. Optional.
+   */
+  note?: string | null;
+  services?:
+    | {
+        name: string;
+        /**
+         * e.g. 11:00 AM. Leave empty for the usual time of its sermons.
+         */
+        time?: string | null;
+        /**
+         * The service its sermon is filed under. Its Sermon line then links to that day’s sermon once it’s on the site.
+         */
+        service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
+        /**
+         * In order. A line labelled “Sermon” links to the sermon once it’s on the site.
+         */
+        items?:
+          | {
+              label: string;
+              detail?: string | null;
+              passage?: string | null;
+              id?: string | null;
+            }[]
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  reading?: {
+    reference?: string | null;
+    /**
+     * The passage as the congregation reads it. Line breaks are kept. Check that the translation’s terms allow showing it online.
+     */
+    text?: string | null;
+  };
+  /**
+   * Anyone can read these online, for as long as the bulletin stays published. Only name people who have agreed to it. Prayer requests never go on the website.
+   */
+  announcements?:
+    | {
+        title?: string | null;
+        text: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Generated from the date
+   */
+  slug: string;
+  updatedAt: string;
+  createdAt: string;
+  _status?: ('draft' | 'published') | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
@@ -1262,6 +1330,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'old-site-records';
         value: number | OldSiteRecord;
+      } | null)
+    | ({
+        relationTo: 'bulletins';
+        value: number | Bulletin;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1730,6 +1802,47 @@ export interface OldSiteRecordsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bulletins_select".
+ */
+export interface BulletinsSelect<T extends boolean = true> {
+  date?: T;
+  note?: T;
+  services?:
+    | T
+    | {
+        name?: T;
+        time?: T;
+        service?: T;
+        items?:
+          | T
+          | {
+              label?: T;
+              detail?: T;
+              passage?: T;
+              id?: T;
+            };
+        id?: T;
+      };
+  reading?:
+    | T
+    | {
+        reference?: T;
+        text?: T;
+      };
+  announcements?:
+    | T
+    | {
+        title?: T;
+        text?: T;
+        id?: T;
+      };
+  slug?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects_select".
  */
 export interface RedirectsSelect<T extends boolean = true> {
@@ -2137,6 +2250,10 @@ export interface TaskSchedulePublish {
       | ({
           relationTo: 'sermons';
           value: number | Sermon;
+        } | null)
+      | ({
+          relationTo: 'bulletins';
+          value: number | Bulletin;
         } | null);
     global?: string | null;
     user?: {

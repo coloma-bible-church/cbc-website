@@ -58,6 +58,7 @@ describe('robots.txt', () => {
       `${serverUrl}/pages-sitemap.xml`,
       `${serverUrl}/posts-sitemap.xml`,
       `${serverUrl}/sermons-sitemap.xml`,
+      `${serverUrl}/bulletins-sitemap.xml`,
     ])
   })
 })

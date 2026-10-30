@@ -15,6 +15,7 @@ import { Speakers } from './collections/Speakers'
 import { Series } from './collections/Series'
 import { SermonAudio } from './collections/SermonAudio'
 import { OldSiteRecords } from './collections/OldSiteRecords'
+import { Bulletins } from './collections/Bulletins'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
@@ -118,6 +119,7 @@ export default buildConfig({
     Series,
     SermonAudio,
     OldSiteRecords,
+    Bulletins,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins

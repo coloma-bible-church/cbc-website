@@ -27,7 +27,7 @@ All of this is in the repository: [`main.bicep`](../main.bicep) has everything t
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, media, categories, and the header and footer. They can change their own name and password.
+- **Editors** manage pages, posts, sermons, bulletins, media, categories, and the header and footer. They can change their own name and password.
 - **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details.
 
 To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
@@ -259,6 +259,22 @@ Passing that file to the import as `--old-site` then:
 - Keeps each page as an **Old site record** (under Sermons in the admin), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
 - Gives each recording its old file id.
 - Brings over the recordings no sermon on the old site uses, so editors can give them sermons. Church Plant Media's `sample-audio.mp3` is left out. To delete one of these for good, add its file name to `SKIP_RECORDINGS` in `importMapping.ts` first; otherwise the next run copies it again.
+
+## Bulletins
+
+The weekly bulletin lives under **Bulletins** in the admin. Published bulletins are public: the latest at `/bulletin`, every one at `/bulletins`, and each at its date, e.g. `/bulletins/2026-11-01`.
+
+- **Starting next week's:** open last week's and choose **Duplicate**. The copy is dated a week later, with the same services, items and announcements to edit. A bulletin made with **Create New** starts with the four weekly services, empty. There's one bulletin a date; a second is turned away.
+- **Services:** each has a name, a time and its items in order. Leave the time empty for the usual one of its **Sermon service** (Sunday School, morning or evening). An item is a label (`Hymn #100`), an optional detail (the hymn's title) and an optional passage (`Psalm 46:1–3`), and shows as `Hymn #100 (its title)`.
+- **Sermon links:** give the service its **Sermon service** and label its sermon line `Sermon`. Once that day's sermon for that service is published under Sermons, the line links to it, without editing the bulletin.
+- **Congregational reading:** its reference and its text as the congregation reads it, line breaks and all. Check that the translation's terms allow showing it online.
+- **Announcements** are public for as long as the bulletin stays published, and search engines may keep copies. Name people only with their agreement, and unpublish old bulletins the church would rather not keep online.
+- **Prayer requests never go on the website**, not even in a draft. A note or announcement that mentions prayer requests, a prayer list or praying for someone is turned away: keep those on paper.
+- **Publishing:** `/bulletin` shows the published bulletin with the latest date. To get one ready further ahead, keep it a draft or schedule it to publish, so it doesn't replace this week's too soon.
+- **Printing:** print the page from the browser. It prints the bulletin alone, black on white, in two columns; choose landscape for wider ones.
+- **Weekly Services**, in the side column, are the same every week: they're set in [`src/bulletins/services.ts`](../src/bulletins/services.ts), the Sunday times from the sermon services. Changing them is a code change.
+- To put the bulletin in the site's menu, add a link to `/bulletin` under **Header**. A page with the slug `bulletin` or `bulletins` would be hidden behind these.
+- The pages and the sitemap update as soon as a bulletin is published or changed, and at least hourly otherwise.
 
 ## Upgrading Payload
 
