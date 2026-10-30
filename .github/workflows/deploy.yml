@@ -9,6 +9,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rollback_drill:
+        description: After deploying, roll back to the last good build anyway, to check rolling back works
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -66,6 +71,7 @@ jobs:
     outputs:
       webAppName: ${{ steps.deploy.outputs.webAppName }}
       siteUrl: ${{ steps.deploy.outputs.siteUrl }}
+      releasesAccount: ${{ steps.deploy.outputs.releasesAccount }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -94,6 +100,7 @@ jobs:
           siteUrl=$(jq -r .siteUrl.value <<<"$out")
           echo "webAppName=$webAppName" >> "$GITHUB_OUTPUT"
           echo "siteUrl=$siteUrl" >> "$GITHUB_OUTPUT"
+          echo "releasesAccount=$(jq -r .releasesAccount.value <<<"$out")" >> "$GITHUB_OUTPUT"
           echo "Web app: $webAppName ($siteUrl)"
           echo "Infrastructure deployed: **$webAppName** at $siteUrl" >> "$GITHUB_STEP_SUMMARY"
 
@@ -153,36 +160,78 @@ jobs:
       actions: write # deletes the build artifact
       contents: read
       id-token: write # OIDC login to Azure
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      APP: ${{ needs.infra.outputs.webAppName }}
+      SITE: ${{ needs.infra.outputs.siteUrl }}
+      # Private storage for the last build that passed the smoke test, which a failed deploy goes
+      # back to. Never an Actions artifact: the build holds the app's keys (see the build job).
+      RELEASES: ${{ needs.infra.outputs.releasesAccount }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: webapp
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # The new build starts here, against the live database, before it can replace the live site
+      - name: Preflight
+        run: |
+          set -euo pipefail
+          az webapp config appsettings list --resource-group "$RG" --name "$APP" -o json |
+            bash scripts/preflight.sh release.zip
       # --clean empties the app's folder first, so Next.js' data cache (.next/cache) starts afresh
       - name: Zip deploy
+        id: deploy
         run: |
-          az webapp deploy \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --name "${{ needs.infra.outputs.webAppName }}" \
+          az webapp deploy --resource-group "$RG" --name "$APP" \
             --src-path release.zip --type zip --clean true --track-status true
       - name: Smoke test
+        id: smoke
         run: |
-          for i in $(seq 1 30); do
-            # /api/health answers 200 only when the app and the database both work
-            health=$(curl -s -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/api/health" || true)
-            code=$(curl -sL -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/admin" || true)
-            echo "attempt $i: /api/health -> $health, /admin -> $code"
-            if [ "$health" = "200" ] && [ "$code" = "200" ]; then
-              echo "Site is live: ${{ needs.infra.outputs.siteUrl }} (admin: ${{ needs.infra.outputs.siteUrl }}/admin)" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 10
-          done
-          exit 1
+          bash scripts/check-site.sh "$SITE"
+          echo "Site is live: $SITE (admin: $SITE/admin)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep this build to roll back to
+        run: |
+          set -euo pipefail
+          key=$(az storage account keys list --resource-group "$RG" --account-name "$RELEASES" \
+            --query "[0].value" -o tsv)
+          echo "::add-mask::$key"
+          az storage blob upload --account-name "$RELEASES" --account-key "$key" \
+            --container-name releases --name last-good.zip --file release.zip --overwrite \
+            --metadata "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" --no-progress -o none
+      # After a failed deploy or smoke test (a failed preflight never touched the live site), or
+      # on a drill. The run still fails, so GitHub emails about it.
+      - name: Roll back to the last good build
+        if: >-
+          (failure() && (steps.deploy.outcome == 'failure' || steps.smoke.outcome == 'failure'))
+          || (success() && inputs.rollback_drill)
+        run: |
+          set -euo pipefail
+          key=$(az storage account keys list --resource-group "$RG" --account-name "$RELEASES" \
+            --query "[0].value" -o tsv)
+          echo "::add-mask::$key"
+          blob() {
+            az storage blob "$@" --account-name "$RELEASES" --account-key "$key" --container-name releases
+          }
+          if [ "$(blob exists --name last-good.zip --query exists -o tsv)" != true ]; then
+            echo "::error::No build has passed the smoke test yet, so there's none to roll back to."
+            exit 1
+          fi
+          commit=$(blob metadata show --name last-good.zip --query commit -o tsv)
+          blob download --name last-good.zip --file "$RUNNER_TEMP/last-good.zip" --no-progress -o none
+          az webapp deploy --resource-group "$RG" --name "$APP" \
+            --src-path "$RUNNER_TEMP/last-good.zip" --type zip --clean true --track-status true
+          bash scripts/check-site.sh "$SITE"
+          echo "Rolled back to the last good build, from $commit: $SITE" >> "$GITHUB_STEP_SUMMARY"
       - name: Delete the build artifact
         if: always()
         env:

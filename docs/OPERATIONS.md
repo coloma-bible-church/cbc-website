@@ -39,8 +39,15 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
+- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database, and requires `/api/health`, `/admin/login` and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
+  - **What it costs:** a minute or two per deploy.
+  - **What it does to the database** is what the deploy would have done anyway: Payload creates any missing indexes and runs `onInit`. Jobs and email don't run on the runner. So, as with any deploy, a change must still work with the build before it (the live site runs that until the deploy).
+  - **What it can't catch:** `main.bicep` changes, which the infra job applies first, and anything that only fails on App Service itself.
+- **Automatic rollback.** Each build that passes the smoke test is kept as `last-good.zip` in the private `releases` container of the media storage account (never as an Actions artifact: a build holds the app's keys). If the zip deploy or the smoke test fails, the deploy puts that build back and checks the site again; the run still fails, so GitHub emails about it. Rolling back restores only the code, not settings `main.bicep` changed.
+  - **Smoke test:** [`scripts/check-site.sh`](../scripts/check-site.sh), which also requires `/api/health`, `/admin/login` and `/`. Each request gives up after 20 seconds, and the test after about 6 minutes.
+  - **Rollback drill:** `gh workflow run "Deploy to Azure" -f rollback_drill=true` deploys as usual and then rolls back to the build it just kept, to show rolling back works.
 - **Redeploy without code changes** (for example after changing a GitHub secret or variable): `gh workflow run "Deploy to Azure"`
-- **Roll back:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code.
+- **Roll back by hand:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code. The automatic rollback doesn't change `main`, so do this too, or the next deploy brings the bad code back (its preflight stops a build that can't start).
 - **Never** use "Re-run all jobs" on an older workflow run. It re-applies that commit's `main.bicep`, including its app settings.
 
 ## Alerts
