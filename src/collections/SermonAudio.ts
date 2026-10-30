@@ -15,6 +15,7 @@ import type { SermonAudio as SermonAudioDoc } from '../payload-types'
 import { audioDurationFromUrl } from '../sermons/audioDuration'
 import { findDuplicateRecording } from '../sermons/duplicates'
 import { storedFileURL } from '../sermons/urls'
+import { forgetVoiceprints } from '../sermons/voice/recordings'
 import { getServerSideURL } from '../utilities/getURL'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
@@ -68,6 +69,23 @@ const setDuration: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   }
   req.payload.logger.warn(`Couldn't read the length of ${doc.filename}`)
   return doc
+}
+
+// A recording's voiceprints describe its file, so they go with it, and when it's replaced
+const forgetVoices: CollectionAfterChangeHook<SermonAudioDoc> = async ({
+  doc,
+  previousDoc,
+  req,
+}) => {
+  if (previousDoc?.filename && doc.filename !== previousDoc.filename) {
+    await forgetVoiceprints(req.payload, doc.id)
+  }
+  return doc
+}
+// Before the recording goes: on SQLite its voiceprints' required link to it would block the delete.
+// After the in-use check, so a delete it turns away keeps them.
+const forgetVoicesOfDeleted: CollectionBeforeDeleteHook = async ({ id, req }) => {
+  await forgetVoiceprints(req.payload, id)
 }
 
 // Deleting the extra copy is how editors settle a duplicate upload. MongoDB would keep pointing at
@@ -178,8 +196,8 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     beforeOperation: [capPublicReads()],
     beforeValidate: [onlyAudioFiles],
     // A new file gets a new address, so cached pages and the feed must pick it up
-    afterChange: [setDuration, revalidateSermonLists],
-    beforeDelete: [keepWhatSermonsUse('audio', 'recording'), forgetTwin],
+    afterChange: [setDuration, forgetVoices, revalidateSermonLists],
+    beforeDelete: [keepWhatSermonsUse('audio', 'recording'), forgetTwin, forgetVoicesOfDeleted],
     afterDelete: [revalidateSermonLists],
   },
   upload: {

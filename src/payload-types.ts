@@ -77,6 +77,7 @@ export interface Config {
     series: Series;
     'sermon-audio': SermonAudio;
     'old-site-records': OldSiteRecord;
+    voiceprints: Voiceprint;
     'groupme-posts': GroupMePost;
     redirects: Redirect;
     forms: Form;
@@ -105,6 +106,7 @@ export interface Config {
     series: SeriesSelect<false> | SeriesSelect<true>;
     'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
     'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
+    voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
     'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
@@ -1036,6 +1038,21 @@ export interface OldSiteRecord {
   createdAt: string;
 }
 /**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "voiceprints".
+ */
+export interface Voiceprint {
+  id: number;
+  recording: number | SermonAudio;
+  model: string;
+  slicing: string;
+  slices?: string | null;
+  voice?: string | null;
+  error?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Announcements posted to the church’s GroupMe group from here, and how each went. The website only posts: it never sees what anyone else writes in the group.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1295,6 +1312,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'old-site-records';
         value: number | OldSiteRecord;
+      } | null)
+    | ({
+        relationTo: 'voiceprints';
+        value: number | Voiceprint;
       } | null)
     | ({
         relationTo: 'groupme-posts';
@@ -1762,6 +1783,20 @@ export interface OldSiteRecordsSelect<T extends boolean = true> {
   data?: T;
   fileTags?: T;
   searchText?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "voiceprints_select".
+ */
+export interface VoiceprintsSelect<T extends boolean = true> {
+  recording?: T;
+  model?: T;
+  slicing?: T;
+  slices?: T;
+  voice?: T;
+  error?: T;
   updatedAt?: T;
   createdAt?: T;
 }
