@@ -2,6 +2,7 @@
 import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import os from 'os'
 import path from 'path'
+import { revalidateTag } from 'next/cache'
 import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
@@ -226,6 +227,16 @@ describe('speaker suggestions', () => {
       }),
     ])
     expect((await api('/sermons/voice-check', {}, '')).status).toBe(403)
+  })
+
+  it('take a speaker just corrected into account at once', async () => {
+    const recording = await upload(330, 'corrected.mp3')
+    const doc = await sermon(recording.id, pruitt)
+    vi.mocked(revalidateTag).mockClear()
+    // As an editor saves it: revalidation on
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: brown } })
+    // Expired, not refreshed in the background: the next check sees the change
+    expect(revalidateTag).toHaveBeenCalledWith('voices', { expire: 0 })
   })
 
   it('forget a recording’s voiceprints when it’s deleted', async () => {

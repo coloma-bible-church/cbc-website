@@ -2,7 +2,7 @@ import { unstable_cache } from 'next/cache'
 import type { Payload } from 'payload'
 import { getPayload } from 'payload'
 
-import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
+import { SERMONS_TAG, VOICES_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import type { SermonAudio } from '@/payload-types'
 import { storedFileURL } from '@/sermons/urls'
 import { getServerSideURL } from '@/utilities/getURL'
@@ -11,8 +11,7 @@ import { VOICE_MODEL } from './model'
 import { fromBase64, toBase64 } from './vectors'
 import { canListenTo, readRangeFrom, SLICING, voiceprintSlices } from './voiceprint'
 
-/** Revalidated when a voiceprint is made; sermon and speaker changes revalidate SERMONS_TAG */
-export const VOICES_TAG = 'voices'
+export { VOICES_TAG }
 
 export type Recording = Pick<
   SermonAudio,
@@ -168,6 +167,7 @@ const cachedReferences = unstable_cache(
   async () =>
     loadReferences(await getPayload({ config: (await import('@payload-config')).default })),
   ['voice-references', VOICE_MODEL.sha256, SLICING],
+  // VOICES_TAG expires it at once on changes; SERMONS_TAG too, like every cache of sermon data
   { tags: [VOICES_TAG, SERMONS_TAG], revalidate: 3600 },
 )
 

@@ -33,7 +33,7 @@ export const voiceMatchesEndpoint: Endpoint = {
       .catch(() => undefined)
     if (!recording) return Response.json({ status: 'none' })
     const { voice, error } = await voiceOfRecording(req.payload, recording, {
-      onMade: () => revalidateTag(VOICES_TAG, 'max'),
+      onMade: () => revalidateTag(VOICES_TAG, { expire: 0 }),
     }).catch((err: unknown) => {
       req.payload.logger.error({ err, msg: `Couldn't listen to ${recording.filename}` })
       return { voice: undefined, error: 'It couldn’t be listened to just now' }
