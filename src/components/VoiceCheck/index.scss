@@ -24,5 +24,13 @@
       color: inherit;
       text-decoration: underline;
     }
+
+    & li + li {
+      margin-top: base(0.25);
+    }
+  }
+
+  &__confirm {
+    margin: 0 0 0 base(0.5);
   }
 }

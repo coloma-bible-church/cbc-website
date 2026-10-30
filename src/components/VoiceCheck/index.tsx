@@ -1,5 +1,5 @@
 'use client'
-import { useConfig } from '@payloadcms/ui'
+import { Button, useConfig } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
@@ -9,6 +9,8 @@ type Mismatch = {
   id: number | string
   title: string
   date: string
+  recording: string
+  speakerId: string
   speaker: string
   soundsLike: string
   score: number
@@ -25,7 +27,8 @@ const baseClass = 'voice-check'
 
 /**
  * On the dashboard: published sermons whose recording sounds like someone other than their
- * speaker, which may be a slip when the sermon was entered. Shows nothing when there are none.
+ * speaker, which may be a slip when the sermon was entered, each with a button for an editor who's
+ * sure the speaker is right. Shows nothing when there are none.
  */
 export function VoiceCheck() {
   const {
@@ -35,6 +38,28 @@ export function VoiceCheck() {
     },
   } = useConfig()
   const [mismatches, setMismatches] = useState<Mismatch[]>([])
+  // The recording being confirmed, or one that couldn't be
+  const [saving, setSaving] = useState<{ recording: string; failed?: true }>()
+
+  const confirm = async ({ recording, speakerId }: Mismatch) => {
+    setSaving({ recording })
+    try {
+      const res = await fetch(
+        formatAdminURL({ apiRoute, serverURL, path: '/sermons/voice-confirm' }),
+        {
+          method: 'POST',
+          body: JSON.stringify({ audio: recording, speaker: speakerId }),
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      )
+      if (!res.ok) throw new Error(`${res.status}`)
+      setMismatches((all) => all.filter((m) => m.recording !== recording))
+      setSaving(undefined)
+    } catch {
+      setSaving({ recording, failed: true })
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
@@ -63,7 +88,8 @@ export function VoiceCheck() {
         {mismatches.length === 1
           ? 'This sermon’s recording sounds'
           : 'These sermons’ recordings sound'}{' '}
-        like someone other than the speaker given. Listen, and correct the speaker if it’s wrong.
+        like someone other than the speaker given. Listen, and correct the speaker if it’s wrong, or
+        say it’s right if you’re sure.
       </p>
       <ul className={`${baseClass}__list`}>
         {mismatches.map((m) => (
@@ -73,6 +99,18 @@ export function VoiceCheck() {
             </a>{' '}
             ({dateFormat.format(new Date(m.date))}): given as {m.speaker}, sounds like{' '}
             {m.soundsLike}
+            <Button
+              buttonStyle="pill"
+              className={`${baseClass}__confirm`}
+              disabled={saving?.recording === m.recording && !saving.failed}
+              onClick={() => void confirm(m)}
+              size="small"
+            >
+              The speaker is right
+            </Button>
+            {saving?.recording === m.recording && saving.failed && (
+              <span> That couldn’t be saved; try again.</span>
+            )}
           </li>
         ))}
       </ul>

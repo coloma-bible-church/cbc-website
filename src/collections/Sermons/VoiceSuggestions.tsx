@@ -6,16 +6,26 @@ import React, { useEffect, useState } from 'react'
 import './VoiceSuggestions.scss'
 
 type Strength = 'strong' | 'possible'
+/** An editor's word that the recording is by this speaker although it sounds like someone else */
+type Confirmed = { speaker: string; by: string; at: string | null }
 type Heard = {
   status: 'heard'
   suggestions: { speaker: string; name: string; score: number; strength: Strength }[]
   closeCall: boolean
   scores: Record<string, { score: number; strength: Strength | null }>
+  confirmed: Confirmed | null
 }
 type Answer = Heard | { status: 'unheard'; reason?: string } | { status: 'none' }
 
 const baseClass = 'voice-suggestions'
 const LABEL: Record<Strength, string> = { strong: 'strong match', possible: 'possible match' }
+
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'short',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'America/Detroit',
+})
 
 const idOf = (value: unknown) =>
   value && typeof value === 'object' && 'id' in value
@@ -26,7 +36,8 @@ const idOf = (value: unknown) =>
 
 /**
  * The note under a sermon's speaker: who its recording sounds like, every strong or possible match
- * with a button to use it, and a warning when the chosen speaker doesn't sound like the recording.
+ * with a button to use it, and a warning when the chosen speaker doesn't sound like the recording,
+ * which an editor who's sure can answer with The speaker is right (and take back with Undo).
  * The first look at a recording listens to it, which takes a few seconds; later ones are quick.
  */
 export function VoiceSuggestions() {
@@ -43,6 +54,30 @@ export function VoiceSuggestions() {
   const speaker = idOf(speakerValue)
   // The answer about the recording it was for; until the current one's comes, it's being heard
   const [result, setResult] = useState<{ audio: string; answer: Answer | 'failed' }>()
+  // What an editor said here since, about the recording it was for
+  const [said, setSaid] = useState<{ audio: string; confirmed: Confirmed | null }>()
+  const [saving, setSaving] = useState<'saving' | 'failed'>()
+
+  const confirm = async (speakerId: string | null) => {
+    setSaving('saving')
+    try {
+      const res = await fetch(
+        formatAdminURL({ apiRoute, serverURL, path: '/sermons/voice-confirm' }),
+        {
+          method: 'POST',
+          body: JSON.stringify({ audio, speaker: speakerId }),
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+        },
+      )
+      if (!res.ok) throw new Error(`${res.status}`)
+      const { confirmed } = (await res.json()) as { confirmed: Confirmed | null }
+      setSaid({ audio, confirmed })
+      setSaving(undefined)
+    } catch {
+      setSaving('failed')
+    }
+  }
 
   useEffect(() => {
     if (!audio) return
@@ -90,8 +125,12 @@ export function VoiceSuggestions() {
   const chosen = speaker ? scores[speaker] : undefined
   const otherStrong = suggestions.find((s) => s.speaker !== speaker && s.strength === 'strong')
   const doubt = speaker && chosen?.strength == null && otherStrong
+  const confirmed = said?.audio === audio ? said.confirmed : answer.confirmed
+  // Only for the speaker it was said about: another one chosen gets the warning again
+  const settled = doubt && confirmed?.speaker === speaker ? confirmed : undefined
+  const warn = doubt && !settled
   return (
-    <div className={`${baseClass}${doubt ? ` ${baseClass}--doubt` : ''}`} role="status">
+    <div className={`${baseClass}${warn ? ` ${baseClass}--doubt` : ''}`} role="status">
       {suggestions.length === 0 ? (
         <p className={`${baseClass}__line`}>
           The recording doesn’t sound like anyone with other sermons here: maybe a new speaker.
@@ -99,9 +138,13 @@ export function VoiceSuggestions() {
       ) : (
         <>
           <p className={`${baseClass}__line`}>
-            {doubt
-              ? 'This recording doesn’t sound like the speaker chosen. It sounds like:'
-              : 'The recording sounds like:'}
+            {settled
+              ? `${settled.by} confirmed the speaker${
+                  settled.at ? ` on ${dateFormat.format(new Date(settled.at))}` : ''
+                }, though the recording sounds like:`
+              : doubt
+                ? 'This recording doesn’t sound like the speaker chosen. It sounds like:'
+                : 'The recording sounds like:'}
           </p>
           <ul className={`${baseClass}__list`}>
             {suggestions.map((s) => (
@@ -128,6 +171,38 @@ export function VoiceSuggestions() {
           {closeCall && (
             <p className={`${baseClass}__help`}>
               The first two are close: listen to it to be sure.
+            </p>
+          )}
+          {doubt && (
+            <p className={`${baseClass}__help ${baseClass}__confirm`}>
+              {settled ? (
+                <>
+                  The speaker check leaves it be.
+                  <Button
+                    buttonStyle="pill"
+                    className={`${baseClass}__use`}
+                    disabled={saving === 'saving'}
+                    onClick={() => void confirm(null)}
+                    size="small"
+                  >
+                    Undo
+                  </Button>
+                </>
+              ) : (
+                <>
+                  Sure the speaker is right?
+                  <Button
+                    buttonStyle="pill"
+                    className={`${baseClass}__use`}
+                    disabled={saving === 'saving'}
+                    onClick={() => void confirm(speaker)}
+                    size="small"
+                  >
+                    The speaker is right
+                  </Button>
+                </>
+              )}
+              {saving === 'failed' && ' That couldn’t be saved; try again.'}
             </p>
           )}
         </>

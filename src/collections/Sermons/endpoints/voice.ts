@@ -1,6 +1,7 @@
 import { revalidateTag } from 'next/cache'
-import { Forbidden, type Endpoint } from 'payload'
+import { Forbidden, type Endpoint, type PayloadRequest } from 'payload'
 
+import type { SermonAudio } from '@/payload-types'
 import {
   indexVoices,
   mismatch,
@@ -14,6 +15,32 @@ const isId = (value: unknown): value is number | string =>
   (typeof value === 'number' && Number.isSafeInteger(value)) ||
   // SQLite's numbers, or MongoDB's ObjectIds
   (typeof value === 'string' && /^(\d{1,15}|[\da-f]{24})$/i.test(value))
+
+// As the database keeps it: a number on SQLite, an ObjectId string on MongoDB
+const asId = (value: number | string) =>
+  typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value
+
+const idOf = (value: unknown) =>
+  value && typeof value === 'object' && 'id' in value
+    ? String(value.id)
+    : value == null
+      ? ''
+      : String(value)
+
+/** Who said whose voice a recording is, and when, for the note under a sermon's speaker */
+async function confirmationOf(
+  req: PayloadRequest,
+  recording: Pick<SermonAudio, 'speakerConfirmed'>,
+) {
+  const { speaker, by, at } = recording.speakerConfirmed ?? {}
+  if (!speaker) return null
+  const user = by
+    ? await req.payload
+        .findByID({ collection: 'users', id: idOf(by), depth: 0, overrideAccess: true })
+        .catch(() => undefined)
+    : undefined
+  return { speaker: idOf(speaker), by: user?.name || user?.email || 'An editor', at: at ?? null }
+}
 
 /**
  * POST /api/sermons/voice-matches with a recording's id: who it sounds like, for the note under a
@@ -53,6 +80,7 @@ export const voiceMatchesEndpoint: Endpoint = {
       suggestions: suggestions.map((s) => ({ ...s, name: speakers[s.speaker] ?? '' })),
       closeCall,
       scores,
+      confirmed: await confirmationOf(req, recording),
     })
   },
 }
@@ -60,7 +88,7 @@ export const voiceMatchesEndpoint: Endpoint = {
 /**
  * GET /api/sermons/voice-check: published sermons whose recording sounds strongly like someone
  * other than their speaker, and not like them, for the dashboard. Only recordings already
- * listened to count.
+ * listened to count, and not those an editor said are by their speaker.
  */
 export const voiceCheckEndpoint: Endpoint = {
   path: '/voice-check',
@@ -68,9 +96,10 @@ export const voiceCheckEndpoint: Endpoint = {
   handler: async (req) => {
     if (!req.user) throw new Forbidden(req.t)
     // Everything it needs comes from the cached known voices: no query of its own
-    const { references, speakers } = await getReferences()
+    const { references, speakers, confirmed } = await getReferences()
     const index = indexVoices(references)
     const mismatches = references.flatMap(({ recording, speaker, voice, sermon }) => {
+      if (confirmed[recording] === speaker) return []
       const found = mismatch(voice, speaker, index, recording)
       return found
         ? [
@@ -78,6 +107,8 @@ export const voiceCheckEndpoint: Endpoint = {
               id: sermon.id,
               title: sermon.title,
               date: sermon.date,
+              recording,
+              speakerId: speaker,
               speaker: speakers[speaker] ?? '',
               soundsLike: speakers[found.soundsLike] ?? '',
               score: Math.round(found.score * 100) / 100,
@@ -87,5 +118,57 @@ export const voiceCheckEndpoint: Endpoint = {
     })
     mismatches.sort((a, b) => b.date.localeCompare(a.date))
     return Response.json({ mismatches, heard: references.length })
+  },
+}
+
+/**
+ * POST /api/sermons/voice-confirm with a recording's id and a speaker's: an editor's word that the
+ * recording is by that speaker although it sounds like someone else, so the speaker check and the
+ * note under a sermon's speaker stop doubting it. A speaker of null takes it back. Kept on the
+ * recording straight in the database, so it isn't an edit and runs none of its hooks.
+ */
+export const voiceConfirmEndpoint: Endpoint = {
+  path: '/voice-confirm',
+  method: 'post',
+  handler: async (req) => {
+    if (!req.user) throw new Forbidden(req.t)
+    const body: Record<string, unknown> = (await req.json?.().catch(() => undefined)) ?? {}
+    if (!isId(body.audio) || !(body.speaker === null || isId(body.speaker))) {
+      return Response.json({ error: 'A recording and a speaker are needed' }, { status: 400 })
+    }
+    const [recording, speaker] = await Promise.all([
+      req.payload
+        .findByID({
+          collection: 'sermon-audio',
+          id: asId(body.audio),
+          depth: 0,
+          overrideAccess: true,
+        })
+        .catch(() => undefined),
+      body.speaker === null
+        ? null
+        : req.payload
+            .findByID({
+              collection: 'speakers',
+              id: asId(body.speaker),
+              depth: 0,
+              overrideAccess: true,
+            })
+            .catch(() => undefined),
+    ])
+    if (!recording || speaker === undefined) {
+      return Response.json({ error: 'No such recording or speaker' }, { status: 404 })
+    }
+    const speakerConfirmed = speaker
+      ? { speaker: speaker.id, by: req.user.id, at: new Date().toISOString() }
+      : { speaker: null, by: null, at: null }
+    await req.payload.db.updateOne({
+      collection: 'sermon-audio',
+      id: recording.id,
+      data: { speakerConfirmed },
+      req,
+    })
+    revalidateTag(VOICES_TAG, { expire: 0 })
+    return Response.json({ confirmed: await confirmationOf(req, { speakerConfirmed }) })
   },
 }
