@@ -1,20 +1,19 @@
 import { revalidateTag } from 'next/cache'
 import { Forbidden, type Endpoint } from 'payload'
 
-import { mismatch, scoreSpeakers, strengthOf, suggestSpeakers } from '@/sermons/voice/match'
+import {
+  indexVoices,
+  mismatch,
+  scoreSpeakers,
+  strengthOf,
+  suggestSpeakers,
+} from '@/sermons/voice/match'
 import { getReferences, VOICES_TAG, voiceOfRecording } from '@/sermons/voice/recordings'
 
 const isId = (value: unknown): value is number | string =>
   (typeof value === 'number' && Number.isSafeInteger(value)) ||
   // SQLite's numbers, or MongoDB's ObjectIds
   (typeof value === 'string' && /^(\d{1,15}|[\da-f]{24})$/i.test(value))
-
-const idOf = (value: unknown) =>
-  value && typeof value === 'object' && 'id' in value
-    ? String(value.id)
-    : value == null
-      ? ''
-      : String(value)
 
 /**
  * POST /api/sermons/voice-matches with a recording's id: who it sounds like, for the note under a
@@ -40,10 +39,11 @@ export const voiceMatchesEndpoint: Endpoint = {
     })
     if (!voice) return Response.json({ status: 'unheard', reason: error })
     const { references, speakers } = await getReferences()
+    const index = indexVoices(references)
     const exclude = String(recording.id)
-    const { suggestions, closeCall } = suggestSpeakers(voice, references, exclude)
+    const { suggestions, closeCall } = suggestSpeakers(voice, index, exclude)
     const scores = Object.fromEntries(
-      [...scoreSpeakers(voice, references, exclude)].map(([id, score]) => [
+      [...scoreSpeakers(voice, index, exclude)].map(([id, score]) => [
         id,
         { score: Math.round(score * 100) / 100, strength: strengthOf(score) ?? null },
       ]),
@@ -67,27 +67,18 @@ export const voiceCheckEndpoint: Endpoint = {
   method: 'get',
   handler: async (req) => {
     if (!req.user) throw new Forbidden(req.t)
+    // Everything it needs comes from the cached known voices: no query of its own
     const { references, speakers } = await getReferences()
-    const { docs } = await req.payload.find({
-      collection: 'sermons',
-      where: { _status: { equals: 'published' } },
-      select: { title: true, date: true, audio: true, speaker: true },
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-    })
-    const voices = new Map(references.map((r) => [r.recording, r]))
-    const mismatches = docs.flatMap((sermon) => {
-      const reference = voices.get(idOf(sermon.audio))
-      if (!reference) return []
-      const found = mismatch(reference.voice, reference.speaker, references, reference.recording)
+    const index = indexVoices(references)
+    const mismatches = references.flatMap(({ recording, speaker, voice, sermon }) => {
+      const found = mismatch(voice, speaker, index, recording)
       return found
         ? [
             {
               id: sermon.id,
               title: sermon.title,
               date: sermon.date,
-              speaker: speakers[reference.speaker] ?? '',
+              speaker: speakers[speaker] ?? '',
               soundsLike: speakers[found.soundsLike] ?? '',
               score: Math.round(found.score * 100) / 100,
             },
