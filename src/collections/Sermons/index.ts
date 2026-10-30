@@ -9,6 +9,7 @@ import { SERVICES, sermonSlug } from '../../sermons/services'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { possibleDuplicatesEndpoint } from './endpoints/possibleDuplicates'
+import { voiceCheckEndpoint, voiceMatchesEndpoint } from './endpoints/voice'
 import { deriveSermonFields } from './hooks/deriveSermonFields'
 import { noteRestoreAsDraft, preventDuplicates } from './hooks/preventDuplicates'
 import { revalidateSermon, revalidateSermonDelete } from './hooks/revalidateSermon'
@@ -30,7 +31,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
     date: true,
   },
   defaultSort: '-date',
-  endpoints: [possibleDuplicatesEndpoint],
+  endpoints: [possibleDuplicatesEndpoint, voiceMatchesEndpoint, voiceCheckEndpoint],
   admin: {
     group: 'Sermons',
     useAsTitle: 'title',
@@ -87,6 +88,15 @@ export const Sermons: CollectionConfig<'sermons'> = {
           index: true,
         },
       ],
+    },
+    {
+      // Who the recording sounds like, under the speaker it may suggest
+      name: 'voiceSuggestions',
+      type: 'ui',
+      admin: {
+        disableListColumn: true,
+        components: { Field: '@/collections/Sermons/VoiceSuggestions#VoiceSuggestions' },
+      },
     },
     {
       name: 'passages',

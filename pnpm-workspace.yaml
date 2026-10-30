@@ -1,5 +1,7 @@
 allowBuilds:
   esbuild: true
+  # Its install script only downloads GPU (CUDA) libraries; the CPU binaries come in the package
+  onnxruntime-node: false
   sharp: true
   unrs-resolver: true
   workerd: true
