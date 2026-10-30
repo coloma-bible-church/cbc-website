@@ -77,6 +77,7 @@ export interface Config {
     series: Series;
     'sermon-audio': SermonAudio;
     'old-site-records': OldSiteRecord;
+    voiceprints: Voiceprint;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -104,6 +105,7 @@ export interface Config {
     series: SeriesSelect<false> | SeriesSelect<true>;
     'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
     'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
+    voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -1035,6 +1037,21 @@ export interface OldSiteRecord {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "voiceprints".
+ */
+export interface Voiceprint {
+  id: number;
+  recording: number | SermonAudio;
+  model: string;
+  slicing: string;
+  slices?: string | null;
+  voice?: string | null;
+  error?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
 export interface Redirect {
@@ -1262,6 +1279,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'old-site-records';
         value: number | OldSiteRecord;
+      } | null)
+    | ({
+        relationTo: 'voiceprints';
+        value: number | Voiceprint;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1725,6 +1746,20 @@ export interface OldSiteRecordsSelect<T extends boolean = true> {
   data?: T;
   fileTags?: T;
   searchText?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "voiceprints_select".
+ */
+export interface VoiceprintsSelect<T extends boolean = true> {
+  recording?: T;
+  model?: T;
+  slicing?: T;
+  slices?: T;
+  voice?: T;
+  error?: T;
   updatedAt?: T;
   createdAt?: T;
 }
