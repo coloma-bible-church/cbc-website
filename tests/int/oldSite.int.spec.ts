@@ -105,10 +105,13 @@ describe('the old site’s export', () => {
 
   it('brings over each recording no sermon gives, once, but not the example or other files', () => {
     expect(SKIP_RECORDINGS).toContain('sample-audio.mp3')
-    expect(unusedRecordings(oldFileIds(dump), sermonFileNames(dump))).toEqual([
-      { fileName: '5_16_21-a-m.mp3', oldId: 637 },
-      { fileName: '2025-07-20t141024z.m4a', oldId: 994 },
-    ])
+    // With only the example skipped, as the list started: the real list also names duplicates
+    expect(unusedRecordings(oldFileIds(dump), sermonFileNames(dump), ['sample-audio.mp3'])).toEqual(
+      [
+        { fileName: '5_16_21-a-m.mp3', oldId: 637 },
+        { fileName: '2025-07-20t141024z.m4a', oldId: 994 },
+      ],
+    )
     // Names are matched without regard to case, as Windows and the old site treat them
     expect(
       unusedRecordings(new Map([['Sample-Audio.MP3', 1]]), new Set(), ['sample-audio.mp3']),
