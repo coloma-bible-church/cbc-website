@@ -81,9 +81,14 @@ const forgetVoices: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   if (previousDoc?.filename && doc.filename !== previousDoc.filename) {
     await forgetVoiceprints(req.payload, doc.id)
     if (doc.speakerConfirmed?.speaker) {
-      const cleared = { speakerConfirmed: { speaker: null, by: null, at: null } }
-      await req.payload.db.updateOne({ collection: 'sermon-audio', id: doc.id, data: cleared, req })
-      return { ...doc, ...cleared }
+      const cleared = () => ({ speakerConfirmed: { speaker: null, by: null, at: null } })
+      await req.payload.db.updateOne({
+        collection: 'sermon-audio',
+        id: doc.id,
+        data: cleared(),
+        req,
+      })
+      return { ...doc, ...cleared() }
     }
   }
   return doc
@@ -188,6 +193,9 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
       name: 'speakerConfirmed',
       label: 'Speaker confirmed',
       type: 'group',
+      // Written only by the voice-confirm endpoint and the hooks that take it back (straight to
+      // the database), so a recording's form opened before a change can't save an old value
+      access: { create: () => false, update: () => false },
       admin: {
         position: 'sidebar',
         condition: (data) => Boolean(data?.speakerConfirmed?.speaker),

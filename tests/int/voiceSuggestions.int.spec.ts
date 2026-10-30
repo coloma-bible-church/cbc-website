@@ -278,6 +278,33 @@ describe('speaker suggestions', () => {
     await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: black }, context })
     expect(await flagged()).toBe(true)
 
+    // Said before the sermon is saved with that speaker, as the note offers it, it stays
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: pruitt }, context })
+    await say(black)
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: black }, context })
+    expect(await confirmation()).toBe(black)
+    expect(await flagged()).toBe(false)
+    // And for a new sermon
+    const another = await upload(220, 'also-black.mp3')
+    await ask(another.id)
+    await api('/sermons/voice-confirm', {
+      method: 'POST',
+      body: JSON.stringify({ audio: another.id, speaker: black }),
+    })
+    await sermon(another.id, black)
+    expect(
+      (await payload.findByID({ collection: 'sermon-audio', id: another.id, depth: 0 }))
+        .speakerConfirmed?.speaker,
+    ).toBe(black)
+
+    // Only the endpoint writes it: the recording's own form or REST can't
+    const patch = await api(`/sermon-audio/${recording.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ speakerConfirmed: { speaker: pruitt } }),
+    })
+    expect(patch.status).toBe(200)
+    expect(await confirmation()).toBe(black)
+
     // So does a new file, which is a new voice
     await say(black)
     expect(await confirmation()).toBe(black)

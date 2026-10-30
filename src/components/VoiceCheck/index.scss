@@ -33,4 +33,12 @@
   &__confirm {
     margin: 0 0 0 base(0.5);
   }
+
+  &__status {
+    margin: 0;
+
+    &:not(:empty) {
+      margin-top: base(0.5);
+    }
+  }
 }

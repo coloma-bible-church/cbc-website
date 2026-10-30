@@ -1,7 +1,7 @@
 'use client'
 import { Button, useConfig } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import './index.scss'
 
@@ -38,11 +38,14 @@ export function VoiceCheck() {
     },
   } = useConfig()
   const [mismatches, setMismatches] = useState<Mismatch[]>([])
-  // The recording being confirmed, or one that couldn't be
-  const [saving, setSaving] = useState<{ recording: string; failed?: true }>()
+  // The recording being confirmed
+  const [saving, setSaving] = useState<string>()
+  // Said to screen readers too; the heading takes the focus from a button that's gone
+  const [status, setStatus] = useState('')
+  const heading = useRef<HTMLHeadingElement>(null)
 
-  const confirm = async ({ recording, speakerId }: Mismatch) => {
-    setSaving({ recording })
+  const confirm = async ({ recording, speakerId, title }: Mismatch) => {
+    setSaving(recording)
     try {
       const res = await fetch(
         formatAdminURL({ apiRoute, serverURL, path: '/sermons/voice-confirm' }),
@@ -55,10 +58,12 @@ export function VoiceCheck() {
       )
       if (!res.ok) throw new Error(`${res.status}`)
       setMismatches((all) => all.filter((m) => m.recording !== recording))
-      setSaving(undefined)
+      setStatus(`“${title}” is left out of the speaker check.`)
+      heading.current?.focus()
     } catch {
-      setSaving({ recording, failed: true })
+      setStatus(`“${title}” couldn’t be saved; try again.`)
     }
+    setSaving(undefined)
   }
 
   useEffect(() => {
@@ -80,40 +85,46 @@ export function VoiceCheck() {
     return () => controller.abort()
   }, [apiRoute, serverURL])
 
-  if (!mismatches.length) return null
+  if (!mismatches.length && !status) return null
   return (
     <section className={baseClass}>
-      <h3 className={`${baseClass}__heading`}>Speaker check</h3>
-      <p className={`${baseClass}__help`}>
-        {mismatches.length === 1
-          ? 'This sermon’s recording sounds'
-          : 'These sermons’ recordings sound'}{' '}
-        like someone other than the speaker given. Listen, and correct the speaker if it’s wrong, or
-        say it’s right if you’re sure.
+      <h3 className={`${baseClass}__heading`} ref={heading} tabIndex={-1}>
+        Speaker check
+      </h3>
+      {mismatches.length > 0 && (
+        <>
+          <p className={`${baseClass}__help`}>
+            {mismatches.length === 1
+              ? 'This sermon’s recording sounds'
+              : 'These sermons’ recordings sound'}{' '}
+            like someone other than the speaker given. Listen, and correct the speaker if it’s
+            wrong, or say it’s right if you’re sure.
+          </p>
+          <ul className={`${baseClass}__list`}>
+            {mismatches.map((m) => (
+              <li key={m.id}>
+                <a href={formatAdminURL({ adminRoute, path: `/collections/sermons/${m.id}` })}>
+                  {m.title}
+                </a>{' '}
+                ({dateFormat.format(new Date(m.date))}): given as {m.speaker}, sounds like{' '}
+                {m.soundsLike}
+                <Button
+                  buttonStyle="pill"
+                  className={`${baseClass}__confirm`}
+                  disabled={saving === m.recording}
+                  onClick={() => void confirm(m)}
+                  size="small"
+                >
+                  The speaker is right
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <p className={`${baseClass}__status`} role="status">
+        {status}
       </p>
-      <ul className={`${baseClass}__list`}>
-        {mismatches.map((m) => (
-          <li key={m.id}>
-            <a href={formatAdminURL({ adminRoute, path: `/collections/sermons/${m.id}` })}>
-              {m.title}
-            </a>{' '}
-            ({dateFormat.format(new Date(m.date))}): given as {m.speaker}, sounds like{' '}
-            {m.soundsLike}
-            <Button
-              buttonStyle="pill"
-              className={`${baseClass}__confirm`}
-              disabled={saving?.recording === m.recording && !saving.failed}
-              onClick={() => void confirm(m)}
-              size="small"
-            >
-              The speaker is right
-            </Button>
-            {saving?.recording === m.recording && saving.failed && (
-              <span> That couldn’t be saved; try again.</span>
-            )}
-          </li>
-        ))}
-      </ul>
     </section>
   )
 }

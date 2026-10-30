@@ -217,7 +217,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
     ],
     // Turning a duplicate away first saves deriving the rest
     beforeChange: [preventDuplicates, deriveSermonFields],
-    afterChange: [forgetSpeakerConfirmation, revalidateSermon],
+    // Revalidating first, so a failure taking back a confirmation can't keep pages stale
+    afterChange: [revalidateSermon, forgetSpeakerConfirmation],
     afterDelete: [revalidateSermonDelete],
   },
   versions: {

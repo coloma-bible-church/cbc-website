@@ -1,5 +1,5 @@
 'use client'
-import { Button, useConfig, useField, useFormFields } from '@payloadcms/ui'
+import { Button, useConfig, useDocumentInfo, useField, useFormFields } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
@@ -52,14 +52,18 @@ export function VoiceSuggestions() {
     path: 'speaker',
   })
   const speaker = idOf(speakerValue)
+  // A save with another speaker takes a confirmation back (forgetSpeakerConfirmation), so the
+  // note asks again after each save
+  const savedAt = useDocumentInfo().savedDocumentData?.updatedAt as string | undefined
   // The answer about the recording it was for; until the current one's comes, it's being heard
   const [result, setResult] = useState<{ audio: string; answer: Answer | 'failed' }>()
-  // What an editor said here since, about the recording it was for
+  // What an editor said here since the last answer, about the recording it was for
   const [said, setSaid] = useState<{ audio: string; confirmed: Confirmed | null }>()
-  const [saving, setSaving] = useState<'saving' | 'failed'>()
+  // Saying so, for the speaker it was about
+  const [saving, setSaving] = useState<{ speaker: string; state: 'saving' | 'failed' }>()
 
   const confirm = async (speakerId: string | null) => {
-    setSaving('saving')
+    setSaving({ speaker, state: 'saving' })
     try {
       const res = await fetch(
         formatAdminURL({ apiRoute, serverURL, path: '/sermons/voice-confirm' }),
@@ -75,7 +79,7 @@ export function VoiceSuggestions() {
       setSaid({ audio, confirmed })
       setSaving(undefined)
     } catch {
-      setSaving('failed')
+      setSaving({ speaker, state: 'failed' })
     }
   }
 
@@ -95,13 +99,15 @@ export function VoiceSuggestions() {
           },
         )
         setResult({ audio, answer: res.ok ? ((await res.json()) as Answer) : 'failed' })
+        // The fresh answer has the confirmation as it now stands
+        setSaid(undefined)
       } catch {
         // Overtaken by another recording, or offline: the note is only a hint
         if (!controller.signal.aborted) setResult({ audio, answer: 'failed' })
       }
     })()
     return () => controller.abort()
-  }, [apiRoute, audio, serverURL])
+  }, [apiRoute, audio, serverURL, savedAt])
 
   if (!audio) return null
   const answer = result?.audio === audio ? result.answer : 'listening'
@@ -129,6 +135,8 @@ export function VoiceSuggestions() {
   // Only for the speaker it was said about: another one chosen gets the warning again
   const settled = doubt && confirmed?.speaker === speaker ? confirmed : undefined
   const warn = doubt && !settled
+  const busy = saving?.speaker === speaker && saving.state === 'saving'
+  const failed = saving?.speaker === speaker && saving.state === 'failed'
   return (
     <div className={`${baseClass}${warn ? ` ${baseClass}--doubt` : ''}`} role="status">
       {suggestions.length === 0 ? (
@@ -181,7 +189,7 @@ export function VoiceSuggestions() {
                   <Button
                     buttonStyle="pill"
                     className={`${baseClass}__use`}
-                    disabled={saving === 'saving'}
+                    disabled={busy}
                     onClick={() => void confirm(null)}
                     size="small"
                   >
@@ -194,7 +202,7 @@ export function VoiceSuggestions() {
                   <Button
                     buttonStyle="pill"
                     className={`${baseClass}__use`}
-                    disabled={saving === 'saving'}
+                    disabled={busy}
                     onClick={() => void confirm(speaker)}
                     size="small"
                   >
@@ -202,7 +210,7 @@ export function VoiceSuggestions() {
                   </Button>
                 </>
               )}
-              {saving === 'failed' && ' That couldn’t be saved; try again.'}
+              {failed && ' That couldn’t be saved; try again.'}
             </p>
           )}
         </>

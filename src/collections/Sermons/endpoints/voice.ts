@@ -165,7 +165,9 @@ export const voiceConfirmEndpoint: Endpoint = {
     await req.payload.db.updateOne({
       collection: 'sermon-audio',
       id: recording.id,
-      data: { speakerConfirmed },
+      // A copy: MongoDB's adapter turns the ids it's given into ObjectIds in place, and the
+      // answer below is made from the originals
+      data: { speakerConfirmed: { ...speakerConfirmed } },
       req,
     })
     revalidateTag(VOICES_TAG, { expire: 0 })
