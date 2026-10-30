@@ -33,10 +33,16 @@
  * editors can give them sermons. Deleting one of those under Sermon audio needs its name in
  * SKIP_RECORDINGS before the next run, which otherwise copies it again.
  *
- *   pnpm payload run scripts/import-sermons.ts -- --export <cms-export.json> \
+ *   pnpm payload run scripts/import-sermons.ts -- \
+ *     --old-site <cms-old-site.json from scripts/export-old-site.js> \
  *     --archive <folder with the old <id>.json audio records and recordings> \
- *     --new-audio <cms-new-audio.json> --azure-list <archive.tsv> \
- *     --old-site <cms-old-site.json from scripts/export-old-site.js> [options]
+ *     --azure-list <archive.tsv> [options]
+ *
+ * --old-site is all a run needs: it holds the sermons and each file's name and address. The older
+ * inputs still work, and win where given: --export <cms-export.json> for the sermons, and
+ * --new-audio <cms-new-audio.json> for audio records the archive doesn't have. --archive holds
+ * local copies, whose lengths are read there, and --azure-list says which recordings the old
+ * Azure account has, to copy them from there.
  *
  * Everything after `--` reaches the script; `payload run` drops flags before it. Payload loads .env,
  * but variables that are already set win, so set DATABASE_URL to pick the database.
@@ -109,6 +115,7 @@ import {
   type WarningKind,
 } from '@/sermons/importMapping'
 import {
+  cmsExportOf,
   fileTagsOf,
   oldFileIds,
   oldSiteRecords,
@@ -143,10 +150,10 @@ const { values: args } = parseArgs({
   },
 })
 
-if (!args.export) {
+if (!args.export && !args['old-site']) {
   throw new Error(
-    'Pass --export <cms-export.json> (and --archive, --new-audio, --azure-list) after `--`: ' +
-      'pnpm payload run scripts/import-sermons.ts -- --export ...',
+    'Pass --old-site <cms-old-site.json> or --export <cms-export.json> (and --archive, ' +
+      '--azure-list) after `--`: pnpm payload run scripts/import-sermons.ts -- --old-site ...',
   )
 }
 const limit = args.limit === undefined ? undefined : Number(args.limit)
@@ -202,7 +209,10 @@ function databaseName(url = '') {
 
 // --- Inputs
 
-const data = readJSON<CmsExport>(args.export)
+// The old site's export, which can stand in for cms-export.json and the audio records too
+const oldSite = args['old-site'] ? readJSON<OldSiteExport>(args['old-site']) : undefined
+const fromOldSite = oldSite && cmsExportOf(oldSite)
+const data = args.export ? readJSON<CmsExport>(args.export) : fromOldSite!.data
 const newAudio = args['new-audio'] ? readJSON<Record<string, CmsAudio>>(args['new-audio']) : {}
 
 // Recordings in the old Azure account, by file name, with their sizes
@@ -220,7 +230,7 @@ function findAudio(audioId: string): CmsAudio | undefined {
   if (!/^\d+$/.test(audioId)) return undefined
   const record = args.archive && path.join(args.archive, `${audioId}.json`)
   if (record && existsSync(record)) return readJSON<CmsAudio>(record)
-  return newAudio[`audio/${audioId}.json`]
+  return newAudio[`audio/${audioId}.json`] ?? fromOldSite?.audio.get(audioId)
 }
 
 const plan = planImport(data, findAudio)
@@ -260,7 +270,6 @@ const recordings: Recording[] = [...plan.audio.values()]
 // Everything the old admin shows, kept as old-site records, and the recordings none of its
 // sermons gives as its audio, which are brought over too. Those a sermon gives stay with the
 // sermons above, so one taken off and deleted stays out.
-const oldSite = args['old-site'] ? readJSON<OldSiteExport>(args['old-site']) : undefined
 const oldRecords = oldSite ? oldSiteRecords(oldSite) : []
 const oldFiles = oldSite ? oldFileIds(oldSite) : new Map<string, number>()
 const keepOldSite = oldSite !== undefined && limit === undefined

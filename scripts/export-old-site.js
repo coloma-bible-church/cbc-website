@@ -41,6 +41,9 @@
         if (e.type === 'checkbox' || e.type === 'radio') {
           return { name: e.name, value: e.value, checked: e.checked }
         }
+        // A sermon's tags are hidden inputs holding ids, each beside a link with the tag's name
+        const tag = e.name === 'tags[]' && e.ownerDocument.getElementById(`used-tag-${e.value}`)
+        if (tag) return { name: e.name, value: e.value, label: tag.textContent.trim() }
         return { name: e.name, value: e.value }
       })
 
@@ -89,10 +92,15 @@
         while (next < rows.length) {
           const row = rows[next++]
           const doc = parse(await (await get(`/admin/${kind}/edit/${row.id}`)).text())
-          // Signed out partway, the old admin answers with its login page instead
           const form = formOf(doc)
           if (!form.some((f) => f.name === 'id' && f.value === row.id)) {
-            throw new Error(`${kind} ${row.id} didn't open: signed out? Sign in and run it again.`)
+            // Signed out partway, the old admin answers with its login page instead
+            if (doc.querySelector('input[type=password]') || !row.unlisted) {
+              throw new Error(
+                `${kind} ${row.id} didn't open: signed out? Sign in and run it again.`,
+              )
+            }
+            continue // An id the list skipped because nothing has it
           }
           out[row.id] = { list: row, form, info: infoOf(doc) }
           if (++done % 100 === 0) console.log(`${kind}: ${done} of ${rows.length}`)
@@ -102,10 +110,24 @@
     return out
   }
 
+  /**
+   * The lists page in date order, and the old admin's paging repeats some rows that share a date
+   * and skips others, so every id up to a little past the highest listed is tried too
+   */
+  const withUnlisted = (rows) => {
+    const listed = new Set(rows.map((row) => row.id))
+    const highest = Math.max(0, ...rows.map((row) => Number(row.id)))
+    const unlisted = []
+    for (let id = 1; id <= highest + 25; id++) {
+      if (!listed.has(String(id))) unlisted.push({ id: String(id), unlisted: true })
+    }
+    return [...rows, ...unlisted]
+  }
+
   const started = new Date().toISOString()
-  const sermonRows = await list('sermons')
-  const fileRows = await list('files')
-  console.log(`${sermonRows.length} sermons and ${fileRows.length} files`)
+  const sermonRows = withUnlisted(await list('sermons'))
+  const fileRows = withUnlisted(await list('files'))
+  console.log(`${sermonRows.length} sermons and ${fileRows.length} files to try`)
   const dump = {
     started,
     sermons: await pages('sermons', sermonRows),

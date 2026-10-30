@@ -1,8 +1,9 @@
 /**
  * Everything the old Church Plant Media admin shows for each sermon and file, as
  * scripts/export-old-site.js saves it. The import keeps each page as an old-site record, so
- * nothing the old site knew is lost when it goes away.
+ * nothing the old site knew is lost when it goes away, and can plan from it (cmsExportOf).
  */
+import type { CmsAudio, CmsExport, CmsPassage, CmsSermon } from './importMapping'
 
 /** One input, select or textarea of a page's form */
 export type OldSiteField = { name: string; value: string; label?: string; checked?: boolean }
@@ -15,6 +16,8 @@ export type OldSitePage = {
     listed?: Record<string, string>
     statusClass?: string | null
     links?: string[]
+    /** The list skipped it (its paging does with some rows), so it was opened by its id */
+    unlisted?: boolean
   }
   form?: OldSiteField[]
   /** Labelled text that isn't a form field, e.g. "Uploaded By: Stephen Miller" */
@@ -115,18 +118,20 @@ const ENTITIES: Record<string, string> = {
 }
 
 /** Text as it reads, without the markup and character references of the old site's HTML */
+/** Text with the old site's character references (&quot;, &#8217; ...) as the characters */
+const decodeEntities = (text: string) =>
+  text.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity, ref: string) => {
+    const code = /^#x/i.test(ref)
+      ? parseInt(ref.slice(2), 16)
+      : ref.startsWith('#')
+        ? Number(ref.slice(1))
+        : NaN
+    if (Number.isInteger(code) && code > 0 && code <= 0x10ffff) return String.fromCodePoint(code)
+    return ENTITIES[ref.toLowerCase()] ?? entity
+  })
+
 const plainText = (html: string) =>
-  html
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (entity, ref: string) => {
-      const code = /^#x/i.test(ref)
-        ? parseInt(ref.slice(2), 16)
-        : ref.startsWith('#')
-          ? Number(ref.slice(1))
-          : NaN
-      if (Number.isInteger(code) && code > 0 && code <= 0x10ffff) return String.fromCodePoint(code)
-      return ENTITIES[ref.toLowerCase()] ?? entity
-    })
+  decodeEntities(html.replace(/<[^>]*>/g, ' '))
     .replace(/\s+/g, ' ')
     .trim()
 
@@ -174,4 +179,74 @@ export function fileTagsOf(metadata: {
     ),
   )
   return plain({ format, tags: metadata.native ?? {} }) as Record<string, unknown>
+}
+
+const fieldsNamed = (page: OldSitePage, name: string) =>
+  page.form?.filter((f) => f.name === name) ?? []
+
+/** A select's chosen option, or '' when it's the "Choose ..." placeholder (value 0) */
+const chosen = (page: OldSitePage, name: string) => {
+  const field = page.form?.find((f) => f.name === name)
+  return field && field.value && field.value !== '0' ? (field.label ?? field.value) : ''
+}
+
+/** A sermon's passages, from the form's parallel lists of books, chapters and verses */
+function passagesOf(page: OldSitePage): CmsPassage[] {
+  const column = (name: string) =>
+    page.form?.filter((f) => f.name.startsWith(`passages[${name}]`)).map((f) => f.value) ?? []
+  const [books, startChapters, startVerses, endChapters, endVerses] = [
+    'book',
+    'start_chapter',
+    'start_verse',
+    'end_chapter',
+    'end_verse',
+  ].map(column)
+  return books.map((book, i) => ({
+    book,
+    start: { chapter: startChapters[i] ?? '', verse: startVerses[i] ?? '' },
+    end: { chapter: endChapters[i] ?? '', verse: endVerses[i] ?? '' },
+  }))
+}
+
+/**
+ * The import's inputs from the old site's export, as cms-export.json and the audio records held
+ * them: each sermon's details and whether it's published, and each file's name and address by its
+ * id, which is a sermon's audioId.
+ */
+export function cmsExportOf(dump: OldSiteExport): {
+  data: CmsExport
+  audio: Map<string, CmsAudio>
+} {
+  const details: Record<string, CmsSermon> = {}
+  const list: NonNullable<CmsExport['list']> = []
+  // The old admin's inputs keep their spaces and some character references; its export didn't
+  const text = (page: OldSitePage, name: string) =>
+    decodeEntities(fieldValue(page, name) ?? '').trim()
+  for (const [id, page] of Object.entries(dump.sermons ?? {})) {
+    if (!/^\d+$/.test(id)) continue
+    details[id] = {
+      title: text(page, 'title'),
+      date: fieldValue(page, 'date') ?? '',
+      description: text(page, 'description'),
+      passages: passagesOf(page),
+      speaker: chosen(page, 'speaker'),
+      topic: chosen(page, 'category[]'),
+      series: chosen(page, 'series'),
+      audioId: chosen(page, 'audio') && (fieldValue(page, 'audio') ?? ''),
+      tags: fieldsNamed(page, 'tags[]')
+        .map((f) => f.label ?? f.value)
+        .join(', '),
+      content: fieldValue(page, 'content') ?? '',
+    }
+    // As the list shows it; a page the list skipped says so in its form
+    const status = fieldValue(page, 'status') === 'publish' ? 'Published' : 'Draft'
+    list.push({ id, status: page.list?.listed?.Status ?? status })
+  }
+  const audio = new Map<string, CmsAudio>()
+  for (const [id, page] of Object.entries(dump.files ?? {})) {
+    const fileName = oldFileName(page)
+    const link = page.list?.links?.find((href) => /^https?:\/\//.test(href))
+    if (fileName) audio.set(id, { fileName, audioDownloadUrl: link })
+  }
+  return { data: { exportedAt: dump.finished ?? dump.started, list, details }, audio }
 }

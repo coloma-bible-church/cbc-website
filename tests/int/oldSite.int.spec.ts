@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { User } from '@/payload-types'
 import { IMPORT_CONTEXT, SKIP_RECORDINGS, unusedRecordings } from '@/sermons/importMapping'
 import {
+  cmsExportOf,
   fileTagsOf,
   oldFileIds,
   oldFileName,
@@ -122,6 +123,83 @@ describe('the old site’s export', () => {
     expect(searchTextOf('Paul&rsquo;s Q&amp;A &#8212; &#x2019; &bogus;')).toBe(
       'Paul’s Q&A — ’ &bogus;',
     )
+  })
+
+  it('gives the import its inputs, as the older export and audio records had them', () => {
+    const page: OldSitePage = {
+      list: { id: '180', listed: { Status: 'Published' }, statusClass: 'publish' },
+      form: [
+        { name: 'id', value: '180' },
+        { name: 'title', value: ' Would God Say &quot;Close the Doors&quot;? ' },
+        { name: 'date', value: '2016-01-10' },
+        { name: 'description', value: 'Exposition of Malachi ' },
+        { name: 'passages[book][]', value: 'Malachi', label: 'Malachi' },
+        { name: 'passages[start_chapter][]', value: '1' },
+        { name: 'passages[start_verse][]', value: '6' },
+        { name: 'passages[end_chapter][]', value: '1' },
+        { name: 'passages[end_verse][]?>', value: '14' },
+        { name: 'passages[book][]', value: 'John', label: 'John' },
+        { name: 'passages[start_chapter][]', value: '' },
+        { name: 'passages[start_verse][]', value: '' },
+        { name: 'passages[end_chapter][]', value: '' },
+        { name: 'passages[end_verse][]?>', value: '' },
+        { name: 'meta_tags', value: '' },
+        { name: 'tags[]', value: '13', label: 'Sermons' },
+        { name: 'tags[]', value: '19', label: 'Gospel' },
+        { name: 'speaker', value: '0', label: 'Choose a Speaker' },
+        { name: 'category[]', value: '10', label: 'Reformers' },
+        { name: 'series', value: '0', label: 'Choose a Series' },
+        { name: 'content', value: '<p>Notes</p>' },
+        { name: 'audio', value: '631', label: '5-16-2021 a.m' },
+        { name: 'status', value: 'publish' },
+      ],
+      info: [],
+    }
+    const skipped: OldSitePage = {
+      list: { id: '470', unlisted: true },
+      form: [
+        { name: 'id', value: '470' },
+        { name: 'title', value: 'Christ: The Power Behind the Miracle' },
+        { name: 'date', value: '2019-10-20' },
+        { name: 'audio', value: '0', label: 'Choose Audio' },
+        { name: 'status', value: 'draft' },
+      ],
+    }
+    const { data, audio } = cmsExportOf({
+      finished: '2026-10-29T22:27:00.000Z',
+      sermons: { '180': page, '470': skipped },
+      files: { '631': filePage('5-16-2021-a-m.mp3'), '50': filePage('bulletin.pdf') },
+    })
+    expect(data.exportedAt).toBe('2026-10-29T22:27:00.000Z')
+    expect(data.list).toEqual([
+      { id: '180', status: 'Published' },
+      { id: '470', status: 'Draft' },
+    ])
+    expect(data.details['180']).toEqual({
+      title: 'Would God Say "Close the Doors"?',
+      date: '2016-01-10',
+      description: 'Exposition of Malachi',
+      passages: [
+        {
+          book: 'Malachi',
+          start: { chapter: '1', verse: '6' },
+          end: { chapter: '1', verse: '14' },
+        },
+        { book: 'John', start: { chapter: '', verse: '' }, end: { chapter: '', verse: '' } },
+      ],
+      speaker: '',
+      topic: 'Reformers',
+      series: '',
+      audioId: '631',
+      tags: 'Sermons, Gospel',
+      content: '<p>Notes</p>',
+    })
+    expect(data.details['470']).toMatchObject({ audioId: '', passages: [], speaker: '' })
+    expect(audio.get('631')).toEqual({
+      fileName: '5-16-2021-a-m.mp3',
+      audioDownloadUrl: 'https://cpmfiles1.com/colomabible.org/5-16-2021-a-m.mp3',
+    })
+    expect(audio.get('50')?.fileName).toBe('bulletin.pdf')
   })
 
   it('keeps every tag a recording has, with pictures as their size and times as text', () => {
