@@ -203,9 +203,11 @@ describe('sermon navigation', () => {
       const markup = await html(series.default())
       expect(links(markup)).toEqual([
         ['/sermons', 'Sermons'],
+        ['/sermons/series?sort=name', 'A–Z'],
         [`/sermons/series/${slugs['The Gospel of John']}`, 'The Gospel of John'],
         [`/sermons/series/${slugs['Songs of Ascents']}`, 'Songs of Ascents'],
       ])
+      expect(markup).toMatch(/Sort by.*<span aria-current="true"[^>]*>Most recent<\/span>/)
       expect(markup).toContain('Sermons by series</h1>')
       // The last psalm was preached 20 weeks after the first, on May 22, 2022
       expect(markup).toMatch(/21 sermons.*most recent.*May 22, 2022/)
@@ -215,13 +217,68 @@ describe('sermon navigation', () => {
       expect(markup).not.toContain('Not Started')
     })
 
-    it('list the speakers with sermons by name, and the services in order', async () => {
+    it('sort by the most recent sermon, ties by name, or by name alone', async () => {
+      const { indexOrder, sortEntries } = await import('@/components/Sermons/SermonIndex')
+      const entries = [
+        { name: 'beth', latest: '2025-01-05T23:00:00.000Z' },
+        { name: 'Andrew', latest: '2024-03-10T15:00:00.000Z' },
+        { name: 'Carl', latest: '2025-01-05T23:00:00.000Z' },
+        { name: 'Dan' },
+      ]
+      expect(sortEntries(entries, 'recent').map((e) => e.name)).toEqual([
+        'beth',
+        'Carl',
+        'Andrew',
+        'Dan',
+      ])
+      expect(sortEntries(entries, 'name').map((e) => e.name)).toEqual([
+        'Andrew',
+        'beth',
+        'Carl',
+        'Dan',
+      ])
+      expect(indexOrder({ sort: ['name', 'size'] })).toBe('name')
+      expect(indexOrder({ sort: 'Name' })).toBe('recent')
+      expect(indexOrder({})).toBe('recent')
+    })
+
+    it('list series A–Z when asked, and drop an empty sort', async () => {
+      const { series } = await indexes()
+      const markup = await html(series.default(searchParams({ sort: 'name' })))
+      expect(links(markup)).toEqual([
+        ['/sermons', 'Sermons'],
+        ['/sermons/series', 'Most recent'],
+        [`/sermons/series/${slugs['Songs of Ascents']}`, 'Songs of Ascents'],
+        [`/sermons/series/${slugs['The Gospel of John']}`, 'The Gospel of John'],
+      ])
+      expect(markup).toMatch(/<span aria-current="true"[^>]*>A–Z<\/span>/)
+      // Anything else is the usual order
+      expect(links(await html(series.default(searchParams({ sort: 'size' })))).slice(2)).toEqual(
+        links(await html(series.default())).slice(2),
+      )
+      expect(await thrown(series.default(searchParams({ sort: '' })))).toEqual({
+        redirect: '/sermons/series',
+        status: 308,
+      })
+    })
+
+    it('list the speakers with sermons, the most recent first or A–Z, and the services in order', async () => {
       const { speakers, services } = await indexes()
       expect(links(await html(speakers.default())).slice(1)).toEqual([
+        ['/sermons/speakers?sort=name', 'A–Z'],
         [`/sermons/speakers/${slugs['Andrew Adams']}`, 'Andrew Adams'],
         [`/sermons/speakers/${slugs['Beth Brown']}`, 'Beth Brown'],
       ])
       expect(await html(speakers.default())).toMatch(/Beth Brown.*23 sermons/)
+      expect(links(await html(speakers.default(searchParams({ sort: 'name' })))).slice(1)).toEqual([
+        ['/sermons/speakers', 'Most recent'],
+        [`/sermons/speakers/${slugs['Andrew Adams']}`, 'Andrew Adams'],
+        [`/sermons/speakers/${slugs['Beth Brown']}`, 'Beth Brown'],
+      ])
+      expect(await thrown(speakers.default(searchParams({ sort: '', page: '1' })))).toEqual({
+        redirect: '/sermons/speakers',
+        status: 308,
+      })
 
       const markup = await html(services.default())
       expect(links(markup).slice(1)).toEqual([

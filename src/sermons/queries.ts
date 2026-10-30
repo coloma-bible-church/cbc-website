@@ -30,7 +30,7 @@ const MAX_QUERY_LENGTH = 100
 // Each word becomes its own pattern match on the search text
 const MAX_WORDS = 8
 
-type SearchParams = Record<string, string | string[] | undefined>
+export type SearchParams = Record<string, string | string[] | undefined>
 
 /** A visitor's sermon search, checked and normalized. Nothing in it is passed on unchecked. */
 export type SermonQuery = {
