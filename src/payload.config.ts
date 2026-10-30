@@ -16,6 +16,7 @@ import { Series } from './collections/Series'
 import { SermonAudio } from './collections/SermonAudio'
 import { OldSiteRecords } from './collections/OldSiteRecords'
 import { Voiceprints } from './collections/Voiceprints'
+import { GroupMePosts } from './collections/GroupMePosts'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
@@ -120,6 +121,7 @@ export default buildConfig({
     SermonAudio,
     OldSiteRecords,
     Voiceprints,
+    GroupMePosts,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
