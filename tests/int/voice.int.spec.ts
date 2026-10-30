@@ -1,10 +1,12 @@
 // @vitest-environment node
-import { readFileSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync } from 'fs'
+import os from 'os'
+import path from 'path'
 import { fileURLToPath } from 'url'
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
 import { mismatch, scoreSpeakers, suggestSpeakers, voiceOf } from '@/sermons/voice/match'
-import { embed, VOICE_MODEL } from '@/sermons/voice/model'
+import { embed, releaseVoiceModel, VOICE_MODEL } from '@/sermons/voice/model'
 import { decodeMp3, firstFrame, frameLength } from '@/sermons/voice/mp3'
 import { MODEL_RATE, resampleTo16k } from '@/sermons/voice/resample'
 import { dot, fromBase64, meanOf, toBase64, unit } from '@/sermons/voice/vectors'
@@ -156,6 +158,20 @@ describe('matching voices', () => {
 })
 
 describe('the model', () => {
+  // Never the real model a machine may have downloaded: a cache of the test's own, and the model
+  // loaded afresh for each test
+  let cache: string
+  beforeAll(() => {
+    cache = mkdtempSync(path.join(os.tmpdir(), 'cbc-voice-model-'))
+    process.env.VOICE_MODEL_CACHE = cache
+  })
+  afterAll(async () => {
+    await releaseVoiceModel()
+    delete process.env.VOICE_MODEL_CACHE
+    rmSync(cache, { recursive: true, force: true })
+  })
+  beforeEach(() => releaseVoiceModel())
+
   it('needs a file or the audio account to load from', async () => {
     const saved = {
       path: process.env.VOICE_MODEL_PATH,
