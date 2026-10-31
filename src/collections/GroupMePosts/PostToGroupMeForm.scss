@@ -16,8 +16,7 @@
   }
 
   &__help,
-  &__count,
-  &__meta {
+  &__count {
     color: var(--theme-elevation-500);
   }
 
@@ -38,18 +37,9 @@
     margin: base(0.25) 0 base(0.75);
   }
 
-  &__messages {
-    margin: 0 0 base(0.75);
-    padding: 0;
-    list-style: none;
-
-    & li + li {
-      margin-top: base(0.5);
-    }
-  }
-
   // As the group will see it, line breaks included
   &__message {
+    margin: 0 0 base(0.75);
     padding: base(0.5);
     border-radius: var(--style-radius-s);
     background: var(--theme-elevation-50);
@@ -57,10 +47,7 @@
     overflow-wrap: anywhere;
   }
 
-  &__meta {
-    margin-top: base(0.125);
-  }
-
+  &__count--over,
   &__error {
     color: var(--theme-error-500);
   }

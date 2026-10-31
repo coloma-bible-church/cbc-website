@@ -3,18 +3,18 @@ import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DUPLICATE_WINDOW_MS, NOT_SET_UP } from '@/collections/GroupMePosts/endpoints/post'
+import { MESSAGE_LIMIT } from '@/groupme/announcement'
 import { GROUPME_POST_URL } from '@/groupme/bot'
-import { splitAnnouncement } from '@/groupme/split'
 import type { GroupMePost, User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Not a real bot: just easy to spot anywhere it mustn't be
 const BOT_ID = 'test-bot-6f1e2d9c4b'
 
-// Two paragraphs too long for one message
-const TWO_PART = [
-  `Church picnic. ${'Bring a dish to share. '.repeat(26).trim()}`,
-  `Games and music. ${'Families of every size are welcome. '.repeat(16).trim()}`,
+// Two paragraphs, as an editor might write them
+const PICNIC = [
+  'Church picnic this Sunday, right after the morning service, at the pavilion in the park.',
+  'Games and music for all ages. Bring a dish to share. Families of every size are welcome!',
 ].join('\n\n')
 
 let payload: Payload
@@ -86,29 +86,23 @@ const records = async () =>
     .docs as GroupMePost[]
 
 describe('posting an announcement to GroupMe', () => {
-  it('posts each message as the bot, in order, and records who posted what', async () => {
-    const parts = splitAnnouncement(TWO_PART)
-    expect(parts).toHaveLength(2)
-
-    const res = await post(`  ${TWO_PART.replace(/\n/g, '\r\n')}\n`)
+  it('posts it as one message from the bot, and records who posted what', async () => {
+    const res = await post(`  ${PICNIC.replace(/\n/g, '\r\n')}\n`)
     expect(res.status).toBe(200)
-    expect(await res.json()).toMatchObject({
-      message: 'Posted to GroupMe as 2 messages.',
-      post: { outcome: 'sent', messages: 2, messagesSent: 2 },
+    expect(await res.json()).toEqual({
+      message: 'Posted to GroupMe.',
+      post: { id: expect.anything(), outcome: 'sent' },
     })
 
-    expect(sentTo()).toEqual(
-      parts.map((text) => ({ url: GROUPME_POST_URL, body: { bot_id: BOT_ID, text } })),
-    )
+    // As it was written, with its ends trimmed and Windows line endings made plain
+    expect(sentTo()).toEqual([{ url: GROUPME_POST_URL, body: { bot_id: BOT_ID, text: PICNIC } }])
     expect(groupMe.mock.calls[0][1]).toMatchObject({ method: 'POST' })
 
     expect(await records()).toEqual([
       expect.objectContaining({
-        text: TWO_PART,
-        summary: 'Church picnic. Bring a dish to share. Bring a dish to share. Bring a dish to sh…',
+        text: PICNIC,
+        summary: 'Church picnic this Sunday, right after the morning service, at the pavilion in…',
         outcome: 'sent',
-        messages: 2,
-        messagesSent: 2,
         postedBy: editor.id,
         statusCode: null,
         error: null,
@@ -116,16 +110,27 @@ describe('posting an announcement to GroupMe', () => {
     ])
   })
 
-  it('turns away an empty announcement or one that’s too long, without posting', async () => {
+  it('turns away an empty announcement or one over GroupMe’s limit, without posting', async () => {
     let res = await post(' \n ')
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ message: 'Write the announcement first.' })
-    res = await post('x'.repeat(5001))
+    res = await post('x'.repeat(MESSAGE_LIMIT + 1))
     expect(res.status).toBe(400)
+    expect(await res.json()).toEqual({
+      message:
+        'GroupMe takes up to 1,000 characters a message, and this announcement has 1,001. ' +
+        'Shorten it, or post it in two parts.',
+    })
     res = await api('/groupme-posts/post', { method: 'POST', body: '{"text":42}' }, 'editor')
     expect(res.status).toBe(400)
     expect(groupMe).not.toHaveBeenCalled()
     expect(await records()).toEqual([])
+  })
+
+  it('posts one of exactly 1,000 characters, counted once its ends are trimmed', async () => {
+    const longest = 'x'.repeat(MESSAGE_LIMIT)
+    expect((await post(`\n ${longest} \r\n`)).status).toBe(200)
+    expect(sentTo().map(({ body }) => body.text)).toEqual([longest])
   })
 })
 
@@ -156,7 +161,7 @@ describe('who can post and read', () => {
     for (const as of ['editor', 'admin'] as const) {
       const create = await api(
         '/groupme-posts',
-        { method: 'POST', body: JSON.stringify({ text: 'Forged', outcome: 'sent', messages: 1 }) },
+        { method: 'POST', body: JSON.stringify({ text: 'Forged', outcome: 'sent' }) },
         as,
       )
       expect(create.status).toBe(403)
@@ -180,14 +185,14 @@ describe('the bot id', () => {
       vi.spyOn(payload.logger, level),
     )
     const answers: string[] = []
-    answers.push(await (await post(TWO_PART)).text())
+    answers.push(await (await post(PICNIC)).text())
     groupMe.mockResolvedValue(new Response(JSON.stringify({ bot_id: BOT_ID }), { status: 400 }))
     answers.push(await (await post('A second announcement')).text())
     groupMe.mockRejectedValue(new TypeError(`fetch failed for ${BOT_ID}`))
     answers.push(await (await post('A third announcement')).text())
     answers.push(await (await api('/groupme-posts?depth=2', {}, 'admin')).text())
     // Each was posted with it, so it was there to leak
-    expect(sentTo().map(({ body }) => body.bot_id)).toEqual([BOT_ID, BOT_ID, BOT_ID, BOT_ID])
+    expect(sentTo().map(({ body }) => body.bot_id)).toEqual([BOT_ID, BOT_ID, BOT_ID])
 
     const stored = await payload.db.find({ collection: 'groupme-posts', where: {}, limit: 0 })
     expect(stored.docs).toHaveLength(3)
@@ -246,21 +251,29 @@ describe('double posting', () => {
     expect(groupMe).toHaveBeenCalledTimes(2)
   })
 
-  it('allows a retry straight away when GroupMe took none of it, but not when it took part', async () => {
+  it('allows a retry straight away when GroupMe didn’t take it', async () => {
     groupMe.mockResolvedValueOnce(new Response(null, { status: 503 }))
     expect((await post('Snow day: no service today')).status).toBe(502)
+    groupMe.mockRejectedValueOnce(new TypeError('fetch failed'))
+    expect((await post('Snow day: no service today')).status).toBe(502)
     expect((await post('Snow day: no service today')).status).toBe(200)
+    // Once it's there, not again
+    expect((await post('Snow day: no service today')).status).toBe(409)
+    expect(groupMe).toHaveBeenCalledTimes(3)
+  })
 
-    groupMe
-      .mockResolvedValueOnce(new Response(null, { status: 202 }))
-      .mockResolvedValueOnce(new Response(null, { status: 500 }))
-    expect((await post(TWO_PART)).status).toBe(502)
-    const retry = await post(TWO_PART)
-    expect(retry.status).toBe(409)
-    expect((await retry.json()).message).toBe(
-      'Part of this announcement (1 of 2 messages) was posted to GroupMe less than a minute ago. ' +
-        'Check the group, then post only what’s missing.',
+  it('turns away the same text while the website doesn’t know whether it got there', async () => {
+    // As if the site restarted while it was posting
+    await payload.create({
+      collection: 'groupme-posts',
+      data: { text: 'Potluck at noon', summary: 'Potluck at noon', outcome: 'sending' },
+    })
+    const again = await post('Potluck at noon')
+    expect(again.status).toBe(409)
+    expect((await again.json()).message).toMatch(
+      /^This announcement started posting to GroupMe less than a minute ago, and the website doesn’t know whether it got there\. Check the group\./,
     )
+    expect(groupMe).not.toHaveBeenCalled()
   })
 })
 
@@ -271,29 +284,25 @@ describe('when GroupMe doesn’t take it', () => {
     expect(res.status).toBe(502)
     const { message, post: result } = await res.json()
     expect(message).toMatch(/^It wasn’t posted\. GroupMe turned the message away \(HTTP 404\)/)
-    expect(result).toMatchObject({ outcome: 'failed', messages: 1, messagesSent: 0 })
+    expect(result).toEqual({ id: expect.anything(), outcome: 'failed' })
     expect(await records()).toEqual([
       expect.objectContaining({
         outcome: 'failed',
-        messagesSent: 0,
         statusCode: 404,
         error: expect.stringContaining('HTTP 404'),
       }),
     ])
   })
 
-  it('stops at the first message GroupMe turns away, and says how far it got', async () => {
-    groupMe
-      .mockResolvedValueOnce(new Response(null, { status: 202 }))
-      .mockResolvedValueOnce(new Response(null, { status: 429 }))
-    const res = await post(TWO_PART)
+  it('says to wait when GroupMe is limiting how fast the bot posts', async () => {
+    groupMe.mockResolvedValue(new Response(null, { status: 429 }))
+    const res = await post(PICNIC)
     expect(res.status).toBe(502)
     expect((await res.json()).message).toBe(
-      'Only the first of the 2 messages was posted. GroupMe is limiting how fast the bot posts ' +
-        '(HTTP 429). Wait a few minutes.',
+      'It wasn’t posted. GroupMe is limiting how fast the bot posts (HTTP 429). Wait a few minutes.',
     )
     expect(await records()).toEqual([
-      expect.objectContaining({ outcome: 'failed', messages: 2, messagesSent: 1, statusCode: 429 }),
+      expect.objectContaining({ outcome: 'failed', statusCode: 429 }),
     ])
   })
 
@@ -308,8 +317,8 @@ describe('when GroupMe doesn’t take it', () => {
     expect((await res.json()).message).toMatch(/^GroupMe didn’t answer within 10 seconds/)
 
     expect(await records()).toEqual([
-      expect.objectContaining({ outcome: 'failed', messagesSent: 0, statusCode: null }),
-      expect.objectContaining({ outcome: 'failed', messagesSent: 0, statusCode: null }),
+      expect.objectContaining({ outcome: 'failed', statusCode: null }),
+      expect.objectContaining({ outcome: 'failed', statusCode: null }),
     ])
     // Each waits no longer than that for GroupMe
     expect(groupMe.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)

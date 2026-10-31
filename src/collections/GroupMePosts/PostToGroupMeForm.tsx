@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { formatAdminURL } from 'payload/shared'
 import React, { useId, useMemo, useState } from 'react'
 
-import { checkAnnouncement, MAX_LENGTH, MESSAGE_LIMIT } from '@/groupme/split'
+import { checkAnnouncement, MESSAGE_LIMIT } from '@/groupme/announcement'
 
 import './PostToGroupMeForm.scss'
 
@@ -12,15 +12,14 @@ export const CONFIRM_MODAL = 'confirm-groupme-post'
 
 const baseClass = 'groupme-post'
 
-const count = (n: number, word: string) =>
-  `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`
+const count = (n: number) => n.toLocaleString('en-US')
 
 type Outcome = { ok: boolean; message: string }
 
 /**
- * Where an editor writes an announcement for the church's GroupMe group, sees the messages it
- * will go out as, and posts it once they've confirmed. The website posts it; the browser never
- * learns the bot's id.
+ * Where an editor writes an announcement for the church's GroupMe group, sees the message it will
+ * go out as, and posts it once they've confirmed. The website posts it; the browser never learns
+ * the bot's id.
  */
 export function PostToGroupMeForm({ configured }: { configured: boolean }) {
   const {
@@ -34,8 +33,10 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
   const id = useId()
   const [text, setText] = useState('')
   const [outcome, setOutcome] = useState<Outcome>()
-  const { parts, error } = useMemo(() => checkAnnouncement(text), [text])
-  const written = text.trim() !== ''
+  // As it will be posted, so the count and preview match what the group gets
+  const { text: message, error } = useMemo(() => checkAnnouncement(text), [text])
+  const written = message !== ''
+  const tooLong = message.length > MESSAGE_LIMIT
 
   const post = async () => {
     setOutcome(undefined)
@@ -75,9 +76,8 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
           Post to GroupMe
         </h2>
         <p className={`${baseClass}__help`}>
-          Everyone in the church’s GroupMe group sees what’s posted here, from the church’s bot. A
-          long announcement goes out as several messages of up to{' '}
-          {MESSAGE_LIMIT.toLocaleString('en-US')} characters.
+          Everyone in the church’s GroupMe group sees what’s posted here, as one message from the
+          church’s bot. GroupMe takes up to {count(MESSAGE_LIMIT)} characters a message.
         </p>
         {!configured && (
           <Banner type="info">
@@ -89,35 +89,28 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
         <label className="field-label" htmlFor={`${id}-text`}>
           Announcement
         </label>
+        {/* No maxLength: the browser would cut a long paste short without saying so, where the
+            count below says how much to take out */}
         <textarea
           aria-describedby={`${id}-count`}
+          aria-invalid={tooLong}
           className={`${baseClass}__text`}
           id={`${id}-text`}
-          maxLength={MAX_LENGTH}
           onChange={(e) => setText(e.target.value)}
           rows={8}
           value={text}
         />
-        <p className={`${baseClass}__count`} id={`${id}-count`}>
-          {text.length.toLocaleString('en-US')} of {MAX_LENGTH.toLocaleString('en-US')} characters
+        <p
+          className={`${baseClass}__count${tooLong ? ` ${baseClass}__count--over` : ''}`}
+          id={`${id}-count`}
+        >
+          {count(message.length)} of {count(MESSAGE_LIMIT)} characters
         </p>
 
-        {written && parts.length > 0 && (
+        {written && !error && (
           <div className={`${baseClass}__preview`}>
-            <h3 className={`${baseClass}__subheading`}>
-              Goes out as {count(parts.length, 'message')}
-            </h3>
-            <ol className={`${baseClass}__messages`}>
-              {parts.map((part, i) => (
-                <li key={i}>
-                  <div className={`${baseClass}__message`}>{part}</div>
-                  <div className={`${baseClass}__meta`}>
-                    {parts.length > 1 && `Message ${i + 1} of ${parts.length}, `}
-                    {count(part.length, 'character')}
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <h3 className={`${baseClass}__subheading`}>Preview</h3>
+            <div className={`${baseClass}__message`}>{message}</div>
           </div>
         )}
         {written && error && <p className={`${baseClass}__error`}>{error}</p>}
@@ -131,9 +124,8 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
         </Button>
         <ConfirmationModal
           body={
-            `Everyone in the church’s GroupMe group will see this` +
-            (parts.length > 1 ? `, as ${parts.length} messages` : '') +
-            '. The website can’t take it back once it’s posted.'
+            'Everyone in the church’s GroupMe group will see this. The website can’t take it ' +
+            'back once it’s posted.'
           }
           confirmingLabel="Posting…"
           confirmLabel="Post"

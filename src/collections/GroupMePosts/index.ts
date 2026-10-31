@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { editorsAndAdmins } from '../../access/editors'
-import { MAX_LENGTH } from '../../groupme/split'
+import { MESSAGE_LIMIT } from '../../groupme/announcement'
 import { postToGroupMeEndpoint } from './endpoints/post'
 
 // Only the endpoint that posts writes these
@@ -27,7 +27,7 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
   endpoints: [postToGroupMeEndpoint],
   admin: {
     useAsTitle: 'summary',
-    defaultColumns: ['summary', 'outcome', 'messages', 'postedBy', 'createdAt'],
+    defaultColumns: ['summary', 'outcome', 'postedBy', 'createdAt'],
     description:
       'Announcements posted to the church’s GroupMe group from here, and how each went. The ' +
       'website only posts: it never sees what anyone else writes in the group.',
@@ -41,7 +41,7 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
       label: 'Announcement',
       type: 'textarea',
       required: true,
-      maxLength: MAX_LENGTH,
+      maxLength: MESSAGE_LIMIT,
       admin: recorded,
     },
     {
@@ -62,30 +62,13 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
       admin: { ...recorded, position: 'sidebar' },
     },
     {
-      type: 'row',
-      fields: [
-        {
-          name: 'messages',
-          type: 'number',
-          required: true,
-          admin: { ...recorded, description: 'How many GroupMe messages it was split into' },
-        },
-        {
-          name: 'messagesSent',
-          label: 'Messages posted',
-          type: 'number',
-          admin: { ...recorded, description: 'How many of them GroupMe took, from the first' },
-        },
-      ],
-    },
-    {
       name: 'statusCode',
       label: 'GroupMe’s answer',
       type: 'number',
       admin: {
         ...recorded,
         condition: (data) => typeof data?.statusCode === 'number',
-        description: 'The HTTP status GroupMe turned a message away with',
+        description: 'The HTTP status GroupMe turned the message away with',
       },
     },
     {

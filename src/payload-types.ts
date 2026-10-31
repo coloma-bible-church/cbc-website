@@ -1067,15 +1067,7 @@ export interface GroupMePost {
   summary?: string | null;
   outcome: 'sending' | 'sent' | 'failed';
   /**
-   * How many GroupMe messages it was split into
-   */
-  messages: number;
-  /**
-   * How many of them GroupMe took, from the first
-   */
-  messagesSent?: number | null;
-  /**
-   * The HTTP status GroupMe turned a message away with
+   * The HTTP status GroupMe turned the message away with
    */
   statusCode?: number | null;
   error?: string | null;
@@ -1808,8 +1800,6 @@ export interface GroupmePostsSelect<T extends boolean = true> {
   text?: T;
   summary?: T;
   outcome?: T;
-  messages?: T;
-  messagesSent?: T;
   statusCode?: T;
   error?: T;
   postedBy?: T;

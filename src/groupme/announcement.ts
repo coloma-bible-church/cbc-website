@@ -1,0 +1,53 @@
+/**
+ * Checking an announcement before it goes to GroupMe. Shared by the admin's form and the endpoint
+ * that posts, so the editor sees exactly what the group will get, and whether it can be posted.
+ */
+
+/**
+ * The longest announcement: one GroupMe message. GroupMe documents 1,000 characters for a message's
+ * text (POST /groups/:id/messages); its bot endpoint documents no limit of its own, so the same is
+ * assumed. Lengths are counted as JavaScript does, so an emoji counts as two: that can only make a
+ * message shorter than GroupMe allows, never longer.
+ */
+export const MESSAGE_LIMIT = 1000
+
+/** The announcement as it's stored and posted: Windows line endings made plain, ends trimmed */
+export function normalizeAnnouncement(text: string): string {
+  return text.replace(/\r\n?/g, '\n').trim()
+}
+
+export type CheckedAnnouncement = {
+  /** As it will be stored and posted */
+  text: string
+  /** Why it can't be posted, if it can't */
+  error?: string
+}
+
+const count = (n: number) => n.toLocaleString('en-US')
+
+/** An announcement as it will be posted, with anything that stops it being posted */
+export function checkAnnouncement(input: string): CheckedAnnouncement {
+  const text = normalizeAnnouncement(input)
+  if (!text) return { text, error: 'Write the announcement first.' }
+  if (text.length > MESSAGE_LIMIT) {
+    return {
+      text,
+      error:
+        `GroupMe takes up to ${count(MESSAGE_LIMIT)} characters a message, and this ` +
+        `announcement has ${count(text.length)}. Shorten it, or post it in two parts.`,
+    }
+  }
+  return { text }
+}
+
+/** The announcement's first line, shortened, for the admin's lists */
+export function summarize(text: string, max = 80): string {
+  // By character rather than code unit, so an emoji isn't cut in half
+  const line = Array.from(normalizeAnnouncement(text).split('\n')[0].trim())
+  return line.length > max
+    ? `${line
+        .slice(0, max - 1)
+        .join('')
+        .trimEnd()}…`
+    : line.join('')
+}

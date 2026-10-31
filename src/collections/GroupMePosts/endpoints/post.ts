@@ -1,8 +1,8 @@
 import { Forbidden, type Endpoint, type PayloadRequest } from 'payload'
 
 import { isEditorOrAdmin } from '@/access/editors'
+import { checkAnnouncement, summarize } from '@/groupme/announcement'
 import { groupMeBotId, sendToGroupMe } from '@/groupme/bot'
-import { checkAnnouncement, summarize } from '@/groupme/split'
 import type { GroupMePost } from '@/payload-types'
 
 // The same text posted again within this long is taken for a double post
@@ -12,8 +12,8 @@ export const NOT_SET_UP =
   'GroupMe isn’t set up yet, so there’s no bot to post as. An admin can set it up as ' +
   '“GroupMe announcements” in docs/OPERATIONS.md describes.'
 
-// One announcement at a time, so two editors' messages don't interleave in the group and each
-// duplicate check sees the post before it. The site runs on one App Service instance.
+// One announcement at a time, so each duplicate check sees the post before it. The site runs on
+// one App Service instance.
 let queue: Promise<unknown> = Promise.resolve()
 function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
   const result = queue.then(task)
@@ -32,8 +32,8 @@ async function earlierPost(req: PayloadRequest, text: string) {
       and: [
         { text: { equals: text } },
         { createdAt: { greater_than: since } },
-        // One that failed before GroupMe took any of it can be tried again straight away
-        { or: [{ outcome: { equals: 'sending' } }, { messagesSent: { greater_than: 0 } }] },
+        // One GroupMe didn't take can be tried again straight away
+        { outcome: { in: ['sending', 'sent'] } },
       ],
     },
     depth: 0,
@@ -53,16 +53,13 @@ function alreadyPosted(post: GroupMePost): string {
   if (post.outcome === 'sending') {
     return `This announcement started posting to GroupMe ${when}, and the website doesn’t know whether it got there. Check the group. ${again}`
   }
-  if ((post.messagesSent ?? 0) < post.messages) {
-    return `Part of this announcement (${post.messagesSent} of ${post.messages} messages) was posted to GroupMe ${when}. Check the group, then post only what’s missing.`
-  }
   return `This announcement was posted to GroupMe ${when}. ${again}`
 }
 
 /**
  * POST /api/groupme-posts/post with { text }: posts an announcement to the church's GroupMe group
- * as the bot, split into as many messages as it needs, and records what happened. The bot's id
- * stays on the server; the answer says only how it went.
+ * as the bot, as one message, and records what happened. The bot's id stays on the server; the
+ * answer says only how it went.
  */
 export const postToGroupMeEndpoint: Endpoint = {
   path: '/post',
@@ -74,7 +71,7 @@ export const postToGroupMeEndpoint: Endpoint = {
     if (!botId) return Response.json({ message: NOT_SET_UP }, { status: 503 })
 
     const body: { text?: unknown } = (await req.json?.().catch(() => undefined)) ?? {}
-    const { text, parts, error } = checkAnnouncement(typeof body.text === 'string' ? body.text : '')
+    const { text, error } = checkAnnouncement(typeof body.text === 'string' ? body.text : '')
     if (error) return Response.json({ message: error }, { status: 400 })
 
     return oneAtATime(async () => {
@@ -84,18 +81,11 @@ export const postToGroupMeEndpoint: Endpoint = {
       // Recorded before posting, so a second try can't slip past the check above meanwhile
       const post = await req.payload.create({
         collection: 'groupme-posts',
-        data: {
-          text,
-          summary: summarize(text),
-          messages: parts.length,
-          messagesSent: 0,
-          outcome: 'sending',
-          postedBy: user.id,
-        },
+        data: { text, summary: summarize(text), outcome: 'sending', postedBy: user.id },
         depth: 0,
         req,
       })
-      const delivery = await sendToGroupMe(botId, parts)
+      const delivery = await sendToGroupMe(botId, text)
       const outcome = delivery.error ? 'failed' : 'sent'
       try {
         await req.payload.update({
@@ -103,7 +93,6 @@ export const postToGroupMeEndpoint: Endpoint = {
           id: post.id,
           data: {
             outcome,
-            messagesSent: delivery.sent,
             statusCode: delivery.statusCode ?? null,
             error: delivery.error ?? null,
           },
@@ -115,30 +104,20 @@ export const postToGroupMeEndpoint: Endpoint = {
         req.payload.logger.error({ err, msg: `Could not record how GroupMe post ${post.id} went` })
       }
 
-      const result = { id: post.id, outcome, messages: parts.length, messagesSent: delivery.sent }
+      const result = { id: post.id, outcome }
       if (!delivery.error) {
-        req.payload.logger.info({ msg: 'Posted to GroupMe', post: post.id, messages: parts.length })
-        return Response.json({
-          message: `Posted to GroupMe as ${plural(parts.length, 'message')}.`,
-          post: result,
-        })
+        req.payload.logger.info({ msg: 'Posted to GroupMe', post: post.id })
+        return Response.json({ message: 'Posted to GroupMe.', post: result })
       }
 
       req.payload.logger.warn({
         msg: 'GroupMe didn’t take an announcement',
         post: post.id,
         statusCode: delivery.statusCode,
-        messagesSent: delivery.sent,
       })
-      const sofar =
-        delivery.sent === 0
-          ? delivery.statusCode
-            ? 'It wasn’t posted. '
-            : ''
-          : delivery.sent === 1
-            ? `Only the first of the ${parts.length} messages was posted. `
-            : `Only the first ${delivery.sent} of the ${parts.length} messages were posted. `
-      return Response.json({ message: sofar + delivery.error, post: result }, { status: 502 })
+      // Without a status, GroupMe may never have seen it, or may have posted it without answering
+      const notPosted = delivery.statusCode ? 'It wasn’t posted. ' : ''
+      return Response.json({ message: notPosted + delivery.error, post: result }, { status: 502 })
     })
   },
 }

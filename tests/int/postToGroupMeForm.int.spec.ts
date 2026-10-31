@@ -4,7 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PostToGroupMe } from '@/collections/GroupMePosts/PostToGroupMe'
 import { CONFIRM_MODAL, PostToGroupMeForm } from '@/collections/GroupMePosts/PostToGroupMeForm'
-import { splitAnnouncement } from '@/groupme/split'
 
 // The admin around the form: Payload's modals, with just enough of its elements to click through
 const admin = vi.hoisted(() => {
@@ -64,10 +63,8 @@ vi.mock('@payloadcms/ui', async () => {
 })
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: admin.refresh }) }))
 
-// Two paragraphs too long for one message
-const LONG = [`Picnic. ${'Bring a dish. '.repeat(45)}`, `Games. ${'All welcome. '.repeat(45)}`]
-  .map((p) => p.trim())
-  .join('\n\n')
+// Two paragraphs, as an editor might write them
+const PICNIC = 'Church picnic on Sunday.\n\nBring a dish to share. Everyone is welcome!'
 
 describe('the Post to GroupMe form', () => {
   const website = vi.fn<typeof fetch>()
@@ -90,37 +87,55 @@ describe('the Post to GroupMe form', () => {
     fireEvent.change(screen.getByLabelText('Announcement'), { target: { value: text } })
   const postButton = () => screen.getByRole('button', { name: 'Post to GroupMe…' })
 
-  it('previews the messages an announcement will go out as', () => {
+  const preview = () => screen.queryByRole('heading', { name: 'Preview' })?.nextElementSibling
+
+  it('previews the message and counts its characters against GroupMe’s limit', () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
     // Nothing to post or preview yet
     expect((postButton() as HTMLButtonElement).disabled).toBe(true)
-    expect(screen.queryByRole('list')).toBeNull()
+    expect(preview()).toBeUndefined()
+    expect(screen.getByText('0 of 1,000 characters')).toBeTruthy()
 
-    write(LONG)
-    const parts = splitAnnouncement(LONG)
-    expect(parts).toHaveLength(2)
-    expect(screen.getByRole('heading', { name: 'Goes out as 2 messages' })).toBeTruthy()
-    const items = screen.getAllByRole('listitem')
-    expect(items.map((item) => item.textContent)).toEqual(
-      parts.map((part, i) => `${part}Message ${i + 1} of 2, ${part.length} characters`),
-    )
-    expect(
-      screen.getByText(`${LONG.length.toLocaleString('en-US')} of 5,000 characters`),
-    ).toBeTruthy()
+    // Counted and shown as it will be posted, with its ends trimmed
+    write(`  ${PICNIC}\n\n`)
+    expect(preview()?.textContent).toBe(PICNIC)
+    expect(screen.getByText(`${PICNIC.length} of 1,000 characters`)).toBeTruthy()
     expect((postButton() as HTMLButtonElement).disabled).toBe(false)
+
+    write('x'.repeat(1000))
+    expect(screen.getByText('1,000 of 1,000 characters')).toBeTruthy()
+    expect((postButton() as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('won’t post one over GroupMe’s limit, and says by how much', () => {
+    render(createElement(PostToGroupMeForm, { configured: true }))
+    write('x'.repeat(1001))
+    expect(screen.getByText('1,001 of 1,000 characters')).toBeTruthy()
+    expect(
+      screen.getByText(
+        'GroupMe takes up to 1,000 characters a message, and this announcement has 1,001. ' +
+          'Shorten it, or post it in two parts.',
+      ),
+    ).toBeTruthy()
+    // Kept whole, so the editor can see what to cut
+    expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toHaveLength(1001)
+    expect(screen.getByLabelText('Announcement').getAttribute('aria-invalid')).toBe('true')
+    expect(preview()).toBeUndefined()
+    expect((postButton() as HTMLButtonElement).disabled).toBe(true)
   })
 
   it('posts only once the editor confirms, then clears the form and shows how it went', async () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
-    write(LONG)
+    write(PICNIC)
     fireEvent.click(postButton())
     expect(website).not.toHaveBeenCalled()
     const dialog = screen.getByRole('dialog', { name: 'Post to GroupMe?' })
     expect(dialog.textContent).toContain(
-      'Everyone in the church’s GroupMe group will see this, as 2 messages.',
+      'Everyone in the church’s GroupMe group will see this. The website can’t take it back ' +
+        'once it’s posted.',
     )
 
-    website.mockResolvedValue(Response.json({ message: 'Posted to GroupMe as 2 messages.' }))
+    website.mockResolvedValue(Response.json({ message: 'Posted to GroupMe.' }))
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post' })))
 
     expect(website).toHaveBeenCalledTimes(1)
@@ -128,10 +143,10 @@ describe('the Post to GroupMe form', () => {
     expect(url).toBe('https://example.test/api/groupme-posts/post')
     expect(init).toMatchObject({ method: 'POST', credentials: 'include' })
     // Only the text: the website knows which bot to post as
-    expect(JSON.parse(String(init?.body))).toEqual({ text: LONG })
+    expect(JSON.parse(String(init?.body))).toEqual({ text: PICNIC })
 
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(screen.getByRole('status').textContent).toBe('Posted to GroupMe as 2 messages.')
+    expect(screen.getByRole('status').textContent).toBe('Posted to GroupMe.')
     expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toBe('')
     expect(admin.refresh).toHaveBeenCalled()
   })
@@ -164,7 +179,7 @@ describe('the Post to GroupMe form', () => {
     render(createElement(PostToGroupMeForm, { configured: false }))
     expect(screen.getByText(/GroupMe isn’t set up yet, so posting is switched off/)).toBeTruthy()
     write('Hello')
-    expect(screen.getByRole('heading', { name: 'Goes out as 1 message' })).toBeTruthy()
+    expect(preview()?.textContent).toBe('Hello')
     expect((postButton() as HTMLButtonElement).disabled).toBe(true)
     expect(admin.open.has(CONFIRM_MODAL)).toBe(false)
   })
