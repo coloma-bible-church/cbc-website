@@ -12,6 +12,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database                           |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
+| `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
@@ -19,7 +20,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
-Cosmos DB and the three storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
+Cosmos DB and the media, recordings and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose. The releases account has none: losing it loses only the build a failed deploy would go back to, and the next good deploy keeps a new one.
 
 All of this is in the repository: [`main.bicep`](../main.bicep) has everything the "Deploy to Azure" workflow deploys, [`infra/bootstrap.bicep`](../infra/bootstrap.bicep) the resource groups and the deploy identity, and [`infra/protect.bicep`](../infra/protect.bicep) the locks. The last two need a subscription Owner, so [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) applies them (see [Rebuilding from scratch](#rebuilding-from-scratch)).
 
@@ -39,8 +40,17 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
+- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database, and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
+  - **Time:** a minute or two when the build is good; up to about 5 minutes before it gives up on one that isn't.
+  - **In a container.** The build runs in a Docker container (a pinned Node 24 image) that sees only its own folder and the app's settings: not the runner's files, processes or environment. So its code, every npm package in it, can't reach the job's Azure sign-in, its GitHub tokens or the tools later steps run: it gets what it gets on App Service. (A separate Linux user isn't enough, since the runner image leaves the Azure CLI's and Node's folders writable by everyone.) CI tests this on a stand-in release ([`scripts/test-preflight.sh`](../scripts/test-preflight.sh)).
+  - **What it does to the database** is what the deploy would have done: Payload creates any missing collections and indexes and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
+  - **What it can't catch:** `main.bicep` changes, which the infra job applies first, and anything that only fails on App Service itself.
+- **Automatic rollback.** Each build that passes the smoke test is kept as `last-good.zip` in the private storage account `strelheedy36tgrl2q`, whose key the website doesn't have (never as an Actions artifact: a build holds the app's keys; the build's artifact is deleted as soon as the deploy job has it). If the zip deploy started but the site then fails the smoke test, the deploy puts that build back and checks the site again; the run still fails, so GitHub emails about it. Cancelling the run during the zip deploy or smoke test tries the same, but GitHub stops a cancelled job after 5 minutes, which may cut it short: after cancelling, check the site, and if it's broken, run the deploy again or roll back by hand. Rolling back restores only the code, not settings `main.bicep` changed.
+  - **Smoke test:** [`scripts/check-site.sh`](../scripts/check-site.sh) on the live site: the same three addresses, each request giving up after 20 seconds, retried for up to 6 minutes.
+  - **When the old build fails too,** the problem is more likely the database or Azure than the code; the rollback says so, and so does the preflight when the live site's health check fails as well.
+  - **Rollback drill:** `gh workflow run "Deploy to Azure" -f rollback_drill=true` deploys as usual and then rolls back to the build it just kept, to show rolling back works.
 - **Redeploy without code changes** (for example after changing a GitHub secret or variable): `gh workflow run "Deploy to Azure"`
-- **Roll back:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code.
+- **Roll back by hand:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code. The automatic rollback doesn't change `main`, so after it, revert too, or the next deploy brings the bad code back (its preflight stops a build that can't start). If the rollback said the old build failed too, check the database and Azure before reverting anything: the code may be fine.
 - **Never** use "Re-run all jobs" on an older workflow run. It re-applies that commit's `main.bicep`, including its app settings.
 
 ## Alerts
@@ -154,7 +164,7 @@ On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](.
 
 It takes about an hour and costs a few cents: the copy's database is billed by the hour. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
-It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy.
+It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
 If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $2 a day.
 
@@ -164,7 +174,7 @@ Once the repository is public, GitHub turns off scheduled workflows after 60 day
 
 1. **Don't delete anything.** Request logs are already archived in the backup account.
 2. **Rotate every key and secret** (below). This signs everyone out and cuts off anything the attacker took.
-3. **Fix the cause**, usually a dependency update (see Dependabot alerts in the repository's Security tab), and deploy.
+3. **Fix the cause**, usually a dependency update (see Dependabot alerts in the repository's Security tab), and deploy. If the attacker may have had Azure access, first delete `releases/last-good.zip` in `strelheedy36tgrl2q`, so a failed deploy can't roll back to a build they planted; the next good deploy keeps a new one.
 4. **Review admin users** in Payload and remove anyone unexpected.
 5. **Restore** the database and media from before the problem started, if content was changed.
 6. Check who has access to the GitHub repository and the Azure subscription.
@@ -223,6 +233,9 @@ It never changes the speaker itself.
     - **Result:** every speaker with two or more recordings was recognised, with no wrong suggestion.
 - **First time per recording.** A recording is listened to the first time someone asks, which takes some seconds, and its voiceprint is kept. [`scripts/voiceprints.ts`](../scripts/voiceprints.ts) listens to all of them in one go (run it after importing many). New uploads are listened to when a sermon first uses them.
 - **Speaker check.** The dashboard lists published sermons whose recording sounds strongly like someone other than their speaker, and not like them: likely a slip when the sermon was entered.
+  - **The speaker is right.** An editor who's sure can say so, in the check or in the warning under the sermon's speaker, and the check then leaves that sermon out. The note under the speaker then says who confirmed it and when, with an **Undo** button.
+  - **Where it's kept.** It's stored on the recording (shown read-only in its sidebar as **Speaker confirmed**), and only for that speaker. Saving the sermon with a different speaker, or replacing the recording's file, takes it back; saving it with the confirmed speaker doesn't, so it can be said before the sermon is first saved.
+- **From a recording to its sermons.** A recording's sidebar links to the sermons list, filtered to that recording. Like the list itself, it goes by each sermon's latest version, drafts included: a published sermon whose newer draft switched recordings shows under the new one. Deleting a recording still checks both.
 - **Voiceprints are kept private.** They identify people, so they're kept in a collection nobody can read through the API or see in the admin. They're deleted with their recording, or when its file is replaced, and used only for these suggestions. They're derived data: deleting them all loses nothing, since they're made again from the recordings.
 - **A new model or new slicing** gives new voiceprints, kept beside the old ones, which are no longer compared. Run `scripts/voiceprints.ts` after deploying it, then delete the old ones.
 
@@ -231,14 +244,14 @@ It never changes the speaker itself.
 The admin suggests who preached a sermon from its recording's voice, with SpeechBrain's ECAPA speaker model ([speechbrain/spkrec-ecapa-voxceleb](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), Apache-2.0) exported to ONNX.
 
 - **Building it.** The **Voice model** workflow (run by hand) builds it with [`scripts/voice/export-model.py`](../scripts/voice/export-model.py). It pins everything:
-  - the model's Hugging Face commit;
+  - the model's Hugging Face commit, and the SHA-256 of each file it loads from there (`UPSTREAM` in `export-model.py`), checked before anything opens them, since loading them runs code;
   - the exact Python packages, by hash, in [`scripts/voice/requirements.txt`](../scripts/voice/requirements.txt);
   - Python 3.11.
 
-  It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ.
+  It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ. It builds in a job that can't sign in to Azure; a second job stores the result.
 - **Where it's kept.** The `voice-models` container in `staudheedy36tgrl2q` (private) holds `ecapa-<sha256>.onnx`, plus the files it was built from, in case they leave Hugging Face. The nightly backup copies that container like the recordings.
 - **Rebuilding.** Building again from the same pins on the same runner gives the same file; the workflow's summary says whether it matched the one the site uses. (A build on Windows differs in its bytes, though not in its results.)
-- **Changing the model.** Change the pins, run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's; see [Speaker suggestions](#speaker-suggestions).
+- **Changing the model.** Change the pins (a new commit needs new hashes in `UPSTREAM`: Hugging Face's file listing of the commit gives the large files', and the small ones can be fetched at it and hashed), run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's; see [Speaker suggestions](#speaker-suggestions).
 
 ### The podcast
 
@@ -277,7 +290,7 @@ Passing that file to the import as `--old-site` then:
 
 - Gives it the sermons and recordings to import, in place of the older `cms-export.json` and audio records.
 
-- Keeps each page as an **Old site record** (under Sermons in the admin), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
+- Keeps each page as an **Old site record** (under Archive, at the bottom of the admin's menu), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
 - Gives each recording its old file id.
 - Brings over the recordings no sermon on the old site uses, so editors can give them sermons. Church Plant Media's `sample-audio.mp3` is left out. To delete one of these for good, add its file name to `SKIP_RECORDINGS` in `importMapping.ts` first; otherwise the next run copies it again.
 

@@ -22,6 +22,7 @@ import { FolderField as FolderField_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@pa
 import { VoiceSuggestions as VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8 } from '@/collections/Sermons/VoiceSuggestions'
 import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0 } from '@/collections/Sermons/PossibleDuplicates'
 import { OldSiteRecordLink as OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543 } from '@/collections/OldSiteRecordLink'
+import { SermonsUsingRecording as SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde } from '@/collections/SermonsUsingRecording'
 import { RowLabel as RowLabel_abb549ede447a69d7452945894df2ace } from '@/collections/Bulletins/RowLabel'
 import { LinkToDoc as LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
 import { ReindexButton as ReindexButton_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
@@ -81,6 +82,8 @@ export const importMap = {
     PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0,
   '@/collections/OldSiteRecordLink#OldSiteRecordLink':
     OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543,
+  '@/collections/SermonsUsingRecording#SermonsUsingRecording':
+    SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde,
   '@/collections/Bulletins/RowLabel#RowLabel': RowLabel_abb549ede447a69d7452945894df2ace,
   '@payloadcms/plugin-search/client#LinkToDoc': LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634,
   '@payloadcms/plugin-search/client#ReindexButton': ReindexButton_aead06e4cbf6b2620c5c51c9ab283634,

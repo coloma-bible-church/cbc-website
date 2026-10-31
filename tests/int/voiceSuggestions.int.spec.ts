@@ -229,6 +229,101 @@ describe('speaker suggestions', () => {
     expect((await api('/sermons/voice-check', {}, '')).status).toBe(403)
   })
 
+  it('let an editor say the speaker is right, until the speaker or the file changes', async () => {
+    // A speaker whose one other known recording is another voice, given a recording of Pruitt's
+    const black = await speaker('Mark Black')
+    const own = await upload(330, 'black-1.mp3')
+    await sermon(own.id, black)
+    await ask(own.id)
+    const recording = await upload(220, 'sure-it-is-black.mp3')
+    const doc = await sermon(recording.id, black)
+    await ask(recording.id)
+    const flagged = async () => {
+      const res = await api('/sermons/voice-check')
+      const { mismatches } = (await res.json()) as {
+        mismatches: { id: string; recording: string; speakerId: string }[]
+      }
+      return mismatches.some((m) => m.id === String(doc.id))
+    }
+    const say = (speaker: unknown, as?: string) =>
+      api(
+        '/sermons/voice-confirm',
+        { method: 'POST', body: JSON.stringify({ audio: recording.id, speaker }) },
+        as,
+      )
+    const confirmation = async () =>
+      (await payload.findByID({ collection: 'sermon-audio', id: recording.id, depth: 0 }))
+        .speakerConfirmed?.speaker ?? null
+
+    expect(await flagged()).toBe(true)
+    const res = await say(String(black))
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      confirmed: { speaker: String(black), by: 'editor@example.test' },
+    })
+    expect(await flagged()).toBe(false)
+    // The note says so, and who did
+    expect((await ask(recording.id)).answer).toMatchObject({
+      confirmed: { speaker: String(black), by: 'editor@example.test' },
+    })
+
+    // Taken back
+    expect((await (await say(null)).json()).confirmed).toBeNull()
+    expect(await flagged()).toBe(true)
+
+    // Choosing another speaker takes it back, so choosing the first again is flagged again
+    await say(black)
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: pruitt }, context })
+    expect(await confirmation()).toBeNull()
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: black }, context })
+    expect(await flagged()).toBe(true)
+
+    // Said before the sermon is saved with that speaker, as the note offers it, it stays
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: pruitt }, context })
+    await say(black)
+    await payload.update({ collection: 'sermons', id: doc.id, data: { speaker: black }, context })
+    expect(await confirmation()).toBe(black)
+    expect(await flagged()).toBe(false)
+    // And for a new sermon
+    const another = await upload(220, 'also-black.mp3')
+    await ask(another.id)
+    await api('/sermons/voice-confirm', {
+      method: 'POST',
+      body: JSON.stringify({ audio: another.id, speaker: black }),
+    })
+    await sermon(another.id, black)
+    expect(
+      (await payload.findByID({ collection: 'sermon-audio', id: another.id, depth: 0 }))
+        .speakerConfirmed?.speaker,
+    ).toBe(black)
+
+    // Only the endpoint writes it: the recording's own form or REST can't
+    const patch = await api(`/sermon-audio/${recording.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ speakerConfirmed: { speaker: pruitt } }),
+    })
+    expect(patch.status).toBe(200)
+    expect(await confirmation()).toBe(black)
+
+    // So does a new file, which is a new voice
+    await say(black)
+    expect(await confirmation()).toBe(black)
+    const data = readFileSync(new URL('../fixtures/voice/tone-330.mp3', import.meta.url))
+    await payload.update({
+      collection: 'sermon-audio',
+      id: recording.id,
+      data: {},
+      file: { data, mimetype: 'audio/mpeg', name: 'replaced.mp3', size: data.length },
+      context,
+    })
+    expect(await confirmation()).toBeNull()
+
+    // Only for signed-in editors, and only about a real recording and speaker
+    expect((await say(black, '')).status).toBe(403)
+    expect((await say('not an id')).status).toBe(400)
+    expect((await say(999999)).status).toBe(404)
+  })
+
   it('take a speaker just corrected into account at once', async () => {
     const recording = await upload(330, 'corrected.mp3')
     const doc = await sermon(recording.id, pruitt)

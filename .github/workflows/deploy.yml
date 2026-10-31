@@ -9,6 +9,11 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      rollback_drill:
+        description: After deploying, roll back to the last good build anyway, to check rolling back works
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,6 +55,9 @@ jobs:
         run: pnpm exec prettier --check .
       - name: Type-check
         run: pnpm exec next typegen && pnpm exec tsc --noEmit
+      # The deploy's preflight on a stand-in release, in its container, on this runner
+      - name: Test the preflight
+        run: bash scripts/test-preflight.sh
       - name: Tests
         run: pnpm test:int
         env:
@@ -66,6 +74,7 @@ jobs:
     outputs:
       webAppName: ${{ steps.deploy.outputs.webAppName }}
       siteUrl: ${{ steps.deploy.outputs.siteUrl }}
+      releasesAccount: ${{ steps.deploy.outputs.releasesAccount }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -94,6 +103,7 @@ jobs:
           siteUrl=$(jq -r .siteUrl.value <<<"$out")
           echo "webAppName=$webAppName" >> "$GITHUB_OUTPUT"
           echo "siteUrl=$siteUrl" >> "$GITHUB_OUTPUT"
+          echo "releasesAccount=$(jq -r .releasesAccount.value <<<"$out")" >> "$GITHUB_OUTPUT"
           echo "Web app: $webAppName ($siteUrl)"
           echo "Infrastructure deployed: **$webAppName** at $siteUrl" >> "$GITHUB_STEP_SUMMARY"
 
@@ -153,10 +163,48 @@ jobs:
       actions: write # deletes the build artifact
       contents: read
       id-token: write # OIDC login to Azure
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+      APP: ${{ needs.infra.outputs.webAppName }}
+      SITE: ${{ needs.infra.outputs.siteUrl }}
+      # The storage account of the last build that passed the smoke test, which a failed deploy goes
+      # back to. Its own account, whose key the website doesn't have, so the site can't replace it;
+      # never an Actions artifact, since a build holds the app's keys (see the build job).
+      RELEASES: ${{ needs.infra.outputs.releasesAccount }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false # nothing here pushes, and the preflight runs the build's code
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: webapp
+      # Gone from GitHub as soon as it's here: the build holds the app's keys, and the repository's
+      # artifacts may be public
+      - name: Delete the build artifact
+        id: drop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # The new build starts here, against the live database, before it can replace the live site.
+      # It runs in a container with only its own folder and the app's settings, so it can't reach
+      # this job's Azure sign-in or anything later steps run (scripts/preflight.sh).
+      - name: Preflight
+        run: |
+          set -euo pipefail
+          az webapp config appsettings list --resource-group "$RG" --name "$APP" -o json |
+            bash scripts/preflight.sh release.zip
+      # Again: the zip deploy needs a token for App Service, and the first sign-in's GitHub token
+      # may have expired during a slow preflight
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
@@ -164,27 +212,68 @@ jobs:
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       # --clean empties the app's folder first, so Next.js' data cache (.next/cache) starts afresh
       - name: Zip deploy
+        id: deploy
         run: |
-          az webapp deploy \
-            --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
-            --name "${{ needs.infra.outputs.webAppName }}" \
+          az webapp deploy --resource-group "$RG" --name "$APP" \
             --src-path release.zip --type zip --clean true --track-status true
       - name: Smoke test
+        id: smoke
         run: |
-          for i in $(seq 1 30); do
-            # /api/health answers 200 only when the app and the database both work
-            health=$(curl -s -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/api/health" || true)
-            code=$(curl -sL -o /dev/null -w '%{http_code}' "${{ needs.infra.outputs.siteUrl }}/admin" || true)
-            echo "attempt $i: /api/health -> $health, /admin -> $code"
-            if [ "$health" = "200" ] && [ "$code" = "200" ]; then
-              echo "Site is live: ${{ needs.infra.outputs.siteUrl }} (admin: ${{ needs.infra.outputs.siteUrl }}/admin)" >> "$GITHUB_STEP_SUMMARY"
-              exit 0
+          bash scripts/check-site.sh "$SITE" 360
+          echo "Site is live: $SITE (admin: $SITE/admin)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep this build to roll back to
+        run: |
+          set -euo pipefail
+          # In the environment rather than on a command line, where other processes could read it
+          AZURE_STORAGE_KEY=$(az storage account keys list --resource-group "$RG" \
+            --account-name "$RELEASES" --query "[0].value" -o tsv)
+          echo "::add-mask::$AZURE_STORAGE_KEY"
+          export AZURE_STORAGE_KEY
+          az storage blob upload --account-name "$RELEASES" \
+            --container-name releases --name last-good.zip --file release.zip --overwrite \
+            --metadata "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" --no-progress -o none
+      # After the zip deploy started but the site didn't pass the smoke test (failed, or the run was
+      # cancelled), or on a drill. A failed preflight never touched the live site, and a failed
+      # upload above follows a good deploy. After a failure the run still fails, so GitHub emails.
+      # After a cancel it's best effort: GitHub stops the job 5 minutes after cancelling.
+      - name: Roll back to the last good build
+        if: >-
+          ((failure() || cancelled()) && steps.deploy.outcome != 'skipped'
+          && steps.smoke.outcome != 'success') || (success() && inputs.rollback_drill)
+        run: |
+          set -euo pipefail
+          AZURE_STORAGE_KEY=$(az storage account keys list --resource-group "$RG" \
+            --account-name "$RELEASES" --query "[0].value" -o tsv)
+          echo "::add-mask::$AZURE_STORAGE_KEY"
+          export AZURE_STORAGE_KEY
+          blob() {
+            az storage blob "$@" --account-name "$RELEASES" --container-name releases
+          }
+          if [ "$(blob exists --name last-good.zip --query exists -o tsv)" != true ]; then
+            echo "::error::No build has passed the smoke test yet, so there's none to roll back to."
+            exit 1
+          fi
+          commit=$(blob metadata show --name last-good.zip --query commit -o tsv)
+          blob download --name last-good.zip --file "$RUNNER_TEMP/last-good.zip" --no-progress -o none
+          # A cancelled deploy may still be finishing on App Service, which takes one at a time
+          for try in 1 2 3 4 5 6; do
+            if az webapp deploy --resource-group "$RG" --name "$APP" \
+              --src-path "$RUNNER_TEMP/last-good.zip" --type zip --clean true --track-status true; then
+              break
             fi
-            sleep 10
+            if [ "$try" = 6 ]; then exit 1; fi
+            echo "Trying again in 20 seconds."
+            sleep 20
           done
-          exit 1
-      - name: Delete the build artifact
-        if: always()
+          if ! bash scripts/check-site.sh "$SITE" 360; then
+            echo "::error::The last good build fails its check too, so the database or Azure may" \
+              "be the problem rather than the build."
+            exit 1
+          fi
+          echo "Rolled back to the last good build, from $commit: $SITE" >> "$GITHUB_STEP_SUMMARY"
+      # Only if the job stopped before deleting it above
+      - name: Delete the build artifact, if still there
+        if: always() && steps.drop.outcome != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}

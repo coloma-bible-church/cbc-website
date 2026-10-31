@@ -112,6 +112,8 @@ export type KnownSermon = { id: string; title: string; date: string }
 type StoredReferences = {
   references: { recording: string; speaker: string; voice: string; sermon: KnownSermon }[]
   speakers: Record<string, string>
+  /** Recordings an editor said are by a speaker although they sound like someone else */
+  confirmed: Record<string, string>
 }
 
 /**
@@ -119,7 +121,7 @@ type StoredReferences = {
  * speaker, made with the current model. A recording on sermons with different speakers is left out.
  */
 export async function loadReferences(payload: Payload): Promise<StoredReferences> {
-  const [prints, sermons, speakers] = [
+  const [prints, sermons, speakers, confirmations] = [
     await payload.find({
       collection: 'voiceprints',
       where: {
@@ -141,6 +143,14 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
     await payload.find({
       collection: 'speakers',
       select: { name: true },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    }),
+    await payload.find({
+      collection: 'sermon-audio',
+      where: { 'speakerConfirmed.speaker': { exists: true } },
+      select: { speakerConfirmed: true },
       depth: 0,
       pagination: false,
       overrideAccess: true,
@@ -167,16 +177,23 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
       references.push({ recording, speaker, voice: print.voice, sermon })
     }
   }
+  const confirmed: StoredReferences['confirmed'] = {}
+  for (const recording of confirmations.docs) {
+    const speaker = idOf(recording.speakerConfirmed?.speaker)
+    if (speaker) confirmed[String(recording.id)] = speaker
+  }
   return {
     references,
     speakers: Object.fromEntries(speakers.docs.map((s) => [String(s.id), s.name])),
+    confirmed,
   }
 }
 
 const cachedReferences = unstable_cache(
   async () =>
     loadReferences(await getPayload({ config: (await import('@payload-config')).default })),
-  ['voice-references', VOICE_MODEL.sha256, SLICING],
+  // A new shape of what's kept needs a new key, so a copy kept in the old shape is never read
+  ['voice-references', VOICE_MODEL.sha256, SLICING, 'with-confirmed'],
   // VOICES_TAG expires it at once on changes; SERMONS_TAG too, like every cache of sermon data
   { tags: [VOICES_TAG, SERMONS_TAG], revalidate: 3600 },
 )
@@ -185,13 +202,15 @@ const cachedReferences = unstable_cache(
 export async function getReferences(): Promise<{
   references: (Reference & { sermon: KnownSermon })[]
   speakers: Record<string, string>
+  confirmed: Record<string, string>
 }> {
-  const { references, speakers } = await cachedReferences()
+  const { references, speakers, confirmed } = await cachedReferences()
   return {
     references: references.flatMap(({ voice, ...rest }) => {
       const [v] = fromBase64(voice, VOICE_MODEL.dimensions)
       return v ? [{ ...rest, voice: v }] : []
     }),
     speakers,
+    confirmed,
   }
 }

@@ -15,7 +15,7 @@ export const SERMONS_TAG = 'sermons'
 // Expired at once rather than refreshed in the background, so a speaker just corrected shows in
 // the check on the next look, not the one after.
 export const VOICES_TAG = 'voices'
-const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
+export const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
 
 export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({
   doc,

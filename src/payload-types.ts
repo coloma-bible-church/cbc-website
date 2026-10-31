@@ -978,6 +978,14 @@ export interface SermonAudio {
    */
   notADuplicate?: boolean | null;
   /**
+   * An editor confirmed who preached, although the recording sounds like someone else. Undo it from the note under a sermon’s speaker.
+   */
+  speakerConfirmed?: {
+    speaker?: (number | null) | Speaker;
+    by?: (number | null) | User;
+    at?: string | null;
+  };
+  /**
    * The file’s id in the old Church Plant Media site, if imported from it
    */
   legacyId?: number | null;
@@ -1793,6 +1801,13 @@ export interface SermonAudioSelect<T extends boolean = true> {
   duration?: T;
   possibleDuplicateOf?: T;
   notADuplicate?: T;
+  speakerConfirmed?:
+    | T
+    | {
+        speaker?: T;
+        by?: T;
+        at?: T;
+      };
   legacyId?: T;
   _objectKey?: T;
   updatedAt?: T;

@@ -10,23 +10,39 @@ Run by .github/workflows/voice-model.yml with the packages in requirements.txt:
     python -I export-model.py --revision <commit> --out model.onnx --upstream <folder>
 
 --revision pins the model's commit on Hugging Face; --upstream keeps the files it was built from.
-It checks the export against SpeechBrain itself on fixed test signals and fails if they differ,
-then prints the file's SHA-256, which is the model's id on the site.
+Each of those is checked against the SHA-256 pinned below before anything loads it. It checks the
+export against SpeechBrain itself on fixed test signals and fails if they differ, then prints the
+file's SHA-256, which is the model's id on the site.
 """
 
 import argparse
 import hashlib
 import json
+import os
+import shutil
 import sys
 
 import numpy as np
 import onnxruntime
 import torch
+from huggingface_hub import hf_hub_download
 from speechbrain.inference.speaker import EncoderClassifier
 from speechbrain.processing.features import spectral_magnitude
 from speechbrain.utils.fetching import LocalStrategy
 
 SOURCE = 'speechbrain/spkrec-ecapa-voxceleb'
+# The files SpeechBrain loads from SOURCE at commit 0f99f2d0ebe89ac095bcc5903c4dd8f72b367286, by the
+# name it keeps each under in --upstream: the file on Hugging Face and its SHA-256 (the large files'
+# as Hugging Face lists them at that commit, the small ones' from fetching them at it). Loading them
+# unpickles the checkpoints and makes whatever classes hyperparams.yaml names, so any other bytes
+# stop the build before anything opens them. A new revision needs its files' hashes here.
+UPSTREAM = {
+    'hyperparams.yaml': ('hyperparams.yaml', '6f78854fa04ba59e761437b76a2575d3aba5e5016de3e9b69f0c9a5077fb1a41'),
+    'embedding_model.ckpt': ('embedding_model.ckpt', '0575cb64845e6b9a10db9bcb74d5ac32b326b8dc90352671d345e2ee3d0126a2'),
+    'mean_var_norm_emb.ckpt': ('mean_var_norm_emb.ckpt', 'cd70225b05b37be64fc5a95e24395d804231d43f74b2e1e5a513db7b69b34c33'),
+    'classifier.ckpt': ('classifier.ckpt', 'fd9e3634fe68bd0a427c95e354c0c677374f62b3f434e45b78599950d860d535'),
+    'label_encoder.ckpt': ('label_encoder.txt', 'e13c3a167bb4112685670ee896d20e2b565af16b3a4ceeaa8689fa4d22adb8b9'),
+}
 RATE = 16000
 SECONDS = 10
 # The least similarity, by cosine, the export may have to SpeechBrain's own voiceprints
@@ -79,6 +95,27 @@ class Voiceprint(torch.nn.Module):
         return self.embed(feats, lengths).squeeze(1)
 
 
+def file_sha256(path):
+    with open(path, 'rb') as file:
+        return hashlib.file_digest(file, 'sha256').hexdigest()
+
+
+def fetch_upstream(revision, folder):
+    """Downloads the files in UPSTREAM at revision into folder and stops unless each is the one pinned.
+    SpeechBrain's own fetching checks nothing, and takes the checkpoints from the main branch whatever
+    revision it's given."""
+    os.makedirs(folder, exist_ok=True)
+    for name, (filename, pinned) in UPSTREAM.items():
+        path = os.path.join(folder, name)
+        shutil.copyfile(hf_hub_download(SOURCE, filename, revision=revision), path)
+        sha256 = file_sha256(path)
+        if sha256 != pinned:
+            sys.exit(
+                f'{filename} at {revision} has SHA-256 {sha256}, not the pinned {pinned}, so nothing has '
+                'loaded it. For a new revision, pin its files in UPSTREAM in export-model.py.'
+            )
+
+
 def main():
     args = argparse.ArgumentParser()
     args.add_argument('--revision', required=True)
@@ -86,10 +123,12 @@ def main():
     args.add_argument('--upstream', required=True)
     args = args.parse_args()
 
+    fetch_upstream(args.revision, args.upstream)
     torch.manual_seed(0)
+    # From the checked files alone: with them already in savedir, SpeechBrain uses them as they are and
+    # fetches nothing, and with the folder as its source it doesn't look on Hugging Face for custom.py
     encoder = EncoderClassifier.from_hparams(
-        source=SOURCE,
-        revision=args.revision,
+        source=args.upstream,
         savedir=args.upstream,
         run_opts={'device': 'cpu'},
         local_strategy=LocalStrategy.COPY,
@@ -121,7 +160,7 @@ def main():
         if similarity < MIN_SIMILARITY:
             sys.exit(f'The export differs from SpeechBrain on {name}: {similarity:.6f}')
 
-    sha256 = hashlib.sha256(open(args.out, 'rb').read()).hexdigest()
+    sha256 = file_sha256(args.out)
     print(json.dumps({'source': SOURCE, 'revision': args.revision, 'seconds': SECONDS, 'sha256': sha256, 'checks': checks}))
 
 

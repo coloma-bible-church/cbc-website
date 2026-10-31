@@ -46,4 +46,11 @@
   &__use {
     margin: 0;
   }
+
+  &__confirm {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: base(0.5);
+  }
 }
