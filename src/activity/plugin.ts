@@ -46,6 +46,7 @@ const LOGGED: Record<string, Logged> = {
   speakers: {},
   series: {},
   'sermon-audio': {},
+  // Only admins change forms, but editors can read every form, its emails included
   forms: {},
   // Submissions hold visitors' details: only "a visitor submitted <form>" is recorded
   'form-submissions': { audience: 'admins' },

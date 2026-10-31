@@ -1,13 +1,25 @@
 // @vitest-environment node
+import { mkdtempSync, rmSync } from 'fs'
+import os from 'os'
+import path from 'path'
 import { handleEndpoints, type Payload, type TypedUser, type Where } from 'payload'
 import { renderToStaticMarkup } from 'react-dom/server'
+import sharp from 'sharp'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { changedFields } from '@/activity/changes'
 import { ACTIVITY_ACTOR, SKIP_ACTIVITY } from '@/activity/context'
 import { RecentActivity } from '@/activity/RecentActivity'
 import type { ActivityEntry, Sermon, User } from '@/payload-types'
 import { IMPORT_CONTEXT } from '@/sermons/importMapping'
 import { startTestPayload } from '../helpers/testPayload'
+
+// Uploads stored by Payload itself, in a folder of the test's own: none may reach Azure
+vi.hoisted(() => {
+  delete process.env.AZURE_STORAGE_CONNECTION_STRING
+  delete process.env.AZURE_STORAGE_ACCOUNT_BASEURL
+  delete process.env.AZURE_STORAGE_CONTAINER_NAME
+})
 
 // Saving through the REST API asks Next.js to refresh pages, and Next.js isn't running here
 vi.mock('next/cache', () => ({
@@ -22,8 +34,9 @@ let admin: User
 let editor: User
 const password = 'activity-test-password'
 const tokens: Record<'admin' | 'editor', string> = { admin: '', editor: '' }
-// Outside Next.js there are no pages to refresh
-const context = { disableRevalidate: true }
+// Outside Next.js there are no pages to refresh. A new one each time: Payload notes things in it,
+// such as that a version is being restored, which would carry over to the next call.
+const quiet = () => ({ disableRevalidate: true })
 // As the log names them: by name and email
 const ED = 'Ed Editor (editor@example.test)'
 const ADA = 'Ada Admin (admin@example.test)'
@@ -139,6 +152,68 @@ describe('the activity log', () => {
     expect(await count()).toBe(before)
   })
 
+  it('counts a related document as its id, wherever it is and however it was filled in', () => {
+    const fields = payload.collections.pages.config.flattenedFields
+    // As a relationship's default populate fills a document in: no timestamps
+    const filled = (id: number) => ({ id, title: `Item ${id}`, slug: `item-${id}` })
+    const linkTo = (value: unknown) => ({
+      root: {
+        type: 'root',
+        children: [
+          {
+            type: 'paragraph',
+            children: [
+              {
+                type: 'link',
+                fields: { linkType: 'internal', doc: { relationTo: 'posts', value } },
+                children: [{ type: 'text', text: 'Read more' }],
+              },
+            ],
+          },
+        ],
+      },
+    })
+    const page = (related: (id: number) => unknown, category = 3) => ({
+      title: 'Home',
+      hero: {
+        type: 'lowImpact',
+        media: related(4),
+        links: [
+          {
+            id: 'l1',
+            link: { type: 'reference', reference: { relationTo: 'pages', value: related(2) } },
+          },
+        ],
+      },
+      layout: [
+        {
+          id: 'b1',
+          blockType: 'archive',
+          relationTo: 'posts',
+          categories: [related(1), related(category)],
+          selectedDocs: [{ relationTo: 'posts', value: related(5) }],
+        },
+        { id: 'b2', blockType: 'content', columns: [{ id: 'c1', richText: linkTo(related(5)) }] },
+      ],
+      meta: { title: 'Home', image: related(4) },
+    })
+    const bare = page((id) => id)
+    expect(changedFields(fields, bare, page(filled))).toEqual([])
+    expect(changedFields(fields, bare, page(filled, 6))).toEqual(['layout'])
+    expect(
+      changedFields(fields, bare, { ...page(filled), meta: { title: 'Home', image: filled(7) } }),
+    ).toEqual(['meta'])
+  })
+
+  it("names a field read access hides from some people when it changes, but not when it's hidden", () => {
+    const fields = payload.collections.forms.config.flattenedFields
+    const form = { title: 'Contact', emails: [{ id: 'e1', emailTo: 'office@example.test' }] }
+    const changed = { ...form, emails: [{ id: 'e1', emailTo: 'pastor@example.test' }] }
+    expect(changedFields(fields, form, changed)).toEqual(['emails'])
+    // Left out of the document as someone who may not read it sees it: not known to have changed
+    expect(changedFields(fields, form, { title: 'Contact' })).toEqual([])
+  })
+
   describe('on a sermon, which has drafts', () => {
     let sermon: Sermon
     const status = async () => (await about('sermons', sermon.id)).map((e) => e.action)
@@ -201,7 +276,7 @@ describe('the activity log', () => {
       await payload.restoreVersion({
         collection: 'sermons',
         id: docs[0].id,
-        context,
+        context: quiet(),
         ...asEditor(),
       })
       expect(await newest()).toMatchObject({
@@ -218,7 +293,7 @@ describe('the activity log', () => {
         collection: 'posts',
         data: { title: 'Autosaved' },
         draft: true,
-        context,
+        context: quiet(),
         ...asEditor(),
       })
       expect(await newest()).toMatchObject({ action: 'createdDraft', title: 'Autosaved' })
@@ -229,7 +304,7 @@ describe('the activity log', () => {
         data: { title: 'Autosaved again' },
         draft: true,
         autosave: true,
-        context,
+        context: quiet(),
         ...asEditor(),
       })
       expect(await count()).toBe(before)
@@ -240,7 +315,7 @@ describe('the activity log', () => {
         collection: 'sermons',
         data: { title: 'Published Later', date: '2026-02-08T16:00:00.000Z' },
         draft: true,
-        context,
+        context: quiet(),
         ...asEditor(),
       })
       await payload.jobs.queue({
@@ -266,11 +341,74 @@ describe('the activity log', () => {
     })
   })
 
+  describe('on media, an upload', () => {
+    let staticDir: string | undefined
+    let tempDir: string
+    const image = async (background: string, name: string) => {
+      const data = await sharp({ create: { width: 8, height: 8, channels: 3, background } })
+        .png()
+        .toBuffer()
+      return { data, mimetype: 'image/png', name, size: data.length }
+    }
+
+    beforeAll(() => {
+      const upload = payload.collections.media.config.upload
+      staticDir = upload.staticDir
+      tempDir = mkdtempSync(path.join(os.tmpdir(), 'cbc-activity-'))
+      upload.staticDir = tempDir
+    })
+
+    afterAll(() => {
+      payload.collections.media.config.upload.staticDir = staticDir
+      rmSync(tempDir, { recursive: true, force: true })
+    })
+
+    it('names a new file, and only the fields that changed', async () => {
+      const media = await payload.create({
+        collection: 'media',
+        data: { alt: 'A red square' },
+        file: await image('#c00', 'red-square.png'),
+        context: quiet(),
+        ...asEditor(),
+      })
+      expect(await newest()).toMatchObject({ action: 'created', title: 'red-square.png' })
+
+      const res = await send('PATCH', `/media/${media.id}`, { alt: 'A small red square' }, 'editor')
+      expect(res.status).toBe(200)
+      expect(await newest()).toMatchObject({ action: 'updated', changedFields: ['alt'] })
+
+      const before = await count()
+      await payload.update({
+        collection: 'media',
+        id: media.id,
+        data: { alt: 'A small red square' },
+        context: quiet(),
+        ...asEditor(),
+      })
+      expect(await count()).toBe(before)
+
+      await payload.update({
+        collection: 'media',
+        id: media.id,
+        data: {},
+        file: await image('#00c', 'blue-square.png'),
+        context: quiet(),
+        ...asEditor(),
+      })
+      expect(await newest()).toMatchObject({
+        action: 'updated',
+        docId: String(media.id),
+        changedFields: ['file'],
+      })
+      await payload.delete({ collection: 'media', id: media.id, context: quiet() })
+    })
+  })
+
   it('records a change to the header, a global', async () => {
     await payload.updateGlobal({
       slug: 'header',
       data: { navItems: [{ link: { type: 'custom', url: '/sermons', label: 'Sermons' } }] },
-      context,
+      context: quiet(),
       ...asEditor(),
     })
     expect(await newest()).toMatchObject({
@@ -378,6 +516,36 @@ describe('the activity log', () => {
       summary: 'A visitor submitted the form “Prayer request”',
     })
     expect(JSON.stringify(entry)).not.toMatch(/Joan|visitor@example/)
+  })
+
+  it("names a change to a form's emails, which say who receives its submissions", async () => {
+    const form = await payload.create({
+      collection: 'forms',
+      data: {
+        title: 'Contact us',
+        confirmationType: 'redirect',
+        redirect: { url: '/thanks' },
+        fields: [{ blockType: 'textarea', name: 'message', label: 'Message' }],
+      },
+      user: admin,
+      overrideAccess: false,
+    })
+    const res = await send(
+      'PATCH',
+      `/forms/${form.id}`,
+      { emails: [{ emailTo: 'office@example.test', subject: 'A message from the website' }] },
+      'admin',
+    )
+    expect(res.status).toBe(200)
+    const entry = await newest()
+    expect(entry).toMatchObject({
+      action: 'updated',
+      itemType: 'forms',
+      docId: String(form.id),
+      changedFields: ['emails'],
+      who: ADA,
+    })
+    expect(JSON.stringify(entry)).not.toContain('office@example.test')
   })
 
   it('names the account beside the name, which anyone can give their account', async () => {

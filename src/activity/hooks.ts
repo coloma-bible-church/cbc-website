@@ -17,7 +17,7 @@ import {
 } from 'payload'
 
 import type { Action, Audience } from './actions'
-import { changedFields } from './changes'
+import { changedFields, fileChanged } from './changes'
 import { actorOf, type Entry, nameOf, personOf, recordActivity, skipped } from './record'
 
 type ID = number | string
@@ -194,6 +194,8 @@ function describeSave({
   }
 
   const fields = changedFields(collection.flattenedFields, previousDoc, doc)
+  // A new file for an upload, which only fields the admin hides show
+  if (collection.upload && fileChanged(previousDoc, doc)) fields.push('file')
   if (save.passwordChanged) fields.push('password')
 
   if (restoring) {
