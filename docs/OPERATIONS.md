@@ -195,7 +195,7 @@ It takes about an hour, and the copy's database, billed by the hour, costs about
 
 It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
-If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $3 a day.
+If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database, 1800 RU/s (the shared 1000 plus 400 for each of the two collections with their own), costs about $3.50 a day.
 
 Once the repository is public, GitHub turns off scheduled workflows after 60 days without activity in it, without telling anyone. That would stop the nightly backups as well as the drill. If a scheduled run is overdue, check the Actions tab and turn it back on with `gh workflow enable "Back up database"` and `gh workflow enable "Restore drill"`.
 
