@@ -75,7 +75,11 @@ export default buildConfig({
       beforeLogin: ['@/components/BeforeLogin'],
       // The `BeforeDashboard` component renders the 'welcome' block that you see after logging into your admin panel.
       // Feel free to delete this at any time. Simply remove the line below.
-      beforeDashboard: ['@/components/VoiceCheck#VoiceCheck', '@/components/BeforeDashboard'],
+      beforeDashboard: [
+        '@/components/VoiceCheck#VoiceCheck',
+        '@/activity/RecentActivity#RecentActivity',
+        '@/components/BeforeDashboard',
+      ],
     },
     importMap: {
       baseDir: path.resolve(dirname),

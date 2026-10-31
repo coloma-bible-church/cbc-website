@@ -19,7 +19,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 
-The `cbc` database shares the free tier's 1000 RU/s among its collections, but Cosmos DB lets at most 25 collections share a database's throughput. The site has 26, so one of them has 400 RU/s of its own. In production that's `groupme-posts`, for [GroupMe announcements](#groupme-announcements), and so it is in any new copy of the site: the deploy makes it first, with its own throughput, before the site starts and makes the rest ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)). The free tier doesn't cover that collection, so it costs about $23 a month, paid from the sponsorship. A developer adding a collection needs to make room for it first: see [Adding a collection](#adding-a-collection).
+The `cbc` database shares the free tier's 1000 RU/s among its collections, but Cosmos DB lets at most 25 collections share a database's throughput. The site has 27, so two of them have 400 RU/s of their own. In production those are `groupme-posts`, for [GroupMe announcements](#groupme-announcements), and `activities`, for the [activity log](#activity-log), and so they are in any new copy of the site: the deploy makes them first, with their own throughput, before the site starts and makes the rest ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)). The free tier doesn't cover those collections, so they cost about $23 a month each (about $46 in all), paid from the sponsorship. A developer adding a collection needs to make room for it first: see [Adding a collection](#adding-a-collection).
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
@@ -31,14 +31,40 @@ All of this is in the repository: [`main.bicep`](../main.bicep) has everything t
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, media, categories, and the header and footer, and post announcements to GroupMe. They can change their own name and password.
-- **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details.
+- **Editors** manage pages, posts, sermons, media, categories, and the header and footer, and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
+- **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details. In the activity log they also see account changes and who signed in.
 
 To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
 
 The site always keeps at least one admin: the last admin can't remove their own admin role or delete their account. Give admin only to people who need it.
 
 On an empty database, the first account made on `/admin` becomes an admin. In production the site allows that only while the web app's `ALLOW_FIRST_USER` setting is `true`, which only a brand-new site with nothing to restore needs: set it with `az webapp config appsettings set -g rg-cbc-website -n app-heedy36tgrl2q --settings ALLOW_FIRST_USER=true`, create the account, then remove it with `az webapp config appsettings delete -g rg-cbc-website -n app-heedy36tgrl2q --setting-names ALLOW_FIRST_USER`. (The next deploy removes it too.)
+
+## Activity log
+
+**Activity** in the admin lists who changed what on the website, and when, newest first: who did it and their account, what they did, the item, and which of its fields changed. Use **Filters** to see one person, one kind of item (say, Sermons) or one sort of change. The dashboard shows the latest ten under **Recent activity**, each item's sidebar has a **History of this item** link, and each account a **What this person changed** link.
+
+What it records:
+
+- **Changes** to pages, posts, sermons, speakers, series, sermon audio, media and its folders, categories, the header and footer, forms (a form's **Emails**, which say who receives its submissions, included), redirects, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, posts and sermons it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
+- **The speaker check:** an editor saying a recording is by its sermon's speaker (**The speaker is right**), or taking that back. The site taking it back by itself, when the sermon's speaker or the recording's file changes, isn't recorded.
+- **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (one of the site's forms), "scheduled publishing (set up by …)", a script such as "the sermon import", or "the system".
+- **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
+- **Form submissions,** only as "A visitor submitted the form “Contact”".
+
+Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in, and form submissions.
+
+What it never records:
+
+- **What was in a field,** only which fields changed: never the words of a page, a password, or a visitor's answers to a form.
+- **Pages' and posts' automatic draft saves,** which come every few seconds while someone types. The publish that follows says what changed.
+- **Saves that change nothing.**
+- **Sign-in attempts the site turns away before checking them:** more than 10 in 15 minutes from one address are told "Too many attempts" (see [`src/proxy.ts`](../src/proxy.ts)).
+- **Changes made around the site's usual saving:** the old-site import's own records, and anything done straight in the database.
+
+Nobody can change or delete an entry, admins included. Entries are kept for good; each is a few hundred bytes. The log starts on the day it was deployed: nothing from before then is in it.
+
+Recording never gets in the way of a change: if an entry can't be written, the change is saved anyway, and the app's logs say "Couldn't add to the activity log". In the database, the log is the `activities` collection, with 400 RU/s of its own (about $23 a month; see [What's where](#whats-where)).
 
 ## Deploying and rolling back
 
@@ -169,7 +195,7 @@ It takes about an hour, and the copy's database, billed by the hour, costs about
 
 It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
-If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $3 a day.
+If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database, 1800 RU/s (the shared 1000 plus 400 for each of the two collections with their own), costs about $3.50 a day.
 
 Once the repository is public, GitHub turns off scheduled workflows after 60 days without activity in it, without telling anyone. That would stop the nightly backups as well as the drill. If a scheduled run is overdue, check the Actions tab and turn it back on with `gh workflow enable "Back up database"` and `gh workflow enable "Restore drill"`.
 
@@ -310,7 +336,7 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 
 ## Adding a collection
 
-For developers. Payload makes a MongoDB collection in the `cbc` database for each of its collections (the plugins' and Payload's own, such as `payload-preferences`, included), one more for each collection or global with versions or drafts (`_<slug>_versions`), and one, `globals`, for the header and footer. That's 26 today.
+For developers. Payload makes a MongoDB collection in the `cbc` database for each of its collections (the plugins' and Payload's own, such as `payload-preferences`, included), one more for each collection or global with versions or drafts (`_<slug>_versions`), and one, `globals`, for the header and footer. That's 27 today. A test (`tests/int/collectionCount.int.spec.ts`) counts them and fails until the two steps below are done.
 
 Cosmos DB lets at most 25 collections share the database's 1000 RU/s. Each one past that needs 400 RU/s of its own, which the free tier doesn't cover: about $23 a month each. The Cosmos DB account's throughput limit allows exactly the shared 1000 RU/s plus 400 for each of those, so nothing can raise the bill by itself.
 

@@ -3,6 +3,7 @@ import {
   type SanitizedServerEditorConfig,
 } from '@payloadcms/richtext-lexical'
 
+import { ACTIVITY_ACTOR } from '@/activity/context'
 import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
 import type { Sermon } from '@/payload-types'
 import { findBook, type Passage } from './bible'
@@ -282,9 +283,13 @@ export function unusedRecordings(
 /**
  * The context the import writes with. Revalidation needs Next.js; the site picks up imported
  * sermons when it's next built or revalidated. The duplicate checks would turn away the old site's
- * duplicates, which the import keeps so editors can see and settle them.
+ * duplicates, which the import keeps so editors can see and settle them. The activity log names it.
  */
-export const IMPORT_CONTEXT = { disableRevalidate: true, [SKIP_DUPLICATE_CHECKS]: true } as const
+export const IMPORT_CONTEXT = {
+  disableRevalidate: true,
+  [SKIP_DUPLICATE_CHECKS]: true,
+  [ACTIVITY_ACTOR]: 'the sermon import',
+} as const
 
 export const serviceTime = (service: Service) =>
   SERVICES.find((s) => s.value === service)?.time ?? '12:00'

@@ -1,6 +1,7 @@
 import { revalidateTag } from 'next/cache'
 import { Forbidden, type Endpoint, type PayloadRequest } from 'payload'
 
+import { logDirectChange } from '@/activity/hooks'
 import type { SermonAudio } from '@/payload-types'
 import {
   indexVoices,
@@ -125,7 +126,8 @@ export const voiceCheckEndpoint: Endpoint = {
  * POST /api/sermons/voice-confirm with a recording's id and a speaker's: an editor's word that the
  * recording is by that speaker although it sounds like someone else, so the speaker check and the
  * note under a sermon's speaker stop doubting it. A speaker of null takes it back. Kept on the
- * recording straight in the database, so it isn't an edit and runs none of its hooks.
+ * recording straight in the database, so it isn't an edit and runs none of its hooks; the activity
+ * log is told here instead.
  */
 export const voiceConfirmEndpoint: Endpoint = {
   path: '/voice-confirm',
@@ -170,6 +172,16 @@ export const voiceConfirmEndpoint: Endpoint = {
       data: { speakerConfirmed: { ...speakerConfirmed } },
       req,
     })
+    // Taking back a word nobody gave changes nothing
+    if (speaker || recording.speakerConfirmed?.speaker) {
+      await logDirectChange(req, {
+        action: speaker ? 'speakerConfirmed' : 'speakerUnconfirmed',
+        audience: 'editors',
+        changedFields: ['speakerConfirmed'],
+        collection: 'sermon-audio',
+        doc: recording,
+      })
+    }
     revalidateTag(VOICES_TAG, { expire: 0 })
     return Response.json({ confirmed: await confirmationOf(req, { speakerConfirmed }) })
   },

@@ -83,6 +83,7 @@ export interface Config {
     forms: Form;
     'form-submissions': FormSubmission;
     search: Search;
+    activity: ActivityEntry;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-folders': FolderInterface;
@@ -112,6 +113,7 @@ export interface Config {
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
     search: SearchSelect<false> | SearchSelect<true>;
+    activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
@@ -1158,6 +1160,79 @@ export interface Search {
   createdAt: string;
 }
 /**
+ * Who changed what on the website, and when. Use Filters to see one person, one kind of item or one sort of change. It says which fields changed, never what was in them.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "activity".
+ */
+export interface ActivityEntry {
+  id: number;
+  createdAt: string;
+  summary?: string | null;
+  /**
+   * Their name and email at the time, so they stay when an account is renamed or removed. Anyone can give their account any name, but no two accounts share an email. A change nobody signed in made says what made it: a visitor, a script or scheduled publishing.
+   */
+  who?: string | null;
+  user?: (number | null) | User;
+  action:
+    | 'created'
+    | 'createdDraft'
+    | 'createdPublished'
+    | 'updated'
+    | 'savedDraft'
+    | 'published'
+    | 'unpublished'
+    | 'restored'
+    | 'restoredDraft'
+    | 'restoredUnpublished'
+    | 'deleted'
+    | 'submitted'
+    | 'speakerConfirmed'
+    | 'speakerUnconfirmed'
+    | 'signedIn'
+    | 'signInFailed'
+    | 'lockedOut'
+    | 'resetRequested'
+    | 'passwordReset'
+    | 'unlocked';
+  /**
+   * What it was called at the time
+   */
+  title?: string | null;
+  itemType?:
+    | (
+        | 'pages'
+        | 'posts'
+        | 'media'
+        | 'categories'
+        | 'users'
+        | 'sermons'
+        | 'speakers'
+        | 'series'
+        | 'sermon-audio'
+        | 'groupme-posts'
+        | 'redirects'
+        | 'forms'
+        | 'form-submissions'
+        | 'payload-folders'
+        | 'header'
+        | 'footer'
+      )
+    | null;
+  docId?: string | null;
+  /**
+   * The names of the fields that changed. What was in them isn’t kept.
+   */
+  changedFields?: string[] | null;
+  detail?: string | null;
+  /**
+   * In full when it’s an account’s email. Otherwise mostly hidden, as someone may have typed their password in the email box.
+   */
+  email?: string | null;
+  audience: 'editors' | 'admins';
+  updatedAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -2012,6 +2087,25 @@ export interface SearchSelect<T extends boolean = true> {
       };
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "activity_select".
+ */
+export interface ActivitySelect<T extends boolean = true> {
+  createdAt?: T;
+  summary?: T;
+  who?: T;
+  user?: T;
+  action?: T;
+  title?: T;
+  itemType?: T;
+  docId?: T;
+  changedFields?: T;
+  detail?: T;
+  email?: T;
+  audience?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
