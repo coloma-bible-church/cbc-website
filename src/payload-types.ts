@@ -79,6 +79,7 @@ export interface Config {
     'old-site-records': OldSiteRecord;
     voiceprints: Voiceprint;
     bulletins: Bulletin;
+    'groupme-posts': GroupMePost;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -108,6 +109,7 @@ export interface Config {
     'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
     voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
     bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
+    'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -1127,6 +1129,29 @@ export interface Bulletin {
   _status?: ('draft' | 'published') | null;
 }
 /**
+ * Announcements posted to the church’s GroupMe group from here, and how each went. The website only posts: it never sees what anyone else writes in the group.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "groupme-posts".
+ */
+export interface GroupMePost {
+  id: number;
+  text: string;
+  /**
+   * Its first line, for lists
+   */
+  summary?: string | null;
+  outcome: 'sending' | 'sent' | 'failed' | 'unknown';
+  /**
+   * The HTTP status GroupMe answered with, when it wasn’t a yes
+   */
+  statusCode?: number | null;
+  error?: string | null;
+  postedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
@@ -1363,6 +1388,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'bulletins';
         value: number | Bulletin;
+      } | null)
+    | ({
+        relationTo: 'groupme-posts';
+        value: number | GroupMePost;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1890,6 +1919,20 @@ export interface BulletinsSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "groupme-posts_select".
+ */
+export interface GroupmePostsSelect<T extends boolean = true> {
+  text?: T;
+  summary?: T;
+  outcome?: T;
+  statusCode?: T;
+  error?: T;
+  postedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

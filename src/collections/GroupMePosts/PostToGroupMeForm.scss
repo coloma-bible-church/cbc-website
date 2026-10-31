@@ -1,0 +1,54 @@
+@import '@payloadcms/ui/scss';
+
+.groupme-post {
+  max-width: base(30);
+  margin-bottom: base(2);
+
+  &__heading {
+    margin: 0 0 base(0.25);
+  }
+
+  &__subheading {
+    margin: 0 0 base(0.5);
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 600;
+  }
+
+  &__help,
+  &__count {
+    color: var(--theme-elevation-500);
+  }
+
+  &__help {
+    margin: 0 0 base(0.75);
+  }
+
+  &__text {
+    @include formInput;
+    display: block;
+    // Payload's inputs are one line high; this one is as tall as its rows
+    height: auto;
+    min-height: base(6);
+    resize: vertical;
+  }
+
+  &__count {
+    margin: base(0.25) 0 base(0.75);
+  }
+
+  // As the group will see it, line breaks included
+  &__message {
+    margin: 0 0 base(0.75);
+    padding: base(0.5);
+    border-radius: var(--style-radius-s);
+    background: var(--theme-elevation-50);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  &__count--over,
+  &__error {
+    color: var(--theme-error-500);
+  }
+}

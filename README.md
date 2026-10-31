@@ -33,9 +33,9 @@ Useful scripts:
 Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
 1. **checks**: Bicep lint, ESLint, Prettier, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Pull requests run only this job.
-2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US):
+2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US), then runs [`scripts/dedicated-collections.sh`](scripts/dedicated-collections.sh), which makes the database collections that Payload can't make itself. `main.bicep` has:
    - App Service (Linux, B1) running the Node.js app
-   - Azure Cosmos DB for MongoDB (free tier, 1000 RU/s shared by all collections)
+   - Azure Cosmos DB for MongoDB (free tier): 1000 RU/s shared by the first 25 collections, plus 400 RU/s (about $23 a month) for each past that (see [Adding a collection](docs/OPERATIONS.md#adding-a-collection))
    - Azure Blob Storage for media uploads, and a second, public account for sermon recordings
    - A separate storage account for backups and logs, which the website has no key to, with 120-day immutability (see [Backups](docs/OPERATIONS.md#backups) for what that does and doesn't stop)
    - A Logic App that runs Payload's job queue every 5 minutes (scheduled publishing)
@@ -47,7 +47,7 @@ A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml
 
 GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. [`scripts/setup-azure.sh`](scripts/setup-azure.sh) sets up a new subscription and repository from nothing (see "Rebuilding from scratch" in [`docs/OPERATIONS.md`](docs/OPERATIONS.md)). The workflows need these repository settings:
 
-- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`
+- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, and `GROUPME_BOT_ID` once the church's GroupMe bot is made (see [GroupMe announcements](docs/OPERATIONS.md#groupme-announcements))
 - Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, and `COSMOS_FREE_TIER` set to `false` if the subscription's Cosmos DB free tier is taken
 
 Until `SITE_URL` is set, the site is built for its `azurewebsites.net` address, and [`next-sitemap.config.cjs`](next-sitemap.config.cjs) writes a `robots.txt` that disallows everything. Whatever `SITE_URL` says, [`next.config.ts`](next.config.ts) sends `X-Robots-Tag: noindex` from the `azurewebsites.net` hostname, so search engines only list the real domain.

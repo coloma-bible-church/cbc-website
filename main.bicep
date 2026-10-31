@@ -12,6 +12,9 @@ param payloadSecret string
 param previewSecret string
 @secure()
 param cronSecret string
+@secure()
+@description('The church\'s GroupMe bot id, for posting announcements from the admin (see GroupMe announcements in docs/OPERATIONS.md). Anyone who has it can post as the bot. Empty until the bot is made, which leaves posting switched off; a drill copy never gets it.')
+param groupmeBotId string = ''
 @description('Public site URL without a trailing slash. Leave empty to use the azurewebsites.net hostname.')
 param siteUrl string = ''
 @description('Where alert emails go')
@@ -27,6 +30,19 @@ param now string = utcNow('u')
 
 var dbName = 'cbc'
 
+// The cbc database shares its 1000 RU/s among its collections, but Cosmos DB lets a database share with at most
+// 25. Each collection past those needs 400 RU/s of its own, the least Cosmos DB gives one, which the free tier
+// doesn't cover: about $23 a month each. Payload makes a MongoDB collection for each of its collections, one more
+// for each collection or global with versions (_<slug>_versions), and one for the globals: 26 in all, so one has
+// its own (groupme-posts). This makes room for those in the account's throughput limit; scripts/dedicated-collections.sh
+// makes the collections themselves, which must not be declared here: each deploy would set them back to what
+// this file says, dropping the indexes Payload made. When a change adds collections, raise this by as many, on
+// purpose, and list them in that script, or Cosmos DB refuses to create them and the site can't start
+// (docs/OPERATIONS.md, "Adding a collection").
+var dedicatedCollections = 1
+var sharedThroughput = 1000
+var dedicatedThroughput = 400
+
 resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
   name: 'db-account-${unique}'
   location: location
@@ -35,10 +51,11 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
     {
       databaseAccountOfferType: 'Standard'
       // Free tier: 1000 RU/s + 25 GB free. Can only be set when the account is created; one per subscription.
-      // The throughput limit keeps a paid account to the same 1000 RU/s.
       enableFreeTier: cosmosFreeTier
+      // The shared 1000 RU/s plus room for the collections that have their own, and no more, so nothing can
+      // raise the bill by itself
       capacity: {
-        totalThroughputLimit: 1000
+        totalThroughputLimit: sharedThroughput + dedicatedCollections * dedicatedThroughput
       }
       locations: [
         {
@@ -87,9 +104,9 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
       resource: {
         id: dbName
       }
-      // Shared by every collection Payload creates; without it each collection gets its own 400 RU/s
+      // Shared by the 25 collections Payload makes itself; without it each collection would need its own 400 RU/s
       options: {
-        throughput: 1000
+        throughput: sharedThroughput
       }
     }
   }
@@ -502,6 +519,7 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
+    GROUPME_BOT_ID: groupmeBotId
     NEXT_PUBLIC_SERVER_URL: publicUrl
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
@@ -692,7 +710,7 @@ resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!dr
   name: 'alert-db-saturated-${unique}'
   location: 'global'
   properties: {
-    description: 'Cosmos DB has been near its 1000 RU/s free-tier ceiling for 30 minutes, so pages will be slow.'
+    description: 'Cosmos DB has been above 90% of its throughput for 30 minutes, so pages will be slow.'
     severity: 2
     enabled: true
     scopes: [
@@ -884,6 +902,8 @@ resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!dri
 
 output webAppName string = appService.name
 output siteUrl string = publicUrl
+// For scripts/dedicated-collections.sh
+output databaseAccountName string = dbAccount.name
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
 output webAppPrincipalId string = appService.identity.principalId
 output releasesAccount string = releaseStorage.name
