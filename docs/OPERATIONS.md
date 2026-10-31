@@ -231,14 +231,14 @@ It never changes the speaker itself.
 The admin suggests who preached a sermon from its recording's voice, with SpeechBrain's ECAPA speaker model ([speechbrain/spkrec-ecapa-voxceleb](https://huggingface.co/speechbrain/spkrec-ecapa-voxceleb), Apache-2.0) exported to ONNX.
 
 - **Building it.** The **Voice model** workflow (run by hand) builds it with [`scripts/voice/export-model.py`](../scripts/voice/export-model.py). It pins everything:
-  - the model's Hugging Face commit;
+  - the model's Hugging Face commit, and the SHA-256 of each file it loads from there (`UPSTREAM` in `export-model.py`), checked before anything opens them, since loading them runs code;
   - the exact Python packages, by hash, in [`scripts/voice/requirements.txt`](../scripts/voice/requirements.txt);
   - Python 3.11.
 
-  It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ.
+  It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ. It builds in a job that can't sign in to Azure; a second job stores the result.
 - **Where it's kept.** The `voice-models` container in `staudheedy36tgrl2q` (private) holds `ecapa-<sha256>.onnx`, plus the files it was built from, in case they leave Hugging Face. The nightly backup copies that container like the recordings.
 - **Rebuilding.** Building again from the same pins on the same runner gives the same file; the workflow's summary says whether it matched the one the site uses. (A build on Windows differs in its bytes, though not in its results.)
-- **Changing the model.** Change the pins, run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's; see [Speaker suggestions](#speaker-suggestions).
+- **Changing the model.** Change the pins (a new commit needs new hashes in `UPSTREAM`: Hugging Face's file listing of the commit gives the large files', and the small ones can be fetched at it and hashed), run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's; see [Speaker suggestions](#speaker-suggestions).
 
 ### The podcast
 
