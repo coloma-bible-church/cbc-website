@@ -18,6 +18,8 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 
+The `cbc` database shares the free tier's 1000 RU/s among its collections, but Cosmos DB lets at most 25 collections share a database's throughput. The site has 26, so one of them (`groupme-posts`, for [GroupMe announcements](#groupme-announcements)) has 400 RU/s of its own. The free tier doesn't cover that, so it costs about $23 a month, paid from the sponsorship. A developer adding a collection needs to make room for it first: see [Adding a collection](#adding-a-collection).
+
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
 Cosmos DB and the three storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
@@ -157,7 +159,7 @@ It takes about an hour and costs a few cents: the copy's database is billed by t
 
 It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy.
 
-If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $2 a day.
+If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $3 a day.
 
 Once the repository is public, GitHub turns off scheduled workflows after 60 days without activity in it, without telling anyone. That would stop the nightly backups as well as the drill. If a scheduled run is overdue, check the Actions tab and turn it back on with `gh workflow enable "Back up database"` and `gh workflow enable "Restore drill"`.
 
@@ -291,6 +293,15 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 1. Run "Back up database" by hand.
 2. Merge during a quiet time and watch the logs during startup for index errors.
 3. Adding a **unique** field to a collection that already has documents fails on Cosmos DB (unique indexes need empty collections). Plan those changes ahead.
+4. An upgrade that adds collections of its own needs room for them first, as in [Adding a collection](#adding-a-collection).
+
+## Adding a collection
+
+For developers. Payload makes a MongoDB collection in the `cbc` database for each of its collections (the plugins' and Payload's own, such as `payload-preferences`, included), one more for each collection with versions or drafts (`_<slug>_versions`), and one, `globals`, for the header and footer. That's 26 today.
+
+Cosmos DB lets at most 25 collections share the database's 1000 RU/s. Each one past that needs 400 RU/s of its own, which the free tier doesn't cover: about $23 a month each. The Cosmos DB account's throughput limit allows exactly the shared 1000 RU/s plus 400 for each of those, so nothing can raise the bill by itself.
+
+So when a change adds a MongoDB collection (a new collection, versions or drafts on an existing one, or a plugin or upgrade that brings its own), raise `dedicatedCollections` in [`main.bicep`](../main.bicep) by one for each, in the same pull request, and say there what it adds to the bill. The deploy applies `main.bicep` before the new code starts, so the room is there by the time Payload makes the collection. Without it, Cosmos DB refuses to create the collection, and the site can't start. That's what took the site down on 2026-10-30, when GroupMe announcements were first added.
 
 ## Email
 

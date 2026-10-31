@@ -30,6 +30,16 @@ param now string = utcNow('u')
 
 var dbName = 'cbc'
 
+// The cbc database shares its 1000 RU/s among its collections, but Cosmos DB lets a database share with at most
+// 25. Each collection past those needs 400 RU/s of its own, the least Cosmos DB gives one, which the free tier
+// doesn't cover: about $23 a month each. Payload makes a MongoDB collection for each of its collections, one more
+// for each with versions (_<slug>_versions), and one for the globals: 26 in all, so one has its own (in
+// production, groupme-posts, the last made). When a change adds collections, raise this by as many, on purpose, or
+// Cosmos DB refuses to create them and the site can't start (docs/OPERATIONS.md, "Adding a collection").
+var dedicatedCollections = 1
+var sharedThroughput = 1000
+var dedicatedThroughput = 400
+
 resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
   name: 'db-account-${unique}'
   location: location
@@ -38,10 +48,11 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
     {
       databaseAccountOfferType: 'Standard'
       // Free tier: 1000 RU/s + 25 GB free. Can only be set when the account is created; one per subscription.
-      // The throughput limit keeps a paid account to the same 1000 RU/s.
       enableFreeTier: cosmosFreeTier
+      // The shared 1000 RU/s plus room for the collections that have their own, and no more, so nothing can
+      // raise the bill by itself
       capacity: {
-        totalThroughputLimit: 1000
+        totalThroughputLimit: sharedThroughput + dedicatedCollections * dedicatedThroughput
       }
       locations: [
         {
@@ -90,9 +101,9 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
       resource: {
         id: dbName
       }
-      // Shared by every collection Payload creates; without it each collection gets its own 400 RU/s
+      // Shared by the first 25 collections Payload creates; without it each collection gets its own 400 RU/s
       options: {
-        throughput: 1000
+        throughput: sharedThroughput
       }
     }
   }
