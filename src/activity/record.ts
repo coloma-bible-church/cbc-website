@@ -29,21 +29,30 @@ export type Entry = {
 
 // Long enough for any real title or email address, short enough that nobody can fill the log
 const MAX_TEXT = 200
+// A name and an email together stay under MAX_TEXT, so a long name can't push the email (which
+// tells accounts apart) off the end
+const MAX_NAME = 60
+const MAX_EMAIL = 120
 
-const clip = (text: string | null | undefined) => {
-  const clean = text?.replace(/\s+/g, ' ').trim()
-  return clean ? (clean.length > MAX_TEXT ? `${clean.slice(0, MAX_TEXT - 1)}…` : clean) : null
+// Invisible characters (zero-width spaces and the like) are taken out, so they can't pad a name
+const clip = (text: string | null | undefined, max = MAX_TEXT) => {
+  const clean = text
+    ?.replace(/\p{Cf}/gu, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+  return clean ? (clean.length > max ? `${clean.slice(0, max - 1)}…` : clean) : null
 }
 
 type Person = { name?: string | null; email?: string | null } | null | undefined
 
 /** An account as the log names it: its name, or its email if it hasn't been given one */
-export const nameOf = (user: Person) => clip(user?.name) ?? clip(user?.email) ?? 'someone'
+export const nameOf = (user: Person) =>
+  clip(user?.name, MAX_NAME) ?? clip(user?.email, MAX_EMAIL) ?? 'someone'
 
 /** A name and an email, or whichever an account has */
 function nameAndEmail(user: Person): [string] | [string, string] {
-  const name = clip(user?.name)
-  const email = clip(user?.email)
+  const name = clip(user?.name, MAX_NAME)
+  const email = clip(user?.email, MAX_EMAIL)
   return name && email && name.toLowerCase() !== email.toLowerCase()
     ? [name, email]
     : [name ?? email ?? 'someone']

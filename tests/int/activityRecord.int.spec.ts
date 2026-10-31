@@ -2,7 +2,7 @@
 import type { PayloadRequest } from 'payload'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { type Entry, recordActivity, UNJOINED_WAIT_MS } from '@/activity/record'
+import { type Entry, personOf, recordActivity, UNJOINED_WAIT_MS } from '@/activity/record'
 
 const entry: Entry = {
   action: 'updated',
@@ -100,5 +100,16 @@ describe('writing an activity entry', () => {
     const req = { payload: { db: { create }, logger: { warn } }, context: {} }
     await expect(recordActivity(req as unknown as PayloadRequest, entry)).resolves.toBeUndefined()
     expect(warn).toHaveBeenCalledOnce()
+  })
+})
+
+describe('naming who did something', () => {
+  it('always keeps the email, however a name is padded', () => {
+    // Zero-width spaces don't count as spaces, so they could otherwise push the email off the end
+    const padded = personOf({ name: `Ada Admin${'​'.repeat(300)}`, email: 'ed@example.test' })
+    expect(padded).toBe('Ada Admin (ed@example.test)')
+    const long = personOf({ name: 'A'.repeat(500), email: 'ed@example.test' })
+    expect(long.endsWith('(ed@example.test)')).toBe(true)
+    expect(long.length).toBeLessThanOrEqual(200)
   })
 })
