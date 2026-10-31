@@ -1278,6 +1278,7 @@ export interface ActivityEntry {
         | 'speakers'
         | 'series'
         | 'sermon-audio'
+        | 'bulletins'
         | 'groupme-posts'
         | 'redirects'
         | 'forms'

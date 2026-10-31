@@ -43,6 +43,7 @@ const LOGGED: Record<string, Logged> = {
   // Account changes and sign-ins are for admins only
   users: { audience: 'admins' },
   sermons: {},
+  bulletins: {},
   speakers: {},
   series: {},
   'sermon-audio': {},
