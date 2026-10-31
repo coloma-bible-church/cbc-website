@@ -48,6 +48,13 @@ const pendingKey = (slug: string, id: ID | undefined) => `activity:${slug}:${id}
 
 type Pending = { draft?: boolean; autosave?: boolean }
 
+type Restoring = {
+  /** Restore as draft: the version becomes the latest draft, and the site is left as it was */
+  draft?: boolean
+  /** Whether the site showed the document until a draft version was restored over it */
+  wasPublished?: boolean
+}
+
 /**
  * Notes whether a save is a draft or an autosave. Only the operation is told: the hooks that see
  * the document aren't, and saving a draft of a published sermon looks the same to them as
@@ -103,14 +110,31 @@ export const noteSave: CollectionBeforeChangeHook = async ({
       {}) as Pending
     delete req.context[key]
     const save: Save = {
-      draft: Boolean(pending.draft),
+      // As Payload decides it: the draft flag saves a draft unless the save publishes. The admin
+      // publishes several items at once, and publishes changes made to several, with both.
+      draft: Boolean(pending.draft) && data?._status !== 'published',
       autosave: Boolean(pending.autosave),
       wasPublished: false,
       live: null,
       // Payload takes the new password out of the data once it's hashed
       passwordChanged: Boolean(collection.auth && operation === 'update' && data?.password),
     }
-    const restoring = req.context[pendingKey(collection.slug, 'restore')]
+    const restoring = req.context[pendingKey(collection.slug, 'restore')] as Restoring | undefined
+    if (restoring && !restoring.draft && data?._status === 'draft' && originalDoc?.id != null) {
+      // Restoring a draft version, not as a draft, makes the document itself that draft. If the
+      // site showed it, that takes it off the site.
+      const main = (await req.payload.findByID({
+        collection: collection.slug,
+        id: originalDoc.id,
+        draft: false,
+        depth: 0,
+        select: { _status: true },
+        overrideAccess: true,
+        disableErrors: true,
+        req,
+      })) as unknown as Doc | null
+      restoring.wasPublished = main?._status === 'published'
+    }
     if (operation === 'update' && hasDrafts(collection) && !restoring && !save.draft) {
       if (originalDoc?._status === 'published') {
         // The latest version is what the site shows
@@ -184,7 +208,7 @@ function describeSave({
   operation: 'create' | 'update'
   previousDoc: Doc | undefined
   save: Save
-  restoring: { draft?: boolean } | undefined
+  restoring: Restoring | undefined
 }): { action: Action; changedFields?: string[] } | null {
   const drafts = hasDrafts(collection)
   if (operation === 'create') {
@@ -199,7 +223,13 @@ function describeSave({
   if (save.passwordChanged) fields.push('password')
 
   if (restoring) {
-    return { action: doc._status === 'draft' ? 'restoredDraft' : 'restored', changedFields: fields }
+    const action: Action =
+      doc._status !== 'draft'
+        ? 'restored'
+        : !restoring.draft && restoring.wasPublished
+          ? 'restoredUnpublished'
+          : 'restoredDraft'
+    return { action, changedFields: fields }
   }
   if (!drafts) return fields.length ? { action: 'updated', changedFields: fields } : null
   // Autosaves come every few seconds while someone edits a page or post. The publish that
@@ -226,7 +256,7 @@ export const logChange =
     try {
       if (operation === 'update' && !updates) return doc
       const restoreKey = pendingKey(collection.slug, 'restore')
-      const restoring = req.context[restoreKey] as { draft?: boolean } | undefined
+      const restoring = req.context[restoreKey] as Restoring | undefined
       delete req.context[restoreKey]
       // Not noted (a hook replaced the data): count it as a draft, which never claims a change
       // reached the site

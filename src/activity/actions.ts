@@ -13,6 +13,7 @@ export const ACTIONS = {
   unpublished: 'Unpublished',
   restored: 'Restored an earlier version',
   restoredDraft: 'Restored an earlier version as a draft',
+  restoredUnpublished: 'Restored an earlier draft, taking it off the site',
   deleted: 'Deleted',
   submitted: 'Submitted a form',
   // Signing in, which only admins see
@@ -65,6 +66,7 @@ export function summarize({
     unpublished: `${who} unpublished ${what}`,
     restored: `${who} restored an earlier version of ${what}`,
     restoredDraft: `${who} restored an earlier version of ${what} as a draft`,
+    restoredUnpublished: `${who} restored an earlier draft of ${what}, taking it off the site`,
     deleted: `${who} deleted ${what}`,
     submitted: `${who} submitted the form ${item}`,
     signedIn: `${who} signed in`,

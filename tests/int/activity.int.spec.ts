@@ -341,6 +341,176 @@ describe('the activity log', () => {
     })
   })
 
+  describe('on a sermon with a speaker and a series', () => {
+    let speaker: number
+    let series: number
+    let day = 0
+    const publish = async (title: string) =>
+      payload.create({
+        collection: 'sermons',
+        data: {
+          title,
+          // Made from the date and title
+          slug: '',
+          // A day of its own: two published sermons for the same service would be turned away
+          date: new Date(Date.UTC(2026, 4, 3 + 7 * ++day, 16)).toISOString(),
+          speaker,
+          series,
+          description: 'First words',
+          _status: 'published',
+        },
+        context: quiet(),
+        ...asEditor(),
+      })
+    const many = (id: number, query = '') => `/sermons?where[id][equals]=${id}${query}`
+
+    beforeAll(async () => {
+      speaker = (
+        await payload.create({
+          collection: 'speakers',
+          data: { name: 'Peter Fisher', slug: 'peter-fisher' },
+        })
+      ).id
+      series = (
+        await payload.create({ collection: 'series', data: { title: 'Acts', slug: 'acts' } })
+      ).id
+    })
+
+    it("doesn't take its speaker and series, filled in, for a change", async () => {
+      const sermon = await publish('Filled In')
+      const before = await count()
+      // Read back at the default depth, with the speaker and series filled in
+      const updated = await payload.update({
+        collection: 'sermons',
+        id: sermon.id,
+        data: { title: 'Filled In' },
+        context: quiet(),
+        ...asEditor(),
+      })
+      expect(updated.speaker).toMatchObject({ id: speaker, name: 'Peter Fisher' })
+      expect(await count()).toBe(before)
+      const res = await send('PATCH', `/sermons/${sermon.id}`, { title: 'Filled In' }, 'editor')
+      expect(res.status).toBe(200)
+      expect(await count()).toBe(before)
+    })
+
+    it('records publishing and unpublishing many at once, as the list view does', async () => {
+      const sermon = await publish('Many At Once')
+      const draft = await send(
+        'PATCH',
+        `/sermons/${sermon.id}?draft=true`,
+        { description: 'Second words', _status: 'draft' },
+        'editor',
+      )
+      expect(draft.status).toBe(200)
+      // The list view's Publish: the draft flag, with the status published
+      const published = await send(
+        'PATCH',
+        many(sermon.id, '&draft=true'),
+        {
+          _status: 'published',
+        },
+        'editor',
+      )
+      expect(published.status).toBe(200)
+      // Again, with nothing new to publish
+      await send('PATCH', many(sermon.id, '&draft=true'), { _status: 'published' }, 'editor')
+      // Edit many's Publish changes
+      await send(
+        'PATCH',
+        many(sermon.id, '&draft=true'),
+        { description: 'Third words', _status: 'published' },
+        'editor',
+      )
+      // The list view's Unpublish
+      const unpublished = await send('PATCH', many(sermon.id), { _status: 'draft' }, 'editor')
+      expect(unpublished.status).toBe(200)
+
+      const log = await about('sermons', sermon.id)
+      expect(log.map(({ action, changedFields }) => [action, changedFields])).toEqual([
+        ['createdPublished', []],
+        ['savedDraft', ['description']],
+        ['published', ['description']],
+        ['published', ['description']],
+        ['unpublished', []],
+      ])
+      const live = await payload.findByID({ collection: 'sermons', id: sermon.id, draft: false })
+      expect(live._status).toBe('draft')
+    })
+
+    it('records restoring an earlier version through the REST API, naming only what changed', async () => {
+      const sermon = await publish('Restored Over REST')
+      await payload.update({
+        collection: 'sermons',
+        id: sermon.id,
+        data: { description: 'Better words' },
+        context: quiet(),
+        ...asEditor(),
+      })
+      const { docs } = await payload.findVersions({
+        collection: 'sermons',
+        where: {
+          and: [
+            { parent: { equals: sermon.id } },
+            { 'version.description': { equals: 'First words' } },
+          ],
+        },
+        depth: 0,
+      })
+      // Without a depth, as the admin restores: the speaker and series come back filled in
+      const res = await api(`/sermons/versions/${docs[0].id}`, { method: 'POST' }, 'editor')
+      expect(res.status).toBe(200)
+      expect(await newest()).toMatchObject({
+        action: 'restored',
+        docId: String(sermon.id),
+        changedFields: ['description'],
+      })
+    })
+
+    it('says when restoring an earlier draft takes a sermon off the site', async () => {
+      const sermon = await publish('Restored Draft')
+      await send(
+        'PATCH',
+        `/sermons/${sermon.id}?draft=true`,
+        { description: 'Draft words', _status: 'draft' },
+        'editor',
+      )
+      const { docs } = await payload.findVersions({
+        collection: 'sermons',
+        where: {
+          and: [{ parent: { equals: sermon.id } }, { 'version._status': { equals: 'draft' } }],
+        },
+        depth: 0,
+      })
+      // As the admin's Restore does it, with and without Restore as draft
+      const restore = async (query = '') =>
+        expect(
+          (await api(`/sermons/versions/${docs[0].id}${query}`, { method: 'POST' }, 'editor'))
+            .status,
+        ).toBe(200)
+      const live = async () =>
+        (await payload.findByID({ collection: 'sermons', id: sermon.id, draft: false }))._status
+
+      // Restore as draft leaves the site as it was
+      await restore('?draft=true')
+      expect(await newest()).toMatchObject({ action: 'restoredDraft', docId: String(sermon.id) })
+      expect(await live()).toBe('published')
+
+      // Restore makes the sermon itself that draft
+      await restore()
+      expect(await newest()).toMatchObject({
+        action: 'restoredUnpublished',
+        docId: String(sermon.id),
+        summary: `${ED} restored an earlier draft of “Restored Draft” (Sermon), taking it off the site`,
+      })
+      expect(await live()).toBe('draft')
+
+      // Restored again over the draft it is now, it takes nothing off the site
+      await restore()
+      expect(await newest()).toMatchObject({ action: 'restoredDraft', docId: String(sermon.id) })
+    })
+  })
+
   describe('on media, an upload', () => {
     let staticDir: string | undefined
     let tempDir: string

@@ -1184,6 +1184,7 @@ export interface ActivityEntry {
     | 'unpublished'
     | 'restored'
     | 'restoredDraft'
+    | 'restoredUnpublished'
     | 'deleted'
     | 'submitted'
     | 'signedIn'
