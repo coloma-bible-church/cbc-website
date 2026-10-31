@@ -24,6 +24,9 @@ const password = 'activity-test-password'
 const tokens: Record<'admin' | 'editor', string> = { admin: '', editor: '' }
 // Outside Next.js there are no pages to refresh
 const context = { disableRevalidate: true }
+// As the log names them: by name and email
+const ED = 'Ed Editor (editor@example.test)'
+const ADA = 'Ada Admin (admin@example.test)'
 
 beforeAll(async () => {
   ;({ payload, stop } = await startTestPayload('activity'))
@@ -101,17 +104,17 @@ describe('the activity log', () => {
     expect(log).toEqual([
       expect.objectContaining({
         action: 'created',
-        who: 'Ed Editor',
+        who: ED,
         user: editor.id,
         itemType: 'speakers',
         title: 'Paul Preacher',
         audience: 'editors',
-        summary: 'Ed Editor created “Paul Preacher” (Speaker)',
+        summary: `${ED} created “Paul Preacher” (Speaker)`,
       }),
       expect.objectContaining({
         action: 'updated',
         changedFields: ['role', 'bio'],
-        summary: 'Ed Editor updated “Paul Preacher” (Speaker)',
+        summary: `${ED} updated “Paul Preacher” (Speaker)`,
       }),
       expect.objectContaining({ action: 'deleted', title: 'Paul Preacher', user: editor.id }),
     ])
@@ -178,7 +181,7 @@ describe('the activity log', () => {
         ['published', []],
       ])
       expect(log.map(({ summary }) => summary)).toContain(
-        'Ed Editor saved a draft of “Grace Abounds” (Sermon)',
+        `${ED} saved a draft of “Grace Abounds” (Sermon)`,
       )
       expect(JSON.stringify(log)).not.toMatch(/words/)
     })
@@ -206,7 +209,7 @@ describe('the activity log', () => {
         itemType: 'sermons',
         docId: String(sermon.id),
         changedFields: ['description'],
-        who: 'Ed Editor',
+        who: ED,
       })
     })
 
@@ -252,7 +255,7 @@ describe('the activity log', () => {
       expect(await newest()).toMatchObject({
         action: 'published',
         docId: String(later.id),
-        who: 'scheduled publishing (set up by Ed Editor)',
+        who: 'scheduled publishing (set up by Ed Editor, editor@example.test)',
         user: editor.id,
       })
     })
@@ -276,7 +279,7 @@ describe('the activity log', () => {
       docId: null,
       title: 'Header',
       changedFields: ['navItems'],
-      who: 'Ed Editor',
+      who: ED,
       audience: 'editors',
     })
   })
@@ -291,7 +294,7 @@ describe('the activity log', () => {
       action: 'created',
       itemType: 'payload-folders',
       docId: String(folder.id),
-      summary: 'Ed Editor created “Easter 2026” (Folder)',
+      summary: `${ED} created “Easter 2026” (Folder)`,
     })
   })
 
@@ -311,7 +314,7 @@ describe('the activity log', () => {
     })
     expect(await count()).toBe(before)
     expect(await about('groupme-posts', post.id)).toEqual([
-      expect.objectContaining({ action: 'created', title: 'Picnic on Sunday', who: 'Ed Editor' }),
+      expect.objectContaining({ action: 'created', title: 'Picnic on Sunday', who: ED }),
     ])
   })
 
@@ -377,6 +380,34 @@ describe('the activity log', () => {
     expect(JSON.stringify(entry)).not.toMatch(/Joan|visitor@example/)
   })
 
+  it('names the account beside the name, which anyone can give their account', async () => {
+    await payload.update({
+      collection: 'users',
+      id: editor.id,
+      data: { name: 'Ada Admin' },
+      user: editor,
+      overrideAccess: false,
+    })
+    try {
+      const editorAsAda = { ...editor, name: 'Ada Admin' }
+      await payload.create({
+        collection: 'series',
+        data: { title: 'Borrowed Name', slug: 'borrowed-name' },
+        user: editorAsAda,
+        overrideAccess: false,
+      })
+      expect(await newest()).toMatchObject({
+        who: 'Ada Admin (editor@example.test)',
+        user: editor.id,
+        summary: 'Ada Admin (editor@example.test) created “Borrowed Name” (Series)',
+      })
+    } finally {
+      await payload.update({ collection: 'users', id: editor.id, data: { name: 'Ed Editor' } })
+    }
+    const { defaultColumns } = payload.collections.activity.config.admin
+    expect(defaultColumns?.slice(1, 3)).toEqual(['who', 'user'])
+  })
+
   it('keeps account changes for admins, naming a password change without the password', async () => {
     const res = await send('PATCH', `/users/${editor.id}`, { roles: ['editor', 'admin'] }, 'admin')
     expect(res.status).toBe(200)
@@ -386,7 +417,7 @@ describe('the activity log', () => {
       docId: String(editor.id),
       title: 'Ed Editor',
       changedFields: ['roles'],
-      who: 'Ada Admin',
+      who: ADA,
       audience: 'admins',
     })
     await payload.update({ collection: 'users', id: editor.id, data: { roles: ['editor'] } })
@@ -420,7 +451,7 @@ describe('the activity log', () => {
       expect((await signIn({ email: 'editor@example.test', password })).status).toBe(200)
       expect(await newest()).toMatchObject({
         action: 'signedIn',
-        who: 'Ed Editor',
+        who: ED,
         user: editor.id,
         itemType: 'users',
         docId: String(editor.id),
@@ -428,7 +459,7 @@ describe('the activity log', () => {
       })
     })
 
-    it('records a wrong password and an unknown email, with the email typed', async () => {
+    it('records a wrong password and an unknown email, with the email typed, hidden unless an account’s', async () => {
       expect((await signIn({ email: ' Careless@Example.test', password: 'guess-1' })).status).toBe(
         401,
       )
@@ -449,18 +480,21 @@ describe('the activity log', () => {
         action: 'signInFailed',
         itemType: null,
         docId: null,
-        email: 'nobody@example.test',
+        email: 'n***@example.test',
         detail: 'No account has that email',
       })
+      expect(JSON.stringify(await entries())).not.toContain('nobody@')
 
-      // A password typed in the email box isn't kept
-      expect((await signIn({ email: 'Hunter2-secret', password: 'guess-x' })).status).toBe(401)
-      expect(await newest()).toMatchObject({
-        action: 'signInFailed',
-        email: null,
-        detail: 'What was typed isn’t an email address, so it isn’t kept',
-      })
-      expect(JSON.stringify(await entries())).not.toContain('Hunter2')
+      // A password typed in the email box isn't kept, even one with an @ and a dot in it
+      for (const typed of ['Hunter2-secret', 'P@ss.w0rd', 'John@3.16', 'Grace@Coloma.7!']) {
+        expect((await signIn({ email: typed, password: 'guess-x' })).status).toBe(401)
+        expect(await newest()).toMatchObject({
+          action: 'signInFailed',
+          email: null,
+          detail: 'What was typed isn’t an email address, so it isn’t kept',
+        })
+      }
+      expect(JSON.stringify(await entries())).not.toMatch(/Hunter2|P@ss|John@|Grace@/)
     })
 
     it('records the attempt that locks an account, and attempts while it is locked', async () => {
@@ -491,7 +525,7 @@ describe('the activity log', () => {
       expect((await send('POST', '/users/unlock', { email }, 'admin')).status).toBe(200)
       expect(await newest()).toMatchObject({
         action: 'unlocked',
-        who: 'Ada Admin',
+        who: ADA,
         user: admin.id,
         docId: String(account.id),
       })
@@ -518,7 +552,7 @@ describe('the activity log', () => {
       const log = await about('users', account.id)
       expect(log.at(-1)).toMatchObject({
         action: 'passwordReset',
-        who: 'Carl Careless',
+        who: 'Carl Careless (careless@example.test)',
         user: account.id,
       })
       expect(log.at(-2)?.action).toBe('resetRequested')
@@ -567,7 +601,7 @@ describe('the activity log', () => {
         )
       const forAdmin = await render(admin)
       expect(forAdmin).toContain('Recent activity')
-      expect(forAdmin).toContain('Ada Admin signed in')
+      expect(forAdmin).toContain(`${ADA} signed in`)
       const forEditor = await render(editor)
       expect(forEditor).toContain('Recent activity')
       expect(forEditor).not.toContain('signed in')

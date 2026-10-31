@@ -38,7 +38,8 @@ export const activityCollection = (
   lockDocuments: false,
   admin: {
     useAsTitle: 'summary',
-    defaultColumns: ['createdAt', 'who', 'action', 'title', 'itemType', 'changedFields'],
+    // The account beside the name: anyone can give their account another person's name
+    defaultColumns: ['createdAt', 'who', 'user', 'action', 'title', 'itemType', 'changedFields'],
     listSearchableFields: ['summary', 'who', 'title', 'email'],
     pagination: { defaultLimit: 50 },
     description:
@@ -69,8 +70,10 @@ export const activityCollection = (
       admin: {
         ...recorded,
         description:
-          'Their name at the time, so it stays when an account is renamed or removed. A change ' +
-          'nobody signed in made says what made it: a visitor, a script or scheduled publishing.',
+          'Their name and email at the time, so they stay when an account is renamed or ' +
+          'removed. Anyone can give their account any name, but no two accounts share an email. ' +
+          'A change nobody signed in made says what made it: a visitor, a script or scheduled ' +
+          'publishing.',
       },
     },
     {
@@ -141,7 +144,13 @@ export const activityCollection = (
       name: 'email',
       label: 'Email typed',
       type: 'text',
-      admin: { ...recorded, condition: (data) => Boolean(data?.email) },
+      admin: {
+        ...recorded,
+        condition: (data) => Boolean(data?.email),
+        description:
+          'In full when it’s an account’s email. Otherwise mostly hidden, as someone may have ' +
+          'typed their password in the email box.',
+      },
     },
     {
       name: 'audience',

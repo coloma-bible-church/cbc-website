@@ -18,7 +18,7 @@ import {
 
 import type { Action, Audience } from './actions'
 import { changedFields } from './changes'
-import { actorOf, type Entry, nameOf, recordActivity, skipped } from './record'
+import { actorOf, type Entry, nameOf, personOf, recordActivity, skipped } from './record'
 
 type ID = number | string
 type Doc = Record<string, unknown> & { id?: ID }
@@ -306,7 +306,11 @@ export const logGlobalChange =
 
 const LOGIN = 'activity:login'
 const RESETTING = 'activity:resettingPassword'
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Clearly an email address: its domain ends in letters only, as "P@ss.w0rd" and "John@3.16" don't
+const ADDRESS = /^[^\s@]+@(?:[a-z\d](?:[a-z\d-]*[a-z\d])?\.)+[a-z]{2,}$/i
+
+/** An address with all but the first letter before the @ hidden: "j***@gmail.com" */
+const masked = (address: string) => `${address.charAt(0)}***${address.slice(address.indexOf('@'))}`
 
 type Account = { id: ID; name: string; locked: boolean }
 type SignInAttempt = { email: string; account: Account | null }
@@ -341,7 +345,8 @@ async function findAccount(
     select: { name: true, email: true, lockUntil: true },
     req,
   })
-  if (!account) return null
+  // Exactly the account's email, whatever the database counts as equal
+  if (!account || account.email?.toLowerCase() !== email) return null
   const locked = Boolean(account.lockUntil && new Date(account.lockUntil).getTime() > Date.now())
   return { id: account.id, name: nameOf(account), locked }
 }
@@ -375,11 +380,10 @@ export const logSignIn =
   async ({ req, user }) => {
     // Resetting a password signs the person in too; that's recorded as the reset
     if (skipped(req) || req.context[RESETTING]) return user
-    const name = nameOf(user)
     await recordActivity(req, {
-      ...accounts(item, { id: user.id, name, locked: false }),
+      ...accounts(item, { id: user.id, name: nameOf(user), locked: false }),
       action: 'signedIn',
-      who: name,
+      who: personOf(user),
       user: user.id,
     })
     return user
@@ -388,7 +392,11 @@ export const logSignIn =
 const isError = (error: unknown, type: typeof AuthenticationError | typeof LockedAuth) =>
   error instanceof type || (error as Error | undefined)?.name === type.name
 
-/** A wrong password, an unknown email, or a locked account. Only the email typed is kept. */
+/**
+ * A wrong password, an unknown email, or a locked account. Of what was typed, only the email is
+ * kept: in full when it's an account's. Someone may type their password in the email box, so
+ * anything else is kept only when it's clearly an address, and then mostly hidden.
+ */
 export const logFailedSignIn =
   (item: ItemType): CollectionAfterErrorHook =>
   async ({ collection, error, req }) => {
@@ -408,20 +416,19 @@ export const logFailedSignIn =
       }
     }
     const minutes = Math.round((collection.auth?.lockTime ?? 0) / 60_000)
-    // Someone may type their password in the email box: keep only what looks like an address
-    const isEmail = EMAIL.test(email)
+    const kept = account ? email : ADDRESS.test(email) ? masked(email) : null
     await recordActivity(req, {
       ...accounts(item, account),
       action: lockedNow ? 'lockedOut' : 'signInFailed',
       who: 'someone',
-      email: isEmail ? email : null,
+      email: kept,
       detail: lockedNow
         ? `Nobody can sign in to it for ${minutes} minutes`
         : account
           ? locked
             ? 'The account is locked'
             : 'Wrong password'
-          : isEmail
+          : kept
             ? 'No account has that email'
             : 'What was typed isn’t an email address, so it isn’t kept',
     })
@@ -439,7 +446,7 @@ export const logResetRequest =
       await recordActivity(req, {
         ...accounts(item, account),
         action: 'resetRequested',
-        who: req.user ? nameOf(req.user) : 'someone',
+        who: req.user ? personOf(req.user) : 'someone',
         user: req.user?.id ?? null,
       })
     } catch (err) {
@@ -458,11 +465,10 @@ export const logAccountOperation =
         const user = (result as { user?: { id: ID; name?: string; email?: string } } | undefined)
           ?.user
         if (user) {
-          const name = nameOf(user)
           await recordActivity(req, {
-            ...accounts(item, { id: user.id, name, locked: false }),
+            ...accounts(item, { id: user.id, name: nameOf(user), locked: false }),
             action: 'passwordReset',
-            who: name,
+            who: personOf(user),
             user: user.id,
           })
         }

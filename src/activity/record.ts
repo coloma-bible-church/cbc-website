@@ -35,9 +35,29 @@ const clip = (text: string | null | undefined) => {
   return clean ? (clean.length > MAX_TEXT ? `${clean.slice(0, MAX_TEXT - 1)}…` : clean) : null
 }
 
-/** A person as the log names them: their name, or their email if they haven't given one */
-export const nameOf = (user: { name?: string | null; email?: string | null } | null | undefined) =>
-  clip(user?.name) ?? clip(user?.email) ?? 'someone'
+type Person = { name?: string | null; email?: string | null } | null | undefined
+
+/** An account as the log names it: its name, or its email if it hasn't been given one */
+export const nameOf = (user: Person) => clip(user?.name) ?? clip(user?.email) ?? 'someone'
+
+/** A name and an email, or whichever an account has */
+function nameAndEmail(user: Person): [string] | [string, string] {
+  const name = clip(user?.name)
+  const email = clip(user?.email)
+  return name && email && name.toLowerCase() !== email.toLowerCase()
+    ? [name, email]
+    : [name ?? email ?? 'someone']
+}
+
+/**
+ * The person who did something, as the log names them: their name and email, "Ann Lee
+ * (ann@example.com)". Anyone can give their account any name, another editor's included, but no
+ * two accounts have the same email.
+ */
+export const personOf = (user: Person) => {
+  const [name, email] = nameAndEmail(user)
+  return email ? `${name} (${email})` : name
+}
 
 // The background job running now, if any (see attributeJobs)
 const jobRuns = new AsyncLocalStorage<string>()
@@ -71,8 +91,10 @@ export function actorOf(
 ): { who: string; user: ID | null } {
   const job = jobRuns.getStore()
   const user = req.user ? req.user.id : null
-  if (job) return { who: req.user ? `${job} (set up by ${nameOf(req.user)})` : job, user }
-  if (req.user) return { who: nameOf(req.user), user }
+  if (job) {
+    return { who: req.user ? `${job} (set up by ${nameAndEmail(req.user).join(', ')})` : job, user }
+  }
+  if (req.user) return { who: personOf(req.user), user }
   const script = req.context[ACTIVITY_ACTOR]
   if (typeof script === 'string' && script.trim()) return { who: clip(script)!, user: null }
   if (visitor) return { who: 'a visitor', user: null }
