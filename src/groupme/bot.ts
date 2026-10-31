@@ -15,23 +15,83 @@ export function groupMeBotId(): string | undefined {
   return process.env.GROUPME_BOT_ID?.trim() || undefined
 }
 
-/** How a post went: nothing to say when GroupMe took it */
+/** How a post went */
 export type Delivery = {
-  /** GroupMe's HTTP status when it turned the message away */
+  /**
+   * sent: GroupMe took it. failed: GroupMe clearly didn't, so it can be tried again. unknown: no
+   * clear answer came back, so the message may have reached the group anyway.
+   */
+  outcome: 'sent' | 'failed' | 'unknown'
+  /** GroupMe's HTTP status, when it wasn't a yes */
   statusCode?: number
   /** What went wrong, for the editor; never anything GroupMe sent back */
   error?: string
 }
 
-function explainStatus(status: number): string {
-  if (status === 429) {
-    return 'GroupMe is limiting how fast the bot posts (HTTP 429). Wait a few minutes.'
+const MAY_HAVE_ARRIVED = 'so the message may or may not have arrived.'
+
+// How fetch says it never connected to GroupMe at all (no such address, or no way to it), so
+// nothing was sent. Every other failure may have come after the message went.
+const NEVER_CONNECTED = new Set([
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'ENETUNREACH',
+  'EHOSTUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+])
+
+function failedToFetch(err: unknown): Delivery {
+  // AbortSignal.timeout's DOMException
+  if ((err as { name?: unknown } | null)?.name === 'TimeoutError') {
+    return {
+      outcome: 'unknown',
+      error: `GroupMe didn’t answer within ${TIMEOUT_MS / 1000} seconds, ${MAY_HAVE_ARRIVED}`,
+    }
   }
-  if (status >= 500) return `GroupMe had a problem of its own (HTTP ${status}). Try again later.`
-  return (
-    `GroupMe turned the message away (HTTP ${status}). The bot may have been deleted or its id ` +
-    'changed: an admin can check, as “GroupMe announcements” in docs/OPERATIONS.md describes.'
-  )
+  const code = (err as { cause?: { code?: unknown } } | null)?.cause?.code
+  if (typeof code === 'string' && NEVER_CONNECTED.has(code)) {
+    return { outcome: 'failed', error: 'The website couldn’t reach GroupMe. Try again later.' }
+  }
+  return {
+    outcome: 'unknown',
+    error: `The connection to GroupMe failed before it answered, ${MAY_HAVE_ARRIVED}`,
+  }
+}
+
+function explainStatus(status: number): Delivery {
+  if (status === 400) {
+    return {
+      outcome: 'failed',
+      statusCode: status,
+      error:
+        'GroupMe didn’t accept the message’s text (HTTP 400). Try shortening it; if a short test ' +
+        'message fails too, an admin can check the bot, as “GroupMe announcements” in ' +
+        'docs/OPERATIONS.md describes.',
+    }
+  }
+  if (status === 429) {
+    return {
+      outcome: 'failed',
+      statusCode: status,
+      error: 'GroupMe is limiting how fast the bot posts (HTTP 429). Wait a few minutes.',
+    }
+  }
+  // GroupMe, or a gateway in front of it, can answer like this after the message went to the group
+  if (status >= 500) {
+    return {
+      outcome: 'unknown',
+      statusCode: status,
+      error: `GroupMe had a problem of its own (HTTP ${status}), ${MAY_HAVE_ARRIVED}`,
+    }
+  }
+  return {
+    outcome: 'failed',
+    statusCode: status,
+    error:
+      `GroupMe turned the message away (HTTP ${status}). The bot may have been deleted or its id ` +
+      'changed: an admin can check, as “GroupMe announcements” in docs/OPERATIONS.md describes.',
+  }
 }
 
 /** Posts one message to the group as the bot */
@@ -45,18 +105,11 @@ export async function sendToGroupMe(botId: string, text: string): Promise<Delive
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch (err) {
-    // AbortSignal.timeout's DOMException
-    const timedOut = (err as { name?: unknown } | null)?.name === 'TimeoutError'
-    return {
-      error: timedOut
-        ? 'GroupMe didn’t answer within 10 seconds, so the message may or may not have arrived. ' +
-          'Check the group before trying again.'
-        : 'The website couldn’t reach GroupMe. Try again later.',
-    }
+    return failedToFetch(err)
   }
   // Only the status matters, so the body is thrown away unread
   await res.body?.cancel().catch(() => {})
   // GroupMe answers 202 Accepted
-  if (!res.ok) return { statusCode: res.status, error: explainStatus(res.status) }
-  return {}
+  if (!res.ok) return explainStatus(res.status)
+  return { outcome: 'sent' }
 }

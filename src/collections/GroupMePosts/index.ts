@@ -58,6 +58,8 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
         { label: 'Posting', value: 'sending' },
         { label: 'Posted', value: 'sent' },
         { label: 'Failed', value: 'failed' },
+        // No clear answer from GroupMe, so it may be in the group: the editor was told to look
+        { label: 'Maybe posted: check the group', value: 'unknown' },
       ],
       admin: { ...recorded, position: 'sidebar' },
     },
@@ -68,7 +70,7 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
       admin: {
         ...recorded,
         condition: (data) => typeof data?.statusCode === 'number',
-        description: 'The HTTP status GroupMe turned the message away with',
+        description: 'The HTTP status GroupMe answered with, when it wasn’t a yes',
       },
     },
     {

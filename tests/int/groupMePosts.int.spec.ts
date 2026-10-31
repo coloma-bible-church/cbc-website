@@ -81,6 +81,14 @@ const api = (path: string, init: RequestInit = {}, as: Caller = null) =>
 const post = (text: string, as: Caller = 'editor') =>
   api('/groupme-posts/post', { method: 'POST', body: JSON.stringify({ text }) }, as)
 
+// How Node's fetch fails: before it connects (nothing sent), when the connection drops (maybe
+// sent), and when AbortSignal.timeout gives up (maybe sent)
+const fetchFailed = (code: string) =>
+  new TypeError('fetch failed', { cause: Object.assign(new Error(code), { code }) })
+const neverConnected = () => fetchFailed('ECONNREFUSED')
+const connectionLost = () => fetchFailed('UND_ERR_SOCKET')
+const timedOut = () => new DOMException('The operation timed out.', 'TimeoutError')
+
 const records = async () =>
   (await payload.find({ collection: 'groupme-posts', depth: 0, sort: 'createdAt' }))
     .docs as GroupMePost[]
@@ -251,15 +259,46 @@ describe('double posting', () => {
     expect(groupMe).toHaveBeenCalledTimes(2)
   })
 
-  it('allows a retry straight away when GroupMe didn’t take it', async () => {
-    groupMe.mockResolvedValueOnce(new Response(null, { status: 503 }))
+  it('allows a retry straight away when GroupMe clearly didn’t take it', async () => {
+    groupMe.mockResolvedValueOnce(new Response(null, { status: 400 }))
     expect((await post('Snow day: no service today')).status).toBe(502)
-    groupMe.mockRejectedValueOnce(new TypeError('fetch failed'))
+    groupMe.mockResolvedValueOnce(new Response(null, { status: 429 }))
+    expect((await post('Snow day: no service today')).status).toBe(502)
+    // Never connected, so nothing was sent
+    groupMe.mockRejectedValueOnce(neverConnected())
     expect((await post('Snow day: no service today')).status).toBe(502)
     expect((await post('Snow day: no service today')).status).toBe(200)
     // Once it's there, not again
     expect((await post('Snow day: no service today')).status).toBe(409)
-    expect(groupMe).toHaveBeenCalledTimes(3)
+    expect(groupMe).toHaveBeenCalledTimes(4)
+  })
+
+  it.each([
+    ['no answer in time', () => groupMe.mockRejectedValueOnce(timedOut())],
+    ['the connection failing', () => groupMe.mockRejectedValueOnce(connectionLost())],
+    ['a 5xx', () => groupMe.mockResolvedValueOnce(new Response(null, { status: 504 }))],
+  ])('turns away the same text for 10 minutes after %s, since it may be there', async (_, fail) => {
+    fail()
+    const first = await post('Snow day: no service today')
+    expect(first.status).toBe(502)
+    expect((await first.json()).message).toMatch(
+      /may or may not have arrived\. Check the group\. If it isn’t there, it can be posted again 10 minutes after this try/,
+    )
+    const again = await post('Snow day: no service today')
+    expect(again.status).toBe(409)
+    expect((await again.json()).message).toMatch(
+      /^This announcement started posting to GroupMe less than a minute ago, and the website doesn’t know whether it got there\. Check the group\./,
+    )
+    expect(groupMe).toHaveBeenCalledTimes(1)
+
+    // Once the 10 minutes are up, it can go
+    const [record] = await records()
+    await payload.db.updateOne({
+      collection: 'groupme-posts',
+      id: record.id,
+      data: { createdAt: new Date(Date.now() - 11 * 60_000).toISOString() },
+    })
+    expect((await post('Snow day: no service today')).status).toBe(200)
   })
 
   it('turns away the same text while the website doesn’t know whether it got there', async () => {
@@ -294,6 +333,20 @@ describe('when GroupMe doesn’t take it', () => {
     ])
   })
 
+  it('says to shorten the text when GroupMe doesn’t accept it', async () => {
+    groupMe.mockResolvedValue(new Response(null, { status: 400 }))
+    const res = await post(PICNIC)
+    expect(res.status).toBe(502)
+    expect((await res.json()).message).toBe(
+      'It wasn’t posted. GroupMe didn’t accept the message’s text (HTTP 400). Try shortening ' +
+        'it; if a short test message fails too, an admin can check the bot, as “GroupMe ' +
+        'announcements” in docs/OPERATIONS.md describes.',
+    )
+    expect(await records()).toEqual([
+      expect.objectContaining({ outcome: 'failed', statusCode: 400 }),
+    ])
+  })
+
   it('says to wait when GroupMe is limiting how fast the bot posts', async () => {
     groupMe.mockResolvedValue(new Response(null, { status: 429 }))
     const res = await post(PICNIC)
@@ -306,21 +359,44 @@ describe('when GroupMe doesn’t take it', () => {
     ])
   })
 
-  it('records a failure to reach GroupMe, or no answer in time, without a status code', async () => {
-    groupMe.mockRejectedValueOnce(new TypeError('fetch failed'))
-    let res = await post('Office closed Monday')
+  it('records a failure to reach GroupMe as not posted, without a status code', async () => {
+    groupMe.mockRejectedValueOnce(neverConnected())
+    const res = await post('Office closed Monday')
     expect(res.status).toBe(502)
-    expect((await res.json()).message).toBe('The website couldn’t reach GroupMe. Try again later.')
-
-    groupMe.mockRejectedValueOnce(new DOMException('The operation timed out.', 'TimeoutError'))
-    res = await post('Office closed Tuesday')
-    expect((await res.json()).message).toMatch(/^GroupMe didn’t answer within 10 seconds/)
-
+    expect((await res.json()).message).toBe(
+      'It wasn’t posted. The website couldn’t reach GroupMe. Try again later.',
+    )
     expect(await records()).toEqual([
       expect.objectContaining({ outcome: 'failed', statusCode: null }),
-      expect.objectContaining({ outcome: 'failed', statusCode: null }),
     ])
-    // Each waits no longer than that for GroupMe
+  })
+
+  it('records no clear answer as maybe posted, and tells the editor to check the group', async () => {
+    groupMe.mockRejectedValueOnce(timedOut())
+    let res = await post('Office closed Tuesday')
+    expect(res.status).toBe(502)
+    expect((await res.json()).message).toBe(
+      'GroupMe didn’t answer within 10 seconds, so the message may or may not have arrived. ' +
+        'Check the group. If it isn’t there, it can be posted again 10 minutes after this try: ' +
+        'until then the website takes the same text for a double post.',
+    )
+    groupMe.mockRejectedValueOnce(connectionLost())
+    res = await post('Office closed Wednesday')
+    expect((await res.json()).message).toMatch(
+      /^The connection to GroupMe failed before it answered, so the message may or may not have arrived\. Check the group\./,
+    )
+    groupMe.mockResolvedValueOnce(new Response(null, { status: 502 }))
+    res = await post('Office closed Thursday')
+    expect((await res.json()).message).toMatch(
+      /^GroupMe had a problem of its own \(HTTP 502\), so the message may or may not have arrived\. Check the group\./,
+    )
+
+    expect(await records()).toEqual([
+      expect.objectContaining({ outcome: 'unknown', statusCode: null, error: expect.any(String) }),
+      expect.objectContaining({ outcome: 'unknown', statusCode: null }),
+      expect.objectContaining({ outcome: 'unknown', statusCode: 502 }),
+    ])
+    // Each waits no longer than 10 seconds for GroupMe
     expect(groupMe.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
   })
 })

@@ -155,7 +155,7 @@ describe('the Post to GroupMe form', () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
     write('Choir practice moves to 6 pm')
     const message =
-      'It wasn’t posted. GroupMe had a problem of its own (HTTP 500). Try again later.'
+      'It wasn’t posted. GroupMe is limiting how fast the bot posts (HTTP 429). Wait a few minutes.'
     website.mockResolvedValue(Response.json({ message }, { status: 502 }))
     fireEvent.click(postButton())
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post' })))

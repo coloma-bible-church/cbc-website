@@ -1065,9 +1065,9 @@ export interface GroupMePost {
    * Its first line, for lists
    */
   summary?: string | null;
-  outcome: 'sending' | 'sent' | 'failed';
+  outcome: 'sending' | 'sent' | 'failed' | 'unknown';
   /**
-   * The HTTP status GroupMe turned the message away with
+   * The HTTP status GroupMe answered with, when it wasn’t a yes
    */
   statusCode?: number | null;
   error?: string | null;
