@@ -17,6 +17,9 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
+| The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
+
+The `cbc` database shares the free tier's 1000 RU/s among its collections, but Cosmos DB lets at most 25 collections share a database's throughput. The site has 26, so one of them has 400 RU/s of its own. In production that's `groupme-posts`, for [GroupMe announcements](#groupme-announcements), and so it is in any new copy of the site: the deploy makes it first, with its own throughput, before the site starts and makes the rest ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)). The free tier doesn't cover that collection, so it costs about $23 a month, paid from the sponsorship. A developer adding a collection needs to make room for it first: see [Adding a collection](#adding-a-collection).
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
@@ -28,7 +31,7 @@ All of this is in the repository: [`main.bicep`](../main.bicep) has everything t
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, media, categories, and the header and footer. They can change their own name and password.
+- **Editors** manage pages, posts, sermons, media, categories, and the header and footer, and post announcements to GroupMe. They can change their own name and password.
 - **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details.
 
 To add someone, an admin opens **Users → Create New**, enters their email and a temporary password, and picks a role. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
@@ -61,7 +64,7 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Site down                  | The 5-minute jobs call failed twice in 15 minutes. Open the site, then check the logs.                        |
 | Server errors (HTTP 5xx)   | 5 or more errors in 15 minutes. Check the logs for the error.                                                 |
-| Database near its limit    | Cosmos DB has been above 90% of its free 1000 RU/s for 30 minutes, so pages will be slow.                     |
+| Database near its limit    | Cosmos DB has been above 90% of its throughput for 30 minutes, so pages will be slow.                         |
 | Resource health            | Azure reports a resource in this group as unavailable or degraded. Usually an Azure-side problem.            |
 | Service health             | Azure outages, planned maintenance and retirements affecting this subscription's services in Central US.     |
 | Backup late                | The newest database dump is over 2 days old, or the check can't list the dumps. See [Backups](#backups).   |
@@ -157,16 +160,16 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](../.github/workflows/restore-drill.yml)) proves that the backups bring the site back. In the empty resource group `rg-cbc-website-drill`, it:
 
 1. Builds a copy of the site from `main.bicep`, with `drill=true`: no alerts, scheduled jobs or backup account, and a paid Cosmos DB account, since the site has the subscription's one free tier. Only the workflow's own runner can reach the copy's web app, and only the runner and that web app can reach its database.
-2. Starts the copy, and restores the newest nightly dump into it.
+2. Makes the collections that have throughput of their own, as the deploy does ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)), then starts the copy and restores the newest nightly dump into it.
 3. Checks that the backup account has every media file and recording the restored database names, then copies the media and the newest recordings into the copy.
 4. Checks that pages, sermons, the podcast feed and playback work, and that signing in works, as a temporary admin it adds straight to the copy's database.
 5. Deletes everything in the resource group ([`scripts/empty-drill-group.sh`](../scripts/empty-drill-group.sh)), even when an earlier step fails or times out. That script refuses any resource group whose name doesn't end in `-drill`.
 
-It takes about an hour and costs a few cents: the copy's database is billed by the hour. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
+It takes about an hour, and the copy's database, billed by the hour, costs about 15 cents for it. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
 It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
-If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $2 a day.
+If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $3 a day.
 
 Once the repository is public, GitHub turns off scheduled workflows after 60 days without activity in it, without telling anyone. That would stop the nightly backups as well as the drill. If a scheduled run is overdue, check the Actions tab and turn it back on with `gh workflow enable "Back up database"` and `gh workflow enable "Restore drill"`.
 
@@ -199,6 +202,8 @@ az storage account keys renew -g rg-cbc-website -n staudheedy36tgrl2q --key seco
 # Rebuild the app settings with the new values
 gh workflow run "Deploy to Azure"
 ```
+
+The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing the bot id](#changing-the-bot-id).
 
 ## Sermons
 
@@ -301,6 +306,25 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 1. Run "Back up database" by hand.
 2. Merge during a quiet time and watch the logs during startup for index errors.
 3. Adding a **unique** field to a collection that already has documents fails on Cosmos DB (unique indexes need empty collections). Plan those changes ahead.
+4. An upgrade that adds collections of its own needs room for them first, as in [Adding a collection](#adding-a-collection).
+
+## Adding a collection
+
+For developers. Payload makes a MongoDB collection in the `cbc` database for each of its collections (the plugins' and Payload's own, such as `payload-preferences`, included), one more for each collection or global with versions or drafts (`_<slug>_versions`), and one, `globals`, for the header and footer. That's 26 today.
+
+Cosmos DB lets at most 25 collections share the database's 1000 RU/s. Each one past that needs 400 RU/s of its own, which the free tier doesn't cover: about $23 a month each. The Cosmos DB account's throughput limit allows exactly the shared 1000 RU/s plus 400 for each of those, so nothing can raise the bill by itself.
+
+Payload can't make a collection with its own throughput: once the account has a throughput limit, Cosmos DB makes one only when asked for it explicitly, which Payload, going through the MongoDB driver, can't do. So [`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh) makes them, with 400 RU/s each, and Payload finds them there. Its list must name every collection past the 25th. The deploy runs it right after applying `main.bicep`, before the new code starts, and the restore drill runs it before starting its copy. It only makes what's missing.
+
+So when a change adds a MongoDB collection (a new collection, versions or drafts on an existing collection, versions on a global, or a plugin or upgrade that brings its own), in the same pull request:
+
+1. Raise `dedicatedCollections` in [`main.bicep`](../main.bicep) by one for each.
+2. Add each to the list in `scripts/dedicated-collections.sh`, by the name Payload gives it in MongoDB. That's the slug as Mongoose makes it plural (one ending in "s" stays as it is, and `event` becomes `events`), or `_<slug>_versions`. Check it in a local MongoDB if unsure.
+3. Say in the pull request what it adds to the bill.
+
+Miss step 1, and the deploy stops before the new code goes out, since Cosmos DB won't go over the limit. Miss step 2, and Cosmos DB refuses to create the collection when the new code starts, so the site can't start: that's what took the site down on 2026-10-30, when GroupMe announcements were first added. Never declare such a collection in `main.bicep` instead: each deploy would set it back to what `main.bicep` says, dropping the indexes Payload made.
+
+Removing a collection from the code doesn't remove it from Cosmos DB, nor stop its bill. To stop paying for one with its own throughput, run "Back up database" by hand, drop the collection (`az cosmosdb mongodb collection delete -g rg-cbc-website -a db-account-heedy36tgrl2q -d cbc -n <name>`), and only then take it off the script's list and lower `dedicatedCollections`. Lowering it first makes every deploy fail, since Cosmos DB refuses a throughput limit below what's already provisioned. Freeing a place among the 25 that share (by dropping one of those) doesn't move a collection with its own throughput back into the shared 1000 RU/s, so it doesn't lower the bill either.
 
 ## Email
 
@@ -319,6 +343,49 @@ pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
 ```
 
 If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
+
+## GroupMe announcements
+
+Editors and admins post announcements to the church's GroupMe group from **GroupMe posts** in the admin. They write the announcement, check the preview, choose **Post to GroupMe…**, and confirm. Below the form, a list records every post: the text, who posted it, when, and whether GroupMe took it. Nobody can change or delete those records, admins included.
+
+- **How it posts.** The website posts as a GroupMe bot, through GroupMe's Bots API (`POST https://api.groupme.com/v3/bots/post`), from the server: the browser never sees the bot's id.
+- **One message, up to 1,000 characters.** Each announcement goes out as one GroupMe message. GroupMe's [API documentation](https://dev.groupme.com/docs/v3) limits a message to 1,000 characters (it gives no separate limit for bots, so the website assumes the same). The form counts the characters as you type: most emoji count as two, and some (flags, skin tones, families) as more. It won't post more than 1,000, and neither will the website: shorten a longer announcement, or post it in two parts. Members read every message in the GroupMe app or on groupme.com, since GroupMe [stopped sending group messages by text](https://groupme.com/blog/goodbye-sms-mode) from August 2026.
+- **Double posts.** The same text can't be posted again until 10 minutes after the first time, so a double click or a second editor doesn't send it twice. That goes for a post GroupMe gave no clear answer to as well (it didn't answer within 10 seconds, the connection broke, or GroupMe had a problem of its own, a 5xx): the message may have reached the group anyway. The editor is told to check the group, and the list shows the post as **Maybe posted: check the group**. If it isn't there, post it again once the 10 minutes are up. A post GroupMe clearly turned away (with a 4xx), or that never left because the website couldn't reach GroupMe at all, can be tried again straight away.
+- **When GroupMe doesn't take it,** the editor sees why, and the record keeps GroupMe's HTTP status. A 400 means GroupMe didn't accept the message's text: try shortening it, and if a short test message fails too, an admin can check the bot (see [Changing the bot id](#changing-the-bot-id)). A 429 means wait a few minutes. A 5xx is GroupMe's own problem, and the message may have arrived anyway (see **Double posts**). Any other 4xx, such as 401, 403 or 404, usually means the bot was deleted or `GROUPME_BOT_ID` is wrong (see [Changing the bot id](#changing-the-bot-id)). The app's logs say "GroupMe didn't take an announcement", or "GroupMe didn't say whether it took an announcement", with the status.
+- **Until it's set up,** or when `GROUPME_BOT_ID` is empty, the form says GroupMe isn't set up and won't post. That's normal for local development. Don't put the real bot id in a local `.env`: anything posted goes to the whole group. Copies made by [the restore drill](#the-restore-drill) never get it either, so they can't post.
+
+### Setting it up
+
+Once, by someone in the church's GroupMe group. The bot id is a secret: anyone who has it can post to the group as the bot. Keep it out of email, chat and the repository.
+
+1. Sign in at [dev.groupme.com/bots](https://dev.groupme.com/bots) with your GroupMe account, and choose **Create Bot**.
+2. Fill it in:
+   - **Group:** the church's group. Check it's the right one: a bot only ever posts to the group it was made in.
+   - **Name:** what members see as the sender, such as "Coloma Bible Church".
+   - **Avatar URL:** optional.
+   - **Callback URL: leave it empty.** See [Why there's no callback](#why-theres-no-callback).
+3. Copy the new bot's **Bot ID** from the list of your bots, and save it as the repository's `GROUPME_BOT_ID` secret: run `gh secret set GROUPME_BOT_ID` and paste it when asked (or in GitHub: **Settings → Secrets and variables → Actions → New repository secret**).
+4. Redeploy: `gh workflow run "Deploy to Azure"`. The deploy gives the web app the secret as its `GROUPME_BOT_ID` setting.
+5. Post a short test announcement from the admin, and check that it arrives.
+
+The bot belongs to the GroupMe account that made it, and only that account can delete it or see its id. If that person stops helping, have someone else make a new bot and change the id, as below.
+
+### Changing the bot id
+
+GroupMe can't give a bot a new id, so to change it (because it may have leaked, or the bot's owner is leaving), replace the bot:
+
+1. Make a new bot, as in [Setting it up](#setting-it-up), steps 1 and 2.
+2. Run `gh secret set GROUPME_BOT_ID` with the new bot's id, then `gh workflow run "Deploy to Azure"`.
+3. Once the deploy has finished, the old bot's owner deletes it at [dev.groupme.com/bots](https://dev.groupme.com/bots). Its id stops working, so whoever has it can't post.
+4. Post a test announcement.
+
+To switch posting off, delete the secret (`gh secret delete GROUPME_BOT_ID`) and redeploy.
+
+### Why there's no callback
+
+A GroupMe bot can have a callback URL, to which GroupMe sends every message anyone posts in the group. The church's group carries prayer requests and other personal news meant only for its members. With no callback, GroupMe never sends any of it to the website, so none of it can end up in the site's database, logs or backups, or leak from them. The website only posts: it has no address for GroupMe to call, and of GroupMe's answer to each post it reads only the status code. All the website keeps is what editors post from the admin.
+
+So keep the callback empty. If anyone ever sets one, GroupMe starts sending every message in the group to that address, whoever it belongs to.
 
 ## Yearly checklist
 
