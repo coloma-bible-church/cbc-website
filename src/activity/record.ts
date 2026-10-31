@@ -1,0 +1,124 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
+import type { Payload, PayloadRequest } from 'payload'
+
+import { type Action, type Audience, summarize } from './actions'
+import { ACTIVITY_ACTOR, SKIP_ACTIVITY } from './context'
+
+export const ACTIVITY_SLUG = 'activity'
+
+type ID = number | string
+
+export type Entry = {
+  action: Action
+  audience: Audience
+  who: string
+  /** The account that did it, when someone was signed in */
+  user?: ID | null
+  /** The collection or global the item is in */
+  itemType?: string | null
+  /** What sort of thing the item is ("Sermon"), for the summary */
+  kind?: string | null
+  docId?: ID | null
+  /** The item's title at the time */
+  title?: string | null
+  changedFields?: string[]
+  detail?: string | null
+  /** The email typed when signing in failed */
+  email?: string | null
+}
+
+// Long enough for any real title or email address, short enough that nobody can fill the log
+const MAX_TEXT = 200
+
+const clip = (text: string | null | undefined) => {
+  const clean = text?.replace(/\s+/g, ' ').trim()
+  return clean ? (clean.length > MAX_TEXT ? `${clean.slice(0, MAX_TEXT - 1)}…` : clean) : null
+}
+
+/** A person as the log names them: their name, or their email if they haven't given one */
+export const nameOf = (user: { name?: string | null; email?: string | null } | null | undefined) =>
+  clip(user?.name) ?? clip(user?.email) ?? 'someone'
+
+// The background job running now, if any (see attributeJobs)
+const jobRuns = new AsyncLocalStorage<string>()
+const wrapped = new WeakSet<object>()
+
+/**
+ * Makes changes made by Payload's background jobs, such as scheduled publishing, say so. The job
+ * saves as whoever scheduled it, and with no sign of being a job, so each task's handler runs with
+ * a note of the job, which outlives every await inside it. Called once Payload has started: the
+ * scheduled-publishing task is only added to the config after the plugins have run.
+ */
+export function attributeJobs(payload: Payload) {
+  for (const task of payload.config.jobs?.tasks ?? []) {
+    const { handler } = task
+    if (typeof handler !== 'function' || wrapped.has(task)) continue
+    const job = task.slug === 'schedulePublish' ? 'scheduled publishing' : `the ${task.slug} job`
+    task.handler = ((args: Parameters<typeof handler>[0]) =>
+      jobRuns.run(job, () => handler(args))) as typeof handler
+    wrapped.add(task)
+  }
+}
+
+/**
+ * Who made a change, for the log: a background job (and whoever set it up), else the signed-in
+ * person, a script that named itself (ACTIVITY_ACTOR), a visitor using one of the site's forms, or
+ * the site itself.
+ */
+export function actorOf(
+  req: PayloadRequest,
+  { visitor = false }: { visitor?: boolean } = {},
+): { who: string; user: ID | null } {
+  const job = jobRuns.getStore()
+  const user = req.user ? req.user.id : null
+  if (job) return { who: req.user ? `${job} (set up by ${nameOf(req.user)})` : job, user }
+  if (req.user) return { who: nameOf(req.user), user }
+  const script = req.context[ACTIVITY_ACTOR]
+  if (typeof script === 'string' && script.trim()) return { who: clip(script)!, user: null }
+  if (visitor) return { who: 'a visitor', user: null }
+  // Through the API without signing in, e.g. making the site's first account
+  return { who: req.payloadAPI === 'local' ? 'the system' : 'someone not signed in', user: null }
+}
+
+/** Whether a script asked to leave its changes out of the log */
+export const skipped = (req: PayloadRequest) => req.context[SKIP_ACTIVITY] === true
+
+/**
+ * Adds an entry to the activity log. Never throws: the log must not stop or undo what it records,
+ * so a failure is only logged.
+ *
+ * Written straight to the database, in the request's transaction, so the entry goes if the change
+ * is rolled back. Not through the Local API: a create that fails there rolls back the request's
+ * whole transaction, which would undo the change being recorded.
+ */
+export async function recordActivity(req: PayloadRequest, entry: Entry): Promise<void> {
+  const now = new Date().toISOString()
+  const who = clip(entry.who) ?? 'someone'
+  const title = clip(entry.title)
+  try {
+    await req.payload.db.create({
+      collection: ACTIVITY_SLUG,
+      data: {
+        createdAt: now,
+        updatedAt: now,
+        summary: clip(summarize({ action: entry.action, who, kind: entry.kind, title })),
+        who,
+        user: entry.user ?? null,
+        action: entry.action,
+        itemType: entry.itemType ?? null,
+        docId: entry.docId == null ? null : String(entry.docId),
+        title,
+        changedFields: entry.changedFields ?? [],
+        detail: clip(entry.detail),
+        email: clip(entry.email),
+        audience: entry.audience,
+      },
+      req,
+    })
+  } catch (err) {
+    req.payload.logger.warn({
+      err,
+      msg: `Couldn't add to the activity log: ${entry.action} ${entry.itemType ?? ''} ${entry.docId ?? ''}`,
+    })
+  }
+}

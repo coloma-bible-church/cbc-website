@@ -21,6 +21,7 @@ import { searchFields } from '@/search/fieldOverrides'
 import { beforeSyncWithSearch } from '@/search/beforeSync'
 
 import { admins } from '@/access/admins'
+import { activityLog } from '@/activity/plugin'
 import { assertAudioFile } from '@/collections/SermonAudio'
 import { MAX_RECIPIENTS, toRecipients } from '@/email/microsoftGraphAdapter'
 import { Page, Post } from '@/payload-types'
@@ -246,4 +247,6 @@ export const plugins: Plugin[] = [
     clientUploads: true,
   }),
   onlyAudioClientUploads,
+  // Last, so it can record changes to the collections the plugins above add
+  activityLog(),
 ]
