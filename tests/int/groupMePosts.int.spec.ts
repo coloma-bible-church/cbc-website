@@ -135,6 +135,14 @@ describe('posting an announcement to GroupMe', () => {
     expect(await records()).toEqual([])
   })
 
+  it('counts most emoji as two characters against GroupMe’s limit', async () => {
+    const res = await post(`${'😀'.repeat(500)}!`)
+    expect(res.status).toBe(400)
+    expect((await res.json()).message).toMatch(/this announcement has 1,001\./)
+    expect(groupMe).not.toHaveBeenCalled()
+    expect(await records()).toEqual([])
+  })
+
   it('posts one of exactly 1,000 characters, counted once its ends are trimmed', async () => {
     const longest = 'x'.repeat(MESSAGE_LIMIT)
     expect((await post(`\n ${longest} \r\n`)).status).toBe(200)

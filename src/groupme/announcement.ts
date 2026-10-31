@@ -6,8 +6,9 @@
 /**
  * The longest announcement: one GroupMe message. GroupMe documents 1,000 characters for a message's
  * text (POST /groups/:id/messages); its bot endpoint documents no limit of its own, so the same is
- * assumed. Lengths are counted as JavaScript does, so an emoji counts as two: that can only make a
- * message shorter than GroupMe allows, never longer.
+ * assumed. Lengths are counted as JavaScript does, in UTF-16 code units: most emoji count as two,
+ * and some (flags, skin tones, families) as more. That can only make a message shorter than GroupMe
+ * allows, never longer.
  */
 export const MESSAGE_LIMIT = 1000
 
