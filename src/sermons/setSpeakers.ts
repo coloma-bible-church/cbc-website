@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 
+import { ACTIVITY_ACTOR } from '@/activity/context'
 import type { Sermon } from '@/payload-types'
 import { cleanText, IMPORT_CONTEXT, isThrottled } from './importMapping'
 import { kebab } from './services'
@@ -109,7 +110,11 @@ export async function setSpeakers(
     missing: [],
     failed: [],
   }
-  const WRITE = { overrideAccess: true, depth: 0, context: IMPORT_CONTEXT } as const
+  const WRITE = {
+    overrideAccess: true,
+    depth: 0,
+    context: { ...IMPORT_CONTEXT, [ACTIVITY_ACTOR]: 'the speaker list script' },
+  } as const
   const key = (name: string) => cleanText(name).toLowerCase()
 
   const speakers = await retrying(() =>

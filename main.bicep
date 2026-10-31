@@ -33,13 +33,13 @@ var dbName = 'cbc'
 // The cbc database shares its 1000 RU/s among its collections, but Cosmos DB lets a database share with at most
 // 25. Each collection past those needs 400 RU/s of its own, the least Cosmos DB gives one, which the free tier
 // doesn't cover: about $23 a month each. Payload makes a MongoDB collection for each of its collections, one more
-// for each collection or global with versions (_<slug>_versions), and one for the globals: 26 in all, so one has
-// its own (groupme-posts). This makes room for those in the account's throughput limit; scripts/dedicated-collections.sh
-// makes the collections themselves, which must not be declared here: each deploy would set them back to what
-// this file says, dropping the indexes Payload made. When a change adds collections, raise this by as many, on
-// purpose, and list them in that script, or Cosmos DB refuses to create them and the site can't start
-// (docs/OPERATIONS.md, "Adding a collection").
-var dedicatedCollections = 1
+// for each collection or global with versions (_<slug>_versions), and one for the globals: 29 in all, so four have
+// their own (groupme-posts, activities for the activity log, and bulletins with its _bulletins_versions). This makes room for those in the account's
+// throughput limit; scripts/dedicated-collections.sh makes the collections themselves, which must not be declared
+// here: each deploy would set them back to what this file says, dropping the indexes Payload made. When a change
+// adds collections, raise this by as many, on purpose, and list them in that script, or Cosmos DB refuses to
+// create them and the site can't start (docs/OPERATIONS.md, "Adding a collection").
+var dedicatedCollections = 4
 var sharedThroughput = 1000
 var dedicatedThroughput = 400
 

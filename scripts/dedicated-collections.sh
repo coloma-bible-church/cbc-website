@@ -29,7 +29,11 @@ database=${3:-cbc}
 # exactly that many collections of 400 RU/s, and this script fills it. A name here without its room
 # fails the deploy (Cosmos DB refuses to go over the limit); room without a name here leaves Payload
 # to make the collection, which Cosmos DB refuses too, so the site can't start.
-collections=(groupme-posts)
+#
+# groupme-posts: GroupMe announcements (src/collections/GroupMePosts). activities: the activity log,
+# whose slug is "activity" (src/activity). bulletins and _bulletins_versions: the weekly bulletin
+# (src/collections/Bulletins) and its versions.
+collections=(groupme-posts activities bulletins _bulletins_versions)
 
 for name in "${collections[@]}"; do
   # "show" exits with 3 only when the collection isn't there. Anything else (signed out, Azure
