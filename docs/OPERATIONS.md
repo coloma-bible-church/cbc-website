@@ -12,6 +12,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database                           |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
+| `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
@@ -19,7 +20,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
-Cosmos DB and the three storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose.
+Cosmos DB and the media, recordings and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose. The releases account has none: losing it loses only the build a failed deploy would go back to, and the next good deploy keeps a new one.
 
 All of this is in the repository: [`main.bicep`](../main.bicep) has everything the "Deploy to Azure" workflow deploys, [`infra/bootstrap.bicep`](../infra/bootstrap.bicep) the resource groups and the deploy identity, and [`infra/protect.bicep`](../infra/protect.bicep) the locks. The last two need a subscription Owner, so [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) applies them (see [Rebuilding from scratch](#rebuilding-from-scratch)).
 
@@ -39,8 +40,17 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
+- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database, and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
+  - **Time:** a minute or two when the build is good; up to about 5 minutes before it gives up on one that isn't.
+  - **In a container.** The build runs in a Docker container (a pinned Node 24 image) that sees only its own folder and the app's settings: not the runner's files, processes or environment. So its code, every npm package in it, can't reach the job's Azure sign-in, its GitHub tokens or the tools later steps run: it gets what it gets on App Service. (A separate Linux user isn't enough, since the runner image leaves the Azure CLI's and Node's folders writable by everyone.) CI tests this on a stand-in release ([`scripts/test-preflight.sh`](../scripts/test-preflight.sh)).
+  - **What it does to the database** is what the deploy would have done: Payload creates any missing collections and indexes and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
+  - **What it can't catch:** `main.bicep` changes, which the infra job applies first, and anything that only fails on App Service itself.
+- **Automatic rollback.** Each build that passes the smoke test is kept as `last-good.zip` in the private storage account `strelheedy36tgrl2q`, whose key the website doesn't have (never as an Actions artifact: a build holds the app's keys; the build's artifact is deleted as soon as the deploy job has it). If the zip deploy started but the site then fails the smoke test, the deploy puts that build back and checks the site again; the run still fails, so GitHub emails about it. Cancelling the run during the zip deploy or smoke test tries the same, but GitHub stops a cancelled job after 5 minutes, which may cut it short: after cancelling, check the site, and if it's broken, run the deploy again or roll back by hand. Rolling back restores only the code, not settings `main.bicep` changed.
+  - **Smoke test:** [`scripts/check-site.sh`](../scripts/check-site.sh) on the live site: the same three addresses, each request giving up after 20 seconds, retried for up to 6 minutes.
+  - **When the old build fails too,** the problem is more likely the database or Azure than the code; the rollback says so, and so does the preflight when the live site's health check fails as well.
+  - **Rollback drill:** `gh workflow run "Deploy to Azure" -f rollback_drill=true` deploys as usual and then rolls back to the build it just kept, to show rolling back works.
 - **Redeploy without code changes** (for example after changing a GitHub secret or variable): `gh workflow run "Deploy to Azure"`
-- **Roll back:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code.
+- **Roll back by hand:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code. The automatic rollback doesn't change `main`, so after it, revert too, or the next deploy brings the bad code back (its preflight stops a build that can't start). If the rollback said the old build failed too, check the database and Azure before reverting anything: the code may be fine.
 - **Never** use "Re-run all jobs" on an older workflow run. It re-applies that commit's `main.bicep`, including its app settings.
 
 ## Alerts
@@ -154,7 +164,7 @@ On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](.
 
 It takes about an hour and costs a few cents: the copy's database is billed by the hour. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
-It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy.
+It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
 If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database costs about $2 a day.
 
@@ -164,7 +174,7 @@ Once the repository is public, GitHub turns off scheduled workflows after 60 day
 
 1. **Don't delete anything.** Request logs are already archived in the backup account.
 2. **Rotate every key and secret** (below). This signs everyone out and cuts off anything the attacker took.
-3. **Fix the cause**, usually a dependency update (see Dependabot alerts in the repository's Security tab), and deploy.
+3. **Fix the cause**, usually a dependency update (see Dependabot alerts in the repository's Security tab), and deploy. If the attacker may have had Azure access, first delete `releases/last-good.zip` in `strelheedy36tgrl2q`, so a failed deploy can't roll back to a build they planted; the next good deploy keeps a new one.
 4. **Review admin users** in Payload and remove anyone unexpected.
 5. **Restore** the database and media from before the problem started, if content was changed.
 6. Check who has access to the GitHub repository and the Azure subscription.
