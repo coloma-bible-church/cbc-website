@@ -55,6 +55,9 @@ jobs:
         run: pnpm exec prettier --check .
       - name: Type-check
         run: pnpm exec next typegen && pnpm exec tsc --noEmit
+      # The deploy's preflight on a stand-in release, in its container, on this runner
+      - name: Test the preflight
+        run: bash scripts/test-preflight.sh
       - name: Tests
         run: pnpm test:int
         env:
@@ -193,8 +196,8 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       # The new build starts here, against the live database, before it can replace the live site.
-      # It runs as a user of its own with only the app's settings, so it can't reach this job's
-      # Azure sign-in (scripts/preflight.sh).
+      # It runs in a container with only its own folder and the app's settings, so it can't reach
+      # this job's Azure sign-in or anything later steps run (scripts/preflight.sh).
       - name: Preflight
         run: |
           set -euo pipefail
@@ -221,26 +224,30 @@ jobs:
       - name: Keep this build to roll back to
         run: |
           set -euo pipefail
-          key=$(az storage account keys list --resource-group "$RG" --account-name "$RELEASES" \
-            --query "[0].value" -o tsv)
-          echo "::add-mask::$key"
-          az storage blob upload --account-name "$RELEASES" --account-key "$key" \
+          # In the environment rather than on a command line, where other processes could read it
+          AZURE_STORAGE_KEY=$(az storage account keys list --resource-group "$RG" \
+            --account-name "$RELEASES" --query "[0].value" -o tsv)
+          echo "::add-mask::$AZURE_STORAGE_KEY"
+          export AZURE_STORAGE_KEY
+          az storage blob upload --account-name "$RELEASES" \
             --container-name releases --name last-good.zip --file release.zip --overwrite \
             --metadata "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" --no-progress -o none
       # After the zip deploy started but the site didn't pass the smoke test (failed, or the run was
       # cancelled), or on a drill. A failed preflight never touched the live site, and a failed
       # upload above follows a good deploy. After a failure the run still fails, so GitHub emails.
+      # After a cancel it's best effort: GitHub stops the job 5 minutes after cancelling.
       - name: Roll back to the last good build
         if: >-
           ((failure() || cancelled()) && steps.deploy.outcome != 'skipped'
           && steps.smoke.outcome != 'success') || (success() && inputs.rollback_drill)
         run: |
           set -euo pipefail
-          key=$(az storage account keys list --resource-group "$RG" --account-name "$RELEASES" \
-            --query "[0].value" -o tsv)
-          echo "::add-mask::$key"
+          AZURE_STORAGE_KEY=$(az storage account keys list --resource-group "$RG" \
+            --account-name "$RELEASES" --query "[0].value" -o tsv)
+          echo "::add-mask::$AZURE_STORAGE_KEY"
+          export AZURE_STORAGE_KEY
           blob() {
-            az storage blob "$@" --account-name "$RELEASES" --account-key "$key" --container-name releases
+            az storage blob "$@" --account-name "$RELEASES" --container-name releases
           }
           if [ "$(blob exists --name last-good.zip --query exists -o tsv)" != true ]; then
             echo "::error::No build has passed the smoke test yet, so there's none to roll back to."
@@ -248,8 +255,16 @@ jobs:
           fi
           commit=$(blob metadata show --name last-good.zip --query commit -o tsv)
           blob download --name last-good.zip --file "$RUNNER_TEMP/last-good.zip" --no-progress -o none
-          az webapp deploy --resource-group "$RG" --name "$APP" \
-            --src-path "$RUNNER_TEMP/last-good.zip" --type zip --clean true --track-status true
+          # A cancelled deploy may still be finishing on App Service, which takes one at a time
+          for try in 1 2 3 4 5 6; do
+            if az webapp deploy --resource-group "$RG" --name "$APP" \
+              --src-path "$RUNNER_TEMP/last-good.zip" --type zip --clean true --track-status true; then
+              break
+            fi
+            if [ "$try" = 6 ]; then exit 1; fi
+            echo "Trying again in 20 seconds."
+            sleep 20
+          done
           if ! bash scripts/check-site.sh "$SITE" 360; then
             echo "::error::The last good build fails its check too, so the database or Azure may" \
               "be the problem rather than the build."

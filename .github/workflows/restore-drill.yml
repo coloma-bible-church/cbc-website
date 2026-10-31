@@ -7,7 +7,7 @@ name: Restore drill
 #
 # The jobs that sign in to Azure (plan, drill, cleanup) run no third-party JavaScript: GitHub's
 # OIDC token for main is also trusted by the deploy identity. The site is built in a job that can't
-# sign in, as in deploy.yml (whose preflight runs the built site only as a separate user that can't
+# sign in, as in deploy.yml (whose preflight runs the built site only in a container that can't
 # reach the job's sign-in).
 on:
   schedule:

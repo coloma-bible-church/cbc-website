@@ -4,9 +4,11 @@
 # live site. A release that can't start, as when Cosmos DB turned away a 26th collection on
 # 2026-10-30, is never deployed, and the site keeps the build it has.
 #
-# The release runs as a user of its own, with nothing but the app's settings, so its code (and
-# every npm package in it) can't reach the job's Azure sign-in, GitHub tokens or environment: it
-# gets what it would get on App Service, even though the job has signed in to Azure.
+# The release runs in a container that sees only its own folder and the app's settings: not the
+# runner's files (the job's Azure sign-in, GitHub tokens, the tools later steps run), processes or
+# environment. So its code, and every npm package in it, gets what it would get on App Service,
+# though the job has signed in to Azure. (A separate user isn't enough: the runner image leaves
+# /opt, where the Azure CLI and Node live, writable by everyone.) The container is removed after.
 #
 # What starting does to the live database happens here instead of on App Service: Payload connects
 # and makes any missing collections and indexes, and onInit runs. They stay even if the build is
@@ -20,11 +22,14 @@
 set -euo pipefail
 zip=${1:?usage: preflight.sh <release.zip>, with the app settings JSON on stdin}
 settings=$(cat)
+# Node 24 on Debian, as App Service runs it (linuxFxVersion in main.bicep); pinned like the backup's
+# MongoDB image. Update the digest with: docker buildx imagetools inspect node:24-bookworm-slim
+image=node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
 
 # Captured first, so a failure stops the script before anything could be printed unmasked.
 # Prints the values to mask, one per line, and writes the app's settings to the file named.
-dir=$(mktemp -d)
-app_settings="$dir.json"
+work=$(mktemp -d)
+app_settings="$work/settings.json"
 secrets=$(node -e '
   const fs = require("fs")
   let settings
@@ -60,30 +65,36 @@ while IFS= read -r secret; do
   if [ -n "$secret" ]; then echo "::add-mask::$secret"; fi
 done <<<"$secrets"
 
-unzip -q "$zip" -d "$dir"
-# Loads the settings into the release's environment as it starts: they're never on a command line
-cat >"$dir/.preflight-settings.cjs" <<'JS'
-Object.assign(process.env, JSON.parse(require('fs').readFileSync(process.env.PREFLIGHT_SETTINGS, 'utf8')))
+mkdir "$work/app"
+unzip -q "$zip" -d "$work/app"
+# Loads the settings into the release's environment as it starts, so they're never on a command
+# line or in the container's own description
+cat >"$work/load-settings.cjs" <<'JS'
+Object.assign(process.env, JSON.parse(require('fs').readFileSync('/run/preflight/settings.json', 'utf8')))
 JS
-sudo useradd --system --no-create-home --shell /usr/sbin/nologin preflight 2>/dev/null || true
-sudo chown -R preflight "$dir" "$app_settings"
-log=$(mktemp)
-# As App Service starts it (appCommandLine in main.bicep), on a port of the runner's own, with an
-# empty environment apart from these
-sudo -u preflight env -i PATH="$PATH" HOME="$dir" PORT=3000 HOSTNAME=127.0.0.1 \
-  PREFLIGHT_SETTINGS="$app_settings" \
-  sh -c 'cd "$1" && exec node --require ./.preflight-settings.cjs server.js' sh "$dir" \
-  >"$log" 2>&1 &
-trap 'sudo pkill -u preflight 2>/dev/null || true' EXIT
+
+trap 'docker rm -f preflight >/dev/null 2>&1 || true' EXIT
+# As App Service starts it (appCommandLine in main.bicep). The release's folder is the only thing it
+# can write, besides a scratch /tmp; it has no Linux capabilities and can't gain any; its port is
+# published on the runner's loopback only.
+docker run --detach --name preflight \
+  --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
+  --read-only --tmpfs /tmp --pids-limit 512 \
+  --volume "$work/app:/app" --workdir /app \
+  --volume "$app_settings:/run/preflight/settings.json:ro" \
+  --volume "$work/load-settings.cjs:/run/preflight/load-settings.cjs:ro" \
+  --env HOME=/tmp --env PORT=3000 --env HOSTNAME=0.0.0.0 \
+  --publish 127.0.0.1:3000:3000 \
+  "$image" node --require /run/preflight/load-settings.cjs server.js >/dev/null
 
 # Its first start connects to Cosmos DB and checks every index, so give it a few minutes
-if bash "$(dirname "$0")/check-site.sh" http://127.0.0.1:3000 300; then
+if bash "$(dirname "$0")/check-site.sh" http://127.0.0.1:3000 "${PREFLIGHT_SECONDS:-300}"; then
   echo "The new build started against the live database and answered."
   exit 0
 fi
 echo "::error::The new build didn't start properly against the live database, so it won't be" \
   "deployed; the site keeps the build it has. Its output follows, with secrets masked."
-tail -n 100 "$log"
+docker logs --tail 100 preflight 2>&1 || true
 live=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "${SITE:-}/api/health" || true)
 if [ -n "${SITE:-}" ] && [ "$live" != 200 ]; then
   echo "::warning::The live site's health check fails too ($live), so the database or Azure may" \
