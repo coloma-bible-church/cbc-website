@@ -83,42 +83,69 @@ export function actorOf(
 /** Whether a script asked to leave its changes out of the log */
 export const skipped = (req: PayloadRequest) => req.context[SKIP_ACTIVITY] === true
 
+// How long a save waits for its entry when the entry can't be part of the save's transaction
+export const UNJOINED_WAIT_MS = 1_500
+
+const failed = (req: PayloadRequest, entry: Entry, err: unknown) =>
+  req.payload.logger.warn({
+    err,
+    msg: `Couldn't add to the activity log: ${entry.action} ${entry.itemType ?? ''} ${entry.docId ?? ''}`,
+  })
+
 /**
  * Adds an entry to the activity log. Never throws: the log must not stop or undo what it records,
  * so a failure is only logged.
  *
- * Written straight to the database, in the request's transaction, so the entry goes if the change
- * is rolled back. Not through the Local API: a create that fails there rolls back the request's
- * whole transaction, which would undo the change being recorded.
+ * Written straight to the database, not through the Local API: a create that fails there rolls
+ * back the request's whole transaction, which would undo the change being recorded. In the
+ * request's transaction when it has one (SQLite), so the entry goes if the change is rolled back.
+ * Without one (Cosmos DB, which the site uses without transactions), it can't be: the change is
+ * saved already. Cosmos DB retries a write it throttles for up to a minute, which the person
+ * saving would spend waiting, so the save waits a moment for its entry, then finishes while the
+ * entry is still being written.
  */
 export async function recordActivity(req: PayloadRequest, entry: Entry): Promise<void> {
-  const now = new Date().toISOString()
-  const who = clip(entry.who) ?? 'someone'
-  const title = clip(entry.title)
+  let write: Promise<void>
   try {
-    await req.payload.db.create({
-      collection: ACTIVITY_SLUG,
-      data: {
-        createdAt: now,
-        updatedAt: now,
-        summary: clip(summarize({ action: entry.action, who, kind: entry.kind, title })),
-        who,
-        user: entry.user ?? null,
-        action: entry.action,
-        itemType: entry.itemType ?? null,
-        docId: entry.docId == null ? null : String(entry.docId),
-        title,
-        changedFields: entry.changedFields ?? [],
-        detail: clip(entry.detail),
-        email: clip(entry.email),
-        audience: entry.audience,
-      },
-      req,
-    })
+    const now = new Date().toISOString()
+    const who = clip(entry.who) ?? 'someone'
+    const title = clip(entry.title)
+    write = req.payload.db
+      .create({
+        collection: ACTIVITY_SLUG,
+        data: {
+          createdAt: now,
+          updatedAt: now,
+          summary: clip(summarize({ action: entry.action, who, kind: entry.kind, title })),
+          who,
+          user: entry.user ?? null,
+          action: entry.action,
+          itemType: entry.itemType ?? null,
+          docId: entry.docId == null ? null : String(entry.docId),
+          title,
+          changedFields: entry.changedFields ?? [],
+          detail: clip(entry.detail),
+          email: clip(entry.email),
+          audience: entry.audience,
+        },
+        req,
+        returning: false,
+      })
+      .then(
+        () => undefined,
+        (err: unknown) => failed(req, entry, err),
+      )
   } catch (err) {
-    req.payload.logger.warn({
-      err,
-      msg: `Couldn't add to the activity log: ${entry.action} ${entry.itemType ?? ''} ${entry.docId ?? ''}`,
-    })
+    failed(req, entry, err)
+    return
   }
+  if (req.transactionID) return write
+  let timer: ReturnType<typeof setTimeout> | undefined
+  await Promise.race([
+    write,
+    new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, UNJOINED_WAIT_MS)
+    }),
+  ])
+  clearTimeout(timer)
 }
