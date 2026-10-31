@@ -947,6 +947,47 @@ describe('the activity log', () => {
     })
   })
 
+  it('records an editor saying whose voice a recording is, and taking it back', async () => {
+    const speakerId = (
+      await payload.create({
+        collection: 'speakers',
+        data: { name: 'Mark Black', slug: 'mark-black' },
+        context: quiet(),
+      })
+    ).id
+    // Straight in the database, as no file is needed here
+    const now = new Date().toISOString()
+    const recording = await payload.db.create({
+      collection: 'sermon-audio',
+      data: { filename: 'mark-black.mp3', mimeType: 'audio/mpeg', createdAt: now, updatedAt: now },
+    })
+    const say = (speaker: unknown) =>
+      send('POST', '/sermons/voice-confirm', { audio: recording.id, speaker }, 'editor')
+
+    expect((await say(speakerId)).status).toBe(200)
+    expect(await newest()).toMatchObject({
+      action: 'speakerConfirmed',
+      who: ED,
+      user: editor.id,
+      itemType: 'sermon-audio',
+      docId: String(recording.id),
+      title: 'mark-black.mp3',
+      changedFields: ['speakerConfirmed'],
+      audience: 'editors',
+      summary: `${ED} confirmed the speaker of “mark-black.mp3” (Sermon audio)`,
+    })
+    expect((await say(null)).status).toBe(200)
+    expect(await newest()).toMatchObject({
+      action: 'speakerUnconfirmed',
+      docId: String(recording.id),
+      summary: `${ED} took back the speaker confirmation of “mark-black.mp3” (Sermon audio)`,
+    })
+    // Taking back what nobody said changes nothing
+    const before = await count()
+    expect((await say(null)).status).toBe(200)
+    expect(await count()).toBe(before)
+  })
+
   it("still saves when the log can't be written", async () => {
     const create = payload.db.create.bind(payload.db)
     const failing = vi

@@ -330,6 +330,46 @@ export const logGlobalChange =
     return doc
   }
 
+/**
+ * Records a change written straight to the database, around Payload's usual saving, which runs
+ * none of the hooks above: an editor saying whose voice a recording is, for example. Never throws.
+ */
+export async function logDirectChange(
+  req: PayloadRequest,
+  {
+    action,
+    audience,
+    changedFields: fields,
+    collection: slug,
+    doc,
+  }: {
+    action: Action
+    audience: Audience
+    changedFields: string[]
+    collection: CollectionSlug
+    /** The item as it was read before the change */
+    doc: { id: ID }
+  },
+): Promise<void> {
+  if (skipped(req)) return
+  try {
+    const collection = req.payload.collections[slug].config
+    const { singular } = collection.labels
+    await recordActivity(req, {
+      ...actorOf(req),
+      action,
+      audience,
+      itemType: slug,
+      kind: typeof singular === 'string' ? singular : slug,
+      docId: doc.id,
+      title: await titleOf(req, collection, doc as unknown as Doc),
+      changedFields: fields,
+    })
+  } catch (err) {
+    warn(req, err, `record a change in ${slug}`)
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // Signing in, which only admins see. Payload has a hook for each but failing to sign in: that
 // throws, so it's caught by the collection's afterError hook, which the REST API runs. The admin

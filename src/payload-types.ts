@@ -1187,6 +1187,8 @@ export interface ActivityEntry {
     | 'restoredUnpublished'
     | 'deleted'
     | 'submitted'
+    | 'speakerConfirmed'
+    | 'speakerUnconfirmed'
     | 'signedIn'
     | 'signInFailed'
     | 'lockedOut'

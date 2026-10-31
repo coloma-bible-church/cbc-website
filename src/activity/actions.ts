@@ -16,6 +16,9 @@ export const ACTIONS = {
   restoredUnpublished: 'Restored an earlier draft, taking it off the site',
   deleted: 'Deleted',
   submitted: 'Submitted a form',
+  // The speaker check: an editor's word that a recording is by its sermon's speaker
+  speakerConfirmed: 'Confirmed the speaker',
+  speakerUnconfirmed: 'Took back a speaker confirmation',
   // Signing in, which only admins see
   signedIn: 'Signed in',
   signInFailed: 'Failed to sign in',
@@ -69,6 +72,8 @@ export function summarize({
     restoredUnpublished: `${who} restored an earlier draft of ${what}, taking it off the site`,
     deleted: `${who} deleted ${what}`,
     submitted: `${who} submitted the form ${item}`,
+    speakerConfirmed: `${who} confirmed the speaker of ${what}`,
+    speakerUnconfirmed: `${who} took back the speaker confirmation of ${what}`,
     signedIn: `${who} signed in`,
     signInFailed: title ? `${who} failed to sign in as ${title}` : `${who} failed to sign in`,
     lockedOut: `${account} was locked out after too many wrong passwords`,
