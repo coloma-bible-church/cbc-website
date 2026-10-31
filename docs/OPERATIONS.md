@@ -233,6 +233,9 @@ It never changes the speaker itself.
     - **Result:** every speaker with two or more recordings was recognised, with no wrong suggestion.
 - **First time per recording.** A recording is listened to the first time someone asks, which takes some seconds, and its voiceprint is kept. [`scripts/voiceprints.ts`](../scripts/voiceprints.ts) listens to all of them in one go (run it after importing many). New uploads are listened to when a sermon first uses them.
 - **Speaker check.** The dashboard lists published sermons whose recording sounds strongly like someone other than their speaker, and not like them: likely a slip when the sermon was entered.
+  - **The speaker is right.** An editor who's sure can say so, in the check or in the warning under the sermon's speaker, and the check then leaves that sermon out. The note under the speaker then says who confirmed it and when, with an **Undo** button.
+  - **Where it's kept.** It's stored on the recording (shown read-only in its sidebar as **Speaker confirmed**), and only for that speaker. Saving the sermon with a different speaker, or replacing the recording's file, takes it back; saving it with the confirmed speaker doesn't, so it can be said before the sermon is first saved.
+- **From a recording to its sermons.** A recording's sidebar links to the sermons list, filtered to that recording. Like the list itself, it goes by each sermon's latest version, drafts included: a published sermon whose newer draft switched recordings shows under the new one. Deleting a recording still checks both.
 - **Voiceprints are kept private.** They identify people, so they're kept in a collection nobody can read through the API or see in the admin. They're deleted with their recording, or when its file is replaced, and used only for these suggestions. They're derived data: deleting them all loses nothing, since they're made again from the recordings.
 - **A new model or new slicing** gives new voiceprints, kept beside the old ones, which are no longer compared. Run `scripts/voiceprints.ts` after deploying it, then delete the old ones.
 
@@ -287,7 +290,7 @@ Passing that file to the import as `--old-site` then:
 
 - Gives it the sermons and recordings to import, in place of the older `cms-export.json` and audio records.
 
-- Keeps each page as an **Old site record** (under Sermons in the admin), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
+- Keeps each page as an **Old site record** (under Archive, at the bottom of the admin's menu), with the tags inside each recording, e.g. a preacher's name as its artist. They're read-only, and the list's search looks through all of it. A sermon's or recording's sidebar links to its record.
 - Gives each recording its old file id.
 - Brings over the recordings no sermon on the old site uses, so editors can give them sermons. Church Plant Media's `sample-audio.mp3` is left out. To delete one of these for good, add its file name to `SKIP_RECORDINGS` in `importMapping.ts` first; otherwise the next run copies it again.
 

@@ -9,8 +9,9 @@ import { SERVICES, sermonSlug } from '../../sermons/services'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { possibleDuplicatesEndpoint } from './endpoints/possibleDuplicates'
-import { voiceCheckEndpoint, voiceMatchesEndpoint } from './endpoints/voice'
+import { voiceCheckEndpoint, voiceConfirmEndpoint, voiceMatchesEndpoint } from './endpoints/voice'
 import { deriveSermonFields } from './hooks/deriveSermonFields'
+import { forgetSpeakerConfirmation } from './hooks/forgetSpeakerConfirmation'
 import { noteRestoreAsDraft, preventDuplicates } from './hooks/preventDuplicates'
 import { revalidateSermon, revalidateSermonDelete } from './hooks/revalidateSermon'
 
@@ -31,7 +32,12 @@ export const Sermons: CollectionConfig<'sermons'> = {
     date: true,
   },
   defaultSort: '-date',
-  endpoints: [possibleDuplicatesEndpoint, voiceMatchesEndpoint, voiceCheckEndpoint],
+  endpoints: [
+    possibleDuplicatesEndpoint,
+    voiceMatchesEndpoint,
+    voiceCheckEndpoint,
+    voiceConfirmEndpoint,
+  ],
   admin: {
     group: 'Sermons',
     useAsTitle: 'title',
@@ -211,7 +217,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
     ],
     // Turning a duplicate away first saves deriving the rest
     beforeChange: [preventDuplicates, deriveSermonFields],
-    afterChange: [revalidateSermon],
+    // Revalidating first, so a failure taking back a confirmation can't keep pages stale
+    afterChange: [revalidateSermon, forgetSpeakerConfirmation],
     afterDelete: [revalidateSermonDelete],
   },
   versions: {
