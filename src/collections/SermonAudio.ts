@@ -71,7 +71,8 @@ const setDuration: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   return doc
 }
 
-// A recording's voiceprints describe its file, so they go with it, and when it's replaced
+// A recording's voiceprints describe its file, so they go with it, and when it's replaced; so does
+// an editor's word about whose voice it is
 const forgetVoices: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   doc,
   previousDoc,
@@ -79,6 +80,16 @@ const forgetVoices: CollectionAfterChangeHook<SermonAudioDoc> = async ({
 }) => {
   if (previousDoc?.filename && doc.filename !== previousDoc.filename) {
     await forgetVoiceprints(req.payload, doc.id)
+    if (doc.speakerConfirmed?.speaker) {
+      const cleared = () => ({ speakerConfirmed: { speaker: null, by: null, at: null } })
+      await req.payload.db.updateOne({
+        collection: 'sermon-audio',
+        id: doc.id,
+        data: cleared(),
+        req,
+      })
+      return { ...doc, ...cleared() }
+    }
   }
   return doc
 }
@@ -126,6 +137,15 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
   },
   fields: [
     {
+      name: 'sermonsUsingIt',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        disableListColumn: true,
+        components: { Field: '@/collections/SermonsUsingRecording#SermonsUsingRecording' },
+      },
+    },
+    {
       name: 'duration',
       type: 'number',
       // Finding a recording uploaded twice compares lengths
@@ -164,6 +184,42 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
         condition: (data) => Boolean(data?.possibleDuplicateOf),
         description: 'The two are different sermons, so their sermons’ notes leave this out',
       },
+    },
+    {
+      // An editor's word that the recording is by this speaker although it sounds like someone
+      // else, so the speaker check stops doubting it. Only for that speaker: choosing another lets
+      // the check speak up again. Set and taken back from the speaker check and the note under a
+      // sermon's speaker.
+      name: 'speakerConfirmed',
+      label: 'Speaker confirmed',
+      type: 'group',
+      // Written only by the voice-confirm endpoint and the hooks that take it back (straight to
+      // the database), so a recording's form opened before a change can't save an old value
+      access: { create: () => false, update: () => false },
+      admin: {
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.speakerConfirmed?.speaker),
+        description:
+          'An editor confirmed who preached, although the recording sounds like someone else. ' +
+          'Undo it from the note under a sermon’s speaker.',
+      },
+      fields: [
+        {
+          name: 'speaker',
+          type: 'relationship',
+          relationTo: 'speakers',
+          maxDepth: 0,
+          admin: { readOnly: true },
+        },
+        {
+          name: 'by',
+          type: 'relationship',
+          relationTo: 'users',
+          maxDepth: 0,
+          admin: { readOnly: true },
+        },
+        { name: 'at', type: 'date', admin: { readOnly: true } },
+      ],
     },
     {
       name: 'legacyId',

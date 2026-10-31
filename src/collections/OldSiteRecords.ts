@@ -25,7 +25,8 @@ export const OldSiteRecords: CollectionConfig<'old-site-records'> = {
     update: () => false,
   },
   admin: {
-    group: 'Sermons',
+    // Only of use for looking back at the old site, so kept apart from the sermons, at the bottom
+    group: 'Archive',
     useAsTitle: 'title',
     defaultColumns: ['title', 'kind', 'oldId'],
     listSearchableFields: ['title', 'searchText'],

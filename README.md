@@ -13,7 +13,7 @@ It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://ne
 Requirements: Node.js 22 or newer (CI uses 24) and pnpm 12.
 
 1. Copy the example environment file: `cp .env.example .env`
-2. In `.env`, set `DATABASE_URL`. The simplest option is a local SQLite file: `DATABASE_URL=file:./db.db`. A `mongodb://` connection string also works.
+2. In `.env`, set `DATABASE_URL`. The simplest option is a local SQLite file: `DATABASE_URL=file:./db.db`. A `mongodb://` connection string also works, and uses the same database adapter as production. To run MongoDB locally, use the version the nightly backups are restored into: `docker run -d -p 27017:27017 mongo:7.0`, then `DATABASE_URL=mongodb://127.0.0.1/cbc`.
 3. Install and run: `pnpm install && pnpm dev`
 4. Open <http://localhost:3000/admin> to create your first user, who becomes an admin. The dashboard's **Seed** button can fill the database with demo content; it's disabled in production.
 

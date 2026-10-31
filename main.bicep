@@ -177,6 +177,33 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   }
 }
 
+// The last build that passed the deploy's smoke test, which a failed deploy goes back to
+// (deploy.yml). An account of its own, whose key the website never gets, so nothing that reaches
+// the site can replace the build a rollback deploys; private, since a build holds the app's
+// draft-mode and Server Actions keys. No versioning or soft delete: only the latest is needed.
+resource releaseStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
+  name: 'strel${unique}'
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: false
+    supportsHttpsTrafficOnly: true
+  }
+  resource blobService 'blobServices' = {
+    name: 'default'
+    resource releases 'containers' = {
+      name: 'releases'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
+  }
+}
+
 // Sermon recordings. Public, so browsers and podcast apps download them straight from Azure
 // rather than through the website. Anyone can read a file whose address they know; nobody can list them.
 resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
@@ -879,3 +906,4 @@ output siteUrl string = publicUrl
 output databaseAccountName string = dbAccount.name
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
 output webAppPrincipalId string = appService.identity.principalId
+output releasesAccount string = releaseStorage.name
