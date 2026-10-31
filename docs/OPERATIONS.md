@@ -18,7 +18,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 
-The `cbc` database shares the free tier's 1000 RU/s among its collections, but Cosmos DB lets at most 25 collections share a database's throughput. The site has 26, so one of them (`groupme-posts`, for [GroupMe announcements](#groupme-announcements)) has 400 RU/s of its own. The free tier doesn't cover that, so it costs about $23 a month, paid from the sponsorship. A developer adding a collection needs to make room for it first: see [Adding a collection](#adding-a-collection).
+The `cbc` database shares the free tier's 1000 RU/s among its collections, but Cosmos DB lets at most 25 collections share a database's throughput. The site has 26, so one of them has 400 RU/s of its own. In production that's `groupme-posts`, for [GroupMe announcements](#groupme-announcements), and so it is in any new copy of the site: the deploy makes it first, with its own throughput, before the site starts and makes the rest ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)). The free tier doesn't cover that collection, so it costs about $23 a month, paid from the sponsorship. A developer adding a collection needs to make room for it first: see [Adding a collection](#adding-a-collection).
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
@@ -54,7 +54,7 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Site down                  | The 5-minute jobs call failed twice in 15 minutes. Open the site, then check the logs.                        |
 | Server errors (HTTP 5xx)   | 5 or more errors in 15 minutes. Check the logs for the error.                                                 |
-| Database near its limit    | Cosmos DB has been above 90% of its free 1000 RU/s for 30 minutes, so pages will be slow.                     |
+| Database near its limit    | Cosmos DB has been above 90% of its throughput for 30 minutes, so pages will be slow.                         |
 | Resource health            | Azure reports a resource in this group as unavailable or degraded. Usually an Azure-side problem.            |
 | Service health             | Azure outages, planned maintenance and retirements affecting this subscription's services in Central US.     |
 | Backup late                | The newest database dump is over 2 days old, or the check can't list the dumps. See [Backups](#backups).   |
@@ -150,12 +150,12 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](../.github/workflows/restore-drill.yml)) proves that the backups bring the site back. In the empty resource group `rg-cbc-website-drill`, it:
 
 1. Builds a copy of the site from `main.bicep`, with `drill=true`: no alerts, scheduled jobs or backup account, and a paid Cosmos DB account, since the site has the subscription's one free tier. Only the workflow's own runner can reach the copy's web app, and only the runner and that web app can reach its database.
-2. Starts the copy, and restores the newest nightly dump into it.
+2. Makes the collections that have throughput of their own, as the deploy does ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)), then starts the copy and restores the newest nightly dump into it.
 3. Checks that the backup account has every media file and recording the restored database names, then copies the media and the newest recordings into the copy.
 4. Checks that pages, sermons, the podcast feed and playback work, and that signing in works, as a temporary admin it adds straight to the copy's database.
 5. Deletes everything in the resource group ([`scripts/empty-drill-group.sh`](../scripts/empty-drill-group.sh)), even when an earlier step fails or times out. That script refuses any resource group whose name doesn't end in `-drill`.
 
-It takes about an hour and costs a few cents: the copy's database is billed by the hour. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
+It takes about an hour, and the copy's database, billed by the hour, costs about 15 cents for it. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
 It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy.
 
@@ -297,11 +297,21 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 
 ## Adding a collection
 
-For developers. Payload makes a MongoDB collection in the `cbc` database for each of its collections (the plugins' and Payload's own, such as `payload-preferences`, included), one more for each collection with versions or drafts (`_<slug>_versions`), and one, `globals`, for the header and footer. That's 26 today.
+For developers. Payload makes a MongoDB collection in the `cbc` database for each of its collections (the plugins' and Payload's own, such as `payload-preferences`, included), one more for each collection or global with versions or drafts (`_<slug>_versions`), and one, `globals`, for the header and footer. That's 26 today.
 
 Cosmos DB lets at most 25 collections share the database's 1000 RU/s. Each one past that needs 400 RU/s of its own, which the free tier doesn't cover: about $23 a month each. The Cosmos DB account's throughput limit allows exactly the shared 1000 RU/s plus 400 for each of those, so nothing can raise the bill by itself.
 
-So when a change adds a MongoDB collection (a new collection, versions or drafts on an existing one, or a plugin or upgrade that brings its own), raise `dedicatedCollections` in [`main.bicep`](../main.bicep) by one for each, in the same pull request, and say there what it adds to the bill. The deploy applies `main.bicep` before the new code starts, so the room is there by the time Payload makes the collection. Without it, Cosmos DB refuses to create the collection, and the site can't start. That's what took the site down on 2026-10-30, when GroupMe announcements were first added.
+Payload can't make a collection with its own throughput: once the account has a throughput limit, Cosmos DB makes one only when asked for it explicitly, which Payload, going through the MongoDB driver, can't do. So [`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh) makes them, with 400 RU/s each, and Payload finds them there. Its list must name every collection past the 25th. The deploy runs it right after applying `main.bicep`, before the new code starts, and the restore drill runs it before starting its copy. It only makes what's missing.
+
+So when a change adds a MongoDB collection (a new collection, versions or drafts on an existing collection, versions on a global, or a plugin or upgrade that brings its own), in the same pull request:
+
+1. Raise `dedicatedCollections` in [`main.bicep`](../main.bicep) by one for each.
+2. Add each to the list in `scripts/dedicated-collections.sh`, by the name Payload gives it in MongoDB. That's the slug as Mongoose makes it plural (one ending in "s" stays as it is, and `event` becomes `events`), or `_<slug>_versions`. Check it in a local MongoDB if unsure.
+3. Say in the pull request what it adds to the bill.
+
+Miss step 1, and the deploy stops before the new code goes out, since Cosmos DB won't go over the limit. Miss step 2, and Cosmos DB refuses to create the collection when the new code starts, so the site can't start: that's what took the site down on 2026-10-30, when GroupMe announcements were first added. Never declare such a collection in `main.bicep` instead: each deploy would set it back to what `main.bicep` says, dropping the indexes Payload made.
+
+Removing a collection from the code doesn't remove it from Cosmos DB, nor stop its bill. To stop paying for one with its own throughput, run "Back up database" by hand, drop the collection (`az cosmosdb mongodb collection delete -g rg-cbc-website -a db-account-heedy36tgrl2q -d cbc -n <name>`), and only then take it off the script's list and lower `dedicatedCollections`. Lowering it first makes every deploy fail, since Cosmos DB refuses a throughput limit below what's already provisioned. Freeing a place among the 25 that share (by dropping one of those) doesn't move a collection with its own throughput back into the shared 1000 RU/s, so it doesn't lower the bill either.
 
 ## Email
 

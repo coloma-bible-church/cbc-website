@@ -95,8 +95,14 @@ jobs:
           siteUrl=$(jq -r .siteUrl.value <<<"$out")
           echo "webAppName=$webAppName" >> "$GITHUB_OUTPUT"
           echo "siteUrl=$siteUrl" >> "$GITHUB_OUTPUT"
+          echo "databaseAccountName=$(jq -r .databaseAccountName.value <<<"$out")" >> "$GITHUB_OUTPUT"
           echo "Web app: $webAppName ($siteUrl)"
           echo "Infrastructure deployed: **$webAppName** at $siteUrl" >> "$GITHUB_STEP_SUMMARY"
+      # Before the new code starts: Payload can't make these itself (docs/OPERATIONS.md, "Adding a collection")
+      - name: Make the collections that have their own throughput
+        env:
+          ACCOUNT: ${{ steps.deploy.outputs.databaseAccountName }}
+        run: scripts/dedicated-collections.sh "${{ vars.AZURE_RESOURCE_GROUP }}" "$ACCOUNT"
 
   build:
     needs: infra

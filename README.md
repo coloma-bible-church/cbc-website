@@ -33,9 +33,9 @@ Useful scripts:
 Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
 1. **checks**: Bicep lint, ESLint, Prettier, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Pull requests run only this job.
-2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US):
+2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US), then runs [`scripts/dedicated-collections.sh`](scripts/dedicated-collections.sh), which makes the database collections that Payload can't make itself. `main.bicep` has:
    - App Service (Linux, B1) running the Node.js app
-   - Azure Cosmos DB for MongoDB (free tier, 1000 RU/s shared by all collections)
+   - Azure Cosmos DB for MongoDB (free tier): 1000 RU/s shared by the first 25 collections, plus 400 RU/s (about $23 a month) for each past that (see [Adding a collection](docs/OPERATIONS.md#adding-a-collection))
    - Azure Blob Storage for media uploads, and a second, public account for sermon recordings
    - A separate storage account for backups and logs, which the website has no key to, with 120-day immutability (see [Backups](docs/OPERATIONS.md#backups) for what that does and doesn't stop)
    - A Logic App that runs Payload's job queue every 5 minutes (scheduled publishing)

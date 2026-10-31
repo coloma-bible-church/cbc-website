@@ -167,6 +167,7 @@ jobs:
             exit 1
           fi
           echo "app=$(jq -r .webAppName.value <<<"$out")" >> "$GITHUB_OUTPUT"
+          echo "db=$(jq -r .databaseAccountName.value <<<"$out")" >> "$GITHUB_OUTPUT"
 
       # GitHub's token for azure/login lasts about 5 minutes, and deploying the copy took longer:
       # the zip deploy needs a new Azure token (for App Service), and so do the storage steps below
@@ -175,6 +176,13 @@ jobs:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # As in deploy.yml, before the copy starts and before anything is restored into it: Payload
+      # can't make these itself
+      - name: Make the collections that have their own throughput
+        env:
+          ACCOUNT: ${{ steps.copy.outputs.db }}
+        run: scripts/dedicated-collections.sh "$DRILL_RG" "$ACCOUNT"
 
       # Starting the site makes the database's collections and their indexes, which Cosmos DB can
       # only build while a collection is empty
