@@ -128,14 +128,6 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
         publicAccess: 'None'
       }
     }
-    // The last build that passed the deploy's smoke test, which a failed deploy goes back to
-    // (deploy.yml). Private: a build holds the app's draft-mode and Server Actions keys.
-    resource releases 'containers' = {
-      name: 'releases'
-      properties: {
-        publicAccess: 'None'
-      }
-    }
   }
   resource lifecycle 'managementPolicies' = {
     name: 'default'
@@ -165,6 +157,33 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
     dependsOn: [
       blobService // versioning must be on before the version rule is accepted
     ]
+  }
+}
+
+// The last build that passed the deploy's smoke test, which a failed deploy goes back to
+// (deploy.yml). An account of its own, whose key the website never gets, so nothing that reaches
+// the site can replace the build a rollback deploys; private, since a build holds the app's
+// draft-mode and Server Actions keys. No versioning or soft delete: only the latest is needed.
+resource releaseStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
+  name: 'strel${unique}'
+  location: location
+  kind: 'StorageV2'
+  sku: {
+    name: 'Standard_LRS'
+  }
+  properties: {
+    minimumTlsVersion: 'TLS1_2'
+    allowBlobPublicAccess: false
+    supportsHttpsTrafficOnly: true
+  }
+  resource blobService 'blobServices' = {
+    name: 'default'
+    resource releases 'containers' = {
+      name: 'releases'
+      properties: {
+        publicAccess: 'None'
+      }
+    }
   }
 }
 
@@ -867,4 +886,4 @@ output webAppName string = appService.name
 output siteUrl string = publicUrl
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
 output webAppPrincipalId string = appService.identity.principalId
-output releasesAccount string = storage.name
+output releasesAccount string = releaseStorage.name
