@@ -149,8 +149,26 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           COSMOS_FREE_TIER: ${{ vars.COSMOS_FREE_TIER }}
+          # The PostgreSQL server is made once its password is set, and the site uses it once DATABASE
+          # is postgres (docs/OPERATIONS.md, "Moving to PostgreSQL")
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+          DATABASE: ${{ vars.DATABASE }}
         run: |
           set -euo pipefail
+          case "$DATABASE" in
+            '' | cosmos) ;;
+            postgres)
+              if [ -z "$POSTGRES_ADMIN_PASSWORD" ]; then
+                echo "::error::The DATABASE variable is postgres, but the POSTGRES_ADMIN_PASSWORD secret" \
+                  "isn't set, so there's no PostgreSQL server: see \"Moving to PostgreSQL\" in docs/OPERATIONS.md."
+                exit 1
+              fi
+              ;;
+            *)
+              echo "::error::The DATABASE variable must be cosmos or postgres."
+              exit 1
+              ;;
+          esac
           out=$(az deployment group create \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "cbc-website-${GITHUB_RUN_NUMBER}" \
@@ -162,8 +180,13 @@ jobs:
           echo "siteUrl=$siteUrl" >> "$GITHUB_OUTPUT"
           echo "databaseAccountName=$(jq -r .databaseAccountName.value <<<"$out")" >> "$GITHUB_OUTPUT"
           echo "releasesAccount=$(jq -r .releasesAccount.value <<<"$out")" >> "$GITHUB_OUTPUT"
-          echo "Web app: $webAppName ($siteUrl)"
-          echo "Infrastructure deployed: **$webAppName** at $siteUrl" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq -r .database.value <<<"$out")" = postgres ]; then
+            database="PostgreSQL ($(jq -r .postgresServerName.value <<<"$out"))"
+          else
+            database="Cosmos DB"
+          fi
+          echo "Web app: $webAppName ($siteUrl), on $database"
+          echo "Infrastructure deployed: **$webAppName** at $siteUrl, on $database" >> "$GITHUB_STEP_SUMMARY"
       # Before the new code starts: Payload can't make these itself (docs/OPERATIONS.md, "Adding a collection")
       - name: Make the collections that have their own throughput
         env:
