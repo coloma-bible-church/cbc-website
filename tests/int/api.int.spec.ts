@@ -1,14 +1,19 @@
-import { getPayload, Payload } from 'payload'
-import config from '@/payload.config'
+import type { Payload } from 'payload'
 
-import { describe, it, beforeAll, expect } from 'vitest'
+import { describe, it, beforeAll, afterAll, expect } from 'vitest'
+
+import { startTestPayload } from '../helpers/testPayload'
 
 let payload: Payload
+let stop: () => Promise<void>
 
 describe('API', () => {
   beforeAll(async () => {
-    const payloadConfig = await config
-    payload = await getPayload({ config: payloadConfig })
+    ;({ payload, stop } = await startTestPayload('api'))
+  })
+
+  afterAll(async () => {
+    await stop?.()
   })
 
   it('fetches users', async () => {

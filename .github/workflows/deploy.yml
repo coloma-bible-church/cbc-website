@@ -64,8 +64,64 @@ jobs:
           # A throwaway SQLite database. Outside production, Payload creates the tables itself.
           DATABASE_URL: file:${{ runner.temp }}/test.db
 
+  # The site can also run on PostgreSQL (a postgres:// DATABASE_URL), whose tables production makes
+  # only from the migrations in src/migrations ("Changing the database's tables" in
+  # docs/OPERATIONS.md). Alongside the checks, so it adds no time.
+  tests-postgres:
+    name: Tests on PostgreSQL
+    runs-on: ubuntu-26.04
+    # A test waiting on a lock would otherwise hold the runner for hours
+    timeout-minutes: 20
+    services:
+      postgres:
+        # 17.11, the major version of the Azure server in main.bicep. Dependabot doesn't update
+        # service images: refresh the digest by hand, from
+        # `docker buildx imagetools inspect postgres:17-bookworm`.
+        image: postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+        env:
+          # A throwaway server that only this job can reach
+          POSTGRES_PASSWORD: test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PAYLOAD_SECRET: test-only
+      DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
+      # Each test file gets a database of its own on this server (tests/helpers/testPayload.ts)
+      TEST_DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # A schema change without its migration would deploy code whose tables production doesn't have
+      - name: Check src/migrations matches the code
+        run: |
+          set -euo pipefail
+          pnpm payload migrate:create --skip-empty
+          changes=$(git status --porcelain --untracked-files=all -- src/migrations)
+          if [ -n "$changes" ]; then
+            echo "$changes"
+            echo "::error::The code's database tables differ from src/migrations. Run" \
+              "pnpm payload migrate:create <name>, review it and commit it: see \"Changing the" \
+              "database's tables\" in docs/OPERATIONS.md."
+            exit 1
+          fi
+      # As production does when it first starts on an empty database
+      - name: Run the migrations on an empty database
+        run: pnpm payload migrate
+        env:
+          DATABASE_URL: postgres://postgres:test-only@localhost:5432/migrations
+      - name: Tests
+        run: pnpm test:int
+
   infra:
-    needs: checks
+    needs: [checks, tests-postgres]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:
