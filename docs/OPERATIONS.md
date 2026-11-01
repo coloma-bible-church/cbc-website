@@ -333,6 +333,7 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 2. Merge during a quiet time and watch the logs during startup for index errors.
 3. Adding a **unique** field to a collection that already has documents fails on Cosmos DB (unique indexes need empty collections). Plan those changes ahead.
 4. An upgrade that adds collections of its own needs room for them first, as in [Adding a collection](#adding-a-collection).
+5. An upgrade that changes Payload's own tables fails the **Tests on PostgreSQL** check until the pull request has a migration for it, as in [Changing the database's tables](#changing-the-databases-tables).
 
 ## Adding a collection
 
@@ -351,6 +352,24 @@ So when a change adds a MongoDB collection (a new collection, versions or drafts
 Miss step 1, and the deploy stops before the new code goes out, since Cosmos DB won't go over the limit. Miss step 2, and Cosmos DB refuses to create the collection when the new code starts, so the site can't start: that's what took the site down on 2026-10-30, when GroupMe announcements were first added. Never declare such a collection in `main.bicep` instead: each deploy would set it back to what `main.bicep` says, dropping the indexes Payload made.
 
 Removing a collection from the code doesn't remove it from Cosmos DB, nor stop its bill. To stop paying for one with its own throughput, run "Back up database" by hand, drop the collection (`az cosmosdb mongodb collection delete -g rg-cbc-website -a db-account-heedy36tgrl2q -d cbc -n <name>`), and only then take it off the script's list and lower `dedicatedCollections`. Lowering it first makes every deploy fail, since Cosmos DB refuses a throughput limit below what's already provisioned. Freeing a place among the 25 that share (by dropping one of those) doesn't move a collection with its own throughput back into the shared 1000 RU/s, so it doesn't lower the bill either.
+
+## Changing the database's tables
+
+For developers. The site can run on PostgreSQL as well as MongoDB: a `DATABASE_URL` starting `postgres://` picks Payload's PostgreSQL adapter (`src/payload.config.ts`). There, every collection is a set of tables, and the tables of any database not on your own computer come only from the **migrations** in [`src/migrations`](../src/migrations): SQL files that Payload runs in order and records in the `payload_migrations` table.
+
+- **Production runs new migrations as it starts.** The deploy's preflight starts the new build against the live database before the zip deploy (see [Deploying and rolling back](#deploying-and-rolling-back)), so a new migration has already run there while the live site still runs the build before it. A migration stays when the deploy is blocked or rolled back: a rollback restores only the code.
+- **A database on your own computer** (`localhost` or `127.0.0.1` in `DATABASE_URL`) is different: Payload changes its tables to match the code as it starts, without migrations. The tests do the same on theirs. Payload never does that to any other database, and nobody should: never run `pnpm payload migrate:fresh`, `migrate:reset`, `migrate:down` or `migrate:refresh` against the site's database.
+
+When a change adds, removes or changes a field or a collection (a plugin's or an upgrade's included), in the same pull request:
+
+1. Make the change, then write its migration: `pnpm payload migrate:create <short-name>` with a `postgres://` `DATABASE_URL` set (any will do: it compares the code with the latest snapshot, `src/migrations/*.json`, and doesn't connect), then `pnpm exec prettier --write src/migrations`. It writes the migration, its snapshot and a new `src/migrations/index.ts`, which `src/payload.config.ts` hands to Payload.
+2. Read the SQL in the new file's `up`. It's what will run against the live database.
+3. **Add before you remove.** Since the build before is still live when the migration runs, a migration may only add: tables, columns, indexes. To rename or remove a field, first deploy code that no longer uses it, and drop the column in a later pull request. Changing a field's type is a removal too. A new field that's required needs a `defaultValue`, or the migration fails on a table that has rows; so does a new unique field when existing rows share a value.
+4. Commit all of it. The **Tests on PostgreSQL** check fails while the code and `src/migrations` disagree, runs every migration on an empty database, and runs the tests on PostgreSQL. Never edit a migration that has been deployed; write a new one.
+
+While the site can still run on Cosmos DB, the rules in [Adding a collection](#adding-a-collection) and [Upgrading Payload](#upgrading-payload) apply as well. MongoDB and SQLite don't use the migrations.
+
+To run the tests on PostgreSQL locally, set `TEST_DATABASE_URL` to a PostgreSQL server on your computer, e.g. `postgres://postgres:dev@127.0.0.1:5432/postgres`: each test file makes a database of its own there and drops it afterwards. Without it, they run on SQLite.
 
 ## Email
 

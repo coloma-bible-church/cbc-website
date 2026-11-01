@@ -13,26 +13,26 @@ It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://ne
 Requirements: Node.js 22 or newer (CI uses 24) and pnpm 12.
 
 1. Copy the example environment file: `cp .env.example .env`
-2. In `.env`, set `DATABASE_URL`. The simplest option is a local SQLite file: `DATABASE_URL=file:./db.db`. A `mongodb://` connection string also works, and uses the same database adapter as production. To run MongoDB locally, use the version the nightly backups are restored into: `docker run -d -p 27017:27017 mongo:7.0`, then `DATABASE_URL=mongodb://127.0.0.1/cbc`.
+2. In `.env`, set `DATABASE_URL`. The simplest option is a local SQLite file: `DATABASE_URL=file:./db.db`. A `mongodb://` connection string also works, and uses the same database adapter as production. To run MongoDB locally, use the version the nightly backups are restored into: `docker run -d -p 27017:27017 mongo:7.0`, then `DATABASE_URL=mongodb://127.0.0.1/cbc`. A `postgres://` connection string uses PostgreSQL: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17`, then `DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/cbc`. Payload creates that database and its tables itself, since it is on your computer; see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables) before changing a collection.
 3. Install and run: `pnpm install && pnpm dev`
 4. Open <http://localhost:3000/admin> to create your first user, who becomes an admin. The dashboard's **Seed** button can fill the database with demo content; it's disabled in production.
 
 Useful scripts:
 
-| Command                   | What it does                                              |
-| ------------------------- | --------------------------------------------------------- |
-| `pnpm dev`                | Start the development server                              |
-| `pnpm lint`               | Run ESLint                                                |
-| `pnpm build:ci`           | Production build without a database (what CI runs)        |
-| `pnpm test:int`           | Run the tests (uses the `DATABASE_URL` in `.env`)         |
-| `pnpm generate:types`     | Regenerate `src/payload-types.ts` after changing a schema |
-| `pnpm generate:importmap` | Regenerate the admin import map after adding components   |
+| Command                   | What it does                                                                                    |
+| ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `pnpm dev`                | Start the development server                                                                    |
+| `pnpm lint`               | Run ESLint                                                                                      |
+| `pnpm build:ci`           | Production build without a database (what CI runs)                                              |
+| `pnpm test:int`           | Run the tests, each file on a throwaway SQLite database, or PostgreSQL with `TEST_DATABASE_URL` |
+| `pnpm generate:types`     | Regenerate `src/payload-types.ts` after changing a schema                                       |
+| `pnpm generate:importmap` | Regenerate the admin import map after adding components                                         |
 
 ## Deployment
 
 Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-1. **checks**: Bicep lint, ESLint, Prettier, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Pull requests run only this job.
+1. **checks**: Bicep lint, ESLint, Prettier, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Alongside it, **Tests on PostgreSQL** runs the same tests on a throwaway PostgreSQL 17, checks that [`src/migrations`](src/migrations) matches the code and runs those migrations on an empty database (see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables)). Pull requests run only these two jobs.
 2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US), then runs [`scripts/dedicated-collections.sh`](scripts/dedicated-collections.sh), which makes the database collections that Payload can't make itself. `main.bicep` has:
    - App Service (Linux, B1) running the Node.js app
    - Azure Cosmos DB for MongoDB (free tier): 1000 RU/s shared by the first 25 collections, plus 400 RU/s (about $23 a month) for each past that: two today, GroupMe posts and the activity log, so about $46 a month (see [Adding a collection](docs/OPERATIONS.md#adding-a-collection))
