@@ -208,6 +208,14 @@ describe('podcast feed', () => {
     expect(episodeGuid(episode(5))).toBe('cbc-sermon-5')
   })
 
+  it('keeps the guid a sermon has stored, whatever its id becomes', () => {
+    // As the move from MongoDB stores it: the guid the sermon's old id gave it
+    const moved = episode(5, { podcastGuid: 'cbc-sermon-6720f1a2b3c4d5e6f7a8b9c0' })
+    expect(episodeGuid(moved)).toBe('cbc-sermon-6720f1a2b3c4d5e6f7a8b9c0')
+    expect(text(items(feedOf([moved]))[0], 'guid')).toBe('cbc-sermon-6720f1a2b3c4d5e6f7a8b9c0')
+    expect(episodeGuid(episode(6, { podcastGuid: '' }))).toBe('cbc-sermon-6')
+  })
+
   it('writes a description when the sermon has none', () => {
     const doc = feedOf([
       episode(1, {
@@ -582,6 +590,50 @@ describe('with the database', () => {
     const second = await findPodcastEpisodes(payload, { page: 2, limit: 3 })
     expect(first.totalPages).toBe(2)
     expect([...first.episodes, ...second.episodes]).toHaveLength(5)
+  })
+
+  it('stores a new sermon’s guid, which saving keeps and a copy doesn’t share', async () => {
+    const guid = /^cbc-sermon-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+    const created = await payload.create({
+      collection: 'sermons',
+      data: { title: 'guid', date: '2024-02-04T16:00:00Z', _status: 'draft' },
+      draft: true,
+      context,
+    })
+    expect(created.podcastGuid).toMatch(guid)
+    const { episodes } = await findPodcastEpisodes(payload)
+    expect(episodes.find((e) => e.title === 'morning')?.podcastGuid).toMatch(guid)
+
+    const saved = await payload.update({
+      collection: 'sermons',
+      id: created.id,
+      data: { title: 'guid renamed', _status: 'draft' },
+      draft: true,
+      context,
+    })
+    expect(saved.podcastGuid).toBe(created.podcastGuid)
+    const copy = await payload.duplicate({
+      collection: 'sermons',
+      id: created.id,
+      data: { _status: 'draft' },
+      context,
+    })
+    expect(copy.podcastGuid).toMatch(guid)
+    expect(copy.podcastGuid).not.toBe(created.podcastGuid)
+
+    // An imported sermon goes on using its old site id, so importing it again keeps its guid
+    const imported = await payload.create({
+      collection: 'sermons',
+      data: { title: 'imported', date: '2024-02-05T16:00:00Z', legacyId: 4512, _status: 'draft' },
+      draft: true,
+      context: { ...context, ...IMPORT_CONTEXT },
+    })
+    expect(imported.podcastGuid ?? undefined).toBeUndefined()
+    expect(episodeGuid(imported)).toBe('cbc-sermon-4512')
+
+    for (const { id } of [created, copy, imported]) {
+      await payload.delete({ collection: 'sermons', id, context })
+    }
   })
 
   it('serves the feed, and 304 when the app already has it', async () => {

@@ -914,6 +914,7 @@ export interface Sermon {
    * The sermon’s id in the old Church Plant Media site, if imported from it
    */
   legacyId?: number | null;
+  podcastGuid?: string | null;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
@@ -1791,6 +1792,7 @@ export interface SermonsSelect<T extends boolean = true> {
   chapterKeys?: T;
   searchText?: T;
   legacyId?: T;
+  podcastGuid?: T;
   generateSlug?: T;
   slug?: T;
   updatedAt?: T;

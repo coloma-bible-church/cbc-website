@@ -5,6 +5,7 @@ import { slugField } from 'payload'
 import { authenticated } from '../../access/authenticated'
 import { authenticatedOrPublished } from '../../access/authenticatedOrPublished'
 import { BOOKS } from '../../sermons/bible'
+import { newEpisodeGuid } from '../../sermons/podcast'
 import { SERVICES, sermonSlug } from '../../sermons/services'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
@@ -178,6 +179,19 @@ export const Sermons: CollectionConfig<'sermons'> = {
         readOnly: true,
         position: 'sidebar',
         description: 'The sermon’s id in the old Church Plant Media site, if imported from it',
+      },
+    },
+    {
+      // What podcast apps know the sermon's episode by (episodeGuid), stored so it outlives the
+      // sermon's id, which moving to another database changes. Not unique: Cosmos DB only builds
+      // a unique index on an empty collection.
+      name: 'podcastGuid',
+      type: 'text',
+      admin: { readOnly: true, hidden: true },
+      hooks: {
+        // A copy is a new episode, and gets a guid of its own as it's created
+        beforeDuplicate: [() => null],
+        beforeChange: [newEpisodeGuid],
       },
     },
     {
