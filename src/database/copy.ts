@@ -198,6 +198,9 @@ function chunks<T>(items: T[], size: number): T[][] {
 const addTo = (counts: Map<string, number>, key: string, by = 1) =>
   counts.set(key, (counts.get(key) ?? 0) + by)
 
+// MongoDB takes `latest` off a version once a newer one is saved; PostgreSQL sets it to false
+const isLatest = (version: Doc) => version.latest === true
+
 export async function copyMongoToPostgres({
   payload,
   source,
@@ -532,6 +535,7 @@ export async function copyMongoToPostgres({
           }
           id++
           const { data, notes } = remapDocument(fields, doc, { config, maps, req })
+          data.latest = isLatest(doc)
           if (plan.slug === 'posts' && data.version && typeof data.version === 'object') {
             delete (data.version as Doc).populatedAuthors
           }
@@ -606,6 +610,7 @@ export async function copyMongoToPostgres({
           const version = byKey.get(idKey(oldId)!)
           if (!version) continue
           const { data } = remapDocument(fields, version, { config, maps, req })
+          data.latest = isLatest(version)
           const customID = ++id
           const copied = await attempt(`a version of the ${global.slug}`, () =>
             helpers.upsertRow({
