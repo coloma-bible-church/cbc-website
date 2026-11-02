@@ -13,3 +13,8 @@ param siteUrl = readEnvironmentVariable('SITE_URL', '')
 param alertEmail = readEnvironmentVariable('ALERT_EMAIL')
 // The COSMOS_FREE_TIER variable, set to false only when this subscription's free tier is taken
 param cosmosFreeTier = readEnvironmentVariable('COSMOS_FREE_TIER', '') != 'false'
+// The POSTGRES_ADMIN_PASSWORD secret. Until it's set there's no PostgreSQL server.
+param postgresAdminPassword = readEnvironmentVariable('POSTGRES_ADMIN_PASSWORD', '')
+// The DATABASE variable, cosmos or postgres: which database the site uses. Unset means cosmos.
+var databaseVariable = readEnvironmentVariable('DATABASE', '')
+param database = empty(databaseVariable) ? 'cosmos' : databaseVariable

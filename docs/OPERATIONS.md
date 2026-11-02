@@ -9,7 +9,8 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | Resource                                         | What it is                                                                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `app-heedy36tgrl2q`                              | App Service web app running the site and the Payload admin                                                                       |
-| `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database                           |
+| `db-account-heedy36tgrl2q`                       | Cosmos DB for MongoDB (free tier): all pages, posts, users and form submissions, in the `cbc` database, until the site moves to PostgreSQL |
+| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: where the site's content moves to, in its `cbc` database. Made once the `POSTGRES_ADMIN_PASSWORD` secret is set (see [Cosmos DB and PostgreSQL](#cosmos-db-and-postgresql)). |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
@@ -23,9 +24,22 @@ The `cbc` database shares the free tier's 1000 RU/s among its collections, but C
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
-Cosmos DB and the media, recordings and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose. The releases account has none: losing it loses only the build a failed deploy would go back to, and the next good deploy keeps a new one.
+Cosmos DB, the PostgreSQL server and the media, recordings and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose. The PostgreSQL server's lock covers its firewall rules and its database too: they can be changed, but not deleted. The releases account has none: losing it loses only the build a failed deploy would go back to, and the next good deploy keeps a new one.
 
-All of this is in the repository: [`main.bicep`](../main.bicep) has everything the "Deploy to Azure" workflow deploys, [`infra/bootstrap.bicep`](../infra/bootstrap.bicep) the resource groups and the deploy identity, and [`infra/protect.bicep`](../infra/protect.bicep) the locks. The last two need a subscription Owner, so [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) applies them (see [Rebuilding from scratch](#rebuilding-from-scratch)).
+All of this is in the repository: [`main.bicep`](../main.bicep) has everything the "Deploy to Azure" workflow deploys, [`infra/bootstrap.bicep`](../infra/bootstrap.bicep) the resource groups and the deploy identity, and [`infra/protect.bicep`](../infra/protect.bicep) the locks. The last two need a subscription Owner, so [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) applies them (see [Rebuilding from scratch](#rebuilding-from-scratch)). The PostgreSQL server gets its lock only once it exists, so after the server is first made, an Owner runs `az deployment group create -g rg-cbc-website -n cbc-website-protect -f infra/protect.bicep -p postgres=true` (or `scripts/setup-azure.sh` again, which checks).
+
+### Cosmos DB and PostgreSQL
+
+The site is moving its content from Cosmos DB to PostgreSQL, the database Payload supports best. For a while there are both, and the `DATABASE` GitHub variable says which one the site uses: `cosmos` (or unset) or `postgres`. The deploy gives the web app that database's address, as its `DATABASE_URL` setting. [Moving to PostgreSQL](#moving-to-postgresql) has the steps, and the way back.
+
+- **The PostgreSQL server** (`pg-heedy36tgrl2q`) is the smallest kind: Burstable B1ms (1 processor core, 2 GiB of memory), PostgreSQL 17, with 32 GiB of storage that doubles itself rather than fill up. It costs about $18 a month. The deploy makes it, empty, once the `POSTGRES_ADMIN_PASSWORD` secret is set; until then, there isn't one.
+- **Burstable** means it normally runs at a fifth of its processor and banks credits while it does, which it spends to run faster when it's busy. If they run out, pages slow down, and an alert says so (see [Alerts](#alerts)).
+- **The admin account** is `cbcadmin`, with the password in the `POSTGRES_ADMIN_PASSWORD` secret, which nobody needs to see: the deploy gives it to the server and to the site together. To change it, see [Rotating keys and secrets](#rotating-keys-and-secrets).
+- **Connections.** The server allows about 35. The site keeps up to 10 open; while a deploy's preflight runs, its copy of the site keeps up to 10 more; the backup and the move use one or two.
+- **Who can reach it.** Like Cosmos DB, it's on the internet, for any address, but only over an encrypted connection (TLS) and with the admin password, which is long and random. The deploy's preflight, the nightly backup and the move all connect from GitHub's runners, whose addresses change with every run. A stricter set-up would allow only the web app's own outbound addresses, and have each workflow add a firewall rule for its runner while it runs and remove it after; the delete lock would then have to let it remove the rules.
+- **Cost, all in.** Today Cosmos DB's free tier covers 25 collections, and the two that need throughput of their own cost about $46 a month (see [Adding a collection](#adding-a-collection)). PostgreSQL adds about $18. About 30 days after the move, a pull request removes Cosmos DB and those $46 with it, so the site's database then costs about $18 a month in all.
+
+On PostgreSQL, Payload keeps each collection in a set of tables, made by the migrations in [`src/migrations`](../src/migrations): see [Changing the database's tables](#changing-the-databases-tables).
 
 ## Editors and admins
 
@@ -72,7 +86,7 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 - **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database, and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
   - **Time:** a minute or two when the build is good; up to about 5 minutes before it gives up on one that isn't.
   - **In a container.** The build runs in a Docker container (a pinned Node 24 image) that sees only its own folder and the app's settings: not the runner's files, processes or environment. So its code, every npm package in it, can't reach the job's Azure sign-in, its GitHub tokens or the tools later steps run: it gets what it gets on App Service. (A separate Linux user isn't enough, since the runner image leaves the Azure CLI's and Node's folders writable by everyone.) CI tests this on a stand-in release ([`scripts/test-preflight.sh`](../scripts/test-preflight.sh)).
-  - **What it does to the database** is what the deploy would have done: Payload creates any missing collections and indexes and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
+  - **What it does to the database** is what the deploy would have done: Payload creates any missing collections and indexes (on PostgreSQL, it runs any new migrations instead) and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
   - **What it can't catch:** `main.bicep` changes, which the infra job applies first, and anything that only fails on App Service itself.
 - **Automatic rollback.** Each build that passes the smoke test is kept as `last-good.zip` in the private storage account `strelheedy36tgrl2q`, whose key the website doesn't have (never as an Actions artifact: a build holds the app's keys; the build's artifact is deleted as soon as the deploy job has it). If the zip deploy started but the site then fails the smoke test, the deploy puts that build back and checks the site again; the run still fails, so GitHub emails about it. Cancelling the run during the zip deploy or smoke test tries the same, but GitHub stops a cancelled job after 5 minutes, which may cut it short: after cancelling, check the site, and if it's broken, run the deploy again or roll back by hand. Rolling back restores only the code, not settings `main.bicep` changed.
   - **Smoke test:** [`scripts/check-site.sh`](../scripts/check-site.sh) on the live site: the same three addresses, each request giving up after 20 seconds, retried for up to 6 minutes.
@@ -90,7 +104,10 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | -------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Site down                  | The 5-minute jobs call failed twice in 15 minutes. Open the site, then check the logs.                        |
 | Server errors (HTTP 5xx)   | 5 or more errors in 15 minutes. Check the logs for the error.                                                 |
-| Database near its limit    | Cosmos DB has been above 90% of its throughput for 30 minutes, so pages will be slow.                         |
+| Database near its limit    | Cosmos DB has been above 90% of its throughput for 30 minutes, so pages will be slow. (Until Cosmos DB is removed.) |
+| PostgreSQL CPU credits     | The PostgreSQL server has had almost no CPU credits for an hour, so it runs at a fifth of its speed and pages are slow. Usually a burst of visitors or a heavy import; it recovers once things are quiet. If it keeps happening, the next size up (Standard_B2s, in `main.bicep`) is faster, but costs several times as much: check the price first. |
+| PostgreSQL storage         | The server's disk is over 80% full. At 90% Azure doubles it by itself; when that happens, raise `storageSizeGB` in `main.bicep` to match, or every deploy fails (a disk can't shrink). |
+| PostgreSQL failed connections | 25 or more connections failed in 15 minutes. If the site is down too, the password it has may be wrong: redeploy (`gh workflow run "Deploy to Azure"`). If the site works, someone on the internet is probably trying passwords; the long random password stops them, but if it keeps up, consider the stricter set-up in [Cosmos DB and PostgreSQL](#cosmos-db-and-postgresql). |
 | Resource health            | Azure reports a resource in this group as unavailable or degraded. Usually an Azure-side problem.            |
 | Service health             | Azure outages, planned maintenance and retirements affecting this subscription's services in Central US.     |
 | Backup late                | The newest database dump is over 2 days old, or the check can't list the dumps. See [Backups](#backups).   |
@@ -108,12 +125,15 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | Database, daily dump      | `stbakheedy36tgrl2q` → `database/daily/`                    | 121 days (immutable for the first 120)   |
 | Database, monthly dump    | `stbakheedy36tgrl2q` → `database/monthly/` (1st of month)   | 3 years                                  |
 | Database, Cosmos backups  | Inside Cosmos DB, every 4 hours                             | 7 days; restore needs a paid support plan |
+| Database, PostgreSQL's own backups | Inside the PostgreSQL server, restorable to any moment, in Central US only | 35 days                    |
 | Media, deleted or replaced | `stheedy36tgrl2q` soft delete and versions                 | 120 days                                 |
 | Media, nightly copy       | `stbakheedy36tgrl2q` → `media`                              | Indefinitely; replaced files' old versions 121 days |
 | Recordings, deleted or replaced | `staudheedy36tgrl2q` soft delete and versions         | 120 days                                 |
 | Recordings, nightly copy  | `stbakheedy36tgrl2q` → `sermons`                            | Indefinitely; replaced files' old versions 121 days |
 
-The "Back up database" workflow runs nightly at 08:17 UTC. It proves each dump restores, and compares a random sample of the media and recording copies with their sources, byte for byte. Run it by hand before risky changes: `gh workflow run "Back up database"`. GitHub emails whoever last edited the workflow if a scheduled run fails.
+The "Back up database" workflow runs nightly at 08:17 UTC. It dumps the database the `DATABASE` variable names: Cosmos DB's dumps end in `.archive.gz` (`mongodump`), PostgreSQL's in `.dump` (`pg_dump`'s own compressed format, which `pg_restore` reads). It proves each dump restores, into a throwaway database of the same kind, and compares a random sample of the media and recording copies with their sources, byte for byte. Run it by hand before risky changes: `gh workflow run "Back up database"`; add `-f database=postgres` or `-f database=cosmos` to dump that one whatever the site uses. GitHub emails whoever last edited the workflow if a scheduled run fails.
+
+PostgreSQL also keeps its own backups, for 35 days, from which Azure can make a new server as the database was at any moment in that time (see [The database](#the-database)). They stay in Central US; the nightly dumps are the copy that outlives the region.
 
 Azure watches too, in case GitHub stops running the workflow: every 6 hours the `logic-backup-check-heedy36tgrl2q` Logic App lists the daily dumps, and the "Backup late" alert emails when the newest is over 2 days old. It lists them with a link that can only list that container and lasts a year from the latest deploy, so if nothing has been deployed for a year, the alert fires until the next deploy renews it.
 
@@ -135,6 +155,39 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
 
 ### The database
 
+Restore a dump of the kind the site uses (see [Cosmos DB and PostgreSQL](#cosmos-db-and-postgresql)): a `.dump` into PostgreSQL, or an `.archive.gz` into Cosmos DB.
+
+#### PostgreSQL
+
+1. Download a dump into a folder outside the repository, so it can't be committed by mistake. For example, the last one before the problem started:
+   ```bash
+   mkdir -p ~/cbc-restore && cd ~/cbc-restore
+   az storage blob list --account-name stbakheedy36tgrl2q --auth-mode key -c database --prefix daily/ --query "[].name" -o tsv
+   az storage blob download --account-name stbakheedy36tgrl2q --auth-mode key -c database -n daily/<name>.dump -f cbc.dump
+   ```
+2. Inspect it locally first, in a throwaway PostgreSQL 17. Start it, wait a few seconds, then:
+   ```bash
+   docker run -d --name cbc-restore -e POSTGRES_PASSWORD=dev postgres:17
+   docker cp cbc.dump cbc-restore:/tmp/cbc.dump
+   docker exec cbc-restore createdb -U postgres cbc
+   docker exec cbc-restore pg_restore -U postgres -d cbc --no-owner --no-privileges /tmp/cbc.dump
+   docker exec -it cbc-restore psql -U postgres cbc
+   ```
+   Remove it afterwards with `docker rm -f cbc-restore`.
+3. Restore into production during a quiet time. Stop the web app (`az webapp stop -g rg-cbc-website -n app-heedy36tgrl2q`) and disable the Logic App, so nobody uses the site while its database is empty. This needs PostgreSQL 17's `psql` and `pg_restore` (on Windows, from the PostgreSQL installer, choosing only its command line tools). From the repository's root:
+   ```bash
+   url=$(az webapp config appsettings list -g rg-cbc-website -n app-heedy36tgrl2q --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
+   psql "$url" -v ON_ERROR_STOP=1 -f scripts/empty-postgres.sql
+   pg_restore --dbname="$url" --no-owner --no-privileges --exit-on-error ~/cbc-restore/cbc.dump
+   ```
+   `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
+4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
+5. Delete `~/cbc-restore`: the dump holds password hashes and form submissions.
+
+**From PostgreSQL's own backups**, for a moment in the last 35 days that no dump has: `az postgres flexible-server restore -g rg-cbc-website -n pg-restore-<date> --source-server pg-heedy36tgrl2q --restore-time <UTC time, like 2026-12-01T09:00:00Z>` makes a new server, with the database as it was then and the same password. Dump it (`pg_dump --format=custom --file=cbc.dump "<the site's $url, with pg-restore-<date> as the server>"`; if it can't connect, add a firewall rule for your address with `az postgres flexible-server firewall-rule create`), restore that dump as in steps 3 to 5, then delete the new server (`az postgres flexible-server delete -g rg-cbc-website -n pg-restore-<date>`), which costs money while it exists.
+
+#### Cosmos DB
+
 Cosmos DB can only build unique indexes on empty collections, so never drop collections. Empty them and restore the data into them.
 
 1. Download a dump into a folder outside the repository, so it can't be committed by mistake. For example, the last one before the problem started:
@@ -148,7 +201,7 @@ Cosmos DB can only build unique indexes on empty collections, so never drop coll
 4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`), then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
 5. Delete `~/cbc-restore`: the dump holds password hashes and form submissions.
 
-The restore drill rehearses this every month. Still, practise it yourself against a local MongoDB now and then, so it's familiar before it's needed.
+The restore drill rehearses this every month. Still, practise it yourself against a local database now and then, so it's familiar before it's needed.
 
 ## Rebuilding from scratch
 
@@ -164,9 +217,11 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 
    It creates the resource groups and the deploy identity, sets the repository's secrets and variables, runs the "Deploy to Azure" workflow and adds the delete locks. Add `--resource-group <name>` to build into a new resource group (its resources get new names), and `--no-free-tier` if another Cosmos DB account in the subscription already has the free tier.
 
-   The deploy starts the site once, which makes the collections and their indexes. Then stop it until the database is restored, so nobody uses an empty site: `az webapp stop -g <resource group> -n <web app>`. Don't create an account on `/admin` or set `ALLOW_FIRST_USER`: everyone's accounts come back with the database.
+   If the site was on PostgreSQL, first run `gh variable set DATABASE --body postgres` (a new repository won't have it). The script then generates the `POSTGRES_ADMIN_PASSWORD` secret if it's missing, and the deploy makes the PostgreSQL server.
 
-2. **Restore the database** into the new Cosmos DB account, as in [The database](#the-database) above, steps 3 to 5. The collections are already empty and the web app is already stopped.
+   The deploy starts the site once, which makes the collections and their indexes (on PostgreSQL, its tables). Then stop it until the database is restored, so nobody uses an empty site: `az webapp stop -g <resource group> -n <web app>`. Don't create an account on `/admin` or set `ALLOW_FIRST_USER`: everyone's accounts come back with the database.
+
+2. **Restore the database** as in [The database](#the-database) above, steps 3 to 5 for its kind. The web app is already stopped.
 
 3. **Restore the media and recordings** from the backup account's copies, with a read SAS on the source container and a write SAS on the destination container (`az storage container generate-sas`, as in [`backup.yml`](../.github/workflows/backup.yml)):
 
@@ -183,19 +238,19 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 
 ## The restore drill
 
-On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](../.github/workflows/restore-drill.yml)) proves that the backups bring the site back. In the empty resource group `rg-cbc-website-drill`, it:
+On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](../.github/workflows/restore-drill.yml)) proves that the backups bring the site back. It restores the newest nightly dump, so its copy runs on the database that dump came from: Cosmos DB or PostgreSQL. In the empty resource group `rg-cbc-website-drill`, it:
 
-1. Builds a copy of the site from `main.bicep`, with `drill=true`: no alerts, scheduled jobs or backup account, and a paid Cosmos DB account, since the site has the subscription's one free tier. Only the workflow's own runner can reach the copy's web app, and only the runner and that web app can reach its database.
-2. Makes the collections that have throughput of their own, as the deploy does ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)), then starts the copy and restores the newest nightly dump into it.
+1. Builds a copy of the site from `main.bicep`, with `drill=true`: no alerts, scheduled jobs or backup account. For a Cosmos DB dump it has a paid Cosmos DB account, since the site has the subscription's one free tier; for a PostgreSQL dump, a PostgreSQL server of its own, with a random password, and no Cosmos DB. Only the workflow's own runner can reach the copy's web app. Only the runner and that web app can reach a Cosmos DB copy; a PostgreSQL copy takes connections from the runner and from within Azure, where the web app is (it has too many possible addresses to list).
+2. On Cosmos DB, makes the collections that have throughput of their own, as the deploy does ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)), then starts the copy and restores the dump into it. On PostgreSQL, restores the dump into the empty database first, then starts the copy, which runs any migrations newer than the dump, as the site would after a restore.
 3. Checks that the backup account has every media file and recording the restored database names, then copies the media and the newest recordings into the copy.
 4. Checks that pages, sermons, the podcast feed and playback work, and that signing in works, as a temporary admin it adds straight to the copy's database.
 5. Deletes everything in the resource group ([`scripts/empty-drill-group.sh`](../scripts/empty-drill-group.sh)), even when an earlier step fails or times out. That script refuses any resource group whose name doesn't end in `-drill`.
 
-It takes about an hour, and the copy's database, billed by the hour, costs about 15 cents for it. The run's summary says what it restored and checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
+It takes about an hour, and the copy's database, billed by the hour, costs about 15 cents for it on Cosmos DB, or a few cents on PostgreSQL. The run's summary says which dump it restored and what it checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
 It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
-If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): its database, 1800 RU/s (the shared 1000 plus 400 for each of the two collections with their own), costs about $3.50 a day.
+If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): a Cosmos DB copy's database, 1800 RU/s (the shared 1000 plus 400 for each of the two collections with their own), costs about $3.50 a day, and a PostgreSQL copy's server about 60 cents a day.
 
 Once the repository is public, GitHub turns off scheduled workflows after 60 days without activity in it, without telling anyone. That would stop the nightly backups as well as the drill. If a scheduled run is overdue, check the Actions tab and turn it back on with `gh workflow enable "Back up database"` and `gh workflow enable "Restore drill"`.
 
@@ -217,6 +272,9 @@ The site returns errors for a few minutes, until the redeploy finishes, and all 
 for s in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET; do
   node -e "process.stdout.write(require('crypto').randomBytes(32).toString('hex'))" | gh secret set $s
 done
+# A new PostgreSQL password, once there's a server: the deploy sets it on the server and in the
+# site's settings together
+openssl rand -base64 32 | tr -d '/+=\n' | gh secret set POSTGRES_ADMIN_PASSWORD
 # New database and media storage keys
 for k in primary secondary primaryReadonly secondaryReadonly; do
   az cosmosdb keys regenerate -g rg-cbc-website -n db-account-heedy36tgrl2q --key-kind $k
@@ -371,6 +429,35 @@ While the site can still run on Cosmos DB, the rules in [Adding a collection](#a
 
 To run the tests on PostgreSQL locally, set `TEST_DATABASE_URL` to a PostgreSQL server on your computer, e.g. `postgres://postgres:dev@127.0.0.1:5432/postgres`: each test file makes a database of its own there and drops it afterwards. Without it, they run on SQLite.
 
+## Moving to PostgreSQL
+
+The site stays on Cosmos DB until someone moves it, with the steps below. Merging the change that added PostgreSQL changed nothing for visitors, and the first steps don't either: the site keeps running on Cosmos DB, untouched, until step 6. Allow an afternoon for the first five steps, mostly waiting, and an hour of quiet for the rest. You need to be an admin of the GitHub repository; step 2 also needs an Azure subscription Owner.
+
+1. **Set the server's password.** This makes a long random one and saves it as the `POSTGRES_ADMIN_PASSWORD` secret, without showing it to anyone:
+   ```bash
+   openssl rand -base64 32 | tr -d '/+=\n' | gh secret set POSTGRES_ADMIN_PASSWORD
+   ```
+2. **Make the server:** `gh workflow run "Deploy to Azure"`, and wait for it to pass. The first time, making the server adds about 10 minutes. It's empty, and the site doesn't use it yet. Then an Owner adds its delete lock: `az deployment group create -g rg-cbc-website -n cbc-website-protect -f infra/protect.bicep -p postgres=true`.
+3. **Rehearse the move.** Nothing here touches the live site.
+   1. Run the **Move database** workflow: in GitHub, **Actions → Move database → Run workflow**, type `copy to postgres` in the box, and run it. Or `gh workflow run "Move database" -f confirm="copy to postgres"`. It copies everything from Cosmos DB into PostgreSQL (with [`scripts/copy-mongo-to-postgres.ts`](../scripts/copy-mongo-to-postgres.ts)), checks the copy, and lists what it copied in the run's summary. It reads Cosmos DB with a read-only key, so it can't change anything there.
+   2. Back up that copy: `gh workflow run "Back up database" -f database=postgres`.
+   3. Then run the restore drill on it: `gh workflow run "Restore drill"`. It builds a copy of the site on that dump, the newest, and checks that pages, sermons, recordings, the podcast and signing in all work: the site on PostgreSQL, with the real content, before any visitor sees it. If anything fails, stop here: the live site is still on Cosmos DB, and nothing needs undoing.
+4. **Announce a short editing freeze**, about an hour, at a quiet time: nobody changes anything in the admin (pages, sermons, uploads, GroupMe posts, accounts) until you say. Anything changed in Cosmos DB after the copy in step 5 would be lost. Check nothing is scheduled to publish during it, and save the podcast feed to compare later: `curl -s https://app-heedy36tgrl2q.azurewebsites.net/podcast.xml > podcast-before.xml`.
+5. **Copy for real:** run **Move database** again, with **Start over** ticked (`-f start_over=true`), so it empties the rehearsal's copy and copies the latest content.
+6. **Switch:** `gh variable set DATABASE --body postgres`, then `gh workflow run "Deploy to Azure"`. The site switches when the deploy's infra job gives the web app its new database address: it restarts on PostgreSQL then, a few minutes into the run. Then the preflight starts the new build against PostgreSQL, and the smoke test checks the live site. A form a visitor sends between steps 5 and 6 lands in Cosmos DB and isn't copied, so keep the gap short.
+7. **Check:** sign in to the admin, open a few pages and sermons, play a recording, and look at **Activity**. Check every podcast episode kept its `<guid>`, or podcast apps would list it again as new. This prints nothing when they all did (the recordings' links change, since every item gets a new id, but their guids mustn't):
+   ```bash
+   guids() { grep -o '<guid[^<]*</guid>' | sort; }
+   diff <(guids < podcast-before.xml) <(curl -s https://app-heedy36tgrl2q.azurewebsites.net/podcast.xml | guids)
+   ```
+   Make one small edit and publish it. Then run `gh workflow run "Back up database"`, which now dumps PostgreSQL, and when it's done, `gh workflow run "Restore drill"`.
+8. **End the freeze.**
+9. **Keep Cosmos DB for 30 days**, unchanged and unused, as the way back. Its last nightly dumps stay in the backup account too (daily ones 121 days, monthly ones 3 years). After that, a pull request removes Cosmos DB, with its delete lock, its alert and the workflows' Cosmos DB parts, which stops its $46 a month. Delete the Cosmos DB account's lock just before merging it.
+
+**The way back**, while Cosmos DB is still there: `gh variable set DATABASE --body cosmos`, then `gh workflow run "Deploy to Azure"`. The site goes back to Cosmos DB as it was at the copy in step 5: **everything changed since the switch is lost** (edits, new sermons and uploads' records, accounts, form submissions, the activity log), unless someone enters it again by hand. So decide early, ideally before the freeze ends. Uploaded files themselves stay in storage either way. After Cosmos DB is removed, the only way back is restoring a dump, as in [Restoring](#restoring).
+
+If a move stops partway (the run fails), the site is still on Cosmos DB and unchanged: read the run's log, fix the cause, and run it again with **Start over** ticked. The workflow refuses to run once `DATABASE` is `postgres`, or once the site uses PostgreSQL, so it can never copy over the live database. It waits for any deploy that's running, and a deploy waits for it, so neither changes the site under the other; don't start a deploy while it's waiting.
+
 ## Email
 
 The site sends password-reset and form emails as the Microsoft 365 shared mailbox `no-reply@colomabible.org`, through Microsoft Graph:
@@ -436,5 +523,6 @@ So keep the callback empty. If anyone ever sets one, GroupMe starts sending ever
 
 - Check the sponsorship's remaining balance and end date in the Azure portal.
 - Node.js 24 reaches end of life in April 2028. Update `linuxFxVersion` in `main.bicep` and `node-version` in the workflows before then.
+- PostgreSQL 17 reaches end of life in November 2029. Before then, upgrade the server (Azure upgrades a flexible server's major version in place) and change `version` in `main.bicep` and the `postgres:17` images in the workflows and [`scripts/pg.sh`](../scripts/pg.sh) to match. Run "Back up database" first.
 - Remove admin accounts for people who no longer help with the site.
 - Confirm the nightly backups are still succeeding in the Actions tab.

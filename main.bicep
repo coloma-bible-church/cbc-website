@@ -21,6 +21,15 @@ param siteUrl string = ''
 param alertEmail string
 @description('Cosmos DB free tier. A subscription gets one free-tier account, so turn this off for a second copy of the site.')
 param cosmosFreeTier bool = true
+@secure()
+@description('The PostgreSQL server\'s admin password: the POSTGRES_ADMIN_PASSWORD secret. Until it\'s set there\'s no PostgreSQL server, so merging this file changes nothing until then (docs/OPERATIONS.md, "Moving to PostgreSQL").')
+param postgresAdminPassword string = ''
+@description('Which database the site uses: the DATABASE variable. "postgres" needs postgresAdminPassword too.')
+@allowed([
+  'cosmos'
+  'postgres'
+])
+param database string = 'cosmos'
 @description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive, and reachable only from allowedIpAddresses')
 param drill bool = false
 @description('For a drill copy: the IPv4 addresses that may reach its web app and database')
@@ -29,6 +38,13 @@ param allowedIpAddresses array = []
 param now string = utcNow('u')
 
 var dbName = 'cbc'
+
+// The site's database moves from Cosmos DB to PostgreSQL, by hand (docs/OPERATIONS.md, "Moving to PostgreSQL"), so
+// for now there can be both. The PostgreSQL server comes with its password. A drill copy restoring a PostgreSQL dump
+// has no Cosmos DB account, which would add a quarter of an hour to the drill and do nothing.
+var postgres = !empty(postgresAdminPassword)
+var cosmos = !drill || database == 'cosmos'
+var postgresAdmin = 'cbcadmin'
 
 // The cbc database shares its 1000 RU/s among its collections, but Cosmos DB lets a database share with at most
 // 25. Each collection past those needs 400 RU/s of its own, the least Cosmos DB gives one, which the free tier
@@ -43,7 +59,7 @@ var dedicatedCollections = 2
 var sharedThroughput = 1000
 var dedicatedThroughput = 400
 
-resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
+resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = if (cosmos) {
   name: 'db-account-${unique}'
   location: location
   kind: 'MongoDB'
@@ -111,6 +127,110 @@ resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = {
     }
   }
 }
+
+// PostgreSQL: the smallest server, Burstable B1ms (1 vCore, 2 GiB of memory), with 32 GiB of storage, about $18 a
+// month. Burstable means it runs at a fifth of its processor, banking credits while it does, and spends them to run
+// faster when busy; the alerts below say when they run out. Payload makes its tables only from src/migrations, as
+// the site starts, but never the database itself, so that's here.
+resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = if (postgres) {
+  name: 'pg-${unique}'
+  location: location
+  sku: {
+    name: 'Standard_B1ms'
+    tier: 'Burstable'
+  }
+  properties: {
+    version: '17' // as the tests' PostgreSQL in deploy.yml, and the backups' pg_dump
+    administratorLogin: postgresAdmin
+    // Set on every deploy, so changing the secret and redeploying changes the password and the site's
+    // DATABASE_URL together
+    administratorLoginPassword: postgresAdminPassword
+    authConfig: {
+      passwordAuth: 'Enabled'
+      activeDirectoryAuth: 'Disabled'
+    }
+    storage: {
+      storageSizeGB: 32
+      // Rather than stop when the disk is nearly full, Azure doubles it. Storage can't shrink, so if that ever
+      // happens, raise storageSizeGB to match, or every deploy fails.
+      autoGrow: 'Enabled'
+    }
+    backup: {
+      // Azure's own backups, for restoring to any moment in the last 35 days (the most it allows). They're kept in
+      // this region only; the nightly dump in the geo-redundant backup account is the copy that outlives it.
+      backupRetentionDays: 35
+      geoRedundantBackup: 'Disabled'
+    }
+    highAvailability: {
+      mode: 'Disabled'
+    }
+    // Reachable from the internet, like the Cosmos DB account, but only over TLS (below) and with the admin
+    // password, which is long and random. The deploy's preflight, the nightly backup and the move from Cosmos DB
+    // connect from GitHub's runners, whose addresses change with every run, so the production firewall rule below
+    // allows every address. The stricter alternative: a rule for each of the web app's outbound addresses, plus one
+    // that each workflow run adds for its runner and removes after (which the delete lock in infra/protect.bicep,
+    // covering the server's rules too, would have to allow).
+    network: {
+      publicNetworkAccess: 'Enabled'
+    }
+  }
+  // The server takes one change at a time and turns away a second, so these go one after another
+  resource requireTls 'configurations' = {
+    name: 'require_secure_transport'
+    properties: {
+      value: 'on'
+      source: 'user-override'
+    }
+  }
+  resource db 'databases' = {
+    name: dbName
+    properties: {
+      charset: 'UTF8'
+      collation: 'en_US.utf8'
+    }
+    dependsOn: [
+      requireTls
+    ]
+  }
+  resource everyAddress 'firewallRules' = if (!drill) {
+    name: 'every-address'
+    properties: {
+      startIpAddress: '0.0.0.0'
+      endIpAddress: '255.255.255.255'
+    }
+    dependsOn: [
+      db
+    ]
+  }
+  // A drill copy takes connections only from Azure, where its web app is (a rule from 0.0.0.0 to 0.0.0.0 means
+  // that, and is quicker to make than a rule for each of the web app's many possible addresses, which the server
+  // would make one at a time), and from the drill's runner
+  resource azureServices 'firewallRules' = if (drill) {
+    name: 'azure-services'
+    properties: {
+      startIpAddress: '0.0.0.0'
+      endIpAddress: '0.0.0.0'
+    }
+    dependsOn: [
+      db
+    ]
+  }
+}
+
+@batchSize(1)
+resource drillRunnerRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2025-08-01' = [
+  for (ip, i) in allowedIpAddresses: if (postgres && drill) {
+    parent: postgresServer
+    name: 'drill-runner-${i}'
+    properties: {
+      startIpAddress: ip
+      endIpAddress: ip
+    }
+    dependsOn: [
+      postgresServer::azureServices
+    ]
+  }
+]
 
 // Media uploads. The website holds this account's key.
 resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
@@ -514,8 +634,12 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
   parent: appService
   name: 'appsettings'
   properties: {
-    // Cosmos connection strings have no database in the path, so insert it
-    DATABASE_URL: replace(dbAccount.listConnectionStrings().connectionStrings[0].connectionString, '/?', '/${dbName}?')
+    // The DATABASE variable picks the database ("postgres" needs the password too, which the deploy checks).
+    // Cosmos DB's connection strings have no database in the path, so insert it. With sslmode=require, the site's
+    // PostgreSQL driver (node-postgres) checks the server's certificate and name as well.
+    DATABASE_URL: database == 'postgres'
+      ? 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer!.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=require'
+      : replace(dbAccount!.listConnectionStrings().connectionStrings[0].connectionString, '/?', '/${dbName}?')
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
@@ -739,6 +863,109 @@ resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!dr
   }
 }
 
+// A Burstable server banks CPU credits while it's quiet and spends them when busy; without any, it runs at a fifth
+// of its processor. A new server starts with few, so this waits for an hour without even 10.
+resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
+  name: 'alert-pg-cpu-credits-${unique}'
+  location: 'global'
+  properties: {
+    description: 'The PostgreSQL server has had almost no CPU credits for an hour, so it runs at a fifth of its speed and pages will be slow. See "Alerts" in docs/OPERATIONS.md.'
+    severity: 2
+    enabled: true
+    scopes: [
+      postgresServer.id
+    ]
+    evaluationFrequency: 'PT15M'
+    windowSize: 'PT1H'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'CpuCreditsRemaining'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'cpu_credits_remaining'
+          timeAggregation: 'Maximum'
+          operator: 'LessThan'
+          threshold: 10
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
+  }
+}
+
+// Before auto-grow doubles the disk at 90%, after which main.bicep's storageSizeGB must be raised to match
+resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
+  name: 'alert-pg-storage-${unique}'
+  location: 'global'
+  properties: {
+    description: 'The PostgreSQL server\'s disk is over 80% full. See "Alerts" in docs/OPERATIONS.md.'
+    severity: 2
+    enabled: true
+    scopes: [
+      postgresServer.id
+    ]
+    evaluationFrequency: 'PT1H'
+    windowSize: 'PT1H'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'StoragePercent'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'storage_percent'
+          timeAggregation: 'Average'
+          operator: 'GreaterThan'
+          threshold: 80
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
+  }
+}
+
+// The site or a workflow with a wrong password, or someone trying passwords from the internet
+resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
+  name: 'alert-pg-failed-connections-${unique}'
+  location: 'global'
+  properties: {
+    description: '25 or more connections to PostgreSQL failed in 15 minutes: something has the wrong password, or someone is trying passwords. See "Alerts" in docs/OPERATIONS.md.'
+    severity: 2
+    enabled: true
+    scopes: [
+      postgresServer.id
+    ]
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    criteria: {
+      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
+      allOf: [
+        {
+          name: 'ConnectionsFailed'
+          criterionType: 'StaticThresholdCriterion'
+          metricName: 'connections_failed'
+          timeAggregation: 'Total'
+          operator: 'GreaterThanOrEqual'
+          threshold: 25
+        }
+      ]
+    }
+    actions: [
+      {
+        actionGroupId: alertEmails.id
+      }
+    ]
+  }
+}
+
 // Azure reports one of this resource group's resources as unavailable or degraded
 resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = if (!drill) {
   name: 'alert-resource-health-${unique}'
@@ -825,7 +1052,8 @@ resource backupCheck 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
             uri: '@parameters(\'listDumpsUrl\')'
           }
         }
-        // Dumps are named daily/<yyyy-mm-dd>T<hhmm>Z.archive.gz and listed in name order, so the last is the newest
+        // Dumps are named daily/<yyyy-mm-dd>T<hhmm>Z.archive.gz (Cosmos DB) or .dump (PostgreSQL) and listed in
+        // name order, so the last is the newest
         newest: {
           type: 'Compose'
           runAfter: {
@@ -902,8 +1130,11 @@ resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!dri
 
 output webAppName string = appService.name
 output siteUrl string = publicUrl
-// For scripts/dedicated-collections.sh
-output databaseAccountName string = dbAccount.name
+// For scripts/dedicated-collections.sh; empty for a drill copy without Cosmos DB
+output databaseAccountName string = cosmos ? dbAccount.name : ''
+// Empty until the POSTGRES_ADMIN_PASSWORD secret is set
+output postgresServerName string = postgres ? postgresServer.name : ''
+output database string = database
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
 output webAppPrincipalId string = appService.identity.principalId
 output releasesAccount string = releaseStorage.name
