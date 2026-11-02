@@ -249,6 +249,10 @@ export async function copyMongoToPostgres({
   const query = async (text: string) => (await tx.execute(sql.raw(text))).rows
 
   try {
+    // The transaction waits while MongoDB is read, which can take minutes when Cosmos DB is busy;
+    // a server set to end idle transactions must not end this one (for this transaction only)
+    await query('SET LOCAL idle_in_transaction_session_timeout = 0')
+
     // --- Only into an empty database, unless told to replace what's there
     const tablesToCheck = [
       ...config.collections

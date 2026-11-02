@@ -2,9 +2,10 @@
  * Copies everything the site keeps in MongoDB (Cosmos DB) into an empty PostgreSQL database, for
  * the move to PostgreSQL (the "Move database" workflow runs it). It only reads MongoDB, and writes
  * PostgreSQL in one transaction: if anything fails, PostgreSQL is left as it was. Each document
- * takes a few round trips to the database, so the whole site takes a while: minutes, not hours.
+ * takes a few round trips to the database, so the whole site takes a while: tens of minutes from
+ * GitHub's runners to Azure.
  *
- *   MONGO_URL=mongodb://... DATABASE_URL=postgres://... PAYLOAD_SECRET=... \
+ *   MONGO_URL=mongodb://... DATABASE_URL=postgres://... PAYLOAD_SECRET=... NODE_ENV=production \
  *     pnpm payload run scripts/copy-mongo-to-postgres.ts -- [--replace] [--dry-run]
  *
  * MONGO_URL     MongoDB to copy from. A read-only key does. Its database is the one the URL
@@ -12,6 +13,8 @@
  * DATABASE_URL  PostgreSQL to copy into, as the site would use it (postgres://...). Its tables are
  *               made first from src/migrations, if it has none.
  * PAYLOAD_SECRET  Any value: Payload needs one to start, but the copy signs nothing.
+ * NODE_ENV      production, as on the site. Otherwise Payload also starts rewriting
+ *               src/payload-types.ts in the background, as it does whenever it starts in development.
  *
  * Everything after `--` reaches the script; `payload run` drops flags before it. Payload loads
  * .env, but variables that are already set win.

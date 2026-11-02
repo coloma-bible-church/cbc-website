@@ -198,7 +198,6 @@ jobs:
           up "daily/$stamp.$ending"
           if [ "$(date -u +%d)" = "01" ]; then up "monthly/$stamp.$ending"; fi
           echo "Database: $(du -h "$dump" | cut -f1) to $bak/database/daily/$stamp.$ending" >> "$GITHUB_STEP_SUMMARY"
-          echo "Database: $(du -h cbc.archive.gz | cut -f1) to $bak/database/daily/$stamp.archive.gz" >> "$GITHUB_STEP_SUMMARY"
 
       # Server-side copy of new and changed media, sermon recordings and voice models. Deleted files
       # stay in the copy; replaced files keep their old versions for 120 days.

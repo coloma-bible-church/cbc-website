@@ -72,10 +72,12 @@ function run(script: string, args: string[], env: Record<string, string>) {
 describe.skipIf(!enabled)('copying the site from MongoDB to PostgreSQL', () => {
   const mongoURL = enabled ? at(MONGO!) : ''
   const postgresURL = enabled ? at(SERVER!) : ''
+  // As scripts/move-database.sh runs it
   const copy = (...args: string[]) =>
     run('scripts/copy-mongo-to-postgres.ts', args, {
       MONGO_URL: mongoURL,
       DATABASE_URL: postgresURL,
+      NODE_ENV: 'production',
     })
   let temp = ''
   let facts: CopyFacts
@@ -93,7 +95,8 @@ describe.skipIf(!enabled)('copying the site from MongoDB to PostgreSQL', () => {
     expect(seeded.code, seeded.output).toBe(0)
     facts = JSON.parse(readFileSync(path.join(temp, 'facts.json'), 'utf8'))
 
-    first = await copy()
+    // Naming the database as the workflow does
+    first = await copy('--mongo-database', name)
     again = await copy()
     replaced = await copy('--replace')
 

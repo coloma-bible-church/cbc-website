@@ -81,8 +81,10 @@ jobs:
   copy:
     needs: prepare
     runs-on: ubuntu-26.04
-    # About 7,000 documents take minutes; this leaves room for a slow Cosmos DB
-    timeout-minutes: 60
+    # The copy writes each document in a few round trips from GitHub's runner to Central US, so the
+    # site's few thousand documents and their versions take tens of minutes; this leaves room for a
+    # slow or busy Cosmos DB. Stopped partway, the copy keeps nothing.
+    timeout-minutes: 180
     permissions:
       contents: read
       id-token: write # OIDC login to Azure

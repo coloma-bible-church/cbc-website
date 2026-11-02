@@ -109,7 +109,9 @@ redact() {
     -e 's/[[:xdigit:]]{32,}/[hex]/g'
 }
 # Runs Payload's command line (as `pnpm payload ...` would) in the container. Its folder is the only
-# thing it can write, besides a scratch /tmp; it has no Linux capabilities and can't gain any.
+# thing it can write, besides a scratch /tmp; it has no Linux capabilities and can't gain any. As in
+# production (NODE_ENV): otherwise Payload starts writing src/payload-types.ts in the background
+# each time it starts.
 payload() {
   docker run --rm \
     --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
@@ -117,7 +119,7 @@ payload() {
     --volume "$work/app:/app" --workdir /app \
     --volume "$settings:/run/move/settings.json:ro" \
     --volume "$work/load-settings.cjs:/run/move/load-settings.cjs:ro" \
-    --env HOME=/tmp \
+    --env HOME=/tmp --env NODE_ENV=production \
     "$image" node --no-deprecation --require /run/move/load-settings.cjs node_modules/payload/bin.js "$@" \
     2>&1 | redact
 }
@@ -143,18 +145,35 @@ if [ "$rows" != 0 ]; then
 fi
 
 echo "Copying everything from Cosmos DB"
-if ! payload run scripts/copy-mongo-to-postgres.ts | tee "$work/copy.log"; then
-  echo "::error::The copy stopped, or what it copied doesn't match Cosmos DB (above). The site still" \
-    "runs on Cosmos DB, unchanged. Fix the cause, then run the workflow again with \"Start over\" ticked." >&2
-  exit 1
-fi
+# Its flags go after `--`, which `payload run` passes on to the script. The database is named here
+# as well as in MONGO_URL, so the copier never has to find it in a connection string.
+set +e
+payload run scripts/copy-mongo-to-postgres.ts -- --mongo-database cbc | tee "$work/copy.log"
+code=${PIPESTATUS[0]}
+set -e
+# The copier's exit codes (scripts/copy-mongo-to-postgres.ts): 0 copied; 5 copied, but without
+# the search results, which the admin can make again; anything else, nothing was kept
+case "$code" in
+  0) ;;
+  5)
+    echo "::warning::Everything is copied, but the site's search results aren't: once the site uses" \
+      "PostgreSQL, make them again in the admin (Search, then Reindex)."
+    ;;
+  *)
+    echo "::error::The copy stopped, or what it copied doesn't match Cosmos DB (above), so nothing was" \
+      "kept. The site still runs on Cosmos DB, unchanged. Fix the cause, then run the workflow again" \
+      "with \"Start over\" ticked." >&2
+    exit 1
+    ;;
+esac
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo "Everything is copied from Cosmos DB into PostgreSQL. The copier said:"
     echo '```'
     tail -n 60 "$work/copy.log"
     echo '```'
-    echo 'Next: `gh variable set DATABASE --body postgres`, then `gh workflow run "Deploy to Azure"`' \
-      '(docs/OPERATIONS.md, "Moving to PostgreSQL").'
+    echo 'Next, as "Moving to PostgreSQL" in docs/OPERATIONS.md says: after the rehearsal, back up' \
+      'this copy and run the restore drill on it; after the copy for real, `gh variable set DATABASE' \
+      '--body postgres`, then `gh workflow run "Deploy to Azure"`.'
   } >>"$GITHUB_STEP_SUMMARY"
 fi
