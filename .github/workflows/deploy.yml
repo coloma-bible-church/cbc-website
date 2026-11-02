@@ -66,7 +66,8 @@ jobs:
 
   # The site can also run on PostgreSQL (a postgres:// DATABASE_URL), whose tables production makes
   # only from the migrations in src/migrations ("Changing the database's tables" in
-  # docs/OPERATIONS.md). Alongside the checks, so it adds no time.
+  # docs/OPERATIONS.md). Alongside the checks, so it adds no time. Its tests include the move from
+  # MongoDB: scripts/copy-mongo-to-postgres.ts, from a MongoDB of its own.
   tests-postgres:
     name: Tests on PostgreSQL
     runs-on: ubuntu-26.04
@@ -84,11 +85,22 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+      # What the test of the move copies from (tests/int/copyMongoToPostgres.int.spec.ts)
+      mongo:
+        # 7.0.45, as in backup.yml. Dependabot doesn't update service images: refresh the digest by
+        # hand, from `docker buildx imagetools inspect mongo:7.0`.
+        image: mongo:7.0@sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
     env:
       PAYLOAD_SECRET: test-only
       DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
       # Each test file gets a database of its own on this server (tests/helpers/testPayload.ts)
       TEST_DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
+      # The copy test seeds a database of its own here, copies it to PostgreSQL and checks the copy
+      MONGO_URL: mongodb://localhost:27017
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
