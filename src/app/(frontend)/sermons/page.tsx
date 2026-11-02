@@ -9,6 +9,7 @@ import { HeaderTheme } from '@/components/Sermons/HeaderTheme'
 import { SermonFilters } from '@/components/Sermons/SermonFilters'
 import { SermonList } from '@/components/Sermons/SermonList'
 import { SermonPagination } from '@/components/Sermons/SermonPagination'
+import { SermonSort } from '@/components/Sermons/SermonSort'
 import { formatPassage } from '@/sermons/bible'
 import {
   getSermonFacets,
@@ -69,9 +70,12 @@ export default async function SermonsPage({ searchParams }: Args) {
 
         <SermonFilters facets={facets} query={query} />
 
-        <p className="mt-10 mb-4 text-sm text-muted-foreground" role="status">
-          {summary(query, results)}
-        </p>
+        <div className="mt-10 mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+          <p className="text-sm text-muted-foreground" role="status">
+            {summary(query, results)}
+          </p>
+          {results.totalDocs > 1 && <SermonSort query={query} />}
+        </div>
 
         {results.docs.length > 0 ? (
           <SermonList sermons={results.docs} />
@@ -109,7 +113,8 @@ export async function generateMetadata({ searchParams }: Args): Promise<Metadata
       'Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.',
     // The page's own address, written the one way the site links to it
     path: sermonListPath(query, query.page),
-    // Searches and filtered lists are endless variations of this page
-    noindex: isFiltered(query),
+    // Searches and filtered lists are endless variations of this page, and oldest first lists the
+    // same sermons
+    noindex: isFiltered(query) || query.sort === 'oldest',
   })
 }

@@ -53,4 +53,11 @@ describe('the sermon search form', () => {
     router.push.mockClear()
     expect(search(params, { Search: '', Chapter: '' })).toBe('/sermons?series=romans&book=Rom')
   })
+
+  it('keeps the order of the list it was sent from', () => {
+    expect(search({ sort: 'oldest' }, { Speaker: 'pat' })).toBe('/sermons?speaker=pat&sort=oldest')
+    cleanup()
+    router.push.mockClear()
+    expect(search({}, { Speaker: 'pat' })).toBe('/sermons?speaker=pat')
+  })
 })

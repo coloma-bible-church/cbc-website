@@ -21,10 +21,6 @@ import {
 import { SERVICES, fromLocal, localDate, type Service } from './services'
 
 export const SERMONS_PER_PAGE = 20
-// A series page lists its sermons in order; longer series link to the full list instead
-export const SERIES_SERMON_LIMIT = 100
-// A speaker page shows their latest sermons and links to the rest
-export const SPEAKER_SERMON_LIMIT = 20
 
 const MAX_QUERY_LENGTH = 100
 // Each word becomes its own pattern match on the search text
@@ -46,6 +42,8 @@ export type SermonQuery = {
   series?: string
   service?: Service
   year?: number
+  /** Oldest first; without it, newest first */
+  sort?: 'oldest'
   page: number
 }
 
@@ -112,12 +110,22 @@ export function parseSermonQuery(params: SearchParams): SermonQuery {
   query.series = slug(first(params.series))
   query.service = SERVICES.find(({ value }) => value === first(params.service))?.value
   query.year = wholeNumber(first(params.year), 1900, 2100)
+  query.sort = first(params.sort) === 'oldest' ? 'oldest' : undefined
 
   // Leave out what isn't set, so equal searches look (and cache) the same
   for (const key of Object.keys(query) as (keyof SermonQuery)[]) {
     if (query[key] === undefined) delete query[key]
   }
   return query
+}
+
+/**
+ * Reads a series', speaker's or service's own list of sermons: just its page and order. The page
+ * says which sermons it lists, so any other search in its address is ignored.
+ */
+export function parseGroupQuery(params: SearchParams): Pick<SermonQuery, 'page' | 'sort'> {
+  const { page, sort } = parseSermonQuery(params)
+  return sort ? { page, sort } : { page }
 }
 
 /**
@@ -143,8 +151,15 @@ export function withoutEmptyParams(params: SearchParams, path = '/sermons'): str
 export const isFiltered = (query: SermonQuery) =>
   Boolean(query.q || query.book || query.speaker || query.series || query.service || query.year)
 
-/** The sermon list's address for a search, on the given page */
-export function sermonListPath(query: Omit<Partial<SermonQuery>, 'page'>, page = 1): string {
+/**
+ * The sermon list's address for a search, on the given page. A series', speaker's or service's own
+ * list has its own address (`path`), and only its page and order in the search.
+ */
+export function sermonListPath(
+  query: Omit<Partial<SermonQuery>, 'page'>,
+  page = 1,
+  path = '/sermons',
+): string {
   const params = new URLSearchParams()
   if (query.q) params.set('q', query.q)
   if (query.book) params.set('book', query.book)
@@ -153,9 +168,10 @@ export function sermonListPath(query: Omit<Partial<SermonQuery>, 'page'>, page =
   if (query.series) params.set('series', query.series)
   if (query.service) params.set('service', query.service)
   if (query.year) params.set('year', String(query.year))
+  if (query.sort) params.set('sort', query.sort)
   if (page > 1) params.set('page', String(page))
   const search = params.toString()
-  return search ? `/sermons?${search}` : '/sermons'
+  return search ? `${path}?${search}` : path
 }
 
 const startOfYear = (year: number) => fromLocal(`${year}-01-01`, '00:00').toISOString()
@@ -274,7 +290,10 @@ const listOptions = {
   select: listSelect,
 } as const
 
-/** One page of the sermons matching a search, newest first. `ids` are from relatedIds. */
+/**
+ * One page of the sermons matching a search, newest first unless it asks for the oldest. `ids` are
+ * from relatedIds.
+ */
 export async function findSermons(
   payload: Payload,
   query: SermonQuery,
@@ -282,6 +301,7 @@ export async function findSermons(
   limit = SERMONS_PER_PAGE,
 ): Promise<SermonResults> {
   const page = query.page
+  const sort = query.sort === 'oldest' ? 'date' : '-date'
   const results = (docs: SermonListItem[], totalDocs: number) => ({
     docs,
     totalDocs,
@@ -297,7 +317,7 @@ export async function findSermons(
   const reference = query.reference
 
   if (reference?.startVerse == null) {
-    const found = await payload.find({ ...listOptions, limit, page, sort: '-date', where })
+    const found = await payload.find({ ...listOptions, limit, page, sort, where })
     return results(found.docs, found.totalDocs)
   }
 
@@ -310,7 +330,7 @@ export async function findSermons(
     overrideAccess: false,
     pagination: false,
     select: { passages: true },
-    sort: '-date',
+    sort,
     where,
   })
   const matches = candidates.docs.filter((sermon) => coversReference(sermon.passages, reference))
@@ -320,7 +340,7 @@ export async function findSermons(
   const found = await payload.find({
     ...listOptions,
     pagination: false,
-    sort: '-date',
+    sort,
     where: { id: { in: pageIds } },
   })
   const order = new Map(pageIds.map((id, index) => [String(id), index]))
@@ -328,22 +348,6 @@ export async function findSermons(
     (a, b) => (order.get(String(a.id)) ?? 0) - (order.get(String(b.id)) ?? 0),
   )
   return results(docs, matches.length)
-}
-
-/** A speaker's or series' sermons, with how many there are in all */
-export async function findSermonsBy(
-  payload: Payload,
-  field: 'speaker' | 'series',
-  id: number | string,
-  { limit, sort }: { limit: number; sort: 'date' | '-date' },
-): Promise<{ docs: SermonListItem[]; totalDocs: number }> {
-  const found = await payload.find({
-    ...listOptions,
-    limit,
-    sort,
-    where: { [field]: { equals: id } },
-  })
-  return { docs: found.docs, totalDocs: found.totalDocs }
 }
 
 /**
@@ -366,8 +370,8 @@ export async function findSermonBySlug(
   return found.docs[0] ?? null
 }
 
-/** A series and up to SERIES_SERMON_LIMIT of its sermons, in the order they were preached */
-export async function findSeries(payload: Payload, slug: string) {
+/** A series by its slug, with its image. Its page lists the sermons through getSermons. */
+export async function findSeries(payload: Payload, slug: string): Promise<Series | null> {
   const found = await payload.find({
     collection: 'series',
     depth: 1,
@@ -376,17 +380,11 @@ export async function findSeries(payload: Payload, slug: string) {
     pagination: false,
     where: { slug: { equals: slug } },
   })
-  const series = found.docs[0]
-  if (!series) return null
-  const sermons = await findSermonsBy(payload, 'series', series.id, {
-    limit: SERIES_SERMON_LIMIT,
-    sort: 'date',
-  })
-  return { series, sermons }
+  return found.docs[0] ?? null
 }
 
-/** A speaker and their latest SPEAKER_SERMON_LIMIT sermons */
-export async function findSpeaker(payload: Payload, slug: string) {
+/** A speaker by their slug, with their photo. Their page lists the sermons through getSermons. */
+export async function findSpeaker(payload: Payload, slug: string): Promise<Speaker | null> {
   const found = await payload.find({
     collection: 'speakers',
     depth: 1,
@@ -395,13 +393,7 @@ export async function findSpeaker(payload: Payload, slug: string) {
     pagination: false,
     where: { slug: { equals: slug } },
   })
-  const speaker = found.docs[0]
-  if (!speaker) return null
-  const sermons = await findSermonsBy(payload, 'speaker', speaker.id, {
-    limit: SPEAKER_SERMON_LIMIT,
-    sort: '-date',
-  })
-  return { speaker, sermons }
+  return found.docs[0] ?? null
 }
 
 /**
@@ -513,8 +505,9 @@ export function matchesFacets(query: SermonQuery, facets: SermonFacets): boolean
 
 /**
  * Whether a list is kept in the data cache: all sermons, or those picked with one filter (a book
- * and chapter count as one). Run matchesFacets first: it answers any filter that isn't a choice
- * with sermons, so a cached first page is never empty. Typed words and passages aren't cached.
+ * and chapter count as one), in either order. Run matchesFacets first: it answers any filter that
+ * isn't a choice with sermons, so a cached first page is never empty. Typed words and passages
+ * aren't cached.
  */
 export function isCachedList(query: SermonQuery, facets: SermonFacets): boolean {
   if (query.text || query.reference) return false
@@ -548,8 +541,8 @@ const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
 
 // Each new cache key writes another file to Next.js' data cache, which nothing clears out, so only
 // keys that the published sermons limit are cached: the filter choices, published slugs, and the
-// pages that exist of all sermons and of each choice of one filter. Anything else in an address,
-// including other combinations of filters, is answered without the cache.
+// pages that exist of all sermons and of each choice of one filter, in either order. Anything else
+// in an address, including other combinations of filters, is answered without the cache.
 //
 // A cached function never calls another: Next.js skips the cache for the inner one, so it would
 // run every time the outer one does.
@@ -560,8 +553,9 @@ export const getSermonFacets = unstable_cache(
   cacheOptions,
 )
 
-// A list picked with the filters, always keyed the same way. Typed searches are never part of it.
-const listKey = ({ page, book, chapter, speaker, series, service, year }: SermonQuery) => ({
+// A list picked with the filters, in its order, always keyed the same way. Typed searches are
+// never part of it.
+const listKey = ({ page, book, chapter, speaker, series, service, year, sort }: SermonQuery) => ({
   page,
   book,
   chapter,
@@ -569,6 +563,7 @@ const listKey = ({ page, book, chapter, speaker, series, service, year }: Sermon
   series,
   service,
   year,
+  sort,
 })
 
 // Takes the speaker's and series' ids rather than the filter choices, so they're part of the key

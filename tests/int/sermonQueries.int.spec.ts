@@ -33,6 +33,7 @@ import {
   loadSermonFacets,
   loadSlugs,
   matchesFacets,
+  parseGroupQuery,
   parseSermonQuery,
   relatedIds,
   searchWords,
@@ -200,6 +201,16 @@ describe('parseSermonQuery', () => {
     })
   })
 
+  it('lists the oldest first when asked, and otherwise the newest, without a sort', () => {
+    expect(parseSermonQuery({ sort: 'oldest' })).toEqual({ page: 1, sort: 'oldest' })
+    expect(parseSermonQuery({ sort: ['oldest', 'newest'] })).toEqual({ page: 1, sort: 'oldest' })
+    for (const sort of ['newest', 'Oldest', 'name', '', '{"$gt":0}']) {
+      expect(parseSermonQuery({ sort })).toEqual({ page: 1 })
+    }
+    // The order narrows nothing
+    expect(isFiltered(parseSermonQuery({ sort: 'oldest' }))).toBe(false)
+  })
+
   it('round-trips through the list address', () => {
     const query = parseSermonQuery({
       q: 'John 3:16',
@@ -209,17 +220,35 @@ describe('parseSermonQuery', () => {
       series: 'gospel-of-john',
       service: 'morning',
       year: '2024',
+      sort: 'oldest',
       page: '3',
     })
     const path = sermonListPath(query, query.page)
     expect(path).toBe(
-      '/sermons?q=John+3%3A16&book=John&chapter=3&speaker=pastor-smith&series=gospel-of-john&service=morning&year=2024&page=3',
+      '/sermons?q=John+3%3A16&book=John&chapter=3&speaker=pastor-smith&series=gospel-of-john&service=morning&year=2024&sort=oldest&page=3',
     )
     expect(parseSermonQuery(Object.fromEntries(new URL(path, 'http://x').searchParams))).toEqual(
       query,
     )
     expect(sermonListPath({})).toBe('/sermons')
     expect(sermonListPath({ series: 'romans' }, 1)).toBe('/sermons?series=romans')
+  })
+
+  it('writes the address of a series’, speaker’s or service’s own list', () => {
+    const path = '/sermons/speakers/pat'
+    expect(sermonListPath({}, 1, path)).toBe(path)
+    expect(sermonListPath({ sort: 'oldest' }, 2, path)).toBe(`${path}?sort=oldest&page=2`)
+    expect(sermonListPath(parseGroupQuery({ page: '3' }), 3, path)).toBe(`${path}?page=3`)
+  })
+})
+
+describe('parseGroupQuery', () => {
+  it('reads just the page and order, as the page says which sermons it lists', () => {
+    expect(parseGroupQuery({})).toEqual({ page: 1 })
+    expect(
+      parseGroupQuery({ page: '2', sort: 'oldest', q: 'grace', speaker: 'pat', year: '2024' }),
+    ).toEqual({ page: 2, sort: 'oldest' })
+    expect(parseGroupQuery({ page: 'x', sort: 'newest', service: 'morning' })).toEqual({ page: 1 })
   })
 })
 
@@ -253,6 +282,13 @@ describe('withoutEmptyParams', () => {
       '/sermons?year=2024&utm_source=x',
     )
     expect(withoutEmptyParams({ service: ['', 'morning'] })).toBe('/sermons?service=morning')
+  })
+
+  it('cleans a series’, speaker’s or service’s own address', () => {
+    const path = '/sermons/series/romans'
+    expect(withoutEmptyParams({ sort: '', page: '1' }, path)).toBe(path)
+    expect(withoutEmptyParams({ sort: 'oldest', page: '1' }, path)).toBe(`${path}?sort=oldest`)
+    expect(withoutEmptyParams({ sort: 'oldest', page: '2' }, path)).toBeUndefined()
   })
 })
 
@@ -414,6 +450,14 @@ describe('findSermons paging', () => {
     expect(second.docs.map((d) => d.id)).toEqual(covering.slice(20))
   })
 
+  it('asks for the candidates and the page oldest first when the search does', async () => {
+    const { payload, find } = fakePayload(sermons)
+    await search(payload, { q: 'John 3:16', sort: 'oldest' })
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(find.mock.calls[0][0]).toMatchObject({ pagination: false, sort: 'date' })
+    expect(find.mock.calls[1][0]).toMatchObject({ depth: 1, sort: 'date' })
+  })
+
   it("doesn't fetch a page past the end", async () => {
     const { payload, find } = fakePayload(sermons)
     const past = await search(payload, { q: 'John 3:16', page: '3' })
@@ -438,6 +482,9 @@ describe('findSermons paging', () => {
         where: { and: [{ bookKeys: { equals: 43 } }, { speaker: { equals: 5 } }] },
       },
     ])
+
+    await search(payload, { speaker: 'pat', sort: 'oldest' })
+    expect(find.mock.calls[1]).toMatchObject([{ page: 1, sort: 'date' }])
   })
 
   it('finds nothing for an unknown speaker or series, without asking the database', async () => {
@@ -517,6 +564,9 @@ describe('isCachedList', () => {
       { book: 'Rom', chapter: '8', page: '2' },
       { service: 'evening' },
       { year: '2024' },
+      // In either order
+      { sort: 'oldest' },
+      { speaker: 'pat', sort: 'oldest', page: '2' },
     ]) {
       expect(isCachedList(parseSermonQuery(params), choices)).toBe(true)
     }
@@ -525,6 +575,8 @@ describe('isCachedList', () => {
   it('looks up combinations of filters and typed searches afresh', () => {
     for (const params of [
       { speaker: 'pat', series: 'romans' },
+      { speaker: 'pat', series: 'romans', sort: 'oldest' },
+      { q: 'grace', sort: 'oldest' },
       { book: 'Rom', chapter: '8', year: '2024' },
       { service: 'evening', year: '2024' },
       { q: 'grace' },
@@ -716,13 +768,41 @@ describe('sermon queries on a database', () => {
     ])
   })
 
-  it('pages in the database', async () => {
+  it('lists them oldest first when asked', async () => {
+    expect(await titles({ sort: 'oldest' })).toEqual([
+      'Mark the Blameless',
+      'The Beginning of the Gospel',
+      'Saved by Grace',
+      'Born Again',
+      'A Night Visit',
+      'God So Loved the World',
+      'Living Water',
+    ])
+    expect(await titles({ series: slugs.john, sort: 'oldest' })).toEqual([
+      'Born Again',
+      'Living Water',
+    ])
+  })
+
+  it('pages in the database, in either order', async () => {
     const page2 = await findSermons(payload, parseSermonQuery({ page: '2' }), {}, 3)
     expect(page2).toMatchObject({ page: 2, totalDocs: 7, totalPages: 3 })
     expect(page2.docs.map((doc) => doc.title)).toEqual([
       'Born Again',
       'Saved by Grace',
       'The Beginning of the Gospel',
+    ])
+    const oldest = await findSermons(
+      payload,
+      parseSermonQuery({ page: '2', sort: 'oldest' }),
+      {},
+      3,
+    )
+    expect(oldest).toMatchObject({ page: 2, totalDocs: 7, totalPages: 3 })
+    expect(oldest.docs.map((doc) => doc.title)).toEqual([
+      'Born Again',
+      'A Night Visit',
+      'God So Loved the World',
     ])
   })
 
@@ -764,6 +844,15 @@ describe('sermon queries on a database', () => {
     expect(page1).toMatchObject({ totalDocs: 3, totalPages: 2 })
     expect(page1.docs.map((doc) => doc.title)).toEqual(['God So Loved the World', 'A Night Visit'])
     expect(page2.docs.map((doc) => doc.title)).toEqual(['Born Again'])
+  })
+
+  it('pages through verse matches oldest first', async () => {
+    const page = (n: string) => parseSermonQuery({ q: 'John 3:16', sort: 'oldest', page: n })
+    const page1 = await findSermons(payload, page('1'), {}, 2)
+    const page2 = await findSermons(payload, page('2'), {}, 2)
+    expect(page1).toMatchObject({ totalDocs: 3, totalPages: 2 })
+    expect(page1.docs.map((doc) => doc.title)).toEqual(['Born Again', 'A Night Visit'])
+    expect(page2.docs.map((doc) => doc.title)).toEqual(['God So Loved the World'])
   })
 
   it('filters by book and chapter', async () => {
@@ -871,21 +960,12 @@ describe('sermon queries on a database', () => {
     expect(await findSermonBySlug(payload, 'no-such-sermon')).toBeNull()
   })
 
-  it('lists a series in order and a speaker newest first', async () => {
-    const series = await findSeries(payload, slugs.john)
-    expect(series?.series.title).toBe('The Gospel of John')
-    expect(series?.sermons.totalDocs).toBe(2)
-    expect(series?.sermons.docs.map((doc) => doc.title)).toEqual(['Born Again', 'Living Water'])
-
-    const speaker = await findSpeaker(payload, slugs.beth)
-    expect(speaker?.speaker.name).toBe('Beth Brown')
-    expect(speaker?.sermons.docs.map((doc) => doc.title)).toEqual([
-      'God So Loved the World',
-      'Saved by Grace',
-      'Mark the Blameless',
-    ])
-
-    expect((await findSeries(payload, slugs.hidden))?.sermons.totalDocs).toBe(0)
+  it('finds a series or speaker by slug, with or without published sermons', async () => {
+    expect(await findSeries(payload, slugs.john)).toMatchObject({ title: 'The Gospel of John' })
+    expect(await findSeries(payload, slugs.hidden)).toMatchObject({ title: 'Coming Soon' })
+    expect(await findSpeaker(payload, slugs.beth)).toMatchObject({ name: 'Beth Brown' })
+    expect(await findSpeaker(payload, slugs.carl)).toMatchObject({ name: 'Carl Draft' })
+    expect(await findSeries(payload, 'no-such-series')).toBeNull()
     expect(await findSpeaker(payload, 'nobody')).toBeNull()
   })
 
@@ -984,6 +1064,16 @@ describe('sermon queries on a database', () => {
       ])
     })
 
+    it('caches each order of a list under its own key', async () => {
+      const newest = await getSermons(parseSermonQuery({ speaker: slugs.andrew }))
+      const oldest = await getSermons(parseSermonQuery({ speaker: slugs.andrew, sort: 'oldest' }))
+      expect(titlesOf(oldest)).toEqual([...titlesOf(newest)].reverse())
+      expect(cachedArgs('sermon-list')).toEqual([
+        [{ page: 1, speaker: slugs.andrew }, { speaker: ids.andrew }],
+        [{ page: 1, speaker: slugs.andrew, sort: 'oldest' }, { speaker: ids.andrew }],
+      ])
+    })
+
     it('looks up combinations of filters afresh, without caching them', async () => {
       const query = parseSermonQuery({ speaker: slugs.andrew, service: 'morning' })
       const first = await getSermons(query)
@@ -1032,11 +1122,8 @@ describe('sermon queries on a database', () => {
 
     it('caches published sermons, series and speakers by slug', async () => {
       expect(await getSermon(slugs.bornAgain)).toMatchObject({ title: 'Born Again' })
-      expect(await getSeries(slugs.john)).toMatchObject({
-        series: { title: 'The Gospel of John' },
-        sermons: { totalDocs: 2 },
-      })
-      expect(await getSpeaker(slugs.beth)).toMatchObject({ speaker: { name: 'Beth Brown' } })
+      expect(await getSeries(slugs.john)).toMatchObject({ title: 'The Gospel of John' })
+      expect(await getSpeaker(slugs.beth)).toMatchObject({ name: 'Beth Brown' })
       expect(cachedArgs('sermon')).toEqual([[slugs.bornAgain]])
       expect(cachedArgs('sermon-series')).toEqual([[slugs.john]])
       expect(cachedArgs('sermon-speaker')).toEqual([[slugs.beth]])
@@ -1145,6 +1232,19 @@ describe('sermon queries on a database', () => {
         })
         expect(find).not.toHaveBeenCalled()
         expect(cachedArgs('sermon-list')).toHaveLength(2)
+      })
+
+      it('pages oldest first from the first psalm to the last', async () => {
+        const page = (n: string) =>
+          parseSermonQuery({ series: filler.slug, sort: 'oldest', page: n })
+        const first = await getSermons(page('1'))
+        expect(first).toMatchObject({ page: 1, totalDocs: 21, totalPages: 2 })
+        expect(titlesOf(first).slice(0, 2)).toEqual(['Psalm 120', 'Psalm 121'])
+        expect(titlesOf(await getSermons(page('2')))).toEqual(['Psalm 140'])
+        expect(cachedArgs('sermon-list')).toEqual([
+          [{ page: 1, series: filler.slug, sort: 'oldest' }, { series: filler.id }],
+          [{ page: 2, series: filler.slug, sort: 'oldest' }, { series: filler.id }],
+        ])
       })
     })
   })
