@@ -13,6 +13,7 @@ import {
   publicIdOf,
   remapActivityDocId,
   remapDocument,
+  withoutNuls,
   remapJobInput,
   toPlain,
   writeOrder,
@@ -485,6 +486,27 @@ describe('what a few collections need besides their references', () => {
     expect(podcastGuidOf({ _id: id, legacyId: 538, podcastGuid: 'cbc-sermon-uuid' })).toBe(
       'cbc-sermon-uuid',
     )
+  })
+
+  it('takes NUL characters out of text and keys, which PostgreSQL can’t store, and counts them', () => {
+    const notes = { nulsRemoved: 0 }
+    const when = new Date('2012-03-25T15:00:00.000Z')
+    expect(
+      withoutNuls(
+        {
+          album: 'Sermons\u0000\u0000',
+          tags: ['a\u0000', 'b'],
+          'odd\u0000key': 1,
+          when,
+          none: null,
+        },
+        notes,
+      ),
+    ).toEqual({ album: 'Sermons', tags: ['a', 'b'], oddkey: 1, when, none: null })
+    expect(notes.nulsRemoved).toBe(4)
+    // Text without any comes back as it was
+    expect(withoutNuls('Grace', notes)).toBe('Grace')
+    expect(notes.nulsRemoved).toBe(4)
   })
 
   it('keeps each recording’s public id, and gives one to a recording that has none', () => {
