@@ -351,7 +351,7 @@ The feed is at `/podcast.xml`, with every published sermon that has a recording,
 
 Apple and Spotify send ownership codes to the owner address in `podcastConfig.ts` (`webmaster@colomabible.org`), which is public in the feed.
 
-Episode links in the feed, and the download link under each sermon's player, go through `/sermons/audio/<public id>.mp3`, which redirects to Azure, so recordings can move without breaking anyone's subscription. A recording's public id is the site's own, never its id in the database, so moving to another database doesn't change it either. The site gives each new recording a random one, which nobody can change. Recordings uploaded before there were public ids were given their id of the time as the first build with public ids started (in its deploy's preflight), so their links stayed the same.
+Episode links in the feed, and the download link under each sermon's player, go through `/sermons/audio/<public id>.mp3`, which redirects to Azure, so recordings can move without breaking anyone's subscription. A recording's public id is the site's own, never its id in the database, so moving to another database doesn't change it either. The site gives each new recording a random one, which nobody can change. Recordings uploaded before there were public ids got random ones too, as the first build with public ids started (in its deploy's preflight); their links changed then, before the site was public.
 
 ### Importing the old archive
 

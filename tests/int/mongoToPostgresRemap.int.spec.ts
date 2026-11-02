@@ -487,14 +487,16 @@ describe('what a few collections need besides their references', () => {
     )
   })
 
-  it('gives each recording the public id its address was made from on MongoDB', () => {
+  it('keeps each recording’s public id, and gives one to a recording that has none', () => {
     const id = oid()
     const uuid = '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e'
     expect(publicIdOf({ _id: id, publicId: uuid })).toBe(uuid)
     // Saved before there were public ids, which the site hadn't started since to give it one
-    expect(publicIdOf({ _id: id })).toBe(id.toHexString())
-    expect(publicIdOf({ _id: id, publicId: null })).toBe(id.toHexString())
-    expect(publicIdOf({ _id: id, publicId: '' })).toBe(id.toHexString())
+    const fresh = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    for (const publicId of [undefined, null, '']) {
+      expect(publicIdOf({ _id: id, publicId })).toMatch(fresh)
+    }
+    expect(publicIdOf({ _id: id })).not.toBe(publicIdOf({ _id: id }))
   })
 
   it("changes an activity entry's item id to the item's new id, or null if it's gone", () => {

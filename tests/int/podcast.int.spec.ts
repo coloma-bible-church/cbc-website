@@ -57,6 +57,8 @@ const { JSDOM } = createRequire(import.meta.url)('jsdom') as {
 const { DOMParser: XMLParser } = new JSDOM().window
 
 const BASE = 'https://colomabible.org'
+// A recording's public id: a random UUID
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
 
 /** Parses the feed strictly, failing on anything that isn't well-formed, namespaced XML */
 function parse(feed: string): Document {
@@ -684,7 +686,6 @@ describe('with the database', () => {
   })
 
   it('gives a new recording a public id, which saving keeps and a copy doesn’t share', async () => {
-    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
     await withUploads(async () => {
       // Made by the site, whatever it's sent
       const created = await payload.create({
@@ -711,8 +712,7 @@ describe('with the database', () => {
       }
     })
 
-    // One saved before there were public ids, edited before the site has started since, gets its
-    // id as it is: the address it had
+    // One saved before there were public ids, edited before the site has started since, gets one
     const now = new Date().toISOString()
     const old = await payload.db.create({
       collection: 'sermon-audio',
@@ -730,11 +730,11 @@ describe('with the database', () => {
       data: { notADuplicate: true },
       context,
     })
-    expect(edited.publicId).toBe(String(old.id))
+    expect(edited.publicId).toMatch(uuid)
     await payload.delete({ collection: 'sermon-audio', id: old.id, context })
   })
 
-  it('gives recordings saved before there were public ids their id, as the site starts', async () => {
+  it('gives recordings saved before there were public ids one, as the site starts', async () => {
     const saved = '2020-01-05T15:00:00.000Z'
     const old = await payload.db.create({
       collection: 'sermon-audio',
@@ -749,9 +749,9 @@ describe('with the database', () => {
       pagination: false,
     })
     const stored = Object.fromEntries(docs.map((doc) => [doc.filename, doc]))
-    // The address the site gave it by its id before
-    expect(stored['before.mp3'].publicId).toBe(String(old.id))
-    expect(sermonAudioPath(stored['before.mp3'])).toBe(`/sermons/audio/${old.id}.mp3`)
+    const given = stored['before.mp3'].publicId
+    expect(given).toMatch(uuid)
+    expect(sermonAudioPath(stored['before.mp3'])).toBe(`/sermons/audio/${given}.mp3`)
     // Not an edit: it was last changed when it was
     expect(Date.parse(stored['before.mp3'].updatedAt)).toBe(Date.parse(saved))
     // The rest keep theirs

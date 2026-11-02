@@ -5,9 +5,8 @@ import config from '@payload-config'
 import { audioRedirectURL } from '@/sermons/podcast'
 import { audioExtension } from '@/sermons/urls'
 
-// "<public id>.mp3" or "<public id>.m4a", as made by sermonAudioPath. Public ids are UUIDs, or an
-// older recording's id as it was: a number (SQLite) or hex (MongoDB).
-const AUDIO_FILE = /^([0-9a-z-]{1,64})\.(mp3|m4a)$/i
+// "<public id>.mp3" or "<public id>.m4a", as made by sermonAudioPath. Public ids are UUIDs.
+const AUDIO_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(mp3|m4a)$/i
 
 // Long enough to start a download; a copied link soon stops working
 const DOWNLOAD_LINK_MINUTES = 15

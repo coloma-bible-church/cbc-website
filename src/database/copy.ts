@@ -393,7 +393,7 @@ export async function copyMongoToPostgres({
         data.podcastGuid = guid
         guids.set(idKey(doc._id)!, guid)
       } else if (plan.slug === 'sermon-audio') {
-        // What its address on the site and in the feed is made from, as it was on MongoDB
+        // What its address on the site and in the feed is made from, kept from MongoDB
         data.publicId = publicIdOf(doc)
       } else if (plan.slug === 'posts') {
         // Filled in from the authors each time a post is read; any kept would name old ids

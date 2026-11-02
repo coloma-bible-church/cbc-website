@@ -232,24 +232,30 @@ export function checksOfCopiedSite(context: () => { payload: Payload; facts: Cop
     expect((await byTitle('sermons', 'Faith')).podcastGuid).toBe(facts.guids.Faith)
   })
 
-  check('gives recordings the same addresses as before', async () => {
-    const { payload, facts } = context()
-    // One was saved before there were public ids, as every recording on the live site was
-    expect(facts.recordings['2024-03-10-copy.mp3']).toMatchObject({ publicId: null })
-    const addresses: Record<string, string> = {}
-    for (const [filename, before] of Object.entries(facts.recordings)) {
-      // Its old id, if it had no public id: what its address was made from on MongoDB
-      const publicId = before.publicId ?? before.id
-      const copied = await one('sermon-audio', { filename: { equals: filename } })
-      expect({ filename, publicId: copied.publicId }).toEqual({ filename, publicId })
-      addresses[filename] = `/sermons/audio/${publicId}.mp3`
-    }
-    // As the podcast feed gives them
-    const { episodes } = await findPodcastEpisodes(payload)
-    expect(
-      Object.fromEntries(episodes.map((e) => [e.audio.filename, sermonAudioPath(e.audio)])),
-    ).toEqual(addresses)
-  })
+  check(
+    'gives recordings the same addresses as before, and one without a public id a new one',
+    async () => {
+      const { payload, facts } = context()
+      // One was saved before there were public ids, which the site gives one as it starts
+      expect(facts.recordings['2024-03-10-copy.mp3']).toMatchObject({ publicId: null })
+      const addresses: Record<string, string> = {}
+      for (const [filename, before] of Object.entries(facts.recordings)) {
+        const { publicId } = await one('sermon-audio', { filename: { equals: filename } })
+        if (before.publicId)
+          expect({ filename, publicId }).toEqual({ filename, publicId: before.publicId })
+        else
+          expect(publicId).toMatch(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+          )
+        addresses[filename] = `/sermons/audio/${publicId}.mp3`
+      }
+      // As the podcast feed gives them
+      const { episodes } = await findPodcastEpisodes(payload)
+      expect(
+        Object.fromEntries(episodes.map((e) => [e.audio.filename, sermonAudioPath(e.audio)])),
+      ).toEqual(addresses)
+    },
+  )
 
   check(
     'keeps scheduled publishing, preferences and the activity log, by the new ids',
