@@ -26,7 +26,7 @@ afterEach(() => {
 const registerFirstUser = async (email: string) =>
   registerFirstUserOperation({
     collection: payload.collections.users,
-    data: { email, password },
+    data: { email, name: 'Owen Owner', password },
     req: await createLocalReq({ req: { payloadAPI: 'REST' } }, payload),
   })
 
@@ -41,7 +41,7 @@ describe('first user', () => {
     await expect(
       payload.create({
         collection: 'users',
-        data: { email: 'intruder@example.test', password },
+        data: { email: 'intruder@example.test', name: 'Ivy Intruder', password },
         overrideAccess: true,
         req: { payloadAPI: 'REST' },
       }),
@@ -68,13 +68,13 @@ describe('first user', () => {
 
     const fromScript = await payload.create({
       collection: 'users',
-      data: { email: 'script@example.test', password },
+      data: { email: 'script@example.test', name: 'Sam Script', password },
     })
     expect(fromScript.roles).toEqual(['editor'])
 
     const fromAdmin = await payload.create({
       collection: 'users',
-      data: { email: 'added@example.test', password },
+      data: { email: 'added@example.test', name: 'Addie Added', password },
       overrideAccess: false,
       user: admin,
       req: { payloadAPI: 'REST' },

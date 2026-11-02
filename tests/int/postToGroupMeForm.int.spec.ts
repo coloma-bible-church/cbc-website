@@ -30,6 +30,8 @@ vi.mock('@payloadcms/ui', async () => {
   type Props = { children?: ReactNode; disabled?: boolean; onClick?: () => void }
   return {
     useModal,
+    // Signed in as an editor called Ann Smith
+    useAuth: () => ({ user: { id: 1, name: 'Ann Smith' } }),
     useConfig: () => ({ config: { routes: { api: '/api' }, serverURL: 'https://example.test' } }),
     Banner: ({ children }: Props) => createElement('div', null, children),
     Gutter: ({ children }: Props) => createElement('div', null, children),
@@ -65,6 +67,8 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: admin.refresh }
 
 // Two paragraphs, as an editor might write them
 const PICNIC = 'Church picnic on Sunday.\n\nBring a dish to share. Everyone is welcome!'
+// What every message ends with: 11 characters
+const SIGNED = '\n—Ann Smith'
 
 describe('the Post to GroupMe form', () => {
   const website = vi.fn<typeof fetch>()
@@ -89,36 +93,36 @@ describe('the Post to GroupMe form', () => {
 
   const preview = () => screen.queryByRole('heading', { name: 'Preview' })?.nextElementSibling
 
-  it('previews the message and counts its characters against GroupMe’s limit', () => {
+  it('previews the message signed with the editor’s name, and counts it against GroupMe’s limit', () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
     // Nothing to post or preview yet
     expect((postButton() as HTMLButtonElement).disabled).toBe(true)
     expect(preview()).toBeUndefined()
     expect(screen.getByText('0 of 1,000 characters')).toBeTruthy()
 
-    // Counted and shown as it will be posted, with its ends trimmed
+    // Counted and shown as it will be posted, with its ends trimmed and the name at the end
     write(`  ${PICNIC}\n\n`)
-    expect(preview()?.textContent).toBe(PICNIC)
-    expect(screen.getByText(`${PICNIC.length} of 1,000 characters`)).toBeTruthy()
+    expect(preview()?.textContent).toBe(`${PICNIC}${SIGNED}`)
+    expect(screen.getByText(`${PICNIC.length + 11} of 1,000 characters`)).toBeTruthy()
     expect((postButton() as HTMLButtonElement).disabled).toBe(false)
 
-    write('x'.repeat(1000))
+    write('x'.repeat(989))
     expect(screen.getByText('1,000 of 1,000 characters')).toBeTruthy()
     expect((postButton() as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('won’t post one over GroupMe’s limit, and says by how much', () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
-    write('x'.repeat(1001))
+    write('x'.repeat(990))
     expect(screen.getByText('1,001 of 1,000 characters')).toBeTruthy()
     expect(
       screen.getByText(
-        'GroupMe takes up to 1,000 characters a message, and this announcement has 1,001. ' +
-          'Shorten it, or post it in two parts.',
+        'GroupMe takes up to 1,000 characters a message, and this one has 1,001, counting the ' +
+          '11 that sign it with your name. Shorten it, or post it in two parts.',
       ),
     ).toBeTruthy()
     // Kept whole, so the editor can see what to cut
-    expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toHaveLength(1001)
+    expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toHaveLength(990)
     expect(screen.getByLabelText('Announcement').getAttribute('aria-invalid')).toBe('true')
     expect(preview()).toBeUndefined()
     expect((postButton() as HTMLButtonElement).disabled).toBe(true)
@@ -142,7 +146,7 @@ describe('the Post to GroupMe form', () => {
     const [url, init] = website.mock.calls[0]
     expect(url).toBe('https://example.test/api/groupme-posts/post')
     expect(init).toMatchObject({ method: 'POST', credentials: 'include' })
-    // Only the text: the website knows which bot to post as
+    // Only the text: the website knows which bot to post as, and signs it with the poster's name
     expect(JSON.parse(String(init?.body))).toEqual({ text: PICNIC })
 
     expect(screen.queryByRole('dialog')).toBeNull()
@@ -179,7 +183,7 @@ describe('the Post to GroupMe form', () => {
     render(createElement(PostToGroupMeForm, { configured: false }))
     expect(screen.getByText(/GroupMe isn’t set up yet, so posting is switched off/)).toBeTruthy()
     write('Hello')
-    expect(preview()?.textContent).toBe('Hello')
+    expect(preview()?.textContent).toBe(`Hello${SIGNED}`)
     expect((postButton() as HTMLButtonElement).disabled).toBe(true)
     expect(admin.open.has(CONFIRM_MODAL)).toBe(false)
   })

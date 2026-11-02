@@ -435,7 +435,10 @@ export interface Category {
  */
 export interface User {
   id: number;
-  name?: string | null;
+  /**
+   * Your name as the church knows you. GroupMe announcements you post end with it.
+   */
+  name: string;
   /**
    * Editors manage pages, posts, media and categories. Admins can also manage users, forms, form submissions and redirects.
    */

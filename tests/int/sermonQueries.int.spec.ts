@@ -582,7 +582,12 @@ describe('sermon queries on a database', () => {
     ;({ payload, stop } = await startTestPayload('sermon-queries'))
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.com', password: 'test-password', roles: ['editor'] },
+      data: {
+        email: 'editor@example.com',
+        name: 'Ed Editor',
+        password: 'test-password',
+        roles: ['editor'],
+      },
     })
 
     const speaker = (name: string) =>
