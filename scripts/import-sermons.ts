@@ -827,6 +827,9 @@ async function run() {
               filesize: filesize ?? null,
               duration,
               legacyId: oldFiles.get(r.fileName) ?? null,
+              // What its address is made from, which the field's hook gives a recording saved
+              // through Payload (recordingPublicId)
+              publicId: globalThis.crypto.randomUUID(),
               createdAt: now,
               updatedAt: now,
             },

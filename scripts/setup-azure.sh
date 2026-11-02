@@ -56,6 +56,11 @@ if [ -n "$principal" ] && az group show -n "$rg" -o none 2>/dev/null; then
   [ "$existing" = 0 ] || grant=false
 fi
 
+# The deploy may change only the site's resource group, so it can't turn on a kind of resource for
+# the subscription. PostgreSQL is the one a new subscription may not have on.
+echo "Turning on PostgreSQL for the subscription"
+az provider register -n Microsoft.DBforPostgreSQL --wait -o none
+
 echo "Resource groups and the deploy and drill identities (infra/bootstrap.bicep)"
 out=$(az deployment sub create -l "$location" -n cbc-website-bootstrap -f infra/bootstrap.bicep \
   -p location="$location" appResourceGroup="$rg" identityResourceGroup="$identity_rg" \
@@ -85,6 +90,18 @@ for s in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET; do
     echo "  generated $s"
   fi
 done
+# A site on PostgreSQL (the DATABASE variable) needs its server's password. Until then it stays unset, so the
+# server isn't made before the move (docs/OPERATIONS.md, "Moving to PostgreSQL"). Azure wants upper and lower case
+# letters and digits in it.
+database=$(gh variable list --json name,value -q '.[] | select(.name == "DATABASE") | .value')
+if [ "$database" = postgres ] && ! grep -qx POSTGRES_ADMIN_PASSWORD <<<"$secrets"; then
+  node -e "
+    let p = ''
+    while (!/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p))
+      p = require('crypto').randomBytes(32).toString('base64').replace(/[^A-Za-z0-9]/g, '')
+    process.stdout.write(p)" | gh secret set POSTGRES_ADMIN_PASSWORD
+  echo "  generated POSTGRES_ADMIN_PASSWORD"
+fi
 
 if [ "$deploy" != true ]; then
   echo "Stopped before deploying. Run the \"Deploy to Azure\" workflow, then this script again."
@@ -105,7 +122,12 @@ done
 gh run watch "$run" --exit-status --interval 30
 
 echo "Delete locks, the service health alert and the drill's access to the backups (infra/protect.bicep)"
-az deployment group create -g "$rg" -n cbc-website-protect -f infra/protect.bicep -o none
+# The PostgreSQL server gets its lock once it exists, which is once POSTGRES_ADMIN_PASSWORD is set
+postgres=false
+if [ -n "$(az resource list -g "$rg" --resource-type Microsoft.DBforPostgreSQL/flexibleServers --query "[0].name" -o tsv)" ]; then
+  postgres=true
+fi
+az deployment group create -g "$rg" -n cbc-website-protect -f infra/protect.bicep -p postgres="$postgres" -o none
 gh variable set AZURE_BACKUP_ACCOUNT \
   --body "$(az storage account list -g "$rg" --query "[?starts_with(name,'stbak')].name | [0]" -o tsv)"
 

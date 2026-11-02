@@ -4,10 +4,15 @@ import type { Service } from './services'
 /**
  * The site's own address for a recording, which redirects to wherever the file is stored. Links
  * and the podcast feed use it, so recordings can move hosts without breaking subscribers' feeds.
- * Ends in the file's extension, which some podcast apps rely on.
+ * Made from its public id (recordingPublicId), never its id, which moving to another database
+ * changes. Ends in the file's extension, which some podcast apps rely on. Nothing for a recording
+ * saved before there were public ids, until the site gives it one as it starts.
  */
-export function sermonAudioPath(audio: Pick<SermonAudio, 'id' | 'filename'>): string {
-  return `/sermons/audio/${audio.id}${audioExtension(audio.filename)}`
+export function sermonAudioPath(
+  audio: Pick<SermonAudio, 'publicId' | 'filename'>,
+): string | undefined {
+  if (!audio.publicId) return undefined
+  return `/sermons/audio/${audio.publicId}${audioExtension(audio.filename)}`
 }
 
 /** ".m4a" or ".mp3": the extension the site gives a recording */
