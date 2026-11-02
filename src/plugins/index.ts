@@ -126,6 +126,9 @@ export const limitSubmissionSize: CollectionBeforeValidateHook = ({ data }) => {
   return data
 }
 
+/** What the site's search finds, besides sermons (which it searches itself) */
+export const SEARCH_COLLECTIONS = ['posts']
+
 export const plugins: Plugin[] = [
   redirectsPlugin({
     collections: ['pages', 'posts'],
@@ -209,7 +212,7 @@ export const plugins: Plugin[] = [
     },
   }),
   searchPlugin({
-    collections: ['posts'],
+    collections: SEARCH_COLLECTIONS,
     beforeSync: beforeSyncWithSearch,
     searchOverrides: {
       // Search results are generated from posts; only admins edit or delete them by hand
