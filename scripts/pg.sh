@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# Runs a PostgreSQL client tool (psql, pg_dump or pg_restore) from a pinned PostgreSQL 17 image, against the
+# database in PG_URL. The nightly backup, the restore drill and the move from Cosmos DB use it on GitHub's
+# runners, so there's nothing to install, and its version always matches the server's.
+#
+# The connection's details reach the tool in its environment, not on a command line, where other processes could
+# read them. The container sees none of the runner's files but PG_DIR, if given, mounted as its working folder
+# (/work); it runs as the caller's user, so what it writes there is theirs. Standard input is passed on, for SQL.
+#
+#   PG_URL=postgres://user:password@host[:port]/database[?sslmode=require] [PG_DIR=<folder>] \
+#     scripts/pg.sh psql -X -v ON_ERROR_STOP=1 -c 'select 1'
+#
+# Without PG_URL it connects nowhere, for what works on a file alone, like `pg_restore --list`.
+set -euo pipefail
+# PostgreSQL 17, the server's major version (main.bicep): pg_dump can't dump a newer server than itself. The same
+# image as the tests' service in deploy.yml and the backup's in backup.yml. Dependabot doesn't update it: refresh
+# the digest by hand, from `docker buildx imagetools inspect postgres:17-bookworm`.
+image=postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+
+args=(
+  --rm --interactive --network host
+  --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges
+  --read-only --tmpfs /tmp --env HOME=/tmp
+)
+if [ -n "${PG_URL:-}" ]; then
+  re='^postgres(ql)?://([^:@/?]+):([^@/?]*)@([^:/?]+)(:([0-9]+))?/([^?]+)(\?(.*))?$'
+  if [[ ! $PG_URL =~ $re ]]; then
+    # Not the URL itself, which holds a password
+    echo "PG_URL isn't a postgres://user:password@host/database URL" >&2
+    exit 1
+  fi
+  # Percent-encoded characters, as in a password with symbols
+  decode() { printf '%b' "${1//%/\\x}"; }
+  PGUSER=$(decode "${BASH_REMATCH[2]}")
+  PGPASSWORD=$(decode "${BASH_REMATCH[3]}")
+  PGHOST=${BASH_REMATCH[4]}
+  PGPORT=${BASH_REMATCH[6]:-5432}
+  PGDATABASE=$(decode "${BASH_REMATCH[7]}")
+  query=${BASH_REMATCH[9]:-}
+  PGSSLMODE=prefer
+  if [[ $query =~ (^|&)sslmode=([a-z-]+) ]]; then PGSSLMODE=${BASH_REMATCH[2]}; fi
+  export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE PGSSLMODE
+  # On stderr, since a caller may be reading the tool's output; the runner reads both
+  if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$PGPASSWORD" ]; then echo "::add-mask::$PGPASSWORD" >&2; fi
+  args+=(--env PGUSER --env PGPASSWORD --env PGHOST --env PGPORT --env PGDATABASE --env PGSSLMODE)
+fi
+if [ -n "${PG_DIR:-}" ]; then args+=(--volume "$PG_DIR:/work" --workdir /work); fi
+exec docker run "${args[@]}" "$image" "$@"

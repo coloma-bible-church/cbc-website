@@ -1,0 +1,223 @@
+name: Move database
+
+# A one-off, for the site's move from Cosmos DB to PostgreSQL ("Moving to PostgreSQL" in
+# docs/OPERATIONS.md): copies everything from Cosmos DB into the empty PostgreSQL database, with
+# scripts/copy-mongo-to-postgres.ts, which checks its copy. It reads Cosmos DB with its read-only key,
+# and never changes which database the site uses: that's the DATABASE variable, set by hand after.
+#
+# The job that signs in to Azure runs no third-party JavaScript on its runner: GitHub's OIDC token
+# for main is trusted by the deploy identity. The copier and its packages are installed by a job that
+# can't sign in, and run in a container that sees only their own folder and the settings they need,
+# as the deploy's preflight runs a new build (scripts/move-database.sh, scripts/preflight.sh).
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: To copy everything from Cosmos DB into PostgreSQL, type "copy to postgres"
+        required: true
+        type: string
+      start_over:
+        description: Empty the PostgreSQL database first, after a move that stopped partway
+        type: boolean
+        default: false
+      final:
+        description: >-
+          For real, just before switching: pauses changes on the site (signing in, saving, forms)
+          from the start of the copy until the deploy that switches to PostgreSQL
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# The deploy's group, so no deploy changes the site's settings or runs a migration during the copy.
+# For real, the copy pauses changes on the site (src/proxy.ts) with the web app's DATABASE_MOVE
+# setting, "copying", then "copied" once it has passed, which the deploy that switches to PostgreSQL
+# requires. That deploy's settings leave DATABASE_MOVE out, which ends the pause; so does any other.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 12.14.0
+  # Sets git's init.defaultBranch, which silences the "initial branch name" hint in actions/checkout
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  # The copier with Payload and every package it needs, installed as deploy.yml's build job does. No
+  # Azure access, and no secrets: the package holds none.
+  prepare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    env:
+      # Real folders rather than links, so the package works wherever it's unpacked. Job-wide: pnpm 12
+      # reinstalls before `pnpm exec`/`pnpm run` if the linker setting differs.
+      PNPM_CONFIG_NODE_LINKER: hoisted
+    steps:
+      - name: Check the confirmation
+        env:
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          if [ "$CONFIRM" != 'copy to postgres' ]; then
+            echo "::error::To run the move, type \"copy to postgres\" in the confirmation box."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Package the copier
+        run: |
+          set -euo pipefail
+          test -f scripts/copy-mongo-to-postgres.ts
+          tar --exclude=./.git -czf "$RUNNER_TEMP/copier.tgz" .
+          ls -l "$RUNNER_TEMP/copier.tgz"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: copier
+          path: ${{ runner.temp }}/copier.tgz
+          retention-days: 1
+
+  copy:
+    needs: prepare
+    runs-on: ubuntu-26.04
+    # The copy writes each document in a few round trips from GitHub's runner to Central US, so the
+    # site's few thousand documents and their versions take tens of minutes; this leaves room for a
+    # slow or busy Cosmos DB. Stopped partway, the copy keeps nothing.
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      # scripts/move-database.sh and the scripts it uses
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false # nothing here pushes, and the copier runs the repository's code
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: copier
+          path: ${{ runner.temp }}
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Everything from Azure is read at the start, before GitHub's token for it expires. Every
+      # connection string is masked before it's used.
+      - name: Copy Cosmos DB into PostgreSQL
+        env:
+          DATABASE: ${{ vars.DATABASE }}
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+          START_OVER: ${{ inputs.start_over }}
+          FINAL: ${{ inputs.final }}
+        run: |
+          set -euo pipefail
+          # Never into a database the site may be using: the copy would replace what's in it
+          if [ "$DATABASE" = postgres ]; then
+            echo "::error::The DATABASE variable is postgres already, so the site may be using PostgreSQL."
+            exit 1
+          fi
+          if [ -z "$POSTGRES_ADMIN_PASSWORD" ]; then
+            echo "::error::Set the POSTGRES_ADMIN_PASSWORD secret and deploy first (docs/OPERATIONS.md," \
+              "\"Moving to PostgreSQL\")."
+            exit 1
+          fi
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          settings=$(az webapp config appsettings list -g "$RG" -n "$app" -o json)
+          site_db=$(jq -r '.[] | select(.name == "DATABASE_URL") | .value' <<<"$settings")
+          echo "::add-mask::$site_db"
+          case "$site_db" in
+            mongodb://* | mongodb+srv://*) ;;
+            *) echo "::error::The site doesn't use Cosmos DB, so there's nothing to move."; exit 1 ;;
+          esac
+          # A rehearsal after the copy for real would replace the copy the switch is waiting for
+          move=$(jq -r '.[] | select(.name == "DATABASE_MOVE") | .value' <<<"$settings")
+          if [ -n "$move" ] && [ "$FINAL" != true ]; then
+            echo "::error::Changes on the site are paused for a copy for real already ($move). Run this" \
+              "with \"For real\" ticked, or end the pause with a deploy: gh workflow run \"Deploy to Azure\"."
+            exit 1
+          fi
+          # Cosmos DB's read-only key: the copy can't change anything there. Its connection strings
+          # have no database in the path, so insert it, as main.bicep does.
+          account=$(az cosmosdb list -g "$RG" --query "[0].name" -o tsv)
+          read_only=$(az cosmosdb keys list -g "$RG" -n "$account" --type connection-strings \
+            --query "connectionStrings[?keyKind=='PrimaryReadonly'].connectionString | [0]" -o tsv)
+          echo "::add-mask::$read_only"
+          MONGO_URL=$(sed 's#/?#/cbc?#' <<<"$read_only")
+          echo "::add-mask::$MONGO_URL"
+          # As main.bicep gives it to the site once DATABASE is postgres. The site's own server, by
+          # name: a restore from PostgreSQL's own backups makes another in this group.
+          server=$(az postgres flexible-server show -g "$RG" -n "pg-${app#app-}" \
+            --query fullyQualifiedDomainName -o tsv 2>/dev/null || true)
+          if [ -z "$server" ]; then
+            echo "::error::There's no PostgreSQL server yet: deploy after setting POSTGRES_ADMIN_PASSWORD."
+            exit 1
+          fi
+          password=$(jq -rn 'env.POSTGRES_ADMIN_PASSWORD | @uri')
+          echo "::add-mask::$password"
+          PG_URL="postgres://cbcadmin:$password@$server:5432/cbc?sslmode=require"
+          echo "::add-mask::$PG_URL"
+          export MONGO_URL PG_URL
+          if [ "$FINAL" = true ]; then
+            echo "Pausing changes on the site until the switch"
+            az webapp config appsettings set -g "$RG" -n "$app" --settings DATABASE_MOVE=copying -o none
+            # The setting restarts the site: wait until it's back and refusing changes
+            host=$(az webapp show -g "$RG" -n "$app" --query defaultHostName -o tsv)
+            for _ in $(seq 60); do
+              move=$(curl -s -o /dev/null -X POST --max-time 20 -w '%header{x-database-move}' \
+                "https://$host/api/health" || true)
+              if [ "$move" = copying ]; then break; fi
+              sleep 10
+            done
+            if [ "$move" != copying ]; then
+              echo "::error::The site didn't pause changes within 10 minutes, so nothing was copied."
+              exit 1
+            fi
+          fi
+          # The site's own settings, with the two databases, and without the GroupMe bot, so nothing
+          # the copier runs can post
+          jq '[.[] | select(.name != "DATABASE_URL" and .name != "GROUPME_BOT_ID")]
+            + [{name: "DATABASE_URL", value: env.PG_URL}, {name: "MONGO_URL", value: env.MONGO_URL}]' \
+            <<<"$settings" | bash scripts/move-database.sh "$RUNNER_TEMP/copier.tgz"
+      # GitHub's token for Azure expires during a long copy
+      - name: Sign in to Azure again
+        if: always() && inputs.final
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # What the deploy that switches to PostgreSQL looks for. Changes stay paused until then.
+      - name: Mark the copy finished
+        if: success() && inputs.final
+        run: |
+          set -euo pipefail
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          az webapp config appsettings set -g "$RG" -n "$app" --settings DATABASE_MOVE=copied -o none
+          echo "Changes on the site stay paused until the deploy that switches it to PostgreSQL."
+      - name: End the pause on changes
+        if: (failure() || cancelled()) && inputs.final
+        run: |
+          set -euo pipefail
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          paused=$(az webapp config appsettings list -g "$RG" -n "$app" \
+            --query "length([?name=='DATABASE_MOVE'])" -o tsv)
+          if [ "$paused" != 0 ]; then
+            az webapp config appsettings delete -g "$RG" -n "$app" --setting-names DATABASE_MOVE -o none
+            echo "Changes on the site are no longer paused. It still runs on Cosmos DB, unchanged."
+          fi

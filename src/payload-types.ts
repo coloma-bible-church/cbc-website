@@ -308,6 +308,8 @@ export interface Media {
     };
     [k: string]: unknown;
   } | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   folder?: (number | null) | FolderInterface;
   updatedAt: string;
   createdAt: string;
@@ -914,6 +916,7 @@ export interface Sermon {
    * The sermon’s id in the old Church Plant Media site, if imported from it
    */
   legacyId?: number | null;
+  podcastGuid?: string | null;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
@@ -991,6 +994,9 @@ export interface SermonAudio {
    * The file’s id in the old Church Plant Media site, if imported from it
    */
   legacyId?: number | null;
+  publicId?: string | null;
+  prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1631,6 +1637,8 @@ export interface PostsSelect<T extends boolean = true> {
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
   caption?: T;
+  prefix?: T;
+  _objectKey?: T;
   folder?: T;
   updatedAt?: T;
   createdAt?: T;
@@ -1791,6 +1799,7 @@ export interface SermonsSelect<T extends boolean = true> {
   chapterKeys?: T;
   searchText?: T;
   legacyId?: T;
+  podcastGuid?: T;
   generateSlug?: T;
   slug?: T;
   updatedAt?: T;
@@ -1840,6 +1849,9 @@ export interface SermonAudioSelect<T extends boolean = true> {
         at?: T;
       };
   legacyId?: T;
+  publicId?: T;
+  prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

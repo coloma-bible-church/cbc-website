@@ -1,4 +1,5 @@
 import { compatibilityOptions, mongooseAdapter } from '@payloadcms/db-mongodb'
+import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
@@ -22,22 +23,25 @@ import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
+import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
+import { isCosmosDb } from './utilities/isCosmosDb'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
+import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
 let db
 const dbUrl = process.env.DATABASE_URL ?? ''
-const isCosmosDb = dbUrl.includes('.mongo.cosmos.azure.com')
+const cosmosDb = isCosmosDb(dbUrl)
 if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
   db = mongooseAdapter({
     url: dbUrl,
     // Cosmos DB for MongoDB (RU) has no multi-collection transactions or $lookup pipelines,
     // rejects multi-field sorts, and only builds unique indexes on empty collections
-    ...(isCosmosDb
+    ...(cosmosDb
       ? { ...compatibilityOptions.cosmosdb, disableFallbackSort: true, ensureIndexes: true }
       : {}),
     afterCreateConnection: (adapter) => {
@@ -56,10 +60,41 @@ if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
       }
     },
   })
+} else if (/^postgres(ql)?:\/\//.test(dbUrl)) {
+  // Only a database on this computer (development, the tests) has its tables changed to match
+  // the code as Payload starts. Any other gets its tables only from the migrations in
+  // src/migrations, which production runs as it starts: first in the deploy's preflight, against
+  // the live database, while the live site still runs the build before. So a migration may only
+  // add (a table, a column, an index), never drop or rename what that build still uses; see
+  // "Changing the database's tables" in docs/OPERATIONS.md.
+  let host: string
+  try {
+    host = new URL(dbUrl).hostname
+  } catch {
+    // Not the URL's own error, which would quote the password
+    throw new Error('DATABASE_URL is not a valid URL: is a character in the password not encoded?')
+  }
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(host)
+  db = postgresAdapter({
+    // Enough for a few saves at once, each of which holds a connection for its transaction while
+    // Payload reads beside it on another, and leaves room on the server (about 35 connections on
+    // a B1ms) for the preflight's copy of the site, backups and the move from Cosmos DB. A request
+    // that still can't get one fails after 30 seconds rather than waiting for good.
+    pool: { connectionString: dbUrl, max: 10, connectionTimeoutMillis: 30_000 },
+    // Numbered ids, as on SQLite
+    idType: 'serial',
+    push: local,
+    // A mistyped database name mustn't give the site a new, empty database
+    disableCreateDatabase: !local,
+    migrationDir: path.resolve(dirname, 'migrations'),
+    prodMigrations: migrations,
+  })
 } else if (dbUrl.startsWith('file:')) {
   db = sqliteAdapter({ client: { url: dbUrl } })
 } else {
-  throw new Error('DATABASE_URL must start with mongodb://, mongodb+srv:// or file:')
+  throw new Error(
+    'DATABASE_URL must start with mongodb://, mongodb+srv://, postgres://, postgresql:// or file:',
+  )
 }
 
 // App Service sets WEBSITE_HOSTNAME to the *.azurewebsites.net host
@@ -112,7 +147,7 @@ export default buildConfig({
   editor: defaultLexical,
   db: db,
   // Cosmos DB can only sort on indexed fields
-  indexSortableFields: isCosmosDb,
+  indexSortableFields: cosmosDb,
   collections: [
     Pages,
     Posts,
@@ -157,7 +192,11 @@ export default buildConfig({
       },
     },
   },
-  onInit: promoteUsersWithoutRoles,
+  // Each logs a failure rather than stopping the site from starting, and tries again next start
+  onInit: async (payload) => {
+    await promoteUsersWithoutRoles(payload)
+    await givePublicIdsToOldRecordings(payload)
+  },
   plugins,
   secret: process.env.PAYLOAD_SECRET,
   sharp,
