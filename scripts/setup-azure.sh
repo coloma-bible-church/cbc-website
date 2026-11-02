@@ -56,6 +56,11 @@ if [ -n "$principal" ] && az group show -n "$rg" -o none 2>/dev/null; then
   [ "$existing" = 0 ] || grant=false
 fi
 
+# The deploy may change only the site's resource group, so it can't turn on a kind of resource for
+# the subscription. PostgreSQL is the one a new subscription may not have on.
+echo "Turning on PostgreSQL for the subscription"
+az provider register -n Microsoft.DBforPostgreSQL --wait -o none
+
 echo "Resource groups and the deploy and drill identities (infra/bootstrap.bicep)"
 out=$(az deployment sub create -l "$location" -n cbc-website-bootstrap -f infra/bootstrap.bicep \
   -p location="$location" appResourceGroup="$rg" identityResourceGroup="$identity_rg" \

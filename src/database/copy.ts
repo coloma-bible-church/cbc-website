@@ -97,6 +97,12 @@ const NOT_COPIED: Record<string, string> = {
 // document is in, or known to be gone
 const LAST = ['payload-jobs', ACTIVITY_SLUG]
 
+// Added to by the site itself, even with nobody editing: visitors' form submissions and their
+// activity entries, sign-in attempts, admin preferences and voiceprints from opening the admin. One
+// added while the copy runs is left behind, and listed, rather than stopping the copy. For the real
+// move the site pauses all changes (src/proxy.ts), so then there are none of the first three.
+const ADDED_BY_THE_SITE = [ACTIVITY_SLUG, 'form-submissions', 'payload-preferences', 'voiceprints']
+
 export type CopyOptions = {
   payload: Payload
   source: Source
@@ -642,6 +648,7 @@ export async function copyMongoToPostgres({
 
     // --- The counts: MongoDB's, what was written, and what PostgreSQL now has
     let mismatch = false
+    const addedDuringCopy: string[] = []
     const lines: string[] = []
     const row = (label: string, inSource: number, wrote: number, note = '') =>
       lines.push(
@@ -667,12 +674,18 @@ export async function copyMongoToPostgres({
       ]
       const wanted = plan.inSource - plan.notWanted
       if (plan.vanished) notes.push(`${plan.vanished} gone from MongoDB during the copy`)
-      if (now !== plan.inSource) notes.push(`MongoDB has ${now} now: it changed during the copy`)
+      const added = now > plan.inSource && ADDED_BY_THE_SITE.includes(plan.slug)
+      if (added) {
+        notes.push(`${now - plan.inSource} added during the copy, not copied`)
+        addedDuringCopy.push(`${plan.slug} (${now - plan.inSource})`)
+      } else if (now !== plan.inSource) {
+        notes.push(`MongoDB has ${now} now: it changed during the copy`)
+      }
       const ok =
         totalDocs === plan.written &&
         plan.written + leftOut === wanted &&
         !plan.vanished &&
-        now === plan.inSource
+        (now === plan.inSource || added)
       if (!ok) {
         mismatch = true
         if (totalDocs !== plan.written) notes.push(`PostgreSQL has ${totalDocs}`)
@@ -695,6 +708,10 @@ export async function copyMongoToPostgres({
     log('')
     log(dryRun ? 'What the copy would write (a dry run: nothing is kept):' : 'Copied:')
     for (const line of lines) log(line)
+    if (addedDuringCopy.length) {
+      log('')
+      log(`Added in MongoDB during the copy, so not copied: ${addedDuringCopy.join(', ')}`)
+    }
     if (notCopied.length) {
       log('')
       log('Not copied, by design:')

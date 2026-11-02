@@ -178,26 +178,39 @@ jobs:
           set -euo pipefail
           ip=$(curl -fsS https://api.ipify.org)
           secret() { openssl rand -hex 32; }
-          payload_secret=$(secret) preview_secret=$(secret) cron_secret=$(secret)
-          for s in "$payload_secret" "$preview_secret" "$cron_secret"; do echo "::add-mask::$s"; done
-          db_params=(database="$DATABASE")
+          PAYLOAD_SECRET=$(secret) PREVIEW_SECRET=$(secret) CRON_SECRET=$(secret) PG_PASSWORD=
+          for s in "$PAYLOAD_SECRET" "$PREVIEW_SECRET" "$CRON_SECRET"; do echo "::add-mask::$s"; done
           if [ "$DATABASE" = postgres ]; then
             # Its own PostgreSQL server, and no Cosmos DB account. Azure wants upper and lower case
             # letters and digits in the password.
-            pg_password=
-            until [[ $pg_password =~ [A-Z] && $pg_password =~ [a-z] && $pg_password =~ [0-9] ]]; do
-              pg_password=$(openssl rand -base64 32 | tr -d '/+=\n')
+            until [[ $PG_PASSWORD =~ [A-Z] && $PG_PASSWORD =~ [a-z] && $PG_PASSWORD =~ [0-9] ]]; do
+              PG_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=\n')
             done
-            echo "::add-mask::$pg_password"
-            db_params+=(postgresAdminPassword="$pg_password")
+            echo "::add-mask::$PG_PASSWORD"
           fi
+          # The secrets go to az in a file only this runner's user can read: on its command line,
+          # any process on the runner could read them for the quarter of an hour the copy deploys
+          export PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET PG_PASSWORD
+          secrets="$RUNNER_TEMP/drill-secrets.json"
+          trap 'rm -f "$secrets"' EXIT
+          (
+            umask 077
+            jq -n '{
+              "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+              contentVersion: "1.0.0.0",
+              parameters: ({
+                payloadSecret: {value: env.PAYLOAD_SECRET},
+                previewSecret: {value: env.PREVIEW_SECRET},
+                cronSecret: {value: env.CRON_SECRET}
+              } + if env.PG_PASSWORD == "" then {} else {postgresAdminPassword: {value: env.PG_PASSWORD}} end)
+            }' >"$secrets"
+          )
           # No free tier (the site has the subscription's one), no alerts, jobs or backups, and
           # only this runner can reach it
           out=$(az deployment group create -g "$DRILL_RG" -n "restore-drill-$GITHUB_RUN_ID" \
             --template-file main.bicep \
             --parameters drill=true cosmosFreeTier=false alertEmail= "allowedIpAddresses=[\"$ip\"]" \
-              payloadSecret="$payload_secret" previewSecret="$preview_secret" cronSecret="$cron_secret" \
-              "${db_params[@]}" \
+              database="$DATABASE" "@$secrets" \
             --query properties.outputs -o json)
           site=$(jq -r .siteUrl.value <<<"$out")
           if [ "$site" != "$URL" ]; then

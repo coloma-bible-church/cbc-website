@@ -166,6 +166,11 @@ case "$code" in
     exit 1
     ;;
 esac
+if grep -q '^Added in MongoDB during the copy' "$work/copy.log"; then
+  echo "::warning::Visitors or the site added a few things to Cosmos DB during the copy, which aren't" \
+    "in PostgreSQL: see \"Added in MongoDB during the copy\" above. Fine for a rehearsal; the copy" \
+    "for real pauses changes on the site first."
+fi
 if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
   {
     echo "Everything is copied from Cosmos DB into PostgreSQL. The copier said:"
@@ -174,6 +179,7 @@ if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     echo '```'
     echo 'Next, as "Moving to PostgreSQL" in docs/OPERATIONS.md says: after the rehearsal, back up' \
       'this copy and run the restore drill on it; after the copy for real, `gh variable set DATABASE' \
-      '--body postgres`, then `gh workflow run "Deploy to Azure"`.'
+      '--body postgres`, then `gh workflow run "Deploy to Azure"`, which also ends the pause on' \
+      'changes to the site.'
   } >>"$GITHUB_STEP_SUMMARY"
 fi

@@ -20,11 +20,20 @@ on:
         description: Empty the PostgreSQL database first, after a move that stopped partway
         type: boolean
         default: false
+      final:
+        description: >-
+          For real, just before switching: pauses changes on the site (signing in, saving, forms)
+          from the start of the copy until the deploy that switches to PostgreSQL
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
-# The deploy's group, so no deploy changes the site's settings or runs a migration during the copy
+# The deploy's group, so no deploy changes the site's settings or runs a migration during the copy.
+# For real, the copy pauses changes on the site (src/proxy.ts) with the web app's DATABASE_MOVE
+# setting, "copying", then "copied" once it has passed, which the deploy that switches to PostgreSQL
+# requires. That deploy's settings leave DATABASE_MOVE out, which ends the pause; so does any other.
 concurrency:
   group: production
   cancel-in-progress: false
@@ -115,6 +124,7 @@ jobs:
           DATABASE: ${{ vars.DATABASE }}
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
           START_OVER: ${{ inputs.start_over }}
+          FINAL: ${{ inputs.final }}
         run: |
           set -euo pipefail
           # Never into a database the site may be using: the copy would replace what's in it
@@ -135,6 +145,13 @@ jobs:
             mongodb://* | mongodb+srv://*) ;;
             *) echo "::error::The site doesn't use Cosmos DB, so there's nothing to move."; exit 1 ;;
           esac
+          # A rehearsal after the copy for real would replace the copy the switch is waiting for
+          move=$(jq -r '.[] | select(.name == "DATABASE_MOVE") | .value' <<<"$settings")
+          if [ -n "$move" ] && [ "$FINAL" != true ]; then
+            echo "::error::Changes on the site are paused for a copy for real already ($move). Run this" \
+              "with \"For real\" ticked, or end the pause with a deploy: gh workflow run \"Deploy to Azure\"."
+            exit 1
+          fi
           # Cosmos DB's read-only key: the copy can't change anything there. Its connection strings
           # have no database in the path, so insert it, as main.bicep does.
           account=$(az cosmosdb list -g "$RG" --query "[0].name" -o tsv)
@@ -143,8 +160,10 @@ jobs:
           echo "::add-mask::$read_only"
           MONGO_URL=$(sed 's#/?#/cbc?#' <<<"$read_only")
           echo "::add-mask::$MONGO_URL"
-          # As main.bicep gives it to the site once DATABASE is postgres
-          server=$(az postgres flexible-server list -g "$RG" --query "[0].fullyQualifiedDomainName" -o tsv)
+          # As main.bicep gives it to the site once DATABASE is postgres. The site's own server, by
+          # name: a restore from PostgreSQL's own backups makes another in this group.
+          server=$(az postgres flexible-server show -g "$RG" -n "pg-${app#app-}" \
+            --query fullyQualifiedDomainName -o tsv 2>/dev/null || true)
           if [ -z "$server" ]; then
             echo "::error::There's no PostgreSQL server yet: deploy after setting POSTGRES_ADMIN_PASSWORD."
             exit 1
@@ -154,8 +173,51 @@ jobs:
           PG_URL="postgres://cbcadmin:$password@$server:5432/cbc?sslmode=require"
           echo "::add-mask::$PG_URL"
           export MONGO_URL PG_URL
+          if [ "$FINAL" = true ]; then
+            echo "Pausing changes on the site until the switch"
+            az webapp config appsettings set -g "$RG" -n "$app" --settings DATABASE_MOVE=copying -o none
+            # The setting restarts the site: wait until it's back and refusing changes
+            host=$(az webapp show -g "$RG" -n "$app" --query defaultHostName -o tsv)
+            for _ in $(seq 60); do
+              move=$(curl -s -o /dev/null -X POST --max-time 20 -w '%header{x-database-move}' \
+                "https://$host/api/health" || true)
+              if [ "$move" = copying ]; then break; fi
+              sleep 10
+            done
+            if [ "$move" != copying ]; then
+              echo "::error::The site didn't pause changes within 10 minutes, so nothing was copied."
+              exit 1
+            fi
+          fi
           # The site's own settings, with the two databases, and without the GroupMe bot, so nothing
           # the copier runs can post
           jq '[.[] | select(.name != "DATABASE_URL" and .name != "GROUPME_BOT_ID")]
             + [{name: "DATABASE_URL", value: env.PG_URL}, {name: "MONGO_URL", value: env.MONGO_URL}]' \
             <<<"$settings" | bash scripts/move-database.sh "$RUNNER_TEMP/copier.tgz"
+      # GitHub's token for Azure expires during a long copy
+      - name: Sign in to Azure again
+        if: always() && inputs.final
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # What the deploy that switches to PostgreSQL looks for. Changes stay paused until then.
+      - name: Mark the copy finished
+        if: success() && inputs.final
+        run: |
+          set -euo pipefail
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          az webapp config appsettings set -g "$RG" -n "$app" --settings DATABASE_MOVE=copied -o none
+          echo "Changes on the site stay paused until the deploy that switches it to PostgreSQL."
+      - name: End the pause on changes
+        if: (failure() || cancelled()) && inputs.final
+        run: |
+          set -euo pipefail
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          paused=$(az webapp config appsettings list -g "$RG" -n "$app" \
+            --query "length([?name=='DATABASE_MOVE'])" -o tsv)
+          if [ "$paused" != 0 ]; then
+            az webapp config appsettings delete -g "$RG" -n "$app" --setting-names DATABASE_MOVE -o none
+            echo "Changes on the site are no longer paused. It still runs on Cosmos DB, unchanged."
+          fi

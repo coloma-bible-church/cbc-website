@@ -173,6 +173,7 @@ jobs:
           # is postgres (docs/OPERATIONS.md, "Moving to PostgreSQL")
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
           DATABASE: ${{ vars.DATABASE }}
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
           set -euo pipefail
           case "$DATABASE" in
@@ -182,6 +183,25 @@ jobs:
                 echo "::error::The DATABASE variable is postgres, but the POSTGRES_ADMIN_PASSWORD secret" \
                   "isn't set, so there's no PostgreSQL server: see \"Moving to PostgreSQL\" in docs/OPERATIONS.md."
                 exit 1
+              fi
+              # The deploy that switches the site from Cosmos DB must come straight after the Move
+              # database workflow's copy for real has finished, with changes paused since (src/proxy.ts),
+              # or the site would start on an empty or out-of-date copy. Only that copy sets
+              # DATABASE_MOVE to copied; this deploy's settings leave it out. No setting's value is
+              # printed: the queries only test them.
+              app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+              if [ -n "$app" ]; then
+                on_cosmos=$(az webapp config appsettings list -g "$RG" -n "$app" \
+                  --query "length([?name=='DATABASE_URL' && starts_with(value, 'mongodb')])" -o tsv)
+                copied=$(az webapp config appsettings list -g "$RG" -n "$app" \
+                  --query "length([?name=='DATABASE_MOVE' && value=='copied'])" -o tsv)
+                if [ "$on_cosmos" != 0 ] && [ "$copied" = 0 ]; then
+                  echo "::error::The DATABASE variable is postgres, but there's no finished copy of the" \
+                    "site's content to switch to: run Move database with \"For real\" ticked, and deploy" \
+                    "once it has passed (\"Moving to PostgreSQL\" in docs/OPERATIONS.md). Until then," \
+                    "set DATABASE back to cosmos."
+                  exit 1
+                fi
               fi
               ;;
             *)

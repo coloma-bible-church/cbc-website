@@ -132,7 +132,11 @@ jobs:
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
-          server=$(az postgres flexible-server list -g "$RG" --query "[0].fullyQualifiedDomainName" -o tsv)
+          # The site's own server, by name: a restore from PostgreSQL's own backups makes another in
+          # this group
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          server=$(az postgres flexible-server show -g "$RG" -n "pg-${app#app-}" \
+            --query fullyQualifiedDomainName -o tsv 2>/dev/null || true)
           if [ -z "$server" ] || [ -z "$POSTGRES_ADMIN_PASSWORD" ]; then
             echo "::error::There's no PostgreSQL server to back up: see \"Moving to PostgreSQL\" in" \
               "docs/OPERATIONS.md."

@@ -30,7 +30,7 @@ param postgresAdminPassword string = ''
   'postgres'
 ])
 param database string = 'cosmos'
-@description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive, and reachable only from allowedIpAddresses')
+@description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive. Its web app answers only allowedIpAddresses; its database takes connections from them and from its web app (for PostgreSQL, from anywhere in Azure).')
 param drill bool = false
 @description('For a drill copy: the IPv4 addresses that may reach its web app and database')
 param allowedIpAddresses array = []
@@ -202,9 +202,10 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
       db
     ]
   }
-  // A drill copy takes connections only from Azure, where its web app is (a rule from 0.0.0.0 to 0.0.0.0 means
-  // that, and is quicker to make than a rule for each of the web app's many possible addresses, which the server
-  // would make one at a time), and from the drill's runner
+  // A drill copy takes connections from Azure, where its web app is, and from the drill's runner. A rule from
+  // 0.0.0.0 to 0.0.0.0 means any address in Azure, any customer's included, so only the copy's random password
+  // keeps others out, for the hour or so the drill runs. It's quicker to make than a rule for each of the web
+  // app's many possible addresses, which the server would make one at a time.
   resource azureServices 'firewallRules' = if (drill) {
     name: 'azure-services'
     properties: {

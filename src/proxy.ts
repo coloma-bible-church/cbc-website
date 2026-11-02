@@ -3,6 +3,9 @@
  * limiting of its own: it only locks an account after 5 wrong passwords and sends one reset email
  * per account every 15 minutes. The site runs on one App Service instance, so counting in memory
  * is enough.
+ *
+ * Also pauses every change to the site while its content is copied to another database, which
+ * would leave the change behind (see `paused`).
  */
 
 const WINDOW_MS = 15 * 60 * 1000
@@ -18,9 +21,8 @@ const LIMITS: Record<string, number> = {
 const MAX_KEYS = 10_000
 
 export const config = {
-  // Only these paths run the proxy, so pages stay static. Any segment under /api/users, because
-  // Payload matches endpoint names regardless of case (/api/users/LOGIN logs in too).
-  matcher: ['/api/users/:action', '/api/form-submissions'],
+  // Only the API, the admin and the template's /next routes run the proxy, so pages stay static
+  matcher: ['/api/:path*', '/admin/:path*', '/next/:path*'],
 }
 
 type Window = { count: number; resetAt: number }
@@ -76,8 +78,34 @@ export function clientAddress(headers: Headers): string {
 
 const limiter = createRateLimiter()
 
+const READS = ['GET', 'HEAD', 'OPTIONS']
+
+/**
+ * While the Move database workflow copies the site's content to PostgreSQL, and until the deploy
+ * that switches to it, the web app's DATABASE_MOVE setting is "copying", then "copied" ("Moving to
+ * PostgreSQL" in docs/OPERATIONS.md). Anything saved then would stay behind in the old database, so
+ * visitors can read the site, but nobody can sign in, save, upload or send a form. The 5-minute
+ * call that runs scheduled publishing is answered without running it, so the site-down alert stays
+ * quiet. The deploy's settings leave DATABASE_MOVE out, which ends the pause.
+ */
+function paused(request: Request, path: string): Response | undefined {
+  const move = process.env.DATABASE_MOVE
+  if (!move) return
+  const headers = { 'X-Database-Move': move, 'Retry-After': '1800' }
+  const message =
+    'The website is moving to a new database, so changes are paused until it’s done. ' +
+    'Try again in an hour.'
+  if (path === '/api/payload-jobs/run') return Response.json({ message }, { headers })
+  if (READS.includes(request.method)) return
+  return path.startsWith('/api/')
+    ? Response.json({ errors: [{ message }] }, { status: 503, headers })
+    : new Response(message, {
+        status: 503,
+        headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' },
+      })
+}
+
 export function proxy(request: Request) {
-  if (request.method !== 'POST') return
   // Payload decodes the path (/api/users/%6Cogin logs in) and ignores case and a trailing slash
   let path = new URL(request.url).pathname
   try {
@@ -86,6 +114,10 @@ export function proxy(request: Request) {
     // A malformed escape reaches no endpoint
   }
   path = path.toLowerCase().replace(/\/+$/, '')
+  const pause = paused(request, path)
+  if (pause) return pause
+
+  if (request.method !== 'POST') return
   const limit = LIMITS[path]
   if (!limit) return
 
