@@ -1,4 +1,4 @@
-import type { Payload } from 'payload'
+import type { FieldHook, Payload } from 'payload'
 
 import type { Sermon, SermonAudio } from '@/payload-types'
 
@@ -9,28 +9,40 @@ import { sermonAudioPath, sermonPath, storedFileURL } from './urls'
 
 /** What the feed needs from a sermon. Kept small, because the whole list is cached. */
 export type PodcastEpisode = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'updatedAt'> &
-  Partial<Pick<Sermon, 'legacyId' | 'service' | 'description' | 'passageLabel'>> & {
+  Partial<Pick<Sermon, 'legacyId' | 'podcastGuid' | 'service' | 'description' | 'passageLabel'>> & {
     speaker?: string | null
     series?: string | null
-    audio: Pick<SermonAudio, 'id' | 'filename' | 'filesize' | 'mimeType' | 'duration'>
+    audio: Pick<SermonAudio, 'id' | 'publicId' | 'filename' | 'filesize' | 'mimeType' | 'duration'>
   }
 
 type SermonWithAudio = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'updatedAt'> &
   Partial<
     Pick<
       Sermon,
-      'legacyId' | 'service' | 'description' | 'passageLabel' | 'speaker' | 'series' | 'audio'
+      | 'legacyId'
+      | 'podcastGuid'
+      | 'service'
+      | 'description'
+      | 'passageLabel'
+      | 'speaker'
+      | 'series'
+      | 'audio'
     >
   >
 
-/** A sermon (with its speaker, series and audio populated) as an episode, if it has a recording */
+/**
+ * A sermon (with its speaker, series and audio populated) as an episode, if it has a recording
+ * with an address
+ */
 export function toPodcastEpisode(sermon: SermonWithAudio): PodcastEpisode | undefined {
   const { audio, speaker, series } = sermon
-  // An id rather than a document means the recording was deleted
-  if (!audio || typeof audio !== 'object') return undefined
+  // An id rather than a document means the recording was deleted. One without a public id has no
+  // address until the site gives it one as it starts (sermonAudioPath).
+  if (!audio || typeof audio !== 'object' || !audio.publicId) return undefined
   return {
     id: sermon.id,
     legacyId: sermon.legacyId,
+    podcastGuid: sermon.podcastGuid,
     title: sermon.title,
     slug: sermon.slug,
     date: sermon.date,
@@ -42,6 +54,7 @@ export function toPodcastEpisode(sermon: SermonWithAudio): PodcastEpisode | unde
     updatedAt: sermon.updatedAt,
     audio: {
       id: audio.id,
+      publicId: audio.publicId,
       filename: audio.filename,
       filesize: audio.filesize,
       mimeType: audio.mimeType,
@@ -75,6 +88,7 @@ export async function findPodcastEpisodes(
       date: true,
       updatedAt: true,
       legacyId: true,
+      podcastGuid: true,
       service: true,
       description: true,
       passageLabel: true,
@@ -85,7 +99,13 @@ export async function findPodcastEpisodes(
     populate: {
       speakers: { name: true },
       series: { title: true },
-      'sermon-audio': { filename: true, filesize: true, mimeType: true, duration: true },
+      'sermon-audio': {
+        publicId: true,
+        filename: true,
+        filesize: true,
+        mimeType: true,
+        duration: true,
+      },
     },
   })
   return { episodes: docs.flatMap((doc) => toPodcastEpisode(doc) ?? []), totalPages }
@@ -134,11 +154,24 @@ function textToHtml(text: string): string {
 }
 
 /**
- * Identifies the episode to podcast apps forever: changing it makes them treat it as new.
- * Imported sermons use their old site's id, so importing one again doesn't change it.
+ * Identifies the episode to podcast apps forever: changing it makes them treat it as new. The
+ * sermon's stored guid if it has one (newEpisodeGuid); otherwise imported sermons use their old
+ * site's id, so importing one again doesn't change it, and the rest their id, as it was when the
+ * site ran on MongoDB. Moving to another database gives sermons new ids, so the move stores each
+ * sermon's guid, as this gives it before the move, in podcastGuid.
  */
-export const episodeGuid = (episode: Pick<PodcastEpisode, 'id' | 'legacyId'>) =>
-  `cbc-sermon-${episode.legacyId ?? episode.id}`
+export const episodeGuid = (episode: Pick<PodcastEpisode, 'id' | 'legacyId' | 'podcastGuid'>) =>
+  episode.podcastGuid || `cbc-sermon-${episode.legacyId ?? episode.id}`
+
+/**
+ * A new sermon's guid, stored as it's created (the sermons' podcastGuid field), so it never
+ * depends on the sermon's id: PostgreSQL numbers sermons 1, 2, 3, as the old site did, so a new
+ * sermon's id can be an imported one's old site id. Imported sermons go on using that id.
+ */
+export const newEpisodeGuid: FieldHook = ({ value, operation, siblingData }) =>
+  operation === 'create' && !value && siblingData?.legacyId == null
+    ? `cbc-sermon-${globalThis.crypto.randomUUID()}`
+    : value
 
 /** The sermon's description, or one made from its details (Spotify requires a description) */
 export function episodeDescription(episode: PodcastEpisode, config: PodcastConfig): string {
@@ -205,6 +238,9 @@ const element = (name: string, text: string | number) => `<${name}>${xml(text)}<
 
 function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string): string {
   const { audio } = episode
+  const audioPath = sermonAudioPath(audio)
+  // A recording without an address yet can't be an episode, as in toPodcastEpisode
+  if (!audioPath) return ''
   const lines = [
     element('title', episode.title),
     element('link', `${baseURL}${sermonPath(episode)}`),
@@ -212,7 +248,7 @@ function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string
     // RFC 2822 with a numeric zone, which validators prefer to "GMT"
     element('pubDate', new Date(episode.date).toUTCString().replace(/GMT$/, '+0000')),
     `<description>${cdata(textToHtml(episodeDescription(episode, config)))}</description>`,
-    `<enclosure url="${xml(`${baseURL}${sermonAudioPath(audio)}`)}" length="${Math.round(audio.filesize ?? 0)}" type="${audioType(audio)}"/>`,
+    `<enclosure url="${xml(`${baseURL}${audioPath}`)}" length="${Math.round(audio.filesize ?? 0)}" type="${audioType(audio)}"/>`,
     audio.duration ? element('itunes:duration', Math.round(audio.duration)) : '',
     element('itunes:explicit', String(config.explicit)),
     '<itunes:episodeType>full</itunes:episodeType>',
@@ -290,9 +326,9 @@ export function isNotModified(headers: Headers, etag: string): boolean {
 }
 
 /**
- * Where /sermons/audio/<id> may send a listener: the recording's URL if it's in the audio storage
- * container (over https), or a path on this site when files are stored locally. Anything else
- * gets a 404, so a bad record can't turn the site into a redirect to somewhere else.
+ * Where /sermons/audio/<public id> may send a listener: the recording's URL if it's in the audio
+ * storage container (over https), or a path on this site when files are stored locally. Anything
+ * else gets a 404, so a bad record can't turn the site into a redirect to somewhere else.
  */
 export function audioRedirectURL(
   storedURL: string | null | undefined,

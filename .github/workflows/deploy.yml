@@ -64,8 +64,84 @@ jobs:
           # A throwaway SQLite database. Outside production, Payload creates the tables itself.
           DATABASE_URL: file:${{ runner.temp }}/test.db
 
+  # The site can also run on PostgreSQL (a postgres:// DATABASE_URL), whose tables production makes
+  # only from the migrations in src/migrations ("Changing the database's tables" in
+  # docs/OPERATIONS.md). Alongside the checks, so it adds no time. Its tests include the move from
+  # MongoDB: scripts/copy-mongo-to-postgres.ts, from a MongoDB of its own.
+  tests-postgres:
+    name: Tests on PostgreSQL
+    runs-on: ubuntu-26.04
+    # A test waiting on a lock would otherwise hold the runner for hours
+    timeout-minutes: 30
+    services:
+      postgres:
+        # 17.11, the major version of the Azure server in main.bicep. Dependabot doesn't update
+        # service images: refresh the digest by hand, from
+        # `docker buildx imagetools inspect postgres:17-bookworm`.
+        image: postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+        env:
+          # A throwaway server that only this job can reach
+          POSTGRES_PASSWORD: test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+      # What the test of the move copies from (tests/int/copyMongoToPostgres.int.spec.ts)
+      mongo:
+        # 7.0.45, as in backup.yml. Dependabot doesn't update service images: refresh the digest by
+        # hand, from `docker buildx imagetools inspect mongo:7.0`.
+        image: mongo:7.0@sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4
+        ports: ['27017:27017']
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ ping: 1 })'"
+          --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      PAYLOAD_SECRET: test-only
+      DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
+      # Each test file gets a database of its own on this server (tests/helpers/testPayload.ts)
+      TEST_DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
+      # The copy test seeds a database of its own here, copies it to PostgreSQL and checks the copy
+      MONGO_URL: mongodb://localhost:27017
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      # A schema change without its migration would deploy code whose tables production doesn't have.
+      # Checked as on a developer's computer, then as in production, where the storage plugins are on
+      # (with stand-in connection strings: making a migration connects to nothing).
+      - name: Check src/migrations matches the code
+        run: |
+          set -euo pipefail
+          check() {
+            pnpm payload migrate:create --skip-empty
+            changes=$(git status --porcelain --untracked-files=all -- src/migrations)
+            if [ -n "$changes" ]; then
+              echo "$changes"
+              echo "::error::The code's database tables differ from src/migrations$1. Run" \
+                "pnpm payload migrate:create <name>, review it and commit it: see \"Changing the" \
+                "database's tables\" in docs/OPERATIONS.md."
+              exit 1
+            fi
+          }
+          check ''
+          stand_in='DefaultEndpointsProtocol=https;AccountName=standin;AccountKey=c3RhbmQtaW4=;EndpointSuffix=core.windows.net'
+          AZURE_STORAGE_CONNECTION_STRING=$stand_in AZURE_AUDIO_CONNECTION_STRING=$stand_in \
+            check ' with the storage plugins on, as in production'
+      # As production does when it first starts on an empty database
+      - name: Run the migrations on an empty database
+        run: pnpm payload migrate
+        env:
+          DATABASE_URL: postgres://postgres:test-only@localhost:5432/migrations
+      - name: Tests
+        run: pnpm test:int
+
   infra:
-    needs: checks
+    needs: [checks, tests-postgres]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:
@@ -93,8 +169,46 @@ jobs:
           SITE_URL: ${{ vars.SITE_URL }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           COSMOS_FREE_TIER: ${{ vars.COSMOS_FREE_TIER }}
+          # The PostgreSQL server is made once its password is set, and the site uses it once DATABASE
+          # is postgres (docs/OPERATIONS.md, "Moving to PostgreSQL")
+          POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
+          DATABASE: ${{ vars.DATABASE }}
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
           set -euo pipefail
+          case "$DATABASE" in
+            '' | cosmos) ;;
+            postgres)
+              if [ -z "$POSTGRES_ADMIN_PASSWORD" ]; then
+                echo "::error::The DATABASE variable is postgres, but the POSTGRES_ADMIN_PASSWORD secret" \
+                  "isn't set, so there's no PostgreSQL server: see \"Moving to PostgreSQL\" in docs/OPERATIONS.md."
+                exit 1
+              fi
+              # The deploy that switches the site from Cosmos DB must come straight after the Move
+              # database workflow's copy for real has finished, with changes paused since (src/proxy.ts),
+              # or the site would start on an empty or out-of-date copy. Only that copy sets
+              # DATABASE_MOVE to copied; this deploy's settings leave it out. No setting's value is
+              # printed: the queries only test them.
+              app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+              if [ -n "$app" ]; then
+                on_cosmos=$(az webapp config appsettings list -g "$RG" -n "$app" \
+                  --query "length([?name=='DATABASE_URL' && starts_with(value, 'mongodb')])" -o tsv)
+                copied=$(az webapp config appsettings list -g "$RG" -n "$app" \
+                  --query "length([?name=='DATABASE_MOVE' && value=='copied'])" -o tsv)
+                if [ "$on_cosmos" != 0 ] && [ "$copied" = 0 ]; then
+                  echo "::error::The DATABASE variable is postgres, but there's no finished copy of the" \
+                    "site's content to switch to: run Move database with \"For real\" ticked, and deploy" \
+                    "once it has passed (\"Moving to PostgreSQL\" in docs/OPERATIONS.md). Until then," \
+                    "set DATABASE back to cosmos."
+                  exit 1
+                fi
+              fi
+              ;;
+            *)
+              echo "::error::The DATABASE variable must be cosmos or postgres."
+              exit 1
+              ;;
+          esac
           out=$(az deployment group create \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "cbc-website-${GITHUB_RUN_NUMBER}" \
@@ -106,8 +220,13 @@ jobs:
           echo "siteUrl=$siteUrl" >> "$GITHUB_OUTPUT"
           echo "databaseAccountName=$(jq -r .databaseAccountName.value <<<"$out")" >> "$GITHUB_OUTPUT"
           echo "releasesAccount=$(jq -r .releasesAccount.value <<<"$out")" >> "$GITHUB_OUTPUT"
-          echo "Web app: $webAppName ($siteUrl)"
-          echo "Infrastructure deployed: **$webAppName** at $siteUrl" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$(jq -r .database.value <<<"$out")" = postgres ]; then
+            database="PostgreSQL ($(jq -r .postgresServerName.value <<<"$out"))"
+          else
+            database="Cosmos DB"
+          fi
+          echo "Web app: $webAppName ($siteUrl), on $database"
+          echo "Infrastructure deployed: **$webAppName** at $siteUrl, on $database" >> "$GITHUB_STEP_SUMMARY"
       # Before the new code starts: Payload can't make these itself (docs/OPERATIONS.md, "Adding a collection")
       - name: Make the collections that have their own throughput
         env:

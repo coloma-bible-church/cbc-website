@@ -37,6 +37,12 @@ let stop: () => Promise<void>
 const context = { disableRevalidate: true }
 let token: string
 const audio: Record<'hash' | 'percent' | 'draft', number> = { hash: 0, percent: 0, draft: 0 }
+// What each recording's address is made from
+const publicIds: Record<keyof typeof audio, string> = {
+  hash: globalThis.crypto.randomUUID(),
+  percent: globalThis.crypto.randomUUID(),
+  draft: globalThis.crypto.randomUUID(),
+}
 const slugs: Record<'hash' | 'percent', string> = { hash: '', percent: '' }
 
 beforeAll(async () => {
@@ -44,12 +50,13 @@ beforeAll(async () => {
 
   // Straight into the database, where a browser upload leaves it: a real upload would go to Azure
   const now = new Date().toISOString()
-  const recording = async (filename: string, mimeType = 'audio/mpeg') =>
+  const recording = async (filename: string, publicId: string, mimeType = 'audio/mpeg') =>
     (
       await payload.db.create({
         collection: 'sermon-audio',
         data: {
           filename,
+          publicId,
           _objectKey: FOLDER,
           filesize: 1000,
           mimeType,
@@ -59,9 +66,9 @@ beforeAll(async () => {
         },
       })
     ).id as number
-  audio.hash = await recording('Sermon #3.mp3')
-  audio.percent = await recording('100% Grace.m4a', 'audio/mp4')
-  audio.draft = await recording('draft.mp3')
+  audio.hash = await recording('Sermon #3.mp3', publicIds.hash)
+  audio.percent = await recording('100% Grace.m4a', publicIds.percent, 'audio/mp4')
+  audio.draft = await recording('draft.mp3', publicIds.draft)
 
   // The slug is made from the date and title unless generateSlug is off
   const sermon = async (title: string, data: Partial<Sermon>, draft = false) =>
@@ -124,20 +131,20 @@ describe('recordings in Azure', () => {
   it('are played from the container, their names encoded', async () => {
     const { GET, HEAD } = await import('@/app/(frontend)/sermons/audio/[file]/route')
     for (const handler of [GET, HEAD]) {
-      const res = await handler(...request(`${audio.hash}.mp3`))
+      const res = await handler(...request(`${publicIds.hash}.mp3`))
       expect(res.status).toBe(302)
       expect(res.headers.get('location')).toBe(`${CONTAINER}/Sermon%20%233.mp3`)
       expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
     }
-    const res = await GET(...request(`${audio.percent}.m4a`))
+    const res = await GET(...request(`${publicIds.percent}.m4a`))
     expect(res.headers.get('location')).toBe(`${CONTAINER}/100%25%20Grace.m4a`)
   })
 
   it('download through a short-lived link that has Azure send them as attachments', async () => {
     const { GET, HEAD } = await import('@/app/(frontend)/sermons/audio/[file]/route')
     const cases = [
-      [`${audio.hash}.mp3`, 'Sermon%20%233.mp3', `${slugs.hash}.mp3`],
-      [`${audio.percent}.m4a`, '100%25%20Grace.m4a', 'grace-and-truth-1.m4a'],
+      [`${publicIds.hash}.mp3`, 'Sermon%20%233.mp3', `${slugs.hash}.mp3`],
+      [`${publicIds.percent}.m4a`, '100%25%20Grace.m4a', 'grace-and-truth-1.m4a'],
     ]
     expect(slugs.hash).toMatch(/^[\w-]+$/)
 
@@ -168,7 +175,7 @@ describe('recordings in Azure', () => {
     }
 
     // Only published sermons' recordings, as for playing
-    expect((await GET(...request(`${audio.draft}.mp3`, '?download'))).status).toBe(404)
+    expect((await GET(...request(`${publicIds.draft}.mp3`, '?download'))).status).toBe(404)
   })
 
   it('aren’t served to visitors through Payload’s file route, which isn’t needed', async () => {

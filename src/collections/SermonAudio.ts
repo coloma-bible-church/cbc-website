@@ -13,10 +13,12 @@ import { authenticated } from '../access/authenticated'
 import { capPublicReads } from '../hooks/capPublicReads'
 import type { SermonAudio as SermonAudioDoc } from '../payload-types'
 import { audioDurationFromUrl } from '../sermons/audioDuration'
+import { recordingPublicId } from '../sermons/audioPublicId'
 import { findDuplicateRecording } from '../sermons/duplicates'
 import { storedFileURL } from '../sermons/urls'
 import { forgetVoiceprints } from '../sermons/voice/recordings'
 import { getServerSideURL } from '../utilities/getURL'
+import { isCosmosDb } from '../utilities/isCosmosDb'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
@@ -231,6 +233,26 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
         readOnly: true,
         position: 'sidebar',
         description: 'The file’s id in the old Church Plant Media site, if imported from it',
+      },
+    },
+    {
+      // What the recording's address on the site and in the podcast feed is made from
+      // (recordingPublicId), stored so it outlives the recording's id, which moving to another
+      // database changes
+      name: 'publicId',
+      type: 'text',
+      // The address is looked up by it
+      index: true,
+      // Not on Cosmos DB, which only builds a unique index on an empty collection, and builds the
+      // indexes as the site starts: there, one would stop the site starting. Elsewhere, recordings
+      // without one yet don't clash: SQL's unique indexes leave out nulls, and Payload makes
+      // MongoDB's sparse for a field that isn't required.
+      unique: !isCosmosDb(),
+      admin: { readOnly: true, hidden: true },
+      hooks: {
+        // A copy is a new recording, and gets one of its own as it's created
+        beforeDuplicate: [() => null],
+        beforeChange: [recordingPublicId],
       },
     },
     {

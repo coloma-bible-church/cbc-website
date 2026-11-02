@@ -3,12 +3,14 @@ name: Restore drill
 # Proves every month that the backups bring the site back: builds a disposable copy of the site from
 # main.bicep in its own resource group, restores the newest database dump and the media into it,
 # checks that it works (signing in included) and that the backups have every file the database
-# names, then deletes it all. docs/OPERATIONS.md ("The restore drill") has the details.
+# names, then deletes it all. docs/OPERATIONS.md ("The restore drill") has the details. The newest
+# dump decides which database the copy runs on: Cosmos DB, or PostgreSQL once the site has moved.
 #
 # The jobs that sign in to Azure (plan, drill, cleanup) run no third-party JavaScript: GitHub's
 # OIDC token for main is also trusted by the deploy identity. The site is built in a job that can't
 # sign in, as in deploy.yml (whose preflight runs the built site only in a container that can't
-# reach the job's sign-in).
+# reach the job's sign-in). PostgreSQL's tools run from a pinned image, in a container that sees
+# only the dump (scripts/pg.sh).
 on:
   schedule:
     - cron: '41 9 3 * *' # the 3rd of each month at 09:41 UTC, after that night's backup
@@ -36,7 +38,7 @@ env:
   GIT_CONFIG_VALUE_0: main
 
 jobs:
-  # Where the copy will be, so the build can bake in its address
+  # Where the copy will be, so the build can bake in its address, and which dump it restores
   plan:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -45,6 +47,8 @@ jobs:
       id-token: write # OIDC login to Azure, as the drill's own identity
     outputs:
       url: ${{ steps.plan.outputs.url }}
+      dump: ${{ steps.dump.outputs.name }}
+      database: ${{ steps.dump.outputs.database }}
     steps:
       - name: Check the drill is set up
         env:
@@ -73,6 +77,22 @@ jobs:
           url=$(az deployment group create -g "$DRILL_RG" -n "restore-drill-plan-$GITHUB_RUN_ID" \
             --template-file "$RUNNER_TEMP/plan.json" --query properties.outputs.url.value -o tsv)
           echo "url=$url" >> "$GITHUB_OUTPUT"
+      # The newest nightly dump says which database the copy runs on: Cosmos DB's end in .archive.gz,
+      # PostgreSQL's in .dump (backup.yml)
+      - name: Find the newest database dump
+        id: dump
+        run: |
+          set -euo pipefail
+          name=$(az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+            --prefix daily/ --num-results '*' --query "sort_by(@, &properties.creationTime)[-1].name" -o tsv)
+          case "$name" in
+            *.archive.gz) database=cosmos ;;
+            *.dump) database=postgres ;;
+            *) echo "::error::There's no database dump in $BACKUP_ACCOUNT/database/daily/"; exit 1 ;;
+          esac
+          echo "name=$name" >> "$GITHUB_OUTPUT"
+          echo "database=$database" >> "$GITHUB_OUTPUT"
+          echo "Restoring \`$name\`, on $([ "$database" = postgres ] && echo PostgreSQL || echo 'Cosmos DB')" >> "$GITHUB_STEP_SUMMARY"
 
   # As deploy.yml builds the site, with the copy's address built in. No Azure access.
   build:
@@ -124,13 +144,18 @@ jobs:
       id-token: write
     env:
       URL: ${{ needs.plan.outputs.url }}
+      DUMP: ${{ needs.plan.outputs.dump }}
+      # cosmos or postgres: the kind of database the dump is from, and so the copy's
+      DATABASE: ${{ needs.plan.outputs.database }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: restore-drill-release
           path: ${{ runner.temp }}
+      # PostgreSQL's tools come in a pinned image instead (scripts/pg.sh)
       - name: Install MongoDB Database Tools
+        if: env.DATABASE == 'cosmos'
         run: |
           set -euo pipefail
           curl -fsSL -o tools.tgz "https://fastdl.mongodb.org/tools/db/$TOOLS.tgz"
@@ -153,14 +178,39 @@ jobs:
           set -euo pipefail
           ip=$(curl -fsS https://api.ipify.org)
           secret() { openssl rand -hex 32; }
-          payload_secret=$(secret) preview_secret=$(secret) cron_secret=$(secret)
-          for s in "$payload_secret" "$preview_secret" "$cron_secret"; do echo "::add-mask::$s"; done
+          PAYLOAD_SECRET=$(secret) PREVIEW_SECRET=$(secret) CRON_SECRET=$(secret) PG_PASSWORD=
+          for s in "$PAYLOAD_SECRET" "$PREVIEW_SECRET" "$CRON_SECRET"; do echo "::add-mask::$s"; done
+          if [ "$DATABASE" = postgres ]; then
+            # Its own PostgreSQL server, and no Cosmos DB account. Azure wants upper and lower case
+            # letters and digits in the password.
+            until [[ $PG_PASSWORD =~ [A-Z] && $PG_PASSWORD =~ [a-z] && $PG_PASSWORD =~ [0-9] ]]; do
+              PG_PASSWORD=$(openssl rand -base64 32 | tr -d '/+=\n')
+            done
+            echo "::add-mask::$PG_PASSWORD"
+          fi
+          # The secrets go to az in a file only this runner's user can read: on its command line,
+          # any process on the runner could read them for the quarter of an hour the copy deploys
+          export PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET PG_PASSWORD
+          secrets="$RUNNER_TEMP/drill-secrets.json"
+          trap 'rm -f "$secrets"' EXIT
+          (
+            umask 077
+            jq -n '{
+              "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+              contentVersion: "1.0.0.0",
+              parameters: ({
+                payloadSecret: {value: env.PAYLOAD_SECRET},
+                previewSecret: {value: env.PREVIEW_SECRET},
+                cronSecret: {value: env.CRON_SECRET}
+              } + if env.PG_PASSWORD == "" then {} else {postgresAdminPassword: {value: env.PG_PASSWORD}} end)
+            }' >"$secrets"
+          )
           # No free tier (the site has the subscription's one), no alerts, jobs or backups, and
           # only this runner can reach it
           out=$(az deployment group create -g "$DRILL_RG" -n "restore-drill-$GITHUB_RUN_ID" \
             --template-file main.bicep \
             --parameters drill=true cosmosFreeTier=false alertEmail= "allowedIpAddresses=[\"$ip\"]" \
-              payloadSecret="$payload_secret" previewSecret="$preview_secret" cronSecret="$cron_secret" \
+              database="$DATABASE" "@$secrets" \
             --query properties.outputs -o json)
           site=$(jq -r .siteUrl.value <<<"$out")
           if [ "$site" != "$URL" ]; then
@@ -181,12 +231,48 @@ jobs:
       # As in deploy.yml, before the copy starts and before anything is restored into it: Payload
       # can't make these itself
       - name: Make the collections that have their own throughput
+        if: env.DATABASE == 'cosmos'
         env:
           ACCOUNT: ${{ steps.copy.outputs.db }}
         run: bash scripts/dedicated-collections.sh "$DRILL_RG" "$ACCOUNT"
 
-      # Starting the site makes the database's collections and their indexes, which Cosmos DB can
-      # only build while a collection is empty
+      # Into the empty database main.bicep made, before the copy first starts. The copy then finds
+      # its tables and the migrations already run, and runs only any newer than the dump, as the site
+      # would after a restore.
+      - name: Restore the newest PostgreSQL dump
+        if: env.DATABASE == 'postgres'
+        env:
+          APP: ${{ steps.copy.outputs.app }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/pg"
+          az storage blob download --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+            -n "$DUMP" -f "$RUNNER_TEMP/pg/cbc.dump" --only-show-errors -o none
+          uri=$(az webapp config appsettings list -g "$DRILL_RG" -n "$APP" \
+            --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
+          echo "::add-mask::$uri"
+          echo "DRILL_DB=$uri" >> "$GITHUB_ENV"
+          # Without the site server's own roles and grants. Its messages stay off the log, which would
+          # quote any data in an error; only its first error shows, with names and values hidden.
+          if ! PG_URL=$uri PG_DIR=$RUNNER_TEMP/pg bash scripts/pg.sh pg_restore --dbname=cbc \
+            --no-owner --no-privileges --exit-on-error cbc.dump > "$RUNNER_TEMP/restore.log" 2>&1; then
+            grep -m1 'error' "$RUNNER_TEMP/restore.log" | sed -E 's/"[^"]*"/"…"/g' || echo 'pg_restore failed'
+            exit 1
+          fi
+          tables=$(PG_URL=$uri bash scripts/pg.sh psql -X -q -t -A -v ON_ERROR_STOP=1 -c \
+            "select count(*) from information_schema.tables where table_schema = 'public' and table_type = 'BASE TABLE'")
+          echo "Restored \`$DUMP\`: $tables tables" >> "$GITHUB_STEP_SUMMARY"
+
+      # The restore can outlast GitHub's token too, and the deploy below needs a new Azure one
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: env.DATABASE == 'postgres'
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # On Cosmos DB, starting the site makes the database's collections and their indexes, which
+      # Cosmos DB can only build while a collection is empty, so the dump is restored after
       - name: Start the copy
         env:
           APP: ${{ steps.copy.outputs.app }}
@@ -223,15 +309,14 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Restore the newest database dump
+      - name: Restore the newest Cosmos DB dump
+        if: env.DATABASE == 'cosmos'
         env:
           APP: ${{ steps.copy.outputs.app }}
         run: |
           set -euo pipefail
-          name=$(az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
-            --prefix daily/ --num-results '*' --query "sort_by(@, &properties.creationTime)[-1].name" -o tsv)
           az storage blob download --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
-            -n "$name" -f "$RUNNER_TEMP/cbc.archive.gz" --only-show-errors -o none
+            -n "$DUMP" -f "$RUNNER_TEMP/cbc.archive.gz" --only-show-errors -o none
           uri=$(az webapp config appsettings list -g "$DRILL_RG" -n "$APP" \
             --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
           echo "::add-mask::$uri"
@@ -242,32 +327,64 @@ jobs:
           summary=$(grep -E 'document\(s\) (restored successfully|failed to restore)' "$RUNNER_TEMP/restore.log" | tail -1 || true)
           echo "$summary"
           grep -q ' 0 document(s) failed to restore' <<<"$summary"
-          echo "Restored \`$name\`: $(sed -E 's/^[^[:space:]]+[[:space:]]+//' <<<"$summary")" >> "$GITHUB_STEP_SUMMARY"
+          echo "Restored \`$DUMP\`: $(sed -E 's/^[^[:space:]]+[[:space:]]+//' <<<"$summary")" >> "$GITHUB_STEP_SUMMARY"
+
+      # What the site does to its data as it starts (such as giving recordings saved before there
+      # were public ids theirs) ran on the empty database: start it again on the restored one, as a
+      # real restore does. Stopped first, as az webapp restart doesn't wait, and the wait below would
+      # see the copy as it ran before.
+      - name: Start the copy again
+        if: env.DATABASE == 'cosmos'
+        env:
+          APP: ${{ steps.copy.outputs.app }}
+        run: |
+          set -euo pipefail
+          az webapp stop -g "$DRILL_RG" -n "$APP"
+          az webapp start -g "$DRILL_RG" -n "$APP"
+          for i in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "::error::The copy didn't start again"
+          exit 1
 
       - name: Check the backups have every file the database names
         run: |
           set -euo pipefail
           export LC_ALL=C # comm needs both lists sorted the same way
-          count() { mongoexport --uri="$DRILL_DB" --collection="$1" --fields=_id --quiet | wc -l; }
+          # Each upload's files, as JSON (one document or row a line): its name and its resized images'
+          # names, in its folder (prefix and _objectKey, which a browser upload may get; PostgreSQL's
+          # column for _objectKey is _objectkey)
+          folder='([.prefix, ._objectKey, ._objectkey] | map(select(. != null and . != "")) | join("/")) as $p'
+          in_folder='.[] | select(. != null and . != "") | if $p == "" then . else "\($p)/\(.)" end'
+          if [ "$DATABASE" = postgres ]; then
+            # Tables are named like collections, with _ for -; resized images' names are sizes_*_filename
+            sql() { PG_URL=$DRILL_DB bash scripts/pg.sh psql -X -q -t -A -v ON_ERROR_STOP=1 -c "$1"; }
+            table() { echo "public.\"${1//-/_}\""; }
+            count() { sql "select count(*) from $(table "$1")"; }
+            files() {
+              sql "select to_jsonb(t) from $(table "$1") t" | jq -r "$folder
+                | ([.filename] + [to_entries[] | select(.key | test(\"^sizes_.+_filename$\")) | .value]) | $in_folder"
+            }
+          else
+            # MongoDB names a collection as Mongoose makes its slug plural (sermon-audio's is sermon-audios)
+            plural() { case "$1" in media | *s) echo "$1" ;; *) echo "${1}s" ;; esac; }
+            count() { mongoexport --uri="$DRILL_DB" --collection="$(plural "$1")" --fields=_id --quiet | wc -l; }
+            files() {
+              mongoexport --uri="$DRILL_DB" --collection="$(plural "$1")" --fields=filename,prefix,_objectKey,sizes \
+                --quiet | jq -r "$folder | ([.filename] + [(.sizes // {}) | .[]? | .filename?]) | $in_folder"
+            }
+          fi
           counts=""
           for collection in users pages posts media sermons sermon-audio speakers series; do
             counts="$counts, $collection $(count "$collection")"
           done
-          echo "Restored documents: ${counts#, }" >> "$GITHUB_STEP_SUMMARY"
+          echo "Restored $([ "$DATABASE" = postgres ] && echo rows || echo documents): ${counts#, }" >> "$GITHUB_STEP_SUMMARY"
           test "$(count users)" -gt 0
-          # Each upload's files: its name and its resized images' names, after its prefix (the
-          # folder a browser upload gets)
-          files() {
-            mongoexport --uri="$DRILL_DB" --collection="$1" --fields=filename,prefix,sizes --jsonArray --quiet \
-              | jq -r '.[] | (.prefix // "") as $p
-                  | ([.filename] + [(.sizes // {}) | .[]? | .filename?]) | .[]
-                  | select(. != null and . != "") | if $p == "" then . else "\($p)/\(.)" end' \
-              | sort -u
-          }
           missing=0
           for pair in media:media sermon-audio:sermons; do
             collection=${pair%%:*} container=${pair#*:}
-            files "$collection" > "$RUNNER_TEMP/named-$container.txt"
+            files "$collection" | sort -u > "$RUNNER_TEMP/named-$container.txt"
             az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c "$container" \
               --num-results '*' --query "[].name" -o tsv | sort -u > "$RUNNER_TEMP/backed-up-$container.txt"
             gone=$(comm -23 "$RUNNER_TEMP/named-$container.txt" "$RUNNER_TEMP/backed-up-$container.txt" | wc -l)
@@ -287,12 +404,26 @@ jobs:
           salt=$(openssl rand -hex 32)
           hash=$(openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt "pass:$password" -kdfopt "salt:$salt" \
             -kdfopt iter:600000 PBKDF2 | tr -d ':\r\n' | tr 'A-F' 'a-f')
-          now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
-          jq -n --arg email "$email" --arg hash "pbkdf2-sha256-v1:$hash" --arg salt "$salt" --arg now "$now" \
-            '{email: $email, hash: $hash, salt: $salt, roles: ["admin"], name: "Restore drill",
-              loginAttempts: 0, createdAt: {"$date": $now}, updatedAt: {"$date": $now}}' > "$RUNNER_TEMP/admin.json"
-          mongoimport --uri="$DRILL_DB" --collection=users --file="$RUNNER_TEMP/admin.json" --quiet
-          rm "$RUNNER_TEMP/admin.json"
+          if [ "$DATABASE" = postgres ]; then
+            # An account's roles are rows of their own
+            PG_URL=$DRILL_DB bash scripts/pg.sh psql -X -q -v ON_ERROR_STOP=1 \
+              -v email="$email" -v hash="pbkdf2-sha256-v1:$hash" -v salt="$salt" <<'SQL'
+          with admin as (
+            insert into users (email, hash, salt, name, login_attempts)
+            values (:'email', :'hash', :'salt', 'Restore drill', 0)
+            returning id
+          )
+          insert into users_roles ("order", parent_id, value)
+          select 1, id, 'admin'::enum_users_roles from admin;
+          SQL
+          else
+            now=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+            jq -n --arg email "$email" --arg hash "pbkdf2-sha256-v1:$hash" --arg salt "$salt" --arg now "$now" \
+              '{email: $email, hash: $hash, salt: $salt, roles: ["admin"], name: "Restore drill",
+                loginAttempts: 0, createdAt: {"$date": $now}, updatedAt: {"$date": $now}}' > "$RUNNER_TEMP/admin.json"
+            mongoimport --uri="$DRILL_DB" --collection=users --file="$RUNNER_TEMP/admin.json" --quiet
+            rm "$RUNNER_TEMP/admin.json"
+          fi
           {
             echo "DRILL_EMAIL=$email"
             echo "DRILL_PASSWORD=$password"

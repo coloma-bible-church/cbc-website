@@ -75,7 +75,7 @@ describe('proxy rate limiting', () => {
     }
   })
 
-  it('only runs on the rate-limited API paths, so pages stay static', async () => {
+  it('runs on the API, the admin and /next, so pages stay static', async () => {
     // Next's matcher helper expects the AsyncLocalStorage global its server sets up
     ;(globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??= AsyncLocalStorage
     const { unstable_doesMiddlewareMatch: matches } =
@@ -83,25 +83,82 @@ describe('proxy rate limiting', () => {
     for (const url of [
       '/api/users/login',
       '/api/users/LOGIN',
-      '/api/users/forgot-password',
-      '/api/users/reset-password',
-      '/api/users/unlock',
       '/api/form-submissions',
+      '/api/pages',
+      '/api/payload-jobs/run',
+      '/admin',
+      '/admin/collections/sermons',
+      '/next/seed',
     ]) {
       expect(matches({ config, url }), url).toBe(true)
     }
-    for (const url of [
-      '/',
-      '/posts/hello',
-      '/sermons',
-      '/search',
-      '/admin',
-      '/api/pages',
-      '/api/users',
-    ]) {
+    for (const url of ['/', '/posts/hello', '/sermons', '/search', '/podcast.xml']) {
       expect(matches({ config, url }), url).toBe(false)
     }
   })
+})
+
+describe('proxy while the database moves', () => {
+  const request = (path: string, method = 'GET') =>
+    new Request(`http://localhost:3000${path}`, { method })
+  const during = (move: string | undefined, run: () => Promise<void> | void) => async () => {
+    const before = process.env.DATABASE_MOVE
+    if (move === undefined) delete process.env.DATABASE_MOVE
+    else process.env.DATABASE_MOVE = move
+    try {
+      await run()
+    } finally {
+      if (before === undefined) delete process.env.DATABASE_MOVE
+      else process.env.DATABASE_MOVE = before
+    }
+  }
+
+  it(
+    'refuses every change, in Payload’s error format on the API',
+    during('copying', async () => {
+      for (const [path, method] of [
+        ['/api/users/login', 'POST'],
+        ['/api/form-submissions', 'POST'],
+        ['/api/sermons/42', 'PATCH'],
+        ['/api/media/42', 'DELETE'],
+        ['/api/graphql', 'POST'],
+      ]) {
+        const answer = proxy(request(path, method))
+        expect(answer?.status, path).toBe(503)
+        expect(answer?.headers.get('x-database-move')).toBe('copying')
+        expect((await answer?.json()).errors[0].message).toMatch(/moving to a new database/)
+      }
+      // The admin's server functions and the template's seed get plain text
+      for (const path of ['/admin/collections/sermons/1', '/next/seed']) {
+        const answer = proxy(request(path, 'POST'))
+        expect(answer?.status, path).toBe(503)
+        expect(await answer?.text()).toMatch(/changes are paused/)
+      }
+    }),
+  )
+
+  it(
+    'lets visitors read, and answers the jobs call without running jobs',
+    during('copied', async () => {
+      for (const path of ['/api/health', '/api/media/file/a.jpg', '/admin/login']) {
+        expect(proxy(request(path)), path).toBeUndefined()
+        expect(proxy(request(path, 'HEAD')), path).toBeUndefined()
+      }
+      const jobs = proxy(request('/api/payload-jobs/run'))
+      expect(jobs?.status).toBe(200)
+      expect(jobs?.headers.get('x-database-move')).toBe('copied')
+      expect((await jobs?.json()).message).toMatch(/paused/)
+    }),
+  )
+
+  it(
+    'changes nothing when no move is under way',
+    during(undefined, () => {
+      expect(proxy(request('/api/payload-jobs/run'))).toBeUndefined()
+      expect(proxy(request('/api/sermons/42', 'PATCH'))).toBeUndefined()
+      expect(proxy(request('/admin/collections/sermons/1', 'POST'))).toBeUndefined()
+    }),
+  )
 })
 
 describe('clientAddress', () => {
