@@ -154,7 +154,8 @@ export function checksOfCopiedSite(context: () => { payload: Payload; facts: Cop
 
     expect(await one('old-site-records', { oldId: { equals: 538 } })).toMatchObject({
       sermon: grace.id,
-      data: { title: 'Grace', views: 12, tags: ['a', 'b'] },
+      // Without the NUL characters, which PostgreSQL can't store
+      data: { title: 'Grace', views: 12, tags: ['a', 'b'], album: 'Sermons' },
     })
     expect((await one('old-site-records', { oldId: { equals: 4512 } })).recording).toBe(
       recording.id,

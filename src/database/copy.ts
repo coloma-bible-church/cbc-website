@@ -139,6 +139,7 @@ type Plan = {
   dangling: Map<string, number>
   richTextRemoved: number
   unknownBlocks: string[]
+  nulsRemoved: number
 }
 
 type Count = { label: string; inSource: number; written: number; leftOut?: string }
@@ -325,6 +326,7 @@ export async function copyMongoToPostgres({
         dangling: new Map(),
         richTextRemoved: 0,
         unknownBlocks: [],
+        nulsRemoved: 0,
       }
       if (has) {
         const ids = await source.ids(from)
@@ -443,6 +445,7 @@ export async function copyMongoToPostgres({
       danglingByDoc.set(`${plan.slug}:${key}`, notes.dangling)
       plan.richTextRemoved += notes.richTextRemoved
       plan.unknownBlocks.push(...notes.unknownBlocks)
+      plan.nulsRemoved += notes.nulsRemoved
     }
 
     for (const slug of order) {
@@ -568,6 +571,7 @@ export async function copyMongoToPostgres({
           for (const path of notes.dangling) addTo(plan.dangling, `versions: ${path}`)
           plan.richTextRemoved += notes.richTextRemoved
           plan.unknownBlocks.push(...notes.unknownBlocks)
+          plan.nulsRemoved += notes.nulsRemoved
         }
       }
       if (vanished) count.leftOut = `${vanished} gone from MongoDB during the copy`
@@ -735,6 +739,11 @@ export async function copyMongoToPostgres({
       for (const line of danglingLines) log(line)
     }
     for (const plan of plans) {
+      if (plan.nulsRemoved) {
+        log(
+          `  ${plan.slug}: ${plan.nulsRemoved} NUL characters taken out of text (PostgreSQL can't store them)`,
+        )
+      }
       if (plan.richTextRemoved) {
         log(
           `  ${plan.slug}: ${plan.richTextRemoved} links or embeds in rich text to deleted ` +
