@@ -6359,6 +6359,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "public_id": {
+          "name": "public_id",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "prefix": {
           "name": "prefix",
           "type": "varchar",
@@ -6512,6 +6518,21 @@
             }
           ],
           "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sermon_audio_public_id_idx": {
+          "name": "sermon_audio_public_id_idx",
+          "columns": [
+            {
+              "expression": "public_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -12100,6 +12121,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "e09b8f2f-b797-4a51-bd4c-adb143652eeb",
+  "id": "84afa71e-dfd2-4d5c-9608-5d3a810cf11c",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

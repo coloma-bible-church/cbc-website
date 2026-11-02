@@ -21,8 +21,10 @@ export const SermonPlayer: React.FC<{
   }
 
   // The site's own address for the file, which keeps working if recordings move. ?download has it
-  // sent as an attachment, as the download attribute only works on this site.
-  const download = `${sermonAudioPath(audio)}?download`
+  // sent as an attachment, as the download attribute only works on this site. A recording has no
+  // address until the site gives it a public id as it starts, so until then it can only be played.
+  const path = sermonAudioPath(audio)
+  const download = path && `${path}?download`
   const format = /\.m4a$/i.test(audio.filename ?? '') ? 'M4A' : 'MP3'
   const details = [formatDuration(audio.duration), formatFileSize(audio.filesize)]
     .filter(Boolean)
@@ -38,15 +40,17 @@ export const SermonPlayer: React.FC<{
         preload="none"
         src={storedFileURL(audio.url)}
       >
-        <a href={download}>Download the recording</a>
+        {download && <a href={download}>Download the recording</a>}
       </audio>
-      <p className="mt-3 text-sm">
-        <a className="inline-flex items-center gap-1 underline" download href={download}>
-          <Download aria-hidden="true" className="size-4" />
-          Download {format}
-        </a>
-        {details && <span className="text-muted-foreground"> ({details})</span>}
-      </p>
+      {download && (
+        <p className="mt-3 text-sm">
+          <a className="inline-flex items-center gap-1 underline" download href={download}>
+            <Download aria-hidden="true" className="size-4" />
+            Download {format}
+          </a>
+          {details && <span className="text-muted-foreground"> ({details})</span>}
+        </p>
+      )}
     </div>
   )
 }

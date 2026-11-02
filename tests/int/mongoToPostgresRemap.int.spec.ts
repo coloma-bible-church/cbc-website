@@ -10,6 +10,7 @@ import {
   mongoCollectionName,
   orphanedBy,
   podcastGuidOf,
+  publicIdOf,
   remapActivityDocId,
   remapDocument,
   remapJobInput,
@@ -360,6 +361,7 @@ describe('remapping a document', () => {
       filesize: 12345678,
       url: '/api/sermon-audio/file/sermon.mp3',
       duration: 1800.5,
+      publicId: '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e',
       possibleDuplicateOf: twin,
       speakerConfirmed: { speaker, by: user, at: new Date(0) },
     }
@@ -370,6 +372,7 @@ describe('remapping a document', () => {
       filesize: 12345678,
       url: '/api/sermon-audio/file/sermon.mp3',
       duration: 1800.5,
+      publicId: '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e',
       possibleDuplicateOf: 1,
       speakerConfirmed: { speaker: 1, by: 1, at: new Date(0).toISOString() },
     })
@@ -482,6 +485,16 @@ describe('what a few collections need besides their references', () => {
     expect(podcastGuidOf({ _id: id, legacyId: 538, podcastGuid: 'cbc-sermon-uuid' })).toBe(
       'cbc-sermon-uuid',
     )
+  })
+
+  it('gives each recording the public id its address was made from on MongoDB', () => {
+    const id = oid()
+    const uuid = '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e'
+    expect(publicIdOf({ _id: id, publicId: uuid })).toBe(uuid)
+    // Saved before there were public ids, which the site hadn't started since to give it one
+    expect(publicIdOf({ _id: id })).toBe(id.toHexString())
+    expect(publicIdOf({ _id: id, publicId: null })).toBe(id.toHexString())
+    expect(publicIdOf({ _id: id, publicId: '' })).toBe(id.toHexString())
   })
 
   it("changes an activity entry's item id to the item's new id, or null if it's gone", () => {

@@ -994,6 +994,7 @@ export interface SermonAudio {
    * The file’s id in the old Church Plant Media site, if imported from it
    */
   legacyId?: number | null;
+  publicId?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -1848,6 +1849,7 @@ export interface SermonAudioSelect<T extends boolean = true> {
         at?: T;
       };
   legacyId?: T;
+  publicId?: T;
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;

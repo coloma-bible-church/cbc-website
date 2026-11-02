@@ -23,7 +23,9 @@ import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
+import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
+import { isCosmosDb } from './utilities/isCosmosDb'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 import { migrations } from './migrations'
@@ -33,13 +35,13 @@ const dirname = path.dirname(filename)
 
 let db
 const dbUrl = process.env.DATABASE_URL ?? ''
-const isCosmosDb = dbUrl.includes('.mongo.cosmos.azure.com')
+const cosmosDb = isCosmosDb(dbUrl)
 if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
   db = mongooseAdapter({
     url: dbUrl,
     // Cosmos DB for MongoDB (RU) has no multi-collection transactions or $lookup pipelines,
     // rejects multi-field sorts, and only builds unique indexes on empty collections
-    ...(isCosmosDb
+    ...(cosmosDb
       ? { ...compatibilityOptions.cosmosdb, disableFallbackSort: true, ensureIndexes: true }
       : {}),
     afterCreateConnection: (adapter) => {
@@ -145,7 +147,7 @@ export default buildConfig({
   editor: defaultLexical,
   db: db,
   // Cosmos DB can only sort on indexed fields
-  indexSortableFields: isCosmosDb,
+  indexSortableFields: cosmosDb,
   collections: [
     Pages,
     Posts,
@@ -190,7 +192,11 @@ export default buildConfig({
       },
     },
   },
-  onInit: promoteUsersWithoutRoles,
+  // Each logs a failure rather than stopping the site from starting, and tries again next start
+  onInit: async (payload) => {
+    await promoteUsersWithoutRoles(payload)
+    await givePublicIdsToOldRecordings(payload)
+  },
   plugins,
   secret: process.env.PAYLOAD_SECRET,
   sharp,

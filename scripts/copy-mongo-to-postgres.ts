@@ -31,9 +31,10 @@
  * deleted are taken out, and a document that can't do without one (a voiceprint of a deleted
  * recording, a submission of a deleted form, publishing scheduled for a deleted sermon) is left
  * out and counted. Passwords keep working: their hashes are copied as they are. Sermons keep the
- * guid podcast apps know them by. Not copied: who had what open, Payload's scratch space and
- * migration records, finished background jobs, admin preferences that name a document, and the
- * search results, which are made again from the posts at the end.
+ * guid podcast apps know them by, and recordings their addresses on the site. Not copied: who had
+ * what open, Payload's scratch space and migration records, finished background jobs, admin
+ * preferences that name a document, and the search results, which are made again from the posts
+ * at the end.
  *
  * It prints each collection's count in MongoDB and what was copied, and never a setting's value.
  * Exit codes:

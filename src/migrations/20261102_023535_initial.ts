@@ -583,6 +583,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   	"speaker_confirmed_by_id" integer,
   	"speaker_confirmed_at" timestamp(3) with time zone,
   	"legacy_id" numeric,
+  	"public_id" varchar,
   	"prefix" varchar,
   	"_objectkey" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
@@ -1322,6 +1323,7 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   CREATE INDEX "sermon_audio_speaker_confirmed_speaker_confirmed_speaker_idx" ON "sermon_audio" USING btree ("speaker_confirmed_speaker_id");
   CREATE INDEX "sermon_audio_speaker_confirmed_speaker_confirmed_by_idx" ON "sermon_audio" USING btree ("speaker_confirmed_by_id");
   CREATE INDEX "sermon_audio_legacy_id_idx" ON "sermon_audio" USING btree ("legacy_id");
+  CREATE UNIQUE INDEX "sermon_audio_public_id_idx" ON "sermon_audio" USING btree ("public_id");
   CREATE INDEX "sermon_audio_updated_at_idx" ON "sermon_audio" USING btree ("updated_at");
   CREATE INDEX "sermon_audio_created_at_idx" ON "sermon_audio" USING btree ("created_at");
   CREATE UNIQUE INDEX "sermon_audio_filename_idx" ON "sermon_audio" USING btree ("filename");

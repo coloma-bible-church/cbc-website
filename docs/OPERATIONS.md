@@ -241,7 +241,7 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](../.github/workflows/restore-drill.yml)) proves that the backups bring the site back. It restores the newest nightly dump, so its copy runs on the database that dump came from: Cosmos DB or PostgreSQL. In the empty resource group `rg-cbc-website-drill`, it:
 
 1. Builds a copy of the site from `main.bicep`, with `drill=true`: no alerts, scheduled jobs or backup account. For a Cosmos DB dump it has a paid Cosmos DB account, since the site has the subscription's one free tier; for a PostgreSQL dump, a PostgreSQL server of its own, with a random password, and no Cosmos DB. Only the workflow's own runner can reach the copy's web app. Only the runner and that web app can reach a Cosmos DB copy; a PostgreSQL copy takes connections from the runner and from anywhere in Azure, any customer's address included, since its web app has too many possible addresses to list; its long random password, which the workflow never puts on a command line, is what keeps others out for the hour or so it exists.
-2. On Cosmos DB, makes the collections that have throughput of their own, as the deploy does ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)), then starts the copy and restores the dump into it. On PostgreSQL, restores the dump into the empty database first, then starts the copy, which runs any migrations newer than the dump, as the site would after a restore.
+2. On Cosmos DB, makes the collections that have throughput of their own, as the deploy does ([`scripts/dedicated-collections.sh`](../scripts/dedicated-collections.sh)), then starts the copy, restores the dump into it and starts it again, as a real restore does, so what the site does to its data as it starts (giving older recordings their public ids, for one) runs on the restored data. On PostgreSQL, restores the dump into the empty database first, then starts the copy, which runs any migrations newer than the dump, as the site would after a restore.
 3. Checks that the backup account has every media file and recording the restored database names, then copies the media and the newest recordings into the copy.
 4. Checks that pages, sermons, the podcast feed and playback work, and that signing in works, as a temporary admin it adds straight to the copy's database.
 5. Deletes everything in the resource group ([`scripts/empty-drill-group.sh`](../scripts/empty-drill-group.sh)), even when an earlier step fails or times out. That script refuses any resource group whose name doesn't end in `-drill`.
@@ -351,7 +351,7 @@ The feed is at `/podcast.xml`, with every published sermon that has a recording,
 
 Apple and Spotify send ownership codes to the owner address in `podcastConfig.ts` (`webmaster@colomabible.org`), which is public in the feed.
 
-Episode links in the feed go through `/sermons/audio/<id>.mp3`, which redirects to Azure, so recordings can move without breaking anyone's subscription.
+Episode links in the feed, and the download link under each sermon's player, go through `/sermons/audio/<public id>.mp3`, which redirects to Azure, so recordings can move without breaking anyone's subscription. A recording's public id is the site's own, never its id in the database, so moving to another database doesn't change it either. The site gives each new recording a random one, which nobody can change. Recordings uploaded before there were public ids were given their id of the time as the first build with public ids started (in its deploy's preflight), so their links stayed the same.
 
 ### Importing the old archive
 
@@ -389,7 +389,7 @@ Dependabot opens a grouped pull request for Payload packages each month. CI neve
 
 1. Run "Back up database" by hand.
 2. Merge during a quiet time and watch the logs during startup for index errors.
-3. Adding a **unique** field to a collection that already has documents fails on Cosmos DB (unique indexes need empty collections). Plan those changes ahead.
+3. Adding a **unique** field to a collection that already has documents fails on Cosmos DB (unique indexes need empty collections). Plan those changes ahead. A field can be unique everywhere else with `unique: !isCosmosDb()` ([`src/utilities/isCosmosDb.ts`](../src/utilities/isCosmosDb.ts)), as recordings' `publicId` is.
 4. An upgrade that adds collections of its own needs room for them first, as in [Adding a collection](#adding-a-collection).
 5. An upgrade that changes Payload's own tables fails the **Tests on PostgreSQL** check until the pull request has a migration for it, as in [Changing the database's tables](#changing-the-databases-tables).
 
@@ -447,10 +447,10 @@ The site stays on Cosmos DB until someone moves it, with the steps below. Mergin
 4. **Announce a pause in editing** at a quiet time, lasting as long as the rehearsal's copy took plus about half an hour. From the start of step 5 until step 6's deploy, the site refuses every change by itself ([`src/proxy.ts`](../src/proxy.ts)): visitors can read it, but nobody can sign in, save, upload, post to GroupMe or send a form, and scheduled publishing waits until after the switch. Anything changed in Cosmos DB after the copy would be lost, which the pause prevents. Save the podcast feed to compare later: `curl -s https://app-heedy36tgrl2q.azurewebsites.net/podcast.xml > podcast-before.xml`.
 5. **Copy for real:** run **Move database** again, with **Start over** and **For real** ticked (`-f start_over=true -f final=true`), so it pauses changes on the site, empties the rehearsal's copy and copies the latest content. Wait until it has passed: its summary starts "Everything is copied". If it fails, it ends the pause itself, and the site carries on on Cosmos DB, unchanged.
 6. **Switch:** `gh variable set DATABASE --body postgres`, then `gh workflow run "Deploy to Azure"`. Start it only after step 5 has passed, never queued behind it: the deploy refuses to switch unless the copy for real has passed, with changes paused since. The site switches when the deploy's infra job gives the web app its new database address, which also ends the pause: it restarts on PostgreSQL then, a few minutes into the run. Then the preflight starts the new build against PostgreSQL, and the smoke test checks the live site. If the deploy fails after its infra job, the site is on PostgreSQL already: check it, and if it's broken, take the way back below.
-7. **Check:** sign in to the admin, open a few pages and sermons, play a recording, and look at **Activity**. Check every podcast episode kept its `<guid>`, or podcast apps would list it again as new. This prints nothing when they all did (the recordings' links change, since every item gets a new id, but their guids mustn't):
+7. **Check:** sign in to the admin, open a few pages and sermons, play a recording, and look at **Activity**. Check every podcast episode kept its `<guid>`, or podcast apps would list it again as new, and its recording's link (the `<enclosure>`), which they download it from. Every item gets a new id in the move, but neither is made from it. This prints nothing when they all did:
    ```bash
-   guids() { grep -o '<guid[^<]*</guid>' | sort; }
-   diff <(guids < podcast-before.xml) <(curl -s https://app-heedy36tgrl2q.azurewebsites.net/podcast.xml | guids)
+   episodes() { grep -oE '<guid[^<]*</guid>|<enclosure url="[^"]*"' | sort; }
+   diff <(episodes < podcast-before.xml) <(curl -s https://app-heedy36tgrl2q.azurewebsites.net/podcast.xml | episodes)
    ```
    If the move's run warned that the search results weren't made again, make them now: in the admin, **Search**, then **Reindex**. Make one small edit and publish it. Then run `gh workflow run "Back up database"`, which now dumps PostgreSQL, and when it's done, `gh workflow run "Restore drill"`.
 8. **Tell editors they can edit again.**

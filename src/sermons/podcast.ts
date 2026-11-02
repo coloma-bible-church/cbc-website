@@ -12,7 +12,7 @@ export type PodcastEpisode = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'up
   Partial<Pick<Sermon, 'legacyId' | 'podcastGuid' | 'service' | 'description' | 'passageLabel'>> & {
     speaker?: string | null
     series?: string | null
-    audio: Pick<SermonAudio, 'id' | 'filename' | 'filesize' | 'mimeType' | 'duration'>
+    audio: Pick<SermonAudio, 'id' | 'publicId' | 'filename' | 'filesize' | 'mimeType' | 'duration'>
   }
 
 type SermonWithAudio = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'updatedAt'> &
@@ -30,11 +30,15 @@ type SermonWithAudio = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'updatedA
     >
   >
 
-/** A sermon (with its speaker, series and audio populated) as an episode, if it has a recording */
+/**
+ * A sermon (with its speaker, series and audio populated) as an episode, if it has a recording
+ * with an address
+ */
 export function toPodcastEpisode(sermon: SermonWithAudio): PodcastEpisode | undefined {
   const { audio, speaker, series } = sermon
-  // An id rather than a document means the recording was deleted
-  if (!audio || typeof audio !== 'object') return undefined
+  // An id rather than a document means the recording was deleted. One without a public id has no
+  // address until the site gives it one as it starts (sermonAudioPath).
+  if (!audio || typeof audio !== 'object' || !audio.publicId) return undefined
   return {
     id: sermon.id,
     legacyId: sermon.legacyId,
@@ -50,6 +54,7 @@ export function toPodcastEpisode(sermon: SermonWithAudio): PodcastEpisode | unde
     updatedAt: sermon.updatedAt,
     audio: {
       id: audio.id,
+      publicId: audio.publicId,
       filename: audio.filename,
       filesize: audio.filesize,
       mimeType: audio.mimeType,
@@ -94,7 +99,13 @@ export async function findPodcastEpisodes(
     populate: {
       speakers: { name: true },
       series: { title: true },
-      'sermon-audio': { filename: true, filesize: true, mimeType: true, duration: true },
+      'sermon-audio': {
+        publicId: true,
+        filename: true,
+        filesize: true,
+        mimeType: true,
+        duration: true,
+      },
     },
   })
   return { episodes: docs.flatMap((doc) => toPodcastEpisode(doc) ?? []), totalPages }
@@ -227,6 +238,9 @@ const element = (name: string, text: string | number) => `<${name}>${xml(text)}<
 
 function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string): string {
   const { audio } = episode
+  const audioPath = sermonAudioPath(audio)
+  // A recording without an address yet can't be an episode, as in toPodcastEpisode
+  if (!audioPath) return ''
   const lines = [
     element('title', episode.title),
     element('link', `${baseURL}${sermonPath(episode)}`),
@@ -234,7 +248,7 @@ function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string
     // RFC 2822 with a numeric zone, which validators prefer to "GMT"
     element('pubDate', new Date(episode.date).toUTCString().replace(/GMT$/, '+0000')),
     `<description>${cdata(textToHtml(episodeDescription(episode, config)))}</description>`,
-    `<enclosure url="${xml(`${baseURL}${sermonAudioPath(audio)}`)}" length="${Math.round(audio.filesize ?? 0)}" type="${audioType(audio)}"/>`,
+    `<enclosure url="${xml(`${baseURL}${audioPath}`)}" length="${Math.round(audio.filesize ?? 0)}" type="${audioType(audio)}"/>`,
     audio.duration ? element('itunes:duration', Math.round(audio.duration)) : '',
     element('itunes:explicit', String(config.explicit)),
     '<itunes:episodeType>full</itunes:episodeType>',
@@ -312,9 +326,9 @@ export function isNotModified(headers: Headers, etag: string): boolean {
 }
 
 /**
- * Where /sermons/audio/<id> may send a listener: the recording's URL if it's in the audio storage
- * container (over https), or a path on this site when files are stored locally. Anything else
- * gets a 404, so a bad record can't turn the site into a redirect to somewhere else.
+ * Where /sermons/audio/<public id> may send a listener: the recording's URL if it's in the audio
+ * storage container (over https), or a path on this site when files are stored locally. Anything
+ * else gets a 404, so a bad record can't turn the site into a redirect to somewhere else.
  */
 export function audioRedirectURL(
   storedURL: string | null | undefined,

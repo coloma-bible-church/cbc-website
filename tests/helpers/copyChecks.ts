@@ -3,6 +3,7 @@ import { expect, it } from 'vitest'
 
 import type { Sermon } from '@/payload-types'
 import { episodeGuid, findPodcastEpisodes } from '@/sermons/podcast'
+import { sermonAudioPath } from '@/sermons/urls'
 import { COPY_PASSWORD, STORED_GUID, type CopyFacts } from './copySeed'
 
 // Payload's own collections that the copy leaves out
@@ -229,6 +230,25 @@ export function checksOfCopiedSite(context: () => { payload: Payload; facts: Cop
     expect(guids).toEqual({ Grace: facts.guids.Grace, Faith: facts.guids.Faith })
     expect((await byTitle('sermons', 'Hope')).podcastGuid).toBe(STORED_GUID)
     expect((await byTitle('sermons', 'Faith')).podcastGuid).toBe(facts.guids.Faith)
+  })
+
+  check('gives recordings the same addresses as before', async () => {
+    const { payload, facts } = context()
+    // One was saved before there were public ids, as every recording on the live site was
+    expect(facts.recordings['2024-03-10-copy.mp3']).toMatchObject({ publicId: null })
+    const addresses: Record<string, string> = {}
+    for (const [filename, before] of Object.entries(facts.recordings)) {
+      // Its old id, if it had no public id: what its address was made from on MongoDB
+      const publicId = before.publicId ?? before.id
+      const copied = await one('sermon-audio', { filename: { equals: filename } })
+      expect({ filename, publicId: copied.publicId }).toEqual({ filename, publicId })
+      addresses[filename] = `/sermons/audio/${publicId}.mp3`
+    }
+    // As the podcast feed gives them
+    const { episodes } = await findPodcastEpisodes(payload)
+    expect(
+      Object.fromEntries(episodes.map((e) => [e.audio.filename, sermonAudioPath(e.audio)])),
+    ).toEqual(addresses)
   })
 
   check(

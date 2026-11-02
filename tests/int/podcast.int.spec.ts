@@ -5,9 +5,10 @@ import { createRequire } from 'module'
 import os from 'os'
 import path from 'path'
 import { handleEndpoints, type Payload } from 'payload'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from 'vitest'
 
 import type { Sermon } from '@/payload-types'
+import { givePublicIdsToOldRecordings } from '@/sermons/audioPublicId'
 import { IMPORT_CONTEXT } from '@/sermons/importMapping'
 import {
   audioRedirectURL,
@@ -21,7 +22,7 @@ import {
   type PodcastEpisode,
 } from '@/sermons/podcast'
 import { PODCAST } from '@/sermons/podcastConfig'
-import { storedFileURL } from '@/sermons/urls'
+import { sermonAudioPath, storedFileURL } from '@/sermons/urls'
 import { getServerSideURL } from '@/utilities/getURL'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -79,6 +80,7 @@ const episode = (id: number, overrides: Partial<PodcastEpisode> = {}): PodcastEp
   service: 'morning',
   audio: {
     id: 100 + id,
+    publicId: `0d9a4c6e-5b1f-4e2a-9c3d-${String(id).padStart(12, '0')}`,
     filename: `sermon-${id}.mp3`,
     filesize: 40_000_000 + id,
     mimeType: 'audio/mpeg',
@@ -162,6 +164,8 @@ describe('podcast feed', () => {
         speaker: 'William Brown',
         audio: {
           id: 7,
+          // A recording saved before there were public ids, which has its id from MongoDB
+          publicId: '6720f1a2b3c4d5e6f7a8b9c0',
           filename: 'Old Sermon.M4A',
           filesize: 1234,
           mimeType: 'audio/mp4',
@@ -183,7 +187,10 @@ describe('podcast feed', () => {
     expect(guid.getAttribute('isPermaLink')).toBe('false')
     expect(text(first, 'pubDate')).toBe('Fri, 01 Mar 2024 15:00:00 +0000')
     const enclosure = first.getElementsByTagName('enclosure')[0]
-    expect(enclosure.getAttribute('url')).toBe(`${BASE}/sermons/audio/101.mp3`)
+    // By the recording's public id, never its id
+    expect(enclosure.getAttribute('url')).toBe(
+      `${BASE}/sermons/audio/0d9a4c6e-5b1f-4e2a-9c3d-000000000001.mp3`,
+    )
     expect(enclosure.getAttribute('length')).toBe('40000001')
     expect(enclosure.getAttribute('type')).toBe('audio/mpeg')
     expect(text(first, 'itunes:duration')).toBe('2700')
@@ -194,7 +201,7 @@ describe('podcast feed', () => {
     // Imported: keeps the old site's id; an M4A recording of unknown duration
     expect(text(third, 'guid')).toBe('cbc-sermon-4512')
     const m4a = third.getElementsByTagName('enclosure')[0]
-    expect(m4a.getAttribute('url')).toBe(`${BASE}/sermons/audio/7.m4a`)
+    expect(m4a.getAttribute('url')).toBe(`${BASE}/sermons/audio/6720f1a2b3c4d5e6f7a8b9c0.m4a`)
     expect(m4a.getAttribute('type')).toBe('audio/x-m4a')
     expect(third.getElementsByTagName('itunes:duration')).toHaveLength(0)
     expect(text(third, 'podcast:person')).toBe('William Brown')
@@ -270,7 +277,7 @@ describe('podcast feed', () => {
     ])
     expect(items(doc).map((item) => text(item, 'guid'))).toEqual(['cbc-sermon-3', 'cbc-sermon-2'])
     expect(doc.getElementsByTagName('enclosure')[1].getAttribute('url')).toBe(
-      `${BASE}/sermons/audio/101.mp3`,
+      `${BASE}/sermons/audio/0d9a4c6e-5b1f-4e2a-9c3d-000000000001.mp3`,
     )
 
     // By the date in Michigan: 8:30 pm on the 23rd there is already the 24th in UTC
@@ -310,6 +317,12 @@ describe('podcast feed', () => {
     expect(toPodcastEpisode({ ...sermon, audio: null })).toBeUndefined()
     // Only an id: the recording was deleted
     expect(toPodcastEpisode({ ...sermon, audio: 5 })).toBeUndefined()
+    // No public id yet, so no address: saved before there were public ids, and the site hasn't
+    // started since
+    const unaddressed = { ...audio, publicId: null, updatedAt: '', createdAt: '' }
+    expect(toPodcastEpisode({ ...sermon, audio: unaddressed })).toBeUndefined()
+    const feed = feedOf([episode(2), episode(3, { audio: unaddressed })])
+    expect(items(feed).map((item) => text(item, 'title'))).toEqual(['Sermon 2'])
     expect(
       toPodcastEpisode({
         ...sermon,
@@ -473,9 +486,10 @@ describe('with the database', () => {
   let stop: () => Promise<void>
   // Hooks would otherwise ask Next.js to revalidate pages
   const context = { disableRevalidate: true }
-  // Recordings of a draft sermon and of no sermon at all
+  // The recording of a draft sermon
   let draftAudio: number
-  let unusedAudio: number
+  // Each recording's public id, by file name
+  const publicIds: Record<string, string> = {}
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('podcast'))
@@ -490,14 +504,17 @@ describe('with the database', () => {
       data: { title: 'John', slug: 'john' },
       context,
     })
-    // Straight into the database: a real upload would store a file and fetch it for its length
+    // Straight into the database: a real upload would store a file and fetch it for its length.
+    // With the public id the field's hook would give it.
     const now = new Date().toISOString()
-    const audio = async (filename: string) =>
-      (
+    const audio = async (filename: string) => {
+      publicIds[filename] = globalThis.crypto.randomUUID()
+      return (
         await payload.db.create({
           collection: 'sermon-audio',
           data: {
             filename,
+            publicId: publicIds[filename],
             filesize: 1000,
             mimeType: 'audio/mpeg',
             duration: 60,
@@ -506,6 +523,7 @@ describe('with the database', () => {
           },
         })
       ).id as number
+    }
     const shared = await audio('shared.mp3')
 
     const sermon = async (
@@ -534,7 +552,8 @@ describe('with the database', () => {
     await sermon('no audio', '2024-01-08T16:00:00Z', {})
     draftAudio = await audio('draft.mp3')
     await sermon('draft', '2024-01-09T16:00:00Z', { audio: draftAudio }, 'draft')
-    unusedAudio = await audio('unused.mp3')
+    // A recording no sermon uses
+    await audio('unused.mp3')
     // Two sermons with one recording: editors can't publish that, but the old site had some and
     // the import keeps them
     await sermon('shared older', '2024-01-10T16:00:00Z', { audio: shared })
@@ -554,6 +573,33 @@ describe('with the database', () => {
     await stop?.()
   })
 
+  // Ten seconds of silent MP3: 383 frames (128 kbit/s, 44.1 kHz) of 1152 samples each
+  const frame = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0xc4]), Buffer.alloc(413)])
+  const mp3 = Buffer.concat(Array<Buffer>(383).fill(frame))
+
+  /**
+   * Runs `test` with the files of recordings uploaded through Payload in a folder of the test's
+   * own, not public/sermon-audio. The length check fetches the file from the site, which isn't
+   * running here, so Payload answers it.
+   */
+  async function withUploads(test: (siteFetch: MockInstance<typeof fetch>) => Promise<void>) {
+    const siteFetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) =>
+        handleEndpoints({ config: payload.config, request: new Request(input, init) }),
+      )
+    const upload = payload.collections['sermon-audio'].config.upload
+    const staticDir = upload.staticDir
+    upload.staticDir = mkdtempSync(path.join(os.tmpdir(), 'cbc-sermon-audio-'))
+    try {
+      await test(siteFetch)
+    } finally {
+      siteFetch.mockRestore()
+      rmSync(upload.staticDir!, { recursive: true, force: true })
+      upload.staticDir = staticDir
+    }
+  }
+
   it('finds published sermons with recordings, with speaker, series and audio', async () => {
     const { episodes, totalPages } = await findPodcastEpisodes(payload)
     expect(totalPages).toBe(1)
@@ -568,6 +614,7 @@ describe('with the database', () => {
     expect(morning).toMatchObject({ speaker: 'William Brown', series: 'John', service: 'morning' })
     expect(morning.audio).toEqual({
       id: expect.anything(),
+      publicId: publicIds['morning.mp3'],
       filename: 'morning.mp3',
       filesize: 1000,
       mimeType: 'audio/mpeg',
@@ -636,6 +683,95 @@ describe('with the database', () => {
     }
   })
 
+  it('gives a new recording a public id, which saving keeps and a copy doesn’t share', async () => {
+    const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+    await withUploads(async () => {
+      // Made by the site, whatever it's sent
+      const created = await payload.create({
+        collection: 'sermon-audio',
+        data: { publicId: 'chosen' },
+        file: { data: mp3, mimetype: 'audio/mpeg', name: 'public-id.mp3', size: mp3.length },
+        context,
+      })
+      expect(created.publicId).toMatch(uuid)
+
+      const saved = await payload.update({
+        collection: 'sermon-audio',
+        id: created.id,
+        data: { publicId: 'changed', notADuplicate: true },
+        context,
+      })
+      expect(saved.publicId).toBe(created.publicId)
+      const copy = await payload.duplicate({ collection: 'sermon-audio', id: created.id, context })
+      expect(copy.publicId).toMatch(uuid)
+      expect(copy.publicId).not.toBe(created.publicId)
+
+      for (const { id } of [copy, created]) {
+        await payload.delete({ collection: 'sermon-audio', id, context })
+      }
+    })
+
+    // One saved before there were public ids, edited before the site has started since, gets its
+    // id as it is: the address it had
+    const now = new Date().toISOString()
+    const old = await payload.db.create({
+      collection: 'sermon-audio',
+      data: {
+        filename: 'old.mp3',
+        mimeType: 'audio/mpeg',
+        duration: 60,
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    const edited = await payload.update({
+      collection: 'sermon-audio',
+      id: old.id,
+      data: { notADuplicate: true },
+      context,
+    })
+    expect(edited.publicId).toBe(String(old.id))
+    await payload.delete({ collection: 'sermon-audio', id: old.id, context })
+  })
+
+  it('gives recordings saved before there were public ids their id, as the site starts', async () => {
+    const saved = '2020-01-05T15:00:00.000Z'
+    const old = await payload.db.create({
+      collection: 'sermon-audio',
+      data: { filename: 'before.mp3', mimeType: 'audio/mpeg', createdAt: saved, updatedAt: saved },
+    })
+    expect(sermonAudioPath(old)).toBeUndefined()
+
+    await givePublicIdsToOldRecordings(payload)
+    const { docs } = await payload.find({
+      collection: 'sermon-audio',
+      depth: 0,
+      pagination: false,
+    })
+    const stored = Object.fromEntries(docs.map((doc) => [doc.filename, doc]))
+    // The address the site gave it by its id before
+    expect(stored['before.mp3'].publicId).toBe(String(old.id))
+    expect(sermonAudioPath(stored['before.mp3'])).toBe(`/sermons/audio/${old.id}.mp3`)
+    // Not an edit: it was last changed when it was
+    expect(Date.parse(stored['before.mp3'].updatedAt)).toBe(Date.parse(saved))
+    // The rest keep theirs
+    for (const [filename, publicId] of Object.entries(publicIds)) {
+      expect(stored[filename]?.publicId, filename).toBe(publicId)
+    }
+
+    // A failure doesn't stop the site starting: the next start tries again
+    const find = vi.spyOn(payload.db, 'find').mockRejectedValueOnce(new Error('Unreachable'))
+    const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => {})
+    try {
+      await expect(givePublicIdsToOldRecordings(payload)).resolves.toBeUndefined()
+      expect(logged).toHaveBeenCalledOnce()
+    } finally {
+      find.mockRestore()
+      logged.mockRestore()
+    }
+    await payload.delete({ collection: 'sermon-audio', id: old.id, context })
+  })
+
   it('serves the feed, and 304 when the app already has it', async () => {
     const { GET } = await import('@/app/(frontend)/podcast.xml/route')
     const res = await GET(new Request('http://localhost/podcast.xml'))
@@ -650,8 +786,8 @@ describe('with the database', () => {
     // Without the one dated next year, or the newer sermon sharing a recording
     const doc = parse(await res.text())
     expect(items(doc)).toHaveLength(3)
-    expect(doc.getElementsByTagName('enclosure')[0].getAttribute('url')).toMatch(
-      /\/sermons\/audio\/\d+\.mp3$/,
+    expect(doc.getElementsByTagName('enclosure')[0].getAttribute('url')).toBe(
+      `${getServerSideURL()}/sermons/audio/${publicIds['shared.mp3']}.mp3`,
     )
     expect(doc.getElementsByTagName('atom:link')[0].getAttribute('href')).toBe(
       `${getServerSideURL()}/podcast.xml`,
@@ -713,7 +849,7 @@ describe('with the database', () => {
     }
   })
 
-  it('redirects /sermons/audio/<id> to the recording', async () => {
+  it('redirects /sermons/audio/<public id> to the recording', async () => {
     const { GET, HEAD } = await import('@/app/(frontend)/sermons/audio/[file]/route')
     const { episodes } = await findPodcastEpisodes(payload)
     const { audio } = episodes.find((e) => e.title === 'morning')!
@@ -724,19 +860,23 @@ describe('with the database', () => {
       ] as const
 
     for (const handler of [GET, HEAD]) {
-      const res = await handler(...request(`${audio.id}.mp3`))
+      const res = await handler(...request(`${audio.publicId}.mp3`))
       expect(res.status).toBe(302)
       expect(res.headers.get('location')).toBe('/api/sermon-audio/file/morning.mp3')
       expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
       expect(await res.text()).toBe('')
     }
+    // Whoever typed it in capitals
+    const shouted = await GET(...request(`${audio.publicId!.toUpperCase()}.MP3`))
+    expect(shouted.headers.get('location')).toBe('/api/sermon-audio/file/morning.mp3')
 
     // Without Azure a download goes to the same file on this site, where the link's download
     // attribute works
-    const download = await GET(...request(`${audio.id}.mp3`, '?download'))
+    const download = await GET(...request(`${audio.publicId}.mp3`, '?download'))
     expect(download.status).toBe(302)
     expect(download.headers.get('location')).toBe('/api/sermon-audio/file/morning.mp3')
-    expect((await GET(...request(`${draftAudio}.mp3`, '?download'))).status).toBe(404)
+    const draftFile = `${publicIds['draft.mp3']}.mp3`
+    expect((await GET(...request(draftFile, '?download'))).status).toBe(404)
 
     // The draft sermon does use its recording; only the published check turns it away
     const usingDraftAudio = await payload.find({
@@ -747,39 +887,29 @@ describe('with the database', () => {
     expect(usingDraftAudio.docs.map((doc) => doc.title)).toEqual(['draft'])
 
     for (const file of [
+      // Its id in the database, which is no address
+      `${audio.id}.mp3`,
       '999999.mp3',
       'abcdef.mp3',
-      `${audio.id}.wav`,
-      `${audio.id}`,
+      `${globalThis.crypto.randomUUID()}.mp3`,
+      `${audio.publicId}.wav`,
+      `${audio.publicId}`,
       '../x.mp3',
       'a$b.mp3',
       // Not heard before its sermon is published, nor when no sermon uses it
-      `${draftAudio}.mp3`,
-      `${unusedAudio}.mp3`,
+      draftFile,
+      `${publicIds['unused.mp3']}.mp3`,
     ]) {
       expect((await GET(...request(file))).status, file).toBe(404)
     }
   })
 
   it('stores, measures and serves recordings whose names have "#" or "%" in them', async () => {
-    // Ten seconds of silent MP3: 383 frames (128 kbit/s, 44.1 kHz) of 1152 samples each
-    const frame = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0xc4]), Buffer.alloc(413)])
-    const mp3 = Buffer.concat(Array<Buffer>(383).fill(frame))
     // Payload's REST API, as a visitor's browser calls it
     const api = (url: string) =>
       handleEndpoints({ config: payload.config, request: new Request(new URL(url, BASE)) })
-    // The length check fetches the file from the site, which isn't running here
-    const siteFetch = vi
-      .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (input, init) =>
-        handleEndpoints({ config: payload.config, request: new Request(input, init) }),
-      )
-    // Files go to a folder of the test's own, not public/sermon-audio
-    const upload = payload.collections['sermon-audio'].config.upload
-    const staticDir = upload.staticDir
-    upload.staticDir = mkdtempSync(path.join(os.tmpdir(), 'cbc-sermon-audio-'))
 
-    try {
+    await withUploads(async (siteFetch) => {
       for (const name of ['Sermon #3.mp3', '100% Grace.mp3', 'a b.mp3']) {
         const doc = await payload.create({
           collection: 'sermon-audio',
@@ -804,11 +934,7 @@ describe('with the database', () => {
 
         await payload.delete({ collection: 'sermon-audio', id: doc.id, context })
       }
-    } finally {
-      siteFetch.mockRestore()
-      rmSync(upload.staticDir!, { recursive: true, force: true })
-      upload.staticDir = staticDir
-    }
+    })
   })
 
   it('lists published sermons in the sitemap', async () => {

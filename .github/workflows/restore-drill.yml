@@ -329,6 +329,25 @@ jobs:
           grep -q ' 0 document(s) failed to restore' <<<"$summary"
           echo "Restored \`$DUMP\`: $(sed -E 's/^[^[:space:]]+[[:space:]]+//' <<<"$summary")" >> "$GITHUB_STEP_SUMMARY"
 
+      # What the site does to its data as it starts (such as giving recordings saved before there
+      # were public ids theirs) ran on the empty database: start it again on the restored one, as a
+      # real restore does. Stopped first, as az webapp restart doesn't wait, and the wait below would
+      # see the copy as it ran before.
+      - name: Start the copy again
+        if: env.DATABASE == 'cosmos'
+        env:
+          APP: ${{ steps.copy.outputs.app }}
+        run: |
+          set -euo pipefail
+          az webapp stop -g "$DRILL_RG" -n "$APP"
+          az webapp start -g "$DRILL_RG" -n "$APP"
+          for i in $(seq 1 60); do
+            [ "$(curl -s -o /dev/null -w '%{http_code}' "$URL/api/health")" = 200 ] && exit 0
+            sleep 10
+          done
+          echo "::error::The copy didn't start again"
+          exit 1
+
       - name: Check the backups have every file the database names
         run: |
           set -euo pipefail

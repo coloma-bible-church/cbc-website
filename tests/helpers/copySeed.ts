@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto'
 import type { CollectionSlug, Payload } from 'payload'
 
 import { isSimplePreference } from '@/database/remap'
+import type { SermonAudio } from '@/payload-types'
 
 /** Every seeded account's password, which must still work after the copy */
 export const COPY_PASSWORD = 'correct horse battery staple'
@@ -20,6 +21,11 @@ export type CopyFacts = {
   leftOut: Record<string, number>
   /** Each sermon's podcast guid on the seeded site, by title */
   guids: Record<string, string>
+  /**
+   * Each recording's id and public id on the seeded site, by file name. Its address is made from
+   * its public id, or, for one saved before there were public ids, its id.
+   */
+  recordings: Record<string, { id: string; publicId: string | null }>
 }
 
 type Id = number | string
@@ -148,10 +154,13 @@ export async function seedForCopy(payload: Payload): Promise<CopyFacts> {
     duration: 1800,
     url: '/api/sermon-audio/file/2024-03-10.mp3',
     legacyId: 4512,
+    publicId: '3b8f1d2c-6a4e-4f9b-8c7d-2e1f0a9b8c7d',
     // Where a browser upload's file is in storage: <prefix>/<_objectKey>/<filename>
     prefix: 'uploads',
     _objectKey: '0b7e7c1a-4d2f-4a8e-9c3b-5f6a7d8e9f01',
   })
+  // Saved before there were public ids, so without one: on MongoDB, without the field at all, as
+  // every recording on the live site was until the site gave it one as it started
   const twin = await create('sermon-audio', {
     filename: '2024-03-10-copy.mp3',
     mimeType: 'audio/mpeg',
@@ -434,11 +443,23 @@ export async function seedForCopy(payload: Payload): Promise<CopyFacts> {
     }
   }
   const guid = (id: Id, legacyId?: number) => `cbc-sermon-${legacyId ?? id}`
+  // As they're stored
+  const { docs: recordings } = await payload.db.find<SermonAudio>({
+    collection: 'sermon-audio',
+    limit: 0,
+    pagination: false,
+  })
   return {
     mongo,
     counts,
     versions,
     leftOut,
     guids: { Grace: guid(grace.id, 538), Faith: guid(faith.id), Hope: STORED_GUID },
+    recordings: Object.fromEntries(
+      recordings.map((doc) => [
+        String(doc.filename),
+        { id: String(doc.id), publicId: doc.publicId ?? null },
+      ]),
+    ),
   }
 }

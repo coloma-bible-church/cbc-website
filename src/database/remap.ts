@@ -481,6 +481,16 @@ export const podcastGuidOf = (sermon: Doc) =>
   })
 
 /**
+ * A recording's public id, which its address on the site and in the podcast feed is made from:
+ * the one it has, or else its MongoDB id, as the site gives one saved before there were public
+ * ids as it starts. Stored on the recording, as its id changes with the move.
+ */
+export const publicIdOf = (recording: Doc) =>
+  typeof recording.publicId === 'string' && recording.publicId
+    ? recording.publicId
+    : idKey(recording._id)
+
+/**
  * An activity entry's item id, which is text: the new id of the item it's about, or null if
  * that's gone (a deleted item's entry keeps its title). An entry about a global or a sign-in
  * keeps what it has.

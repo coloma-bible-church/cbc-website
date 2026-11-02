@@ -5,8 +5,9 @@ import config from '@payload-config'
 import { audioRedirectURL } from '@/sermons/podcast'
 import { audioExtension } from '@/sermons/urls'
 
-// "<id>.mp3" or "<id>.m4a", as made by sermonAudioPath. Ids are numbers (SQLite) or hex (MongoDB).
-const AUDIO_FILE = /^([0-9a-z]{1,64})\.(mp3|m4a)$/i
+// "<public id>.mp3" or "<public id>.m4a", as made by sermonAudioPath. Public ids are UUIDs, or an
+// older recording's id as it was: a number (SQLite) or hex (MongoDB).
+const AUDIO_FILE = /^([0-9a-z-]{1,64})\.(mp3|m4a)$/i
 
 // Long enough to start a download; a copied link soon stops working
 const DOWNLOAD_LINK_MINUTES = 15
@@ -60,20 +61,21 @@ export async function GET(
   request: Request,
   { params }: { params: Promise<{ file: string }> },
 ): Promise<Response> {
-  const id = AUDIO_FILE.exec((await params).file)?.[1]
-  if (!id) return notFound()
+  // Stored in lower case, as the site makes them
+  const publicId = AUDIO_FILE.exec((await params).file)?.[1].toLowerCase()
+  if (!publicId) return notFound()
 
   const payload = await getPayload({ config })
-  const audio = await payload
-    .findByID({
-      collection: 'sermon-audio',
-      id,
-      depth: 0,
-      overrideAccess: false,
-      disableErrors: true,
-    })
-    // An id in the wrong format for the database
-    .catch(() => null)
+  const {
+    docs: [audio],
+  } = await payload.find({
+    collection: 'sermon-audio',
+    where: { publicId: { equals: publicId } },
+    depth: 0,
+    limit: 1,
+    pagination: false,
+    overrideAccess: false,
+  })
   if (!audio) return notFound()
 
   // Only recordings of published sermons, so a draft or scheduled sermon's can't be heard early.
