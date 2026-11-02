@@ -148,6 +148,9 @@ export async function seedForCopy(payload: Payload): Promise<CopyFacts> {
     duration: 1800,
     url: '/api/sermon-audio/file/2024-03-10.mp3',
     legacyId: 4512,
+    // Where a browser upload's file is in storage: <prefix>/<_objectKey>/<filename>
+    prefix: 'uploads',
+    _objectKey: '0b7e7c1a-4d2f-4a8e-9c3b-5f6a7d8e9f01',
   })
   const twin = await create('sermon-audio', {
     filename: '2024-03-10-copy.mp3',

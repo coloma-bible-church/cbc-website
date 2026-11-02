@@ -10,6 +10,7 @@ import {
   Endpoint,
   type Field,
   Plugin,
+  type TextField,
   type TextFieldSingleValidation,
 } from 'payload'
 import { text } from 'payload/shared'
@@ -128,6 +129,41 @@ export const limitSubmissionSize: CollectionBeforeValidateHook = ({ data }) => {
 
 /** What the site's search finds, besides sermons (which it searches itself) */
 export const SEARCH_COLLECTIONS = ['posts']
+
+// Where in its storage account each upload's file is: `prefix`, and `_objectKey`, the folder of its
+// own that a browser upload gets (a recording's address is <prefix>/<_objectKey>/<filename>)
+const STORAGE_FIELDS: TextField[] = ['prefix', '_objectKey'].map((name) => ({
+  name,
+  type: 'text',
+  admin: {
+    disableBulkEdit: true,
+    disableGroupBy: true,
+    disableListColumn: true,
+    disableListFilter: true,
+    hidden: true,
+    readOnly: true,
+  },
+}))
+
+/**
+ * The storage plugins add these fields only when they're switched on, which is only on Azure. On
+ * PostgreSQL every field is a column, made only by the migrations in src/migrations, so the fields
+ * are here whether or not the plugins are on: a migration made on a developer's computer then has
+ * the columns production writes. A field the plugin added already is left as it is.
+ */
+export const keepStorageFields =
+  (slugs: string[]): Plugin =>
+  (config) => ({
+    ...config,
+    collections: config.collections?.map((collection) => {
+      if (!slugs.includes(collection.slug)) return collection
+      const missing = STORAGE_FIELDS.filter(
+        (field) =>
+          !collection.fields.some((existing) => 'name' in existing && existing.name === field.name),
+      )
+      return { ...collection, fields: [...collection.fields, ...missing] }
+    }),
+  })
 
 export const plugins: Plugin[] = [
   redirectsPlugin({
@@ -249,6 +285,7 @@ export const plugins: Plugin[] = [
     allowContainerCreate: false,
     clientUploads: true,
   }),
+  keepStorageFields(['media', 'sermon-audio']),
   onlyAudioClientUploads,
   // Last, so it can record changes to the collections the plugins above add
   activityLog(),

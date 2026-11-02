@@ -97,6 +97,11 @@ export function checksOfCopiedSite(context: () => { payload: Payload; facts: Cop
     // A speaker deleted while a sermon still named it
     expect((await byTitle('sermons', 'Faith')).speaker).toBeNull()
 
+    // Without these, the address of a recording a browser uploaded would be wrong
+    expect(recording).toMatchObject({
+      prefix: 'uploads',
+      _objectKey: '0b7e7c1a-4d2f-4a8e-9c3b-5f6a7d8e9f01',
+    })
     expect(twin.possibleDuplicateOf).toBe(recording.id)
     expect(twin.speakerConfirmed).toMatchObject({ speaker: john.id, by: admin.id })
     expect(await one('voiceprints', {})).toMatchObject({ recording: recording.id, model: 'model' })

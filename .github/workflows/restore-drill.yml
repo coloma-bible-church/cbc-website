@@ -321,8 +321,9 @@ jobs:
           set -euo pipefail
           export LC_ALL=C # comm needs both lists sorted the same way
           # Each upload's files, as JSON (one document or row a line): its name and its resized images'
-          # names, in its folder (prefix and _objectKey, which a browser upload may get)
-          folder='([.prefix, ._objectKey, ._object_key] | map(select(. != null and . != "")) | join("/")) as $p'
+          # names, in its folder (prefix and _objectKey, which a browser upload may get; PostgreSQL's
+          # column for _objectKey is _objectkey)
+          folder='([.prefix, ._objectKey, ._objectkey] | map(select(. != null and . != "")) | join("/")) as $p'
           in_folder='.[] | select(. != null and . != "") | if $p == "" then . else "\($p)/\(.)" end'
           if [ "$DATABASE" = postgres ]; then
             # Tables are named like collections, with _ for -; resized images' names are sizes_*_filename

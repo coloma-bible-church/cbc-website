@@ -111,19 +111,27 @@ jobs:
         run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      # A schema change without its migration would deploy code whose tables production doesn't have
+      # A schema change without its migration would deploy code whose tables production doesn't have.
+      # Checked as on a developer's computer, then as in production, where the storage plugins are on
+      # (with stand-in connection strings: making a migration connects to nothing).
       - name: Check src/migrations matches the code
         run: |
           set -euo pipefail
-          pnpm payload migrate:create --skip-empty
-          changes=$(git status --porcelain --untracked-files=all -- src/migrations)
-          if [ -n "$changes" ]; then
-            echo "$changes"
-            echo "::error::The code's database tables differ from src/migrations. Run" \
-              "pnpm payload migrate:create <name>, review it and commit it: see \"Changing the" \
-              "database's tables\" in docs/OPERATIONS.md."
-            exit 1
-          fi
+          check() {
+            pnpm payload migrate:create --skip-empty
+            changes=$(git status --porcelain --untracked-files=all -- src/migrations)
+            if [ -n "$changes" ]; then
+              echo "$changes"
+              echo "::error::The code's database tables differ from src/migrations$1. Run" \
+                "pnpm payload migrate:create <name>, review it and commit it: see \"Changing the" \
+                "database's tables\" in docs/OPERATIONS.md."
+              exit 1
+            fi
+          }
+          check ''
+          stand_in='DefaultEndpointsProtocol=https;AccountName=standin;AccountKey=c3RhbmQtaW4=;EndpointSuffix=core.windows.net'
+          AZURE_STORAGE_CONNECTION_STRING=$stand_in AZURE_AUDIO_CONNECTION_STRING=$stand_in \
+            check ' with the storage plugins on, as in production'
       # As production does when it first starts on an empty database
       - name: Run the migrations on an empty database
         run: pnpm payload migrate

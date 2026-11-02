@@ -3914,6 +3914,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "prefix": {
+          "name": "prefix",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "_objectkey": {
+          "name": "_objectkey",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "folder_id": {
           "name": "folder_id",
           "type": "integer",
@@ -6344,6 +6356,18 @@
         "legacy_id": {
           "name": "legacy_id",
           "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "prefix": {
+          "name": "prefix",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "_objectkey": {
+          "name": "_objectkey",
+          "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
@@ -12076,6 +12100,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "06d4a975-c142-4052-b76a-dfdcbe4e8982",
+  "id": "e09b8f2f-b797-4a51-bd4c-adb143652eeb",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
