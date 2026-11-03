@@ -18,7 +18,7 @@ import {
   type MockInstance,
 } from 'vitest'
 
-import { kebab, sermonSlug, type Service } from '@/sermons/services'
+import { kebab, sermonSlug, SERVICES, type Service } from '@/sermons/services'
 import { getSermons, SERMONS_PER_PAGE } from '@/sermons/queries'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -80,6 +80,12 @@ const links = (markup: string) =>
     text.replace(/<[^>]+>/g, ''),
   ])
 
+// The titles of the sermons a page links to, in order
+const sermonLinks = (markup: string) =>
+  links(markup)
+    .filter(([href]) => href.startsWith('/sermons/20'))
+    .map(([, text]) => text)
+
 /** What a page threw: a redirect's address and status, or Next.js' code for "not found" */
 async function thrown(page: Promise<unknown>) {
   const error = await page.then(
@@ -101,6 +107,13 @@ const params = <T>(value: T) => ({ params: Promise.resolve(value) })
 const searchParams = (value: Record<string, string | string[]>) => ({
   searchParams: Promise.resolve(value),
 })
+// A series', speaker's or service's page: its parameters and its address's search
+const pageArgs = <T>(value: T, search: Record<string, string | string[]> = {}) => ({
+  ...params(value),
+  ...searchParams(search),
+})
+
+const BIO = 'Beth has preached at Coloma since 2020.'
 
 describe('sermon navigation', () => {
   let payload: Payload
@@ -113,10 +126,10 @@ describe('sermon navigation', () => {
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('sermon-navigation'))
 
-    const speaker = async (name: string) => {
+    const speaker = async (name: string, about: { role?: string; bio?: string } = {}) => {
       const doc = await payload.create({
         collection: 'speakers',
-        data: { name, slug: kebab(name) },
+        data: { name, slug: kebab(name), ...about },
         context,
       })
       slugs[name] = doc.slug
@@ -132,7 +145,7 @@ describe('sermon navigation', () => {
       return doc.id
     }
     const andrew = await speaker('Andrew Adams')
-    const beth = await speaker('Beth Brown')
+    const beth = await speaker('Beth Brown', { role: 'Pastor', bio: BIO })
     const carl = await speaker('Carl Draft')
     const john = await series('The Gospel of John')
     const ascents = await series('Songs of Ascents')
@@ -332,81 +345,109 @@ describe('sermon navigation', () => {
   describe('a service’s page', () => {
     const servicePage = () => import('@/app/(frontend)/sermons/services/[service]/page')
 
-    it('lists the latest sermons of the service, and links to the rest', async () => {
+    it('lists all the service’s sermons, newest first, a page at a time', async () => {
       const { default: ServicePage } = await servicePage()
-      const markup = await html(ServicePage(params({ service: 'morning' })))
-      expect(markup).toContain('Morning worship</h1>')
-      expect(markup).toContain('Latest sermons</h2>')
-      const sermons = links(markup).filter(([href]) => href.startsWith('/sermons/20'))
+      const markup = await html(ServicePage(pageArgs({ service: 'morning' })))
+      expect(markup).toMatch(/>Service<\/p><h1[^>]*>Morning worship<\/h1>/)
+      expect(markup).toContain('23 sermons</h2>')
+      const sermons = sermonLinks(markup)
       expect(sermons).toHaveLength(SERMONS_PER_PAGE)
-      expect(sermons.slice(0, 3).map(([, text]) => text)).toEqual([
-        'Living Water',
-        'Born Again',
-        'Psalm 140',
-      ])
-      expect(links(markup)).toContainEqual([
-        '/sermons?service=morning',
-        'See all 23 sermons from this service',
-      ])
+      expect(sermons.slice(0, 3)).toEqual(['Living Water', 'Born Again', 'Psalm 140'])
+      expect(links(markup)).toContainEqual(['/sermons/services/morning?page=2', 'Next'])
+      expect(markup).not.toContain('See all')
       // Not the service each sermon is from, which the page is about
-      expect(markup).not.toContain('href="/sermons/services/morning"')
+      expect(links(markup).map(([, text]) => text)).not.toContain('Morning worship')
       // The same cached list as /sermons?service=morning
       expect(cachedArgs('sermon-list')).toEqual([[{ page: 1, service: 'morning' }, {}]])
+
+      const second = await html(ServicePage(pageArgs({ service: 'morning' }, { page: '2' })))
+      expect(sermonLinks(second)).toEqual(['Psalm 122', 'Psalm 121', 'Psalm 120'])
+      expect(links(second)).toContainEqual(['/sermons/services/morning', 'Previous'])
+      expect(cachedArgs('sermon-list')).toEqual([
+        [{ page: 1, service: 'morning' }, {}],
+        [{ page: 2, service: 'morning' }, {}],
+      ])
     })
 
-    it('lists them all when they fit', async () => {
+    it('lists them oldest first when asked, from page to page', async () => {
       const { default: ServicePage } = await servicePage()
-      const markup = await html(ServicePage(params({ service: 'evening' })))
+      const markup = await html(ServicePage(pageArgs({ service: 'morning' }, { sort: 'oldest' })))
+      expect(sermonLinks(markup).slice(0, 2)).toEqual(['Psalm 120', 'Psalm 121'])
+      expect(links(markup)).toContainEqual(['/sermons/services/morning?sort=oldest&page=2', 'Next'])
+
+      const second = await html(
+        ServicePage(pageArgs({ service: 'morning' }, { sort: 'oldest', page: '2' })),
+      )
+      expect(sermonLinks(second)).toEqual(['Psalm 140', 'Born Again', 'Living Water'])
+      expect(second).toMatch(/<a aria-current="true"[^>]*>Oldest first<\/a>/)
+      // Either order starts again from the first page
+      expect(links(second)).toEqual(
+        expect.arrayContaining([
+          ['/sermons/services/morning', 'Newest first'],
+          ['/sermons/services/morning?sort=oldest', 'Oldest first'],
+          ['/sermons/services/morning?sort=oldest', 'Previous'],
+        ]),
+      )
+    })
+
+    it('lists them all when they fit, without pages or orders for one sermon', async () => {
+      const { default: ServicePage } = await servicePage()
+      const markup = await html(ServicePage(pageArgs({ service: 'evening' })))
       expect(markup).toContain('Evening service</h1>')
-      expect(markup).toContain('>Sermons</h2>')
-      expect(markup).not.toContain('See all')
-      expect(links(markup).map(([, text]) => text)).toContain('God So Loved the World')
+      expect(markup).toContain('1 sermon</h2>')
+      expect(sermonLinks(markup)).toEqual(['God So Loved the World'])
+      expect(markup).not.toContain('Pages of sermons')
+      expect(markup).not.toContain('Sort sermons')
     })
 
     it('says when a service has no sermons yet, and keeps the page out of search engines', async () => {
       const { default: ServicePage, generateMetadata } = await servicePage()
-      await html(ServicePage(params({ service: 'morning' })))
+      await html(ServicePage(pageArgs({ service: 'morning' })))
       find.mockClear()
       // Only a draft is from "other"
-      const markup = await html(ServicePage(params({ service: 'other' })))
+      const markup = await html(ServicePage(pageArgs({ service: 'other' })))
       expect(markup).toContain('Other</h1>')
       expect(markup).toContain('No sermons yet</h2>')
       expect(markup).not.toContain('Secret Draft')
       // The filter choices answer it, without a query
       expect(find).not.toHaveBeenCalled()
-      expect(await generateMetadata(params({ service: 'other' }))).toMatchObject({
+      expect(await generateMetadata(pageArgs({ service: 'other' }))).toMatchObject({
         robots: { index: false },
       })
     })
 
-    it('has a title and address of its own', async () => {
+    it('has a title like the other lists’, and an address of its own for each page', async () => {
       const { generateMetadata } = await servicePage()
-      const metadata = await generateMetadata(params({ service: 'sunday-school' }))
+      const metadata = await generateMetadata(pageArgs({ service: 'sunday-school' }))
       expect(metadata).toMatchObject({
-        title: 'Sunday School sermons | Coloma Bible Church',
+        title: 'Service: Sunday School | Coloma Bible Church',
         alternates: { canonical: '/sermons/services/sunday-school' },
       })
       expect(metadata.robots).toBeUndefined()
+
+      const second = await generateMetadata(pageArgs({ service: 'morning' }, { page: '2' }))
+      expect(second).toMatchObject({
+        alternates: { canonical: '/sermons/services/morning?page=2' },
+      })
+      expect(second.robots).toBeUndefined()
+      // Oldest first lists the same sermons as the pages newest first
+      expect(
+        await generateMetadata(pageArgs({ service: 'morning' }, { sort: 'oldest', page: '2' })),
+      ).toMatchObject({
+        alternates: { canonical: '/sermons/services/morning?sort=oldest&page=2' },
+        robots: { index: false },
+      })
     })
 
     it('exists for each service and no other', async () => {
-      const {
-        default: ServicePage,
-        dynamicParams,
-        generateMetadata,
-        generateStaticParams,
-      } = await servicePage()
-      expect(generateStaticParams()).toEqual([
-        { service: 'sunday-school' },
-        { service: 'morning' },
-        { service: 'evening' },
-        { service: 'other' },
-      ])
-      expect(dynamicParams).toBe(false)
-      expect(await thrown(ServicePage(params({ service: 'midnight' })))).toEqual({
+      const { default: ServicePage, generateMetadata } = await servicePage()
+      for (const { label, value } of SERVICES) {
+        expect(await html(ServicePage(pageArgs({ service: value })))).toContain(`${label}</h1>`)
+      }
+      expect(await thrown(ServicePage(pageArgs({ service: 'midnight' })))).toEqual({
         digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
       })
-      expect(await generateMetadata(params({ service: 'midnight' }))).toEqual({})
+      expect(await generateMetadata(pageArgs({ service: 'midnight' }))).toEqual({})
     })
 
     it('is linked from sermon lists and sermon pages', async () => {
@@ -421,19 +462,161 @@ describe('sermon navigation', () => {
       const markup = await html(SermonPage(params({ slug: slugs['Saved by Grace'] })))
       expect(links(markup)).toContainEqual(['/sermons/services/sunday-school', 'Sunday School'])
     })
+  })
 
-    it('is in the breadcrumbs of series and speakers’ pages', async () => {
-      const { default: SeriesPage } = await import('@/app/(frontend)/sermons/series/[slug]/page')
-      const { default: SpeakerPage } = await import('@/app/(frontend)/sermons/speakers/[slug]/page')
-      const series = await html(SeriesPage(params({ slug: slugs['The Gospel of John'] })))
-      const speaker = await html(SpeakerPage(params({ slug: slugs['Beth Brown'] })))
-      expect(links(series).slice(0, 2)).toEqual([
+  describe('a series’ or speaker’s page', () => {
+    const pages = async () => ({
+      series: await import('@/app/(frontend)/sermons/series/[slug]/page'),
+      speaker: await import('@/app/(frontend)/sermons/speakers/[slug]/page'),
+      service: await import('@/app/(frontend)/sermons/services/[service]/page'),
+    })
+
+    it('lists all the series’ sermons, newest first, a page at a time', async () => {
+      const { series } = await pages()
+      const slug = slugs['Songs of Ascents']
+      const markup = await html(series.default(pageArgs({ slug })))
+      expect(markup).toMatch(/>Sermon series<\/p><h1[^>]*>Songs of Ascents<\/h1>/)
+      expect(markup).toContain('21 sermons</h2>')
+      const sermons = sermonLinks(markup)
+      expect(sermons).toHaveLength(SERMONS_PER_PAGE)
+      expect(sermons[0]).toBe('Psalm 140')
+      expect(links(markup)).toContainEqual([`/sermons/series/${slug}?page=2`, 'Next'])
+      expect(markup).not.toContain('See all')
+      // Not the series each sermon is in, which the page is about
+      expect(links(markup).map(([, text]) => text)).not.toContain('Songs of Ascents')
+      // The same cached list as /sermons?series=…
+      expect(cachedArgs('sermon-list').map(([key]) => key)).toEqual([{ page: 1, series: slug }])
+
+      const second = await html(series.default(pageArgs({ slug }, { page: '2' })))
+      expect(sermonLinks(second)).toEqual(['Psalm 120'])
+      expect(links(second)).toContainEqual([`/sermons/series/${slug}`, 'Previous'])
+    })
+
+    it('lists them oldest first when asked', async () => {
+      const { series } = await pages()
+      const slug = slugs['Songs of Ascents']
+      const markup = await html(series.default(pageArgs({ slug }, { sort: 'oldest' })))
+      expect(sermonLinks(markup).slice(0, 2)).toEqual(['Psalm 120', 'Psalm 121'])
+      expect(markup).toMatch(/<a aria-current="true"[^>]*>Oldest first<\/a>/)
+      expect(links(markup)).toEqual(
+        expect.arrayContaining([
+          [`/sermons/series/${slug}`, 'Newest first'],
+          [`/sermons/series/${slug}?sort=oldest`, 'Oldest first'],
+          [`/sermons/series/${slug}?sort=oldest&page=2`, 'Next'],
+        ]),
+      )
+      const second = await html(series.default(pageArgs({ slug }, { sort: 'oldest', page: '2' })))
+      expect(sermonLinks(second)).toEqual(['Psalm 140'])
+    })
+
+    it('shows a speaker’s role under their name, then their bio and sermons', async () => {
+      const { speaker } = await pages()
+      const markup = await html(speaker.default(pageArgs({ slug: slugs['Beth Brown'] })))
+      expect(markup).toMatch(/>Speaker<\/p><h1[^>]*>Beth Brown<\/h1><p[^>]*>Pastor<\/p>/)
+      expect(markup).toContain(BIO)
+      expect(markup).toContain('23 sermons</h2>')
+      expect(sermonLinks(markup).slice(0, 3)).toEqual([
+        'God So Loved the World',
+        'Saved by Grace',
+        'Psalm 140',
+      ])
+      // Not who preached each sermon, which the page is about
+      expect(links(markup).map(([, text]) => text)).not.toContain('Beth Brown')
+
+      // Without a role, the name stands alone
+      const andrew = await html(
+        speaker.default(pageArgs({ slug: slugs['Andrew Adams'] }, { sort: 'oldest' })),
+      )
+      expect(andrew).toMatch(/>Speaker<\/p><h1[^>]*>Andrew Adams<\/h1><\/div>/)
+      expect(andrew).toContain('2 sermons</h2>')
+      expect(sermonLinks(andrew)).toEqual(['Born Again', 'Living Water'])
+      expect(andrew).not.toContain('Pages of sermons')
+    })
+
+    it('say when there are no sermons yet, and keep the page out of search engines', async () => {
+      const { series, speaker } = await pages()
+      // One series has only a draft, the other nothing at all
+      for (const title of ['Coming Soon', 'Not Started']) {
+        const markup = await html(series.default(pageArgs({ slug: slugs[title] })))
+        expect(markup).toContain(`${title}</h1>`)
+        expect(markup).toContain('No sermons yet</h2>')
+        expect(markup).not.toContain('Secret Draft')
+        expect(markup).not.toContain('Sort sermons')
+        expect(await series.generateMetadata(pageArgs({ slug: slugs[title] }))).toMatchObject({
+          robots: { index: false },
+        })
+      }
+      const carl = await html(speaker.default(pageArgs({ slug: slugs['Carl Draft'] })))
+      expect(carl).toContain('No sermons yet</h2>')
+    })
+
+    it('are not found for any other slug, without looking for redirects', async () => {
+      const { series, speaker } = await pages()
+      const notFound = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }
+      expect(await thrown(series.default(pageArgs({ slug: 'no-such-series' })))).toEqual(notFound)
+      expect(await thrown(speaker.default(pageArgs({ slug: 'nobody' })))).toEqual(notFound)
+      expect(await series.generateMetadata(pageArgs({ slug: 'no-such-series' }))).toEqual({})
+      expect(await speaker.generateMetadata(pageArgs({ slug: 'nobody' }))).toEqual({})
+      expect(find.mock.calls.map(([args]) => args.collection)).not.toContain('redirects')
+    })
+
+    it('drop empty parameters and the first page from their addresses, like the services’', async () => {
+      const { series, speaker, service } = await pages()
+      const slug = slugs['Songs of Ascents']
+      expect(await thrown(series.default(pageArgs({ slug }, { page: '1', sort: '' })))).toEqual({
+        redirect: `/sermons/series/${slug}`,
+        status: 308,
+      })
+      const beth = slugs['Beth Brown']
+      expect(
+        await thrown(speaker.default(pageArgs({ slug: beth }, { sort: 'oldest', page: '1' }))),
+      ).toEqual({ redirect: `/sermons/speakers/${beth}?sort=oldest`, status: 308 })
+      expect(
+        await thrown(service.default(pageArgs({ service: 'morning' }, { page: '1' }))),
+      ).toEqual({ redirect: '/sermons/services/morning', status: 308 })
+    })
+
+    it('have titles like the other lists’, and addresses of their own', async () => {
+      const { series, speaker } = await pages()
+      const slug = slugs['Songs of Ascents']
+      const metadata = await series.generateMetadata(pageArgs({ slug }))
+      expect(metadata).toMatchObject({
+        title: 'Sermon series: Songs of Ascents | Coloma Bible Church',
+        description: 'A sermon series at Coloma Bible Church',
+        alternates: { canonical: `/sermons/series/${slug}` },
+      })
+      expect(metadata.robots).toBeUndefined()
+      const beth = slugs['Beth Brown']
+      expect(await speaker.generateMetadata(pageArgs({ slug: beth }, { page: '2' }))).toMatchObject(
+        {
+          title: 'Speaker: Beth Brown | Coloma Bible Church',
+          description: BIO,
+          alternates: { canonical: `/sermons/speakers/${beth}?page=2` },
+        },
+      )
+      // Oldest first lists the same sermons as the pages newest first
+      expect(await series.generateMetadata(pageArgs({ slug }, { sort: 'oldest' }))).toMatchObject({
+        alternates: { canonical: `/sermons/series/${slug}?sort=oldest` },
+        robots: { index: false },
+      })
+    })
+
+    it('lead back to the lists of series, speakers and services', async () => {
+      const { series, speaker, service } = await pages()
+      const breadcrumbs = async (page: Promise<ReactNode>) => links(await html(page)).slice(0, 2)
+      expect(
+        await breadcrumbs(series.default(pageArgs({ slug: slugs['Songs of Ascents'] }))),
+      ).toEqual([
         ['/sermons', 'Sermons'],
         ['/sermons/series', 'Series'],
       ])
-      expect(links(speaker).slice(0, 2)).toEqual([
+      expect(await breadcrumbs(speaker.default(pageArgs({ slug: slugs['Beth Brown'] })))).toEqual([
         ['/sermons', 'Sermons'],
         ['/sermons/speakers', 'Speakers'],
+      ])
+      expect(await breadcrumbs(service.default(pageArgs({ service: 'evening' })))).toEqual([
+        ['/sermons', 'Sermons'],
+        ['/sermons/services', 'Services'],
       ])
     })
   })
@@ -470,6 +653,38 @@ describe('sermon navigation', () => {
         await generateMetadata(searchParams({ year: '2024', q: 'grace', page: '2' })),
       ).toMatchObject({
         alternates: { canonical: '/sermons?q=grace&year=2024&page=2' },
+        robots: { index: false },
+      })
+    })
+  })
+
+  describe('the sermon list’s order', () => {
+    const sermonsPage = () => import('@/app/(frontend)/sermons/page')
+
+    it('is newest first, with links to either order that keep the search', async () => {
+      const { default: SermonsPage } = await sermonsPage()
+      const markup = await html(SermonsPage(searchParams({ service: 'morning', page: '2' })))
+      expect(markup).toMatch(/<a aria-current="true"[^>]*>Newest first<\/a>/)
+      // Back to the first page in either order
+      expect(links(markup)).toEqual(
+        expect.arrayContaining([
+          ['/sermons?service=morning', 'Newest first'],
+          ['/sermons?service=morning&sort=oldest', 'Oldest first'],
+        ]),
+      )
+    })
+
+    it('is oldest first when asked, from page to page and search to search', async () => {
+      const { default: SermonsPage, generateMetadata } = await sermonsPage()
+      const markup = await html(SermonsPage(searchParams({ sort: 'oldest' })))
+      expect(sermonLinks(markup).slice(0, 2)).toEqual(['Psalm 120', 'Psalm 121'])
+      expect(markup).toMatch(/<a aria-current="true"[^>]*>Oldest first<\/a>/)
+      expect(links(markup)).toContainEqual(['/sermons?sort=oldest&page=2', 'Next'])
+      // The search form sends it along
+      expect(markup).toContain('<input type="hidden" name="sort" value="oldest"/>')
+      // The same sermons as newest first, so not for search engines
+      expect(await generateMetadata(searchParams({ sort: 'oldest' }))).toMatchObject({
+        alternates: { canonical: '/sermons?sort=oldest' },
         robots: { index: false },
       })
     })

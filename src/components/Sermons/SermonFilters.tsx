@@ -155,6 +155,9 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </select>
       </Field>
 
+      {/* A new search keeps the order; Clear goes back to newest first */}
+      {query.sort && <input name="sort" type="hidden" value={query.sort} />}
+
       <div className="col-span-2 flex items-end gap-2">
         <Button type="submit">Search</Button>
         <Button asChild variant="outline">
