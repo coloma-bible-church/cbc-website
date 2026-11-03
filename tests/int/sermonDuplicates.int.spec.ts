@@ -9,6 +9,7 @@ import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplic
 import type { Sermon, SermonAudio } from '@/payload-types'
 import {
   comparableTitle,
+  passageMatch,
   passagesOverlap,
   similarTitles,
   type PossibleDuplicate,
@@ -55,7 +56,7 @@ describe('comparing sermons', () => {
     expect(similarTitles('Continued', 'Part 2')).toBe(false)
   })
 
-  it('finds shared verses, and counts a whole chapter or book as all of its verses', () => {
+  it('finds shared verses, counting a whole chapter or book as all of its verses, and tells the same verses from some in common', () => {
     const john = (startChapter?: number, startVerse?: number, endVerse?: number) => ({
       book: 'John',
       startChapter,
@@ -73,6 +74,14 @@ describe('comparing sermons', () => {
     expect(passagesOverlap([{ book: 'Ps', startChapter: 23 }, john(3)], [john(3, 1, 8)])).toBe(true)
     expect(passagesOverlap([], [john(3)])).toBe(false)
     expect(passagesOverlap(undefined, null)).toBe(false)
+
+    // The same verses, or only some in common
+    expect(passageMatch([john(3)], [john(3)])).toBe('same')
+    // Ranges that meet cover the same verses as one range
+    expect(passageMatch([john(3, 1, 8), john(3, 9, 21)], [john(3, 1, 21)])).toBe('same')
+    expect(passageMatch([john(3, 14, 24)], [john(3, 20, 26)])).toBe('overlap')
+    expect(passageMatch([john(3)], [john(3, 16)])).toBe('overlap')
+    expect(passageMatch([john(3, 1, 8)], [john(3, 9, 21)])).toBeUndefined()
   })
 })
 
@@ -503,11 +512,12 @@ describe('with Payload', () => {
       })
       expect(duplicates.map((d) => [d.title, d.reasons])).toEqual([
         ['Shared Recording', ['recording']],
-        ['Psalm 23', ['passage']],
-        ['Shepherd Psalm', ['passage']],
+        // Psalm 23:4, inside the whole psalm
+        ['Psalm 23', ['overlapping-passage']],
+        ['Shepherd Psalm', ['same-passage']],
         ['Uploaded First', ['similar-recording']],
         ['The LORD is my shepherd, continued', ['title']],
-        ['Green Pastures', ['passage']],
+        ['Green Pastures', ['overlapping-passage']],
         ['Uploaded Again', ['similar-recording']],
         ['The Lord Is My Shepherd', ['title']],
       ])
@@ -558,7 +568,7 @@ describe('with Payload', () => {
       const duplicates = await found({ title, date, passages })
       // Itself, and the one two weeks later
       expect(duplicates.filter((d) => d.title === title).map((d) => d.reasons)).toEqual([
-        ['title', 'passage'],
+        ['title', 'same-passage'],
         ['title'],
       ])
 

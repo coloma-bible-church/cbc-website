@@ -87,18 +87,46 @@ export function similarTitles(a: string, b: string): boolean {
   return title !== '' && title === comparableTitle(b)
 }
 
-/** Whether two sermons' passages share a verse; a whole chapter or book shares all of its own */
-export function passagesOverlap(
-  a: Passage[] | null | undefined,
-  b: Passage[] | null | undefined,
-): boolean {
-  const ranges = (passages: Passage[] | null | undefined) =>
-    (passages ?? []).flatMap((p) => passageRange(p) ?? [])
-  const others = ranges(b)
-  return ranges(a).some((x) => others.some((y) => x.start <= y.end && y.start <= x.end))
+// A sermon's passages as the verses they cover, in order, with ranges that touch joined up, so
+// "John 3:1-8; 3:9-21" covers the same verses as "John 3:1-21"
+function verseRanges(passages: Passage[] | null | undefined) {
+  const ranges = (passages ?? [])
+    .flatMap((p) => passageRange(p) ?? [])
+    .sort((x, y) => x.start - y.start)
+  const joined: { start: number; end: number }[] = []
+  for (const range of ranges) {
+    const last = joined.at(-1)
+    if (last && range.start <= last.end + 1) last.end = Math.max(last.end, range.end)
+    else joined.push({ ...range })
+  }
+  return joined
 }
 
-export type DuplicateReason = 'title' | 'passage' | 'recording' | 'similar-recording'
+/**
+ * How two sermons' passages compare: the same verses, some verses in common, or none. A whole
+ * chapter or book covers all of its own.
+ */
+export function passageMatch(
+  a: Passage[] | null | undefined,
+  b: Passage[] | null | undefined,
+): 'same' | 'overlap' | undefined {
+  const mine = verseRanges(a)
+  const others = verseRanges(b)
+  if (!mine.some((x) => others.some((y) => x.start <= y.end && y.start <= x.end))) return undefined
+  const same =
+    mine.length === others.length &&
+    mine.every((x, i) => x.start === others[i].start && x.end === others[i].end)
+  return same ? 'same' : 'overlap'
+}
+
+/** Whether two sermons' passages share a verse */
+export const passagesOverlap = (
+  a: Passage[] | null | undefined,
+  b: Passage[] | null | undefined,
+): boolean => passageMatch(a, b) !== undefined
+
+export type DuplicateReason =
+  'title' | 'same-passage' | 'overlapping-passage' | 'recording' | 'similar-recording'
 
 export type PossibleDuplicate = {
   id: ID
@@ -171,7 +199,8 @@ export async function findPossibleDuplicates(
     })
     for (const doc of docs) {
       if (sermon.title && similarTitles(sermon.title, doc.title)) add(doc, 'title')
-      if (passagesOverlap(sermon.passages, doc.passages)) add(doc, 'passage')
+      const passages = passageMatch(sermon.passages, doc.passages)
+      if (passages) add(doc, passages === 'same' ? 'same-passage' : 'overlapping-passage')
     }
   }
 

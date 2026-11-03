@@ -13,7 +13,8 @@ export const LOOKUP_DELAY_MS = 800
 
 const REASONS: Record<DuplicateReason, string> = {
   title: 'similar title',
-  passage: 'same passage',
+  'same-passage': 'same passage',
+  'overlapping-passage': 'overlapping passage',
   recording: 'same recording',
   'similar-recording': 'its recording may be this one uploaded twice',
 }

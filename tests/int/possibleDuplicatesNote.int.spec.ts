@@ -33,7 +33,7 @@ const continued: PossibleDuplicate = {
   date: '2025-08-13T22:00:00.000Z',
   service: 'other',
   published: false,
-  reasons: ['title', 'passage'],
+  reasons: ['title', 'same-passage'],
 }
 
 describe('the possible-duplicates note', () => {
