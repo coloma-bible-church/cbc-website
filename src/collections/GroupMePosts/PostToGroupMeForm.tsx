@@ -1,10 +1,19 @@
 'use client'
-import { Banner, Button, ConfirmationModal, Gutter, useConfig, useModal } from '@payloadcms/ui'
+import {
+  Banner,
+  Button,
+  ConfirmationModal,
+  Gutter,
+  useAuth,
+  useConfig,
+  useModal,
+} from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
 import { formatAdminURL } from 'payload/shared'
 import React, { useId, useMemo, useState } from 'react'
 
 import { checkAnnouncement, MESSAGE_LIMIT } from '@/groupme/announcement'
+import type { User } from '@/payload-types'
 
 import './PostToGroupMeForm.scss'
 
@@ -18,8 +27,8 @@ type Outcome = { ok: boolean; message: string }
 
 /**
  * Where an editor writes an announcement for the church's GroupMe group, sees the message it will
- * go out as, and posts it once they've confirmed. The website posts it; the browser never learns
- * the bot's id.
+ * go out as, signed with their name, and posts it once they've confirmed. The website posts it;
+ * the browser never learns the bot's id.
  */
 export function PostToGroupMeForm({ configured }: { configured: boolean }) {
   const {
@@ -29,12 +38,14 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
     },
   } = useConfig()
   const { openModal } = useModal()
+  const { user } = useAuth<User>()
   const router = useRouter()
   const id = useId()
   const [text, setText] = useState('')
   const [outcome, setOutcome] = useState<Outcome>()
-  // As it will be posted, so the count and preview match what the group gets
-  const { text: message, error } = useMemo(() => checkAnnouncement(text), [text])
+  // As it will be posted, name and all, so the count and preview match what the group gets
+  const name = user?.name ?? ''
+  const { message, error } = useMemo(() => checkAnnouncement(text, name), [text, name])
   const written = message !== ''
   const tooLong = message.length > MESSAGE_LIMIT
 
@@ -77,7 +88,8 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
         </h2>
         <p className={`${baseClass}__help`}>
           Everyone in the church’s GroupMe group sees what’s posted here, as one message from the
-          church’s bot. GroupMe takes up to {count(MESSAGE_LIMIT)} characters a message.
+          church’s bot, ending with your name so they know who it’s from. GroupMe takes up to{' '}
+          {count(MESSAGE_LIMIT)} characters a message, your name included.
         </p>
         {!configured && (
           <Banner type="info">

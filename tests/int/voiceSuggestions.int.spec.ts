@@ -58,7 +58,10 @@ const context = { disableRevalidate: true }
 beforeAll(async () => {
   ;({ payload, stop } = await startTestPayload('voiceSuggestions'))
   const credentials = { email: 'editor@example.test', password: 'voice-test-password' }
-  await payload.create({ collection: 'users', data: { ...credentials, roles: ['editor'] } })
+  await payload.create({
+    collection: 'users',
+    data: { ...credentials, name: 'Ed Editor', roles: ['editor'] },
+  })
   token = (await payload.login({ collection: 'users', data: credentials })).token!
   // Files go to a folder of the test's own; reading them back goes through Payload's file route
   const upload = payload.collections['sermon-audio'].config.upload
@@ -259,12 +262,12 @@ describe('speaker suggestions', () => {
     const res = await say(String(black))
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({
-      confirmed: { speaker: String(black), by: 'editor@example.test' },
+      confirmed: { speaker: String(black), by: 'Ed Editor' },
     })
     expect(await flagged()).toBe(false)
     // The note says so, and who did
     expect((await ask(recording.id)).answer).toMatchObject({
-      confirmed: { speaker: String(black), by: 'editor@example.test' },
+      confirmed: { speaker: String(black), by: 'Ed Editor' },
     })
 
     // Taken back

@@ -96,7 +96,10 @@ describe('with Payload', () => {
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('sermonDuplicates'))
     const credentials = { email: 'editor@example.test', password: 'duplicate-test-password' }
-    await payload.create({ collection: 'users', data: { ...credentials, roles: ['editor'] } })
+    await payload.create({
+      collection: 'users',
+      data: { ...credentials, name: 'Ed Editor', roles: ['editor'] },
+    })
     token = (await payload.login({ collection: 'users', data: credentials })).token!
   })
 
