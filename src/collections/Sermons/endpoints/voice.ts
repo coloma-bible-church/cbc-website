@@ -40,7 +40,8 @@ async function confirmationOf(
         .findByID({ collection: 'users', id: idOf(by), depth: 0, overrideAccess: true })
         .catch(() => undefined)
     : undefined
-  return { speaker: idOf(speaker), by: user?.name || user?.email || 'An editor', at: at ?? null }
+  // Accounts always have a name; one deleted since leaves just "An editor"
+  return { speaker: idOf(speaker), by: user?.name || 'An editor', at: at ?? null }
 }
 
 /**

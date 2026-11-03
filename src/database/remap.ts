@@ -81,6 +81,8 @@ export type RemapNotes = {
   richTextRemoved: number
   /** Blocks whose type the config no longer has, which were left out */
   unknownBlocks: string[]
+  /** NUL characters taken out of text, which PostgreSQL can't store */
+  nulsRemoved: number
 }
 
 export type RemapOptions = {
@@ -105,7 +107,13 @@ export type RemapOptions = {
 }
 
 class Remapper {
-  readonly notes: RemapNotes = { dangling: [], deferred: 0, richTextRemoved: 0, unknownBlocks: [] }
+  readonly notes: RemapNotes = {
+    dangling: [],
+    deferred: 0,
+    richTextRemoved: 0,
+    unknownBlocks: [],
+    nulsRemoved: 0,
+  }
 
   constructor(private readonly options: RemapOptions) {}
 
@@ -318,8 +326,33 @@ export function remapDocument(
   options: RemapOptions,
 ): { data: Doc; notes: RemapNotes } {
   const remapper = new Remapper(options)
-  const data = remapper.fields(fields, doc, '', false)
+  const data = withoutNuls(remapper.fields(fields, doc, '', false), remapper.notes) as Doc
   return { data, notes: remapper.notes }
+}
+
+/**
+ * The value with every NUL character taken out of its text, keys included, counted in `notes`.
+ * PostgreSQL stores neither text nor JSON with one in it, and MongoDB does: the old site's records
+ * keep the tags read from each recording, whose fixed-width fields are padded with them.
+ */
+export function withoutNuls(value: unknown, notes: Pick<RemapNotes, 'nulsRemoved'>): unknown {
+  const clean = (text: string) => {
+    if (!text.includes('\u0000')) return text
+    notes.nulsRemoved += text.split('\u0000').length - 1
+    return text.replaceAll('\u0000', '')
+  }
+  if (typeof value === 'string') return clean(value)
+  if (Array.isArray(value)) return value.map((item) => withoutNuls(item, notes))
+  if (
+    value &&
+    typeof value === 'object' &&
+    [Object.prototype, null].includes(Object.getPrototypeOf(value))
+  ) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [clean(key), withoutNuls(item, notes)]),
+    )
+  }
+  return value
 }
 
 /**

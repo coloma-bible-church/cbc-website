@@ -27,11 +27,11 @@ const clearRoles = (id: number) =>
 it('makes accounts saved before roles existed admins, only while there is no admin', async () => {
   const owner = await payload.create({
     collection: 'users',
-    data: { email: 'owner@example.test', password },
+    data: { email: 'owner@example.test', name: 'Owen Owner', password },
   })
   const editor = await payload.create({
     collection: 'users',
-    data: { email: 'ed@example.test', password },
+    data: { email: 'ed@example.test', name: 'Ed Editor', password },
   })
   await clearRoles(owner.id)
 

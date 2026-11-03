@@ -54,6 +54,18 @@ export const Users: CollectionConfig = {
     {
       name: 'name',
       type: 'text',
+      // Lists of who changed what name people by it, and GroupMe announcements are signed with it
+      required: true,
+      hooks: {
+        // On one line, as it's shown and signed, and spaces alone aren't a name
+        beforeValidate: [
+          ({ value }) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : value),
+        ],
+      },
+      admin: {
+        description:
+          'Your name as the church knows you. GroupMe announcements you post end with it.',
+      },
     },
     {
       name: 'roles',

@@ -325,7 +325,8 @@ export async function seedForCopy(payload: Payload): Promise<CopyFacts> {
     oldId: 538,
     title: 'Grace',
     sermon: grace.id,
-    data: { title: 'Grace', views: 12, tags: ['a', 'b'] },
+    // A recording's tags as the old site read them, padded with NUL characters
+    data: { title: 'Grace', views: 12, tags: ['a', 'b'], album: 'Sermons\u0000\u0000\u0000' },
   })
   await create('old-site-records', {
     kind: 'file',

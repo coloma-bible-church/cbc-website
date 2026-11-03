@@ -58,8 +58,8 @@ function alreadyPosted(post: GroupMePost): string {
 
 /**
  * POST /api/groupme-posts/post with { text }: posts an announcement to the church's GroupMe group
- * as the bot, as one message, and records what happened. The bot's id stays on the server; the
- * answer says only how it went.
+ * as the bot, as one message signed with the poster's name, and records what happened. The bot's
+ * id stays on the server; the answer says only how it went.
  */
 export const postToGroupMeEndpoint: Endpoint = {
   path: '/post',
@@ -71,21 +71,26 @@ export const postToGroupMeEndpoint: Endpoint = {
     if (!botId) return Response.json({ message: NOT_SET_UP }, { status: 503 })
 
     const body: { text?: unknown } = (await req.json?.().catch(() => undefined)) ?? {}
-    const { text, error } = checkAnnouncement(typeof body.text === 'string' ? body.text : '')
+    const {
+      text,
+      message: signed,
+      error,
+    } = checkAnnouncement(typeof body.text === 'string' ? body.text : '', user.name)
     if (error) return Response.json({ message: error }, { status: 400 })
 
     return oneAtATime(async () => {
       const earlier = await earlierPost(req, text)
       if (earlier) return Response.json({ message: alreadyPosted(earlier) }, { status: 409 })
 
-      // Recorded before posting, so a second try can't slip past the check above meanwhile
+      // Recorded before posting, so a second try can't slip past the check above meanwhile. The
+      // record keeps the announcement as written; who signed it is who posted it.
       const post = await req.payload.create({
         collection: 'groupme-posts',
         data: { text, summary: summarize(text), outcome: 'sending', postedBy: user.id },
         depth: 0,
         req,
       })
-      const delivery = await sendToGroupMe(botId, text)
+      const delivery = await sendToGroupMe(botId, signed)
       const { outcome } = delivery
       try {
         await req.payload.update({

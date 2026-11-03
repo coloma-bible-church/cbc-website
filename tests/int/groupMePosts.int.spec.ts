@@ -3,7 +3,7 @@ import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DUPLICATE_WINDOW_MS, NOT_SET_UP } from '@/collections/GroupMePosts/endpoints/post'
-import { MESSAGE_LIMIT } from '@/groupme/announcement'
+import { MESSAGE_LIMIT, signature } from '@/groupme/announcement'
 import { GROUPME_POST_URL } from '@/groupme/bot'
 import type { GroupMePost, User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
@@ -22,6 +22,10 @@ let stop: () => Promise<void>
 let editor: User
 const tokens: Record<'admin' | 'editor' | 'noRole', string> = { admin: '', editor: '', noRole: '' }
 
+// Every message ends with the poster's name
+const EDITOR_NAME = 'Edna Editor'
+const SIGNED = signature(EDITOR_NAME)
+
 // GroupMe, as the website sees it: 202 Accepted unless a test says otherwise
 const groupMe = vi.fn<typeof fetch>()
 const sentTo = () =>
@@ -34,16 +38,16 @@ beforeAll(async () => {
   ;({ payload, stop } = await startTestPayload('groupMePosts'))
   const password = 'groupme-test-password'
   // The first account is an admin, later ones editors
-  const account = async (email: string, roles?: User['roles']) => {
-    let user = await payload.create({ collection: 'users', data: { email, password } })
+  const account = async (email: string, name: string, roles?: User['roles']) => {
+    let user = await payload.create({ collection: 'users', data: { email, name, password } })
     if (roles) user = await payload.update({ collection: 'users', id: user.id, data: { roles } })
     const { token } = await payload.login({ collection: 'users', data: { email, password } })
     return { user, token: token! }
   }
-  tokens.admin = (await account('admin@example.test')).token
-  ;({ user: editor, token: tokens.editor } = await account('editor@example.test'))
+  tokens.admin = (await account('admin@example.test', 'Ada Admin')).token
+  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', EDITOR_NAME))
   // An account an admin took every role from
-  tokens.noRole = (await account('former@example.test', [])).token
+  tokens.noRole = (await account('former@example.test', 'Fred Former', [])).token
 })
 
 afterAll(async () => {
@@ -94,7 +98,7 @@ const records = async () =>
     .docs as GroupMePost[]
 
 describe('posting an announcement to GroupMe', () => {
-  it('posts it as one message from the bot, and records who posted what', async () => {
+  it('posts it as one message from the bot, signed by the poster, and records who posted what', async () => {
     const res = await post(`  ${PICNIC.replace(/\n/g, '\r\n')}\n`)
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({
@@ -102,8 +106,10 @@ describe('posting an announcement to GroupMe', () => {
       post: { id: expect.anything(), outcome: 'sent' },
     })
 
-    // As it was written, with its ends trimmed and Windows line endings made plain
-    expect(sentTo()).toEqual([{ url: GROUPME_POST_URL, body: { bot_id: BOT_ID, text: PICNIC } }])
+    // As it was written, with its ends trimmed and Windows line endings made plain, then the name
+    expect(sentTo()).toEqual([
+      { url: GROUPME_POST_URL, body: { bot_id: BOT_ID, text: `${PICNIC}\n—Edna Editor` } },
+    ])
     expect(groupMe.mock.calls[0][1]).toMatchObject({ method: 'POST' })
 
     expect(await records()).toEqual([
@@ -122,12 +128,13 @@ describe('posting an announcement to GroupMe', () => {
     let res = await post(' \n ')
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({ message: 'Write the announcement first.' })
-    res = await post('x'.repeat(MESSAGE_LIMIT + 1))
+    // The name counts: 13 characters for its own line, the dash and "Edna Editor"
+    res = await post('x'.repeat(MESSAGE_LIMIT - SIGNED.length + 1))
     expect(res.status).toBe(400)
     expect(await res.json()).toEqual({
       message:
-        'GroupMe takes up to 1,000 characters a message, and this announcement has 1,001. ' +
-        'Shorten it, or post it in two parts.',
+        'GroupMe takes up to 1,000 characters a message, and this one has 1,001, counting the ' +
+        '13 that sign it with your name. Shorten it, or post it in two parts.',
     })
     res = await api('/groupme-posts/post', { method: 'POST', body: '{"text":42}' }, 'editor')
     expect(res.status).toBe(400)
@@ -136,17 +143,38 @@ describe('posting an announcement to GroupMe', () => {
   })
 
   it('counts most emoji as two characters against GroupMe’s limit', async () => {
-    const res = await post(`${'😀'.repeat(500)}!`)
+    // 494 emoji, a "!" and the 13 of the name make 1,002
+    const res = await post(`${'😀'.repeat(494)}!`)
     expect(res.status).toBe(400)
-    expect((await res.json()).message).toMatch(/this announcement has 1,001\./)
+    expect((await res.json()).message).toMatch(/this one has 1,002,/)
     expect(groupMe).not.toHaveBeenCalled()
     expect(await records()).toEqual([])
   })
 
-  it('posts one of exactly 1,000 characters, counted once its ends are trimmed', async () => {
-    const longest = 'x'.repeat(MESSAGE_LIMIT)
+  it('posts one of exactly 1,000 characters with the name, counted once its ends are trimmed', async () => {
+    const longest = 'x'.repeat(MESSAGE_LIMIT - SIGNED.length)
     expect((await post(`\n ${longest} \r\n`)).status).toBe(200)
-    expect(sentTo().map(({ body }) => body.text)).toEqual([longest])
+    expect(sentTo().map(({ body }) => body.text)).toEqual([`${longest}${SIGNED}`])
+    expect(sentTo()[0].body.text).toHaveLength(MESSAGE_LIMIT)
+  })
+
+  it('signs with each poster’s own name, as their account saved it', async () => {
+    const rename = (name: string) =>
+      payload.update({ collection: 'users', id: editor.id, data: { name }, depth: 0 })
+    // An account keeps its name on one line, so the signature is one line too
+    await rename('  Edna \n  Editor ')
+    try {
+      expect((await post('From an editor')).status).toBe(200)
+      expect((await post('From an admin', 'admin')).status).toBe(200)
+      expect(sentTo().map(({ body }) => body.text)).toEqual([
+        'From an editor\n—Edna Editor',
+        'From an admin\n—Ada Admin',
+      ])
+      // The record keeps the announcement as written; postedBy says who signed it
+      expect((await records()).map((r) => r.text)).toEqual(['From an editor', 'From an admin'])
+    } finally {
+      await rename(EDITOR_NAME)
+    }
   })
 })
 
@@ -232,6 +260,12 @@ describe('double posting', () => {
     expect((await post('Choir practice moves to 7 pm.\nSee you there!')).status).toBe(200)
     expect(groupMe).toHaveBeenCalledTimes(2)
     expect(await records()).toHaveLength(2)
+  })
+
+  it('turns away the same text from a second editor, though it would be signed differently', async () => {
+    expect((await post('Choir practice moves to 6 pm.')).status).toBe(200)
+    expect((await post('Choir practice moves to 6 pm.', 'admin')).status).toBe(409)
+    expect(groupMe).toHaveBeenCalledTimes(1)
   })
 
   it('turns away the second of two clicks at once', async () => {
