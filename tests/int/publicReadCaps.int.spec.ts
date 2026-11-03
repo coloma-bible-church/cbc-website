@@ -20,7 +20,7 @@ beforeAll(async () => {
   ;({ payload, stop } = await startTestPayload('publicReadCaps'))
   admin = await payload.create({
     collection: 'users',
-    data: { email: 'admin@example.test', password: 'test-password-1' },
+    data: { email: 'admin@example.test', name: 'Ada Admin', password: 'test-password-1' },
   })
   for (let i = 1; i <= 12; i++) {
     await payload.create({

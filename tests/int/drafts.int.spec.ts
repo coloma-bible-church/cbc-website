@@ -71,7 +71,7 @@ beforeAll(async () => {
   const credentials = { email: 'editor@example.com', password: 'preview-test-password' }
   editor = await payload.create({
     collection: 'users',
-    data: { ...credentials, roles: ['editor'] },
+    data: { ...credentials, name: 'Ed Editor', roles: ['editor'] },
   })
   token = (await payload.login({ collection: 'users', data: credentials })).token!
 

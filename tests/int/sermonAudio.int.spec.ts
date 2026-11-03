@@ -93,7 +93,10 @@ beforeAll(async () => {
   await sermon('Draft', { audio: audio.draft, _status: 'draft' }, true)
 
   const password = 'test-password-1'
-  await payload.create({ collection: 'users', data: { email: 'editor@example.test', password } })
+  await payload.create({
+    collection: 'users',
+    data: { email: 'editor@example.test', name: 'Ed Editor', password },
+  })
   ;({ token } = (await payload.login({
     collection: 'users',
     data: { email: 'editor@example.test', password },

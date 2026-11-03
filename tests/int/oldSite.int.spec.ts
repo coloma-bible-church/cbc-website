@@ -245,11 +245,11 @@ describe('old-site records', () => {
     // The first account is the admin; the next gets the editor role
     await payload.create({
       collection: 'users',
-      data: { email: 'admin@example.test', password: 'test-password-1' },
+      data: { email: 'admin@example.test', name: 'Ada Admin', password: 'test-password-1' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', password: 'test-password-1' },
+      data: { email: 'editor@example.test', name: 'Ed Editor', password: 'test-password-1' },
     })
     expect(editor.roles).toEqual(['editor'])
   })

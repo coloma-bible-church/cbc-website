@@ -29,11 +29,11 @@ describe('user roles', () => {
   it('makes the first user an admin and later users editors', async () => {
     admin = await payload.create({
       collection: 'users',
-      data: { email: 'admin@example.test', password },
+      data: { email: 'admin@example.test', name: 'Ada Admin', password },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', password },
+      data: { email: 'editor@example.test', name: 'Ed Editor', password },
     })
     expect(admin.roles).toEqual(['admin'])
     expect(editor.roles).toEqual(['editor'])
@@ -43,7 +43,7 @@ describe('user roles', () => {
     await expect(
       payload.create({
         collection: 'users',
-        data: { email: 'x@example.test', password },
+        data: { email: 'x@example.test', name: 'Xavier', password },
         ...asUser(editor),
       }),
     ).rejects.toThrow(DENIED)
@@ -158,7 +158,10 @@ describe('user roles', () => {
     // editor is an admin now; add two more
     const more = await Promise.all(
       ['b@example.test', 'c@example.test'].map((email) =>
-        payload.create({ collection: 'users', data: { email, password, roles: ['admin'] } }),
+        payload.create({
+          collection: 'users',
+          data: { email, name: 'Another Admin', password, roles: ['admin'] },
+        }),
       ),
     )
     const adminIds = [editor.id, ...more.map((user) => user.id)]
@@ -188,5 +191,27 @@ describe('user roles', () => {
     })
     expect(deleted.errors).toHaveLength(1)
     expect((await payload.count({ collection: 'users', where: admins })).totalDocs).toBe(1)
+  })
+})
+
+describe('user names', () => {
+  it('needs one, since the activity log and GroupMe announcements show it', async () => {
+    const data = { email: 'nameless@example.test', password }
+    await expect(payload.create({ collection: 'users', data } as never)).rejects.toThrow(/name/i)
+    await expect(
+      payload.create({ collection: 'users', data: { ...data, name: ' \n ' } }),
+    ).rejects.toThrow(/name/i)
+    await expect(
+      payload.update({ collection: 'users', id: editor.id, data: { name: '   ' } }),
+    ).rejects.toThrow(/name/i)
+  })
+
+  it('keeps it on one line, without spaces at either end', async () => {
+    const renamed = await payload.update({
+      collection: 'users',
+      id: editor.id,
+      data: { name: '  Ed \n  Editor ' },
+    })
+    expect(renamed.name).toBe('Ed Editor')
   })
 })
