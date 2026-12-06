@@ -19,7 +19,7 @@ pyyaml==6.0.3
 joblib==1.6.0
 packaging==26.3
 typing_extensions==4.16.0
-filelock==3.13.1
+filelock==4.3.0
 fsspec==2023.10.0
 jinja2==3.1.2
 markupsafe==2.1.3
