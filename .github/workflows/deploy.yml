@@ -19,7 +19,7 @@ permissions:
   contents: read
 
 concurrency:
-  # Pull requests only run checks and can be cancelled; deploys queue behind each other
+  # Pull requests only run checks and can be canceled; deploys queue behind each other
   group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.ref) || 'production' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
@@ -51,6 +51,8 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: ESLint
         run: pnpm lint
+      - name: American English spelling
+        run: pnpm lint:spelling
       - name: Prettier
         run: pnpm exec prettier --check .
       - name: Type-check
@@ -359,9 +361,9 @@ jobs:
             --container-name releases --name last-good.zip --file release.zip --overwrite \
             --metadata "commit=$GITHUB_SHA" "run=$GITHUB_RUN_ID" --no-progress -o none
       # After the zip deploy started but the site didn't pass the smoke test (failed, or the run was
-      # cancelled), or on a drill. A failed preflight never touched the live site, and a failed
+      # canceled), or on a drill. A failed preflight never touched the live site, and a failed
       # upload above follows a good deploy. After a failure the run still fails, so GitHub emails.
-      # After a cancel it's best effort: GitHub stops the job 5 minutes after cancelling.
+      # After a cancel it's best effort: GitHub stops the job 5 minutes after canceling.
       - name: Roll back to the last good build
         if: >-
           ((failure() || cancelled()) && steps.deploy.outcome != 'skipped'
@@ -381,7 +383,7 @@ jobs:
           fi
           commit=$(blob metadata show --name last-good.zip --query commit -o tsv)
           blob download --name last-good.zip --file "$RUNNER_TEMP/last-good.zip" --no-progress -o none
-          # A cancelled deploy may still be finishing on App Service, which takes one at a time
+          # A canceled deploy may still be finishing on App Service, which takes one at a time
           for try in 1 2 3 4 5 6; do
             if az webapp deploy --resource-group "$RG" --name "$APP" \
               --src-path "$RUNNER_TEMP/last-good.zip" --type zip --clean true --track-status true; then

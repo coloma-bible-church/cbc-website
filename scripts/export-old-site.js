@@ -47,7 +47,7 @@
         return { name: e.name, value: e.value }
       })
 
-  // Labelled text that isn't a field, e.g. "Uploaded By: Stephen Miller"
+  // Labeled text that isn't a field, e.g. "Uploaded By: Stephen Miller"
   const infoOf = (doc) =>
     [...doc.querySelectorAll('strong')]
       .map((s) => (s.parentElement.textContent || '').trim().replace(/\s+/g, ' '))
