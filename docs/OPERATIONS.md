@@ -44,7 +44,7 @@ The site is moving its content from Cosmos DB to PostgreSQL, the database Payloa
     # ...psql, pg_restore or pnpm payload run...
     bash scripts/pg-firewall.sh close rg-cbc-website admin
     ```
-  - **A workflow run cancelled partway** may leave its rule open until that workflow next runs. To close it now: `bash scripts/pg-firewall.sh close rg-cbc-website runner-deploy` (or `runner-backup`). To see every rule: `az postgres flexible-server firewall-rule list -g rg-cbc-website --server-name pg-heedy36tgrl2q -o table`.
+  - **A workflow run canceled partway** may leave its rule open until that workflow next runs. To close it now: `bash scripts/pg-firewall.sh close rg-cbc-website runner-deploy` (or `runner-backup`). To see every rule: `az postgres flexible-server firewall-rule list -g rg-cbc-website --server-name pg-heedy36tgrl2q -o table`.
 - **Cost, all in.** Today Cosmos DB's free tier covers 25 collections, and the two that need throughput of their own cost about $46 a month (see [Adding a collection](#adding-a-collection)). PostgreSQL adds about $18. About 30 days after the move, a pull request removes Cosmos DB and those $46 with it, so the site's database then costs about $18 a month in all.
 
 On PostgreSQL, Payload keeps each collection in a set of tables, made by the migrations in [`src/migrations`](../src/migrations): see [Changing the database's tables](#changing-the-databases-tables).
