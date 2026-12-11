@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 48" width="200" height="48">
+  <!-- A stand-in for "CBC Logo Vector" (white) until it's exported from Figma: design/figma/README.md -->
+  <title>Coloma Bible Church</title>
+  <g fill="#FFFFFF" font-family="Poppins, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <text x="0" y="21" font-size="21" font-weight="600" textLength="200" lengthAdjust="spacingAndGlyphs">Coloma Bible</text>
+    <text x="1" y="43" font-size="15" font-weight="300" textLength="198" lengthAdjust="spacing" letter-spacing="9">CHURCH</text>
+  </g>
+</svg>

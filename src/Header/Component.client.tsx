@@ -1,42 +1,74 @@
 'use client'
-import { useHeaderTheme } from '@/providers/HeaderTheme'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
-
-import type { Header } from '@/payload-types'
+import React from 'react'
 
 import { Logo } from '@/components/Logo/Logo'
+import { MobileMenu } from './MobileMenu'
 import { HeaderNav } from './Nav'
+import type { NavLink } from './navLinks'
+import { useScrolled } from './useScrolled'
 
-interface HeaderClientProps {
-  data: Header
-}
-
-export const HeaderClient: React.FC<HeaderClientProps> = ({ data }) => {
-  /* Storing the value in a useState to avoid hydration errors */
-  const [theme, setTheme] = useState<string | null>(null)
-  const { headerTheme, setHeaderTheme } = useHeaderTheme()
+/**
+ * The header, as the design's Homepage and "Desktop Scroll State" frames draw it. At the top of a
+ * page it's see-through: white logo and links over a hero, navy anywhere else (globals.css,
+ * .site-header). Once the page scrolls it stays where it is and becomes a frosted pill in the
+ * middle, 646px wide, with the navy logo and links. One change, without sliding away and back, and
+ * none at all for visitors who ask for less motion. On phones and tablets the links are behind
+ * the ☰ button (MobileMenu).
+ */
+export const HeaderClient: React.FC<{ links: NavLink[] }> = ({ links }) => {
+  const scrolled = useScrolled()
   const pathname = usePathname()
 
-  useEffect(() => {
-    setHeaderTheme(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- applied after mount to avoid a hydration mismatch
-    if (headerTheme && headerTheme !== theme) setTheme(headerTheme)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerTheme])
-
   return (
-    <header className="container relative z-20   " {...(theme ? { 'data-theme': theme } : {})}>
-      <div className="py-8 flex justify-between">
-        <Link href="/">
-          <Logo loading="eager" priority="high" className="invert dark:invert-0" />
-        </Link>
-        <HeaderNav data={data} />
+    <header
+      className="site-header group/header sticky top-0 z-40 py-2 transition-colors duration-300 lg:py-3"
+      data-scrolled={scrolled ? 'true' : 'false'}
+    >
+      {/* At the top, the logo and links line up with the page's content (container) */}
+      <div className="container">
+        {/* Scrolled on a wide screen, it narrows to the pill's 646px, less the pill's padding */}
+        <div className="relative mx-auto flex h-16 max-w-full items-center justify-between gap-6 transition-[max-width] duration-300 ease-out lg:h-[4.5rem] lg:min-w-max lg:group-data-[scrolled=true]/header:max-w-[calc(var(--spacing-pill)_-_2.5rem)]">
+          {/* The frosted pill: Off White at 79%, blurring what scrolls under it. It reaches past
+              the logo and links, so they stay where they are as it appears. */}
+          <div
+            aria-hidden
+            className="absolute inset-y-0 -inset-x-3 -z-10 rounded-pill bg-off-white/79 opacity-0 shadow-[0_6px_24px_rgb(26_48_73/0.12)] backdrop-blur-md transition-opacity duration-300 group-data-[scrolled=true]/header:opacity-100 lg:-inset-x-5"
+          />
+
+          <Link
+            aria-label="Coloma Bible Church home"
+            className="relative grid shrink-0 [&>img]:col-start-1 [&>img]:row-start-1"
+            href="/"
+          >
+            {/* Both logos, one over the other, so the change between them is a fade */}
+            <Logo
+              alt=""
+              className="h-9 opacity-[calc(1_-_var(--header-white-logo))] transition-opacity duration-300"
+              loading="eager"
+              priority="high"
+              variant="navy"
+            />
+            <Logo
+              alt=""
+              className="h-9 opacity-[var(--header-white-logo)] transition-opacity duration-300"
+              loading="eager"
+              priority="high"
+              variant="white"
+            />
+          </Link>
+
+          <HeaderNav
+            className="hidden lg:block"
+            linkClassName="inline-flex min-h-11 items-center text-nav"
+            links={links}
+            listClassName="flex items-center gap-5"
+            pathname={pathname}
+          />
+
+          <MobileMenu links={links} pathname={pathname} />
+        </div>
       </div>
     </header>
   )

@@ -3,24 +3,13 @@
 
 @config '../../../tailwind.config.mjs';
 
+/* A section of the page marked data-theme="dark" (an older hero over a photo) gets light text */
 @custom-variant dark (&:is([data-theme='dark'] *));
 @custom-variant sm (@media (width >= theme(--breakpoint-sm)));
 @custom-variant md (@media (width >= theme(--breakpoint-md)));
 @custom-variant lg (@media (width >= theme(--breakpoint-lg)));
 @custom-variant xl (@media (width >= theme(--breakpoint-xl)));
 @custom-variant 2xl (@media (width >= theme(--breakpoint-2xl)));
-
-@layer base {
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-weight: unset;
-    font-size: unset;
-  }
-}
 
 @plugin "@tailwindcss/typography";
 
@@ -37,130 +26,171 @@
 @source inline("border-warning");
 @source inline("bg-warning/30");
 
+/*
+ * The design's tokens, from the Figma file's Web Style Guide (design/figma/README.md).
+ *
+ * Type is fluid: each size grows with the window, from the phone frames' size at 375px wide to
+ * the desktop frames' at 1440px, then stops. Each clamp() is min, rem + vw, max, worked out as
+ * slope = (desktop - phone) / (1440 - 375) and intercept = phone - slope x 375. The rem part keeps
+ * text growing when a visitor zooms.
+ */
 @theme {
   --breakpoint-sm: 40rem;
   --breakpoint-md: 48rem;
   --breakpoint-lg: 64rem;
   --breakpoint-xl: 80rem;
   --breakpoint-2xl: 86rem;
-  --font-mono: var(--font-geist-mono);
-  --font-sans: var(--font-geist-sans);
-}
 
-@layer utilities {
-  .container {
-    width: 100%;
-    margin-inline: auto;
-    padding-inline: 1rem;
-  }
+  /* The palette */
+  --color-navy: #1a3049;
+  --color-light-gray: #e4e4e4;
+  --color-off-white: #f8f8f8;
+  /* Accent (#ca7015) is --color-accent, below, so bg-accent and text-accent are the orange */
+  --color-accent-hover: #b26312;
 
-  @variant sm {
-    .container {
-      max-width: var(--breakpoint-sm);
-    }
-  }
+  /* The three bands a page is made of: their background, and the text on it */
+  --color-band-navy: #1a3049;
+  --color-band-navy-foreground: #ffffff;
+  --color-band-light-gray: #e4e4e4;
+  --color-band-light-gray-foreground: #1a3049;
+  --color-band-off-white: #f8f8f8;
+  --color-band-off-white-foreground: #1a3049;
 
-  @variant md {
-    .container {
-      max-width: var(--breakpoint-md);
-      padding-inline: 2rem;
-    }
-  }
+  /* Manrope for reading, Poppins for headings, the menu and buttons (layout.tsx loads both) */
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
 
-  @variant lg {
-    .container {
-      max-width: var(--breakpoint-lg);
-    }
-  }
+  /* The big section words (WHY, WHO, SERVICES, WHAT): Poppins Thin, 56px on a phone, 100px wide */
+  --text-display: clamp(3.5rem, 2.5317rem + 4.1315vw, 6.25rem);
+  --text-display--line-height: 1;
+  --text-display--font-weight: 100;
+  /* Headings: Poppins SemiBold at 50, 40 and 30 on the desktop frames */
+  --text-h1: clamp(2.125rem, 1.7729rem + 1.5023vw, 3.125rem);
+  --text-h1--line-height: 1.1;
+  --text-h2: clamp(1.75rem, 1.4859rem + 1.1268vw, 2.5rem);
+  --text-h2--line-height: 1.15;
+  --text-h3: clamp(1.375rem, 1.1989rem + 0.7512vw, 1.875rem);
+  --text-h3--line-height: 1.2;
+  /* Body: Manrope at 25 (an introduction), 20 (most text) and 18 */
+  --text-lead: clamp(1.1875rem, 1.0555rem + 0.5634vw, 1.5625rem);
+  --text-lead--line-height: 1.5;
+  --text-body: clamp(1.0625rem, 0.9965rem + 0.2817vw, 1.25rem);
+  --text-body--line-height: 1.6;
+  --text-body-sm: clamp(1rem, 0.956rem + 0.1878vw, 1.125rem);
+  --text-body-sm--line-height: 1.55;
+  /* The menu (Poppins SemiBold 17), the footer (15) and buttons (Poppins SemiBold 14) */
+  --text-nav: 1.0625rem;
+  --text-nav--line-height: 1.3;
+  --text-footer: 0.9375rem;
+  --text-footer--line-height: 1.6;
+  --text-button: 0.875rem;
+  --text-button--line-height: 1.2;
 
-  @variant xl {
-    .container {
-      max-width: var(--breakpoint-xl);
-    }
-  }
-
-  @variant 2xl {
-    .container {
-      max-width: var(--breakpoint-2xl);
-    }
-  }
+  /* The hero is 656px tall on the desktop frames, and 448px on a phone */
+  --spacing-hero: clamp(28rem, 23.42rem + 19.53vw, 41rem);
+  /* The header's frosted pill once the page scrolls: 646 x 72, corners of 27 */
+  --spacing-pill: 40.375rem;
+  --radius-pill: 27px;
 }
 
 :root {
-  --background: oklch(100% 0 0deg);
-  --foreground: oklch(14.5% 0 0deg);
-  --card: oklch(96.5% 0.005 265deg);
-  --card-foreground: oklch(14.5% 0 0deg);
-  --popover: oklch(100% 0 0deg);
-  --popover-foreground: oklch(14.5% 0 0deg);
-  --primary: oklch(20.5% 0 0deg);
-  --primary-foreground: oklch(98.5% 0 0deg);
-  --secondary: oklch(97% 0 0deg);
-  --secondary-foreground: oklch(20.5% 0 0deg);
-  --muted: oklch(97% 0 0deg);
-  --muted-foreground: oklch(55.6% 0 0deg);
-  --accent: oklch(97% 0 0deg);
-  --accent-foreground: oklch(20.5% 0 0deg);
+  /* The height the header takes at the top of each page, which a hero slides under */
+  --header-height: 5rem;
+  /* Space above and below each band: 48px on a phone, 88px wide */
+  --section-space: clamp(3rem, 2.1197rem + 3.7559vw, 5.5rem);
+  /* The colour of the focus outline; each band sets one that shows on its background */
+  --focus-ring: var(--color-navy);
+  /* The band a component is in; Section sets these, and the page itself is off-white */
+  --band-bg: var(--color-off-white);
+  --band-fg: var(--color-navy);
+  --band-heading: var(--color-navy);
+
+  /* The names the older components (shadcn/ui) use, in the design's colours */
+  --background: #f8f8f8;
+  --foreground: #1a3049;
+  --card: #ffffff;
+  --card-foreground: #1a3049;
+  --popover: #ffffff;
+  --popover-foreground: #1a3049;
+  --primary: #1a3049;
+  --primary-foreground: #ffffff;
+  --secondary: #e4e4e4;
+  --secondary-foreground: #1a3049;
+  --muted: #e4e4e4;
+  /* Navy, softened, and still 6:1 on off-white */
+  --muted-foreground: #4d5b6b;
+  --accent: #ca7015;
+  --accent-foreground: #ffffff;
   --destructive: oklch(57.7% 0.245 27.325deg);
   --destructive-foreground: oklch(57.7% 0.245 27.325deg);
-  --border: oklch(92.2% 0 0deg);
-  --input: oklch(92.2% 0 0deg);
-  --ring: oklch(70.8% 0 0deg);
+  --border: #d3d6da;
+  --input: #c3c8ce;
+  --ring: #1a3049;
   --chart-1: oklch(64.6% 0.222 41.116deg);
   --chart-2: oklch(60% 0.118 184.704deg);
   --chart-3: oklch(39.8% 0.07 227.392deg);
   --chart-4: oklch(82.8% 0.189 84.429deg);
   --chart-5: oklch(76.9% 0.188 70.08deg);
   --radius: 0.625rem;
-  --sidebar: oklch(98.5% 0 0deg);
-  --sidebar-foreground: oklch(14.5% 0 0deg);
-  --sidebar-primary: oklch(20.5% 0 0deg);
-  --sidebar-primary-foreground: oklch(98.5% 0 0deg);
-  --sidebar-accent: oklch(97% 0 0deg);
-  --sidebar-accent-foreground: oklch(20.5% 0 0deg);
-  --sidebar-border: oklch(92.2% 0 0deg);
-  --sidebar-ring: oklch(70.8% 0 0deg);
+  --sidebar: #f8f8f8;
+  --sidebar-foreground: #1a3049;
+  --sidebar-primary: #1a3049;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e4e4e4;
+  --sidebar-accent-foreground: #1a3049;
+  --sidebar-border: #d3d6da;
+  --sidebar-ring: #1a3049;
   --success: oklch(78% 0.08 200deg);
   --warning: oklch(89% 0.1 75deg);
   --error: oklch(75% 0.15 25deg);
 }
 
+@media (width >= 64rem) {
+  :root {
+    --header-height: 6rem;
+  }
+}
+
+/* Inside an older hero over a photo: light text on navy */
 [data-theme='dark'] {
-  --background: oklch(14.5% 0 0deg);
-  --foreground: oklch(98.5% 0 0deg);
-  --card: oklch(17% 0 0deg);
-  --card-foreground: oklch(98.5% 0 0deg);
-  --popover: oklch(14.5% 0 0deg);
-  --popover-foreground: oklch(98.5% 0 0deg);
-  --primary: oklch(98.5% 0 0deg);
-  --primary-foreground: oklch(20.5% 0 0deg);
-  --secondary: oklch(26.9% 0 0deg);
-  --secondary-foreground: oklch(98.5% 0 0deg);
-  --muted: oklch(26.9% 0 0deg);
-  --muted-foreground: oklch(70.8% 0 0deg);
-  --accent: oklch(26.9% 0 0deg);
-  --accent-foreground: oklch(98.5% 0 0deg);
-  --destructive: oklch(39.6% 0.141 25.723deg);
-  --destructive-foreground: oklch(63.7% 0.237 25.331deg);
-  --border: oklch(26.9% 0 0deg);
-  --input: oklch(26.9% 0 0deg);
-  --ring: oklch(43.9% 0 0deg);
-  --chart-1: oklch(48.8% 0.243 264.376deg);
-  --chart-2: oklch(69.6% 0.17 162.48deg);
-  --chart-3: oklch(76.9% 0.188 70.08deg);
-  --chart-4: oklch(62.7% 0.265 303.9deg);
-  --chart-5: oklch(64.5% 0.246 16.439deg);
-  --sidebar: oklch(20.5% 0 0deg);
-  --sidebar-foreground: oklch(98.5% 0 0deg);
-  --sidebar-primary: oklch(48.8% 0.243 264.376deg);
-  --sidebar-primary-foreground: oklch(98.5% 0 0deg);
-  --sidebar-accent: oklch(26.9% 0 0deg);
-  --sidebar-accent-foreground: oklch(98.5% 0 0deg);
-  --sidebar-border: oklch(26.9% 0 0deg);
-  --sidebar-ring: oklch(43.9% 0 0deg);
-  --success: oklch(28% 0.1 200deg);
-  --warning: oklch(35% 0.08 70deg);
-  --error: oklch(45% 0.1 25deg);
+  --background: #1a3049;
+  --foreground: #ffffff;
+  --card: #22395a;
+  --card-foreground: #ffffff;
+  --popover: #1a3049;
+  --popover-foreground: #ffffff;
+  --primary: #ffffff;
+  --primary-foreground: #1a3049;
+  --secondary: #2c4563;
+  --secondary-foreground: #ffffff;
+  --muted: #2c4563;
+  --muted-foreground: #c9d1db;
+  --border: #3a5373;
+  --input: #3a5373;
+  --ring: #ffffff;
+  --focus-ring: #ffffff;
+}
+
+/* The bands. Section (src/components/Section) puts one of these on each part of a page. */
+.band-navy {
+  --band-bg: var(--color-band-navy);
+  --band-fg: var(--color-band-navy-foreground);
+  --band-heading: var(--color-band-navy-foreground);
+  --focus-ring: #ffffff;
+}
+
+.band-light-gray {
+  --band-bg: var(--color-band-light-gray);
+  --band-fg: var(--color-band-light-gray-foreground);
+  --band-heading: var(--color-navy);
+  --focus-ring: var(--color-navy);
+}
+
+.band-off-white {
+  --band-bg: var(--color-band-off-white);
+  --band-fg: var(--color-band-off-white-foreground);
+  --band-heading: var(--color-navy);
+  --focus-ring: var(--color-navy);
 }
 
 @theme inline {
@@ -203,22 +233,111 @@
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-error: var(--error);
+  /* Whichever band the element is in: bg-band, text-band-foreground, text-band-heading */
+  --color-band: var(--band-bg);
+  --color-band-foreground: var(--band-fg);
+  --color-band-heading: var(--band-heading);
+  --spacing-header: var(--header-height);
+  --spacing-section: var(--section-space);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   body {
-    @apply bg-background text-foreground min-h-[100vh] flex flex-col;
+    @apply bg-background text-foreground font-sans text-body min-h-[100vh] flex flex-col antialiased;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    font-weight: 600;
+    font-size: unset;
+  }
+
+  /* A clear outline on whatever the keyboard is on, in a colour that shows on its band */
+  :focus-visible {
+    outline: 3px solid var(--focus-ring);
+    outline-offset: 3px;
   }
 }
 
-html {
-  opacity: 0;
+@layer utilities {
+  .container {
+    width: 100%;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @variant sm {
+    .container {
+      max-width: var(--breakpoint-sm);
+    }
+  }
+
+  @variant md {
+    .container {
+      max-width: var(--breakpoint-md);
+      padding-inline: 2rem;
+    }
+  }
+
+  @variant lg {
+    .container {
+      max-width: var(--breakpoint-lg);
+    }
+  }
+
+  @variant xl {
+    .container {
+      max-width: var(--breakpoint-xl);
+    }
+  }
+
+  @variant 2xl {
+    .container {
+      max-width: var(--breakpoint-2xl);
+    }
+  }
 }
 
-html[data-theme='dark'],
-html[data-theme='light'] {
-  opacity: initial;
+/*
+ * The header (src/Header). It sits over the top of the page, transparent, with navy text; over a
+ * hero (anything marked data-header-overlay, as Hero is) its text and logo are white. Once the
+ * page scrolls, the bar narrows to a frosted pill with navy text, in place.
+ */
+.site-header {
+  color: var(--header-fg);
+  --header-fg: var(--color-navy);
+  --header-white-logo: 0;
+  --focus-ring: var(--color-navy);
+}
+
+:root:has([data-header-overlay]) .site-header[data-scrolled='false'] {
+  --header-fg: #ffffff;
+  --header-white-logo: 1;
+  --focus-ring: #ffffff;
+}
+
+/* Nothing slides or fades for anyone who has asked their device for less motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

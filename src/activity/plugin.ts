@@ -58,8 +58,8 @@ const LOGGED: Record<string, Logged> = {
 // Media folders, which Payload adds after the plugins have run, and only edits in a drawer
 const FOLDERS: Logged = { historyLink: false, labels: { singular: 'Folder', plural: 'Folders' } }
 
-/** The header and footer */
-const LOGGED_GLOBALS = ['header', 'footer']
+/** The header, footer and site settings */
+const LOGGED_GLOBALS = ['header', 'footer', 'site-settings']
 
 const historyLink = (slug: string): Field[] => [
   {

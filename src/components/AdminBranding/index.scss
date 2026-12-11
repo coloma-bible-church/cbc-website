@@ -1,0 +1,29 @@
+.cbc-admin-logo {
+  display: inline-block;
+
+  img {
+    display: block;
+    width: auto;
+    height: 3.5rem;
+  }
+
+  &__white {
+    display: none !important;
+  }
+}
+
+html[data-theme='dark'] .cbc-admin-logo {
+  &__navy {
+    display: none !important;
+  }
+
+  &__white {
+    display: block !important;
+  }
+}
+
+.cbc-admin-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+}

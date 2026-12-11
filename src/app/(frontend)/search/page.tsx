@@ -9,6 +9,7 @@ import { SermonMatches } from '@/components/SiteSearch/SermonMatches'
 import PageClient from './page.client'
 import { CardPostData } from '@/components/Card'
 import { searchSermons } from './searchSermons'
+import { pageTitle } from '@/utilities/siteName'
 
 type Args = {
   searchParams: Promise<{
@@ -124,6 +125,6 @@ export default async function Page({ searchParams: searchParamsPromise }: Args) 
 
 export function generateMetadata(): Metadata {
   return {
-    title: `Payload Website Template Search`,
+    title: pageTitle('Search'),
   }
 }
