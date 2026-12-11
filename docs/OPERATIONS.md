@@ -75,7 +75,7 @@ What it never records:
 
 Nobody can change or delete an entry, admins included. Entries are kept for good; each is a few hundred bytes. The log starts on the day it was deployed: nothing from before then is in it.
 
-Recording never gets in the way of a change: if an entry can't be written, the change is saved anyway, and the app's logs say "Couldn't add to the activity log". In the database, the log is the `activities` collection, with 400 RU/s of its own (about $23 a month; see [What's where](#whats-where)).
+Recording never gets in the way of a change: if an entry can't be written, the change is saved anyway, and the app's logs say "Couldn't add to the activity log". In the database, the log is the `activities` table.
 
 ## Deploying and rolling back
 

@@ -20,7 +20,7 @@ param siteUrl string = ''
 @description('Where alert emails go')
 param alertEmail string
 @secure()
-@description('The PostgreSQL server's admin password: the POSTGRES_ADMIN_PASSWORD secret')
+@description('The PostgreSQL server\'s admin password: the POSTGRES_ADMIN_PASSWORD secret')
 param postgresAdminPassword string
 @description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive. Its web app answers only allowedIpAddresses; its database takes connections from them and from anywhere in Azure, where its web app is.')
 param drill bool = false
@@ -70,10 +70,10 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
       mode: 'Disabled'
     }
     // Reachable from the internet, but only over TLS (below) and with the admin password, which is long and
-    // random. The deploy's preflight and the nightly backup connect from GitHub's runners, whose addresses change with every run, so the production firewall rule below
-    // allows every address. The stricter alternative: a rule for each of the web app's outbound addresses, plus one
-    // that each workflow run adds for its runner and removes after (which the delete lock in infra/protect.bicep,
-    // covering the server's rules too, would have to allow).
+    // random. The deploy's preflight and the nightly backup connect from GitHub's runners, whose addresses change
+    // with every run, so the production firewall rule below allows every address. The stricter alternative: a rule
+    // for each of the web app's outbound addresses, plus one that each workflow run adds for its runner and removes
+    // after (which the delete lock in infra/protect.bicep, covering the server's rules too, would have to allow).
     network: {
       publicNetworkAccess: 'Enabled'
     }

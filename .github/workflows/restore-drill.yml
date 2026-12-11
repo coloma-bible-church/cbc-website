@@ -84,7 +84,7 @@ jobs:
             *) echo "::error::There's no database dump in $BACKUP_ACCOUNT/database/daily/"; exit 1 ;;
           esac
           echo "name=$name" >> "$GITHUB_OUTPUT"
-          echo "Restoring `$name`" >> "$GITHUB_STEP_SUMMARY"
+          echo "Restoring \`$name\`" >> "$GITHUB_STEP_SUMMARY"
 
   # As deploy.yml builds the site, with the copy's address built in. No Azure access.
   build:
