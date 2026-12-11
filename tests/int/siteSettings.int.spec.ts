@@ -133,6 +133,16 @@ describe('the Site settings global', () => {
     ).rejects.toThrow(/Name/)
   })
 
+  it('keeps the state in capitals, however it was typed', async () => {
+    const saved = await payload.updateGlobal({
+      slug: 'site-settings',
+      data: { address: { street: '211 Wilson St', city: 'Coloma', state: ' mi ', zip: '49038' } },
+      context: quiet(),
+      ...asEditor(),
+    })
+    expect(saved.address?.state).toBe('MI')
+  })
+
   it('keeps what an editor saves, and records it in the activity log', async () => {
     await payload.updateGlobal({
       slug: 'site-settings',

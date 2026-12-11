@@ -143,6 +143,12 @@ export const SiteSettings: GlobalConfig = {
               required: true,
               defaultValue: DEFAULT_ADDRESS.state,
               validate: validateState,
+              hooks: {
+                // "mi " is kept as "MI"
+                beforeValidate: [
+                  ({ value }) => (typeof value === 'string' ? value.trim().toUpperCase() : value),
+                ],
+              },
               admin: { width: '15%' },
             },
             {

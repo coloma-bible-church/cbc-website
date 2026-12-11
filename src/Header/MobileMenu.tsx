@@ -5,6 +5,7 @@ import Link from 'next/link'
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { Logo } from '@/components/Logo/Logo'
+import { SITE_NAME } from '@/utilities/siteName'
 import { HeaderNav } from './Nav'
 import type { NavLink } from './navLinks'
 
@@ -42,6 +43,12 @@ export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }>
   pathname,
 }) => {
   const [open, setOpen] = useState(false)
+  // Browser Back, or any other change of page, would leave the menu over the new page: shut it
+  const [menuPath, setMenuPath] = useState(pathname)
+  if (menuPath !== pathname) {
+    setMenuPath(pathname)
+    setOpen(false)
+  }
   const openButton = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -73,7 +80,7 @@ export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }>
     // Widening the window past the phone layout hides the menu, so close it
     const wide = typeof window.matchMedia === 'function' ? window.matchMedia(WIDE) : null
     const onWide = (event: MediaQueryListEvent) => {
-      if (event.matches) setOpen(false)
+      if (event.matches) close()
     }
     wide?.addEventListener('change', onWide)
 
@@ -109,7 +116,7 @@ export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }>
       >
         {/* Where the header's logo and ☰ button are, so the close button is under the thumb */}
         <div className="container flex h-header shrink-0 items-center justify-between">
-          <Link aria-label="Coloma Bible Church home" href="/" onClick={() => setOpen(false)}>
+          <Link aria-label={`${SITE_NAME} home`} href="/" onClick={() => setOpen(false)}>
             <Logo alt="" className="h-9" variant="white" />
           </Link>
           <button

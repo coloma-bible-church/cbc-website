@@ -203,6 +203,8 @@ describe('the Figma export: its token', () => {
       ['export FIGMA_TOKEN="figd_abc"', 'figd_abc'],
       ["FIGMA_TOKEN='figd abc'", 'figd abc'],
       ['FIGMA_TOKEN=figd_abc # mine', 'figd_abc'],
+      ['FIGMA_TOKEN="figd_abc" # mine', 'figd_abc'],
+      ["export FIGMA_TOKEN='figd_abc'   # mine, 'quoted'", 'figd_abc'],
     ]) {
       writeFileSync(file, `DATABASE_URL=file:./x.db\r\n${line}\r\nOTHER=1\r\n`)
       expect(await readToken({ env: {}, files: [path.join(out, 'missing'), file] }), line).toBe(

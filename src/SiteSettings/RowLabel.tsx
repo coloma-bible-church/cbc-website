@@ -9,6 +9,7 @@ export const ServiceRowLabel: React.FC<RowLabelProps> = () => {
   const { data, rowNumber } = useRowLabel<NonNullable<SiteSetting['serviceTimes']>[number]>()
 
   const when = [dayName(data?.day), data?.time ? formatTime(data.time) : ''].filter(Boolean)
-  if (!data?.name) return <div>{`Service ${rowNumber !== undefined ? rowNumber + 1 : ''}`}</div>
+  if (!data?.name)
+    return <div>{rowNumber !== undefined ? `Service ${rowNumber + 1}` : 'Service'}</div>
   return <div>{when.length ? `${data.name}: ${when.join(', ')}` : data.name}</div>
 }

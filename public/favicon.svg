@@ -1,6 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
-  <!-- A stand-in mark until the church's logo is exported from Figma: design/figma/README.md -->
+  <!-- A stand-in mark until the church's logo is exported from Figma: design/figma/README.md.
+       Drawn as shapes, not text, so it looks the same everywhere. -->
   <rect width="64" height="64" rx="12" fill="#1A3049"/>
-  <rect x="10" y="49" width="44" height="3" fill="#CA7015"/>
-  <text x="10" y="41" fill="#FFFFFF" font-family="Poppins, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="24" font-weight="700" textLength="44" lengthAdjust="spacingAndGlyphs">CBC</text>
+  <g fill="none" stroke="#FFFFFF" stroke-width="7" transform="translate(9 19) scale(.44)">
+    <path d="M30 6.5H13a6 6 0 0 0-6 6v23a6 6 0 0 0 6 6h17"/>
+    <path d="M42.5 6.5v35M42.5 6.5H54a7.25 7.25 0 0 1 0 14.5H42.5M54 21a10.25 10.25 0 0 1 0 20.5H42.5"/>
+    <path d="M100 6.5H83a6 6 0 0 0-6 6v23a6 6 0 0 0 6 6h17"/>
+  </g>
+  <rect x="10" y="47" width="44" height="3" fill="#CA7015"/>
 </svg>

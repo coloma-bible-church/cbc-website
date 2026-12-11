@@ -177,8 +177,9 @@ export async function readToken({ env = process.env, files } = {}) {
       const match = /^\s*(?:export\s+)?FIGMA_TOKEN\s*=\s*(.*)$/.exec(line)
       if (!match) continue
       let token = match[1].trim()
-      if (/^(["']).*\1$/.test(token)) token = token.slice(1, -1)
-      else token = token.replace(/\s+#.*$/, '')
+      // A quoted value runs to its closing quote (a comment may follow); an unquoted one to " #"
+      const quoted = /^(["'])(.*?)\1/.exec(token)
+      token = quoted ? quoted[2] : token.replace(/\s+#.*$/, '')
       if (token) return token
     }
   }

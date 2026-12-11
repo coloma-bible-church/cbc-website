@@ -204,6 +204,17 @@ describe('the phone menu', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('closes when the page changes under it, as with the browser Back button', () => {
+    const view = renderHeader()
+    fireEvent.click(menuButton())
+    expect(screen.getByRole('dialog')).toBeTruthy()
+
+    navigation.pathname = '/about'
+    view.rerender(createElement(HeaderClient, { links }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.documentElement.style.overflow).toBe('')
+  })
+
   it('keeps Tab inside it, going round', () => {
     renderHeader()
     fireEvent.click(menuButton())

@@ -1,6 +1,8 @@
 import { cn } from '@/utilities/ui'
 import React from 'react'
 
+import { SITE_NAME } from '@/utilities/siteName'
+
 export type LogoVariant = 'navy' | 'white'
 
 /**
@@ -9,7 +11,7 @@ export type LogoVariant = 'navy' | 'white'
  * change the logo, replace them (design/figma/README.md says how) and, if its shape changed, the
  * width and height below, which are its SVG's viewBox.
  */
-export const LOGO_WIDTH = 200
+export const LOGO_WIDTH = 104
 export const LOGO_HEIGHT = 48
 
 export const logoSrc = (variant: LogoVariant) => `/logo/cbc-logo-${variant}.svg`
@@ -24,7 +26,7 @@ interface Props {
 }
 
 export const Logo = ({
-  alt = 'Coloma Bible Church',
+  alt = SITE_NAME,
   className,
   loading = 'lazy',
   priority = 'low',

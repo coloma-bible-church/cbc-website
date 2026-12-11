@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import React from 'react'
 
 import { Logo } from '@/components/Logo/Logo'
+import { SITE_NAME } from '@/utilities/siteName'
 import { MobileMenu } from './MobileMenu'
 import { HeaderNav } from './Nav'
 import type { NavLink } from './navLinks'
@@ -38,7 +39,7 @@ export const HeaderClient: React.FC<{ links: NavLink[] }> = ({ links }) => {
           />
 
           <Link
-            aria-label="Coloma Bible Church home"
+            aria-label={`${SITE_NAME} home`}
             className="relative grid shrink-0 [&>img]:col-start-1 [&>img]:row-start-1"
             href="/"
           >

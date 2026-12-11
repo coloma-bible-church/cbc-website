@@ -46,7 +46,10 @@
   --color-light-gray: #e4e4e4;
   --color-off-white: #f8f8f8;
   /* Accent (#ca7015) is --color-accent, below, so bg-accent and text-accent are the orange */
-  --color-accent-hover: #b26312;
+  /* White on #ca7015 is 3.6:1, under the 4.5:1 that small text needs (WCAG AA); Josh to decide whether
+     the resting button darkens to this too. The hover is already this dark (5.1:1). Don't set text
+     in the orange on the light bands (2.8:1 on light gray, 3.4:1 on off-white). */
+  --color-accent-hover: #a9590d;
 
   /* The three bands a page is made of: their background, and the text on it */
   --color-band-navy: #1a3049;

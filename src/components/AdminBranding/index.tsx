@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { SITE_NAME } from '@/utilities/siteName'
 import { LOGO_HEIGHT, LOGO_WIDTH, logoSrc } from '@/components/Logo/Logo'
 
 import './index.scss'
@@ -12,7 +13,7 @@ export const AdminLogo: React.FC = () => (
   <span className="cbc-admin-logo">
     {/* eslint-disable-next-line @next/next/no-img-element -- an SVG */}
     <img
-      alt="Coloma Bible Church"
+      alt={SITE_NAME}
       className="cbc-admin-logo__navy"
       height={LOGO_HEIGHT}
       src={logoSrc('navy')}
@@ -32,11 +33,5 @@ export const AdminLogo: React.FC = () => (
 /** The church's mark in the admin's menu and page trail, where Payload would show its own */
 export const AdminIcon: React.FC = () => (
   // eslint-disable-next-line @next/next/no-img-element -- an SVG
-  <img
-    alt="Coloma Bible Church"
-    className="cbc-admin-icon"
-    height={18}
-    src="/favicon.svg"
-    width={18}
-  />
+  <img alt={SITE_NAME} className="cbc-admin-icon" height={18} src="/favicon.svg" width={18} />
 )
