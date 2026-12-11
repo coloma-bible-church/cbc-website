@@ -321,6 +321,11 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # The database's firewall lets in only the web app, and runners that open a rule of their own
+      # (scripts/pg-firewall.sh); the last steps close this one, whatever happens
+      - name: Open the database to this runner
+        id: open-db
+        run: bash scripts/pg-firewall.sh open "$RG" runner-deploy
       # The new build starts here, against the live database, before it can replace the live site.
       # It runs in a container with only its own folder and the app's settings, so it can't reach
       # this job's Azure sign-in or anything later steps run (scripts/preflight.sh).
@@ -404,3 +409,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+      # Signed in again, since the deploy can outlast GitHub's token for Azure. After a cancel it's
+      # best effort, as the rollback is; the next deploy closes it if this didn't.
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: always() && steps.open-db.outcome != 'skipped'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Close the database to this runner
+        if: always() && steps.open-db.outcome != 'skipped'
+        run: bash scripts/pg-firewall.sh close "$RG" runner-deploy

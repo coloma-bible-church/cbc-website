@@ -164,12 +164,14 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
     highAvailability: {
       mode: 'Disabled'
     }
-    // Reachable from the internet, like the Cosmos DB account, but only over TLS (below) and with the admin
-    // password, which is long and random. The deploy's preflight, the nightly backup and the move from Cosmos DB
-    // connect from GitHub's runners, whose addresses change with every run, so the production firewall rule below
-    // allows every address. The stricter alternative: a rule for each of the web app's outbound addresses, plus one
-    // that each workflow run adds for its runner and removes after (which the delete lock in infra/protect.bicep,
-    // covering the server's rules too, would have to allow).
+    // On the internet, but the production firewall lets in only the web app's outbound addresses
+    // (infra/postgres-firewall.bicep), which other customers' web apps in Azure share, so a connection also needs
+    // TLS (below) and the admin password, which is long and random. The deploy's preflight and the nightly backup
+    // connect from GitHub's runners, whose addresses change with every run: each run points a rule of its own
+    // (runner-deploy, runner-backup) at its runner while it needs it, and an admin at their computer does the same
+    // with "admin" (scripts/pg-firewall.sh). Those rules aren't declared here, so a deploy never resets one mid-run.
+    // Closing one points it at 192.0.2.1, an address no machine uses, rather than deleting it: the delete lock in
+    // infra/protect.bicep covers the server's rules too.
     network: {
       publicNetworkAccess: 'Enabled'
     }
@@ -192,14 +194,18 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
       requireTls
     ]
   }
+  // This rule once let in every address. The delete lock won't let it be deleted, so it's narrowed instead, to
+  // 192.0.2.1, an address set aside for documentation (TEST-NET-1) that no machine uses. Only once the web app's
+  // own rules are in place: if they fail, this one stays as it was, and the site can still reach the server.
   resource everyAddress 'firewallRules' = if (!drill) {
     name: 'every-address'
     properties: {
-      startIpAddress: '0.0.0.0'
-      endIpAddress: '255.255.255.255'
+      startIpAddress: '192.0.2.1'
+      endIpAddress: '192.0.2.1'
     }
     dependsOn: [
       db
+      webAppFirewallRules
     ]
   }
   // A drill copy takes connections from Azure, where its web app is, and from the drill's runner. A rule from
@@ -232,6 +238,19 @@ resource drillRunnerRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRul
     ]
   }
 ]
+
+// Production's firewall: a rule for each address the web app may connect from, one after another, after the
+// server's other changes
+module webAppFirewallRules 'infra/postgres-firewall.bicep' = if (postgres && !drill) {
+  name: 'postgres-firewall'
+  params: {
+    serverName: postgresServer.name
+    addresses: split(appService.properties.possibleOutboundIpAddresses, ',')
+  }
+  dependsOn: [
+    postgresServer::db
+  ]
+}
 
 // Media uploads. The website holds this account's key.
 resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
@@ -933,7 +952,7 @@ resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
   }
 }
 
-// The site or a workflow with a wrong password, or someone trying passwords from the internet
+// The site or a workflow with a wrong password, or someone trying passwords from an address the firewall lets in
 resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
   name: 'alert-pg-failed-connections-${unique}'
   location: 'global'
