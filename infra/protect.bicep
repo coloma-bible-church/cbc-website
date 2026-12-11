@@ -8,14 +8,8 @@ param unique string = uniqueString(resourceGroup().id)
 param identityResourceGroup string = 'rg-cbc-website-identity'
 @description('The region as service health names it')
 param regionName string = 'Central US'
-@description('Whether main.bicep has made the PostgreSQL server, which it does once the POSTGRES_ADMIN_PASSWORD secret is set. scripts/setup-azure.sh checks.')
-param postgres bool = false
 
-resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' existing = {
-  name: 'db-account-${unique}'
-}
-
-resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' existing = if (postgres) {
+resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' existing = {
   name: 'pg-${unique}'
 }
 
@@ -31,22 +25,13 @@ resource backups 'Microsoft.Storage/storageAccounts@2025-06-01' existing = {
   name: 'stbak${unique}'
 }
 
-resource dbLock 'Microsoft.Authorization/locks@2020-05-01' = {
-  scope: dbAccount
-  name: 'cosmos-no-delete'
-  properties: {
-    level: 'CanNotDelete'
-    notes: 'All website content. Remove only to delete the database on purpose.'
-  }
-}
-
 // It covers the server's firewall rules and databases too: they can be changed, not deleted
-resource postgresLock 'Microsoft.Authorization/locks@2020-05-01' = if (postgres) {
+resource postgresLock 'Microsoft.Authorization/locks@2020-05-01' = {
   scope: postgresServer
   name: 'postgres-no-delete'
   properties: {
     level: 'CanNotDelete'
-    notes: 'All website content, once the site has moved to PostgreSQL. Remove only to delete the server on purpose.'
+    notes: 'All website content. Remove only to delete the server on purpose.'
   }
 }
 

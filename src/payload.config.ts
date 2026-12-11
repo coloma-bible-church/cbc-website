@@ -1,9 +1,8 @@
-import { compatibilityOptions, mongooseAdapter } from '@payloadcms/db-mongodb'
 import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
-import { buildConfig, getQueryDraftsSort, PayloadRequest } from 'payload'
+import { buildConfig, PayloadRequest } from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Categories } from './collections/Categories'
@@ -25,7 +24,6 @@ import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
-import { isCosmosDb } from './utilities/isCosmosDb'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 import { migrations } from './migrations'
@@ -35,32 +33,7 @@ const dirname = path.dirname(filename)
 
 let db
 const dbUrl = process.env.DATABASE_URL ?? ''
-const cosmosDb = isCosmosDb(dbUrl)
-if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
-  db = mongooseAdapter({
-    url: dbUrl,
-    // Cosmos DB for MongoDB (RU) has no multi-collection transactions or $lookup pipelines,
-    // rejects multi-field sorts, and only builds unique indexes on empty collections
-    ...(cosmosDb
-      ? { ...compatibilityOptions.cosmosdb, disableFallbackSort: true, ensureIndexes: true }
-      : {}),
-    afterCreateConnection: (adapter) => {
-      const queryDrafts = adapter.queryDrafts.bind(adapter)
-      adapter.queryDrafts = (args) => {
-        if (args.sort) {
-          return queryDrafts(args)
-        } else {
-          return queryDrafts({
-            ...args,
-            sort: getQueryDraftsSort({
-              collectionConfig: adapter.payload.collections[args.collection].config,
-            }),
-          })
-        }
-      }
-    },
-  })
-} else if (/^postgres(ql)?:\/\//.test(dbUrl)) {
+if (/^postgres(ql)?:\/\//.test(dbUrl)) {
   // Only a database on this computer (development, the tests) has its tables changed to match
   // the code as Payload starts. Any other gets its tables only from the migrations in
   // src/migrations, which production runs as it starts: first in the deploy's preflight, against
@@ -78,8 +51,8 @@ if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
   db = postgresAdapter({
     // Enough for a few saves at once, each of which holds a connection for its transaction while
     // Payload reads beside it on another, and leaves room on the server (about 35 connections on
-    // a B1ms) for the preflight's copy of the site, backups and the move from Cosmos DB. A request
-    // that still can't get one fails after 30 seconds rather than waiting for good.
+    // a B1ms) for the preflight's copy of the site and backups. A request that
+    // still can't get one fails after 30 seconds rather than waiting for good.
     pool: { connectionString: dbUrl, max: 10, connectionTimeoutMillis: 30_000 },
     // Numbered ids, as on SQLite
     idType: 'serial',
@@ -92,9 +65,7 @@ if (/^mongodb(\+srv)?:\/\//.test(dbUrl)) {
 } else if (dbUrl.startsWith('file:')) {
   db = sqliteAdapter({ client: { url: dbUrl } })
 } else {
-  throw new Error(
-    'DATABASE_URL must start with mongodb://, mongodb+srv://, postgres://, postgresql:// or file:',
-  )
+  throw new Error('DATABASE_URL must start with postgres://, postgresql:// or file:')
 }
 
 // App Service sets WEBSITE_HOSTNAME to the *.azurewebsites.net host
@@ -146,8 +117,6 @@ export default buildConfig({
   // This config helps us configure global or default features that the other editors can inherit
   editor: defaultLexical,
   db: db,
-  // Cosmos DB can only sort on indexed fields
-  indexSortableFields: cosmosDb,
   collections: [
     Pages,
     Posts,

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Starts a release on the deploy's runner against the live database, with the web app's own
 # settings, and checks that it answers (scripts/check-site.sh) before the deploy puts it on the
-# live site. A release that can't start, as when Cosmos DB turned away a 26th collection on
-# 2026-10-30, is never deployed, and the site keeps the build it has.
+# live site. A release that can't start, as when its migrations fail, is never
+# deployed, and the site keeps the build it has.
 #
 # The release runs in a container that sees only its own folder and the app's settings: not the
 # runner's files (the job's Azure sign-in, GitHub tokens, the tools later steps run), processes or
@@ -23,7 +23,7 @@ set -euo pipefail
 zip=${1:?usage: preflight.sh <release.zip>, with the app settings JSON on stdin}
 settings=$(cat)
 # Node 24 on Debian, as App Service runs it (linuxFxVersion in main.bicep); pinned like the backup's
-# MongoDB image. Update the digest with: docker buildx imagetools inspect node:24-bookworm-slim
+# PostgreSQL image. Update the digest with: docker buildx imagetools inspect node:24-bookworm-slim
 image=node:24-bookworm-slim@sha256:c86ecead9e55a5210ac1727de38a4ca840bf03dcaf34dc9749addbf383b1920c
 
 # Captured first, so a failure stops the script before anything could be printed unmasked.
@@ -87,7 +87,7 @@ docker run --detach --name preflight \
   --publish 127.0.0.1:3000:3000 \
   "$image" node --require /run/preflight/load-settings.cjs server.js >/dev/null
 
-# Its first start connects to Cosmos DB and checks every index, so give it a few minutes
+# Its first start connects to the database and runs any new migrations, so give it a few minutes
 if bash "$(dirname "$0")/check-site.sh" http://127.0.0.1:3000 "${PREFLIGHT_SECONDS:-300}"; then
   echo "The new build started against the live database and answered."
   exit 0

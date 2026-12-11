@@ -20,7 +20,7 @@ fi
 empty="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/empty-template.json"
 echo '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#","contentVersion":"1.0.0.0","resources":[]}' > "$empty"
 
-# Cosmos DB can take 10 minutes or more to go
+# A database server can take 10 minutes or more to go
 deadline=$((SECONDS + 45 * 60))
 while :; do
   running=$(az deployment group list -g "$rg" \

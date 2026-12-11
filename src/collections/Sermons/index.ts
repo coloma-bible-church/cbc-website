@@ -183,10 +183,10 @@ export const Sermons: CollectionConfig<'sermons'> = {
     },
     {
       // What podcast apps know the sermon's episode by (episodeGuid), stored so it outlives the
-      // sermon's id, which moving to another database changes. Not unique: Cosmos DB only builds
-      // a unique index on an empty collection.
+      // sermon's id, which moving to another database changes
       name: 'podcastGuid',
       type: 'text',
+      unique: true,
       admin: { readOnly: true, hidden: true },
       hooks: {
         // A copy is a new episode, and gets a guid of its own as it's created
@@ -236,7 +236,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
     afterDelete: [revalidateSermonDelete],
   },
   versions: {
-    // No autosave: each autosave writes a version, which costs Cosmos DB throughput
+    // No autosave: each autosave writes a version
     drafts: {
       schedulePublish: true,
     },

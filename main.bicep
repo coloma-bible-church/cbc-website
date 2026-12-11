@@ -19,18 +19,10 @@ param groupmeBotId string = ''
 param siteUrl string = ''
 @description('Where alert emails go')
 param alertEmail string
-@description('Cosmos DB free tier. A subscription gets one free-tier account, so turn this off for a second copy of the site.')
-param cosmosFreeTier bool = true
 @secure()
-@description('The PostgreSQL server\'s admin password: the POSTGRES_ADMIN_PASSWORD secret. Until it\'s set there\'s no PostgreSQL server, so merging this file changes nothing until then (docs/OPERATIONS.md, "Moving to PostgreSQL").')
-param postgresAdminPassword string = ''
-@description('Which database the site uses: the DATABASE variable. "postgres" needs postgresAdminPassword too.')
-@allowed([
-  'cosmos'
-  'postgres'
-])
-param database string = 'cosmos'
-@description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive. Its web app answers only allowedIpAddresses; its database takes connections from them and from its web app (for PostgreSQL, from anywhere in Azure).')
+@description('The PostgreSQL server's admin password: the POSTGRES_ADMIN_PASSWORD secret')
+param postgresAdminPassword string
+@description('A disposable copy for the monthly restore drill (.github/workflows/restore-drill.yml): no alerts, scheduled jobs, backup account or log archive. Its web app answers only allowedIpAddresses; its database takes connections from them and from anywhere in Azure, where its web app is.')
 param drill bool = false
 @description('For a drill copy: the IPv4 addresses that may reach its web app and database')
 param allowedIpAddresses array = []
@@ -39,100 +31,13 @@ param now string = utcNow('u')
 
 var dbName = 'cbc'
 
-// The site's database moves from Cosmos DB to PostgreSQL, by hand (docs/OPERATIONS.md, "Moving to PostgreSQL"), so
-// for now there can be both. The PostgreSQL server comes with its password. A drill copy restoring a PostgreSQL dump
-// has no Cosmos DB account, which would add a quarter of an hour to the drill and do nothing.
-var postgres = !empty(postgresAdminPassword)
-var cosmos = !drill || database == 'cosmos'
 var postgresAdmin = 'cbcadmin'
-
-// The cbc database shares its 1000 RU/s among its collections, but Cosmos DB lets a database share with at most
-// 25. Each collection past those needs 400 RU/s of its own, the least Cosmos DB gives one, which the free tier
-// doesn't cover: about $23 a month each. Payload makes a MongoDB collection for each of its collections, one more
-// for each collection or global with versions (_<slug>_versions), and one for the globals: 27 in all, so two have
-// their own (groupme-posts, and activities for the activity log). This makes room for those in the account's
-// throughput limit; scripts/dedicated-collections.sh makes the collections themselves, which must not be declared
-// here: each deploy would set them back to what this file says, dropping the indexes Payload made. When a change
-// adds collections, raise this by as many, on purpose, and list them in that script, or Cosmos DB refuses to
-// create them and the site can't start (docs/OPERATIONS.md, "Adding a collection").
-var dedicatedCollections = 2
-var sharedThroughput = 1000
-var dedicatedThroughput = 400
-
-resource dbAccount 'Microsoft.DocumentDB/databaseAccounts@2026-03-15' = if (cosmos) {
-  name: 'db-account-${unique}'
-  location: location
-  kind: 'MongoDB'
-  properties: union(
-    {
-      databaseAccountOfferType: 'Standard'
-      // Free tier: 1000 RU/s + 25 GB free. Can only be set when the account is created; one per subscription.
-      enableFreeTier: cosmosFreeTier
-      // The shared 1000 RU/s plus room for the collections that have their own, and no more, so nothing can
-      // raise the bill by itself
-      capacity: {
-        totalThroughputLimit: sharedThroughput + dedicatedCollections * dedicatedThroughput
-      }
-      locations: [
-        {
-          failoverPriority: 0
-          locationName: location
-        }
-      ]
-      // Restoring these needs a paid Azure support ticket; the nightly dump (.github/workflows/backup.yml) is the
-      // self-service restore path. Don't switch to continuous backup: it can't add unique indexes to existing collections.
-      backupPolicy: {
-        type: 'Periodic'
-        periodicModeProperties: {
-          backupIntervalInMinutes: 240
-          backupRetentionIntervalInHours: 168
-          backupStorageRedundancy: 'Geo'
-        }
-      }
-      capabilities: [
-        {
-          name: 'EnableMongo'
-        }
-        {
-          name: 'DisableRateLimitingResponses'
-        }
-      ]
-      apiProperties: {
-        // Payload's MongoDB driver requires at least 4.2
-        serverVersion: '7.0'
-      }
-      minimalTlsVersion: 'Tls12'
-      publicNetworkAccess: 'Enabled'
-    },
-    drill
-      ? {
-          // A drill copy takes connections only from its own web app and the drill's runner
-          ipRules: map(
-            union(split(appService.properties.possibleOutboundIpAddresses, ','), allowedIpAddresses),
-            ip => { ipAddressOrRange: ip }
-          )
-        }
-      : {}
-  )
-  resource db 'mongodbDatabases' = {
-    name: dbName
-    properties: {
-      resource: {
-        id: dbName
-      }
-      // Shared by the 25 collections Payload makes itself; without it each collection would need its own 400 RU/s
-      options: {
-        throughput: sharedThroughput
-      }
-    }
-  }
-}
 
 // PostgreSQL: the smallest server, Burstable B1ms (1 vCore, 2 GiB of memory), with 32 GiB of storage, about $18 a
 // month. Burstable means it runs at a fifth of its processor, banking credits while it does, and spends them to run
 // faster when busy; the alerts below say when they run out. Payload makes its tables only from src/migrations, as
 // the site starts, but never the database itself, so that's here.
-resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = if (postgres) {
+resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
   name: 'pg-${unique}'
   location: location
   sku: {
@@ -164,9 +69,8 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
     highAvailability: {
       mode: 'Disabled'
     }
-    // Reachable from the internet, like the Cosmos DB account, but only over TLS (below) and with the admin
-    // password, which is long and random. The deploy's preflight, the nightly backup and the move from Cosmos DB
-    // connect from GitHub's runners, whose addresses change with every run, so the production firewall rule below
+    // Reachable from the internet, but only over TLS (below) and with the admin password, which is long and
+    // random. The deploy's preflight and the nightly backup connect from GitHub's runners, whose addresses change with every run, so the production firewall rule below
     // allows every address. The stricter alternative: a rule for each of the web app's outbound addresses, plus one
     // that each workflow run adds for its runner and removes after (which the delete lock in infra/protect.bicep,
     // covering the server's rules too, would have to allow).
@@ -220,7 +124,7 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
 
 @batchSize(1)
 resource drillRunnerRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRules@2025-08-01' = [
-  for (ip, i) in allowedIpAddresses: if (postgres && drill) {
+  for (ip, i) in allowedIpAddresses: if (drill) {
     parent: postgresServer
     name: 'drill-runner-${i}'
     properties: {
@@ -635,12 +539,8 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
   parent: appService
   name: 'appsettings'
   properties: {
-    // The DATABASE variable picks the database ("postgres" needs the password too, which the deploy checks).
-    // Cosmos DB's connection strings have no database in the path, so insert it. With sslmode=require, the site's
-    // PostgreSQL driver (node-postgres) checks the server's certificate and name as well.
-    DATABASE_URL: database == 'postgres'
-      ? 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer!.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=require'
-      : replace(dbAccount!.listConnectionStrings().connectionStrings[0].connectionString, '/?', '/${dbName}?')
+    // With sslmode=require, the site's PostgreSQL driver (node-postgres) checks the server's certificate and name as well
+    DATABASE_URL: 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=require'
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
@@ -831,42 +731,9 @@ resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!d
   }
 }
 
-resource dbSaturatedAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
-  name: 'alert-db-saturated-${unique}'
-  location: 'global'
-  properties: {
-    description: 'Cosmos DB has been above 90% of its throughput for 30 minutes, so pages will be slow.'
-    severity: 2
-    enabled: true
-    scopes: [
-      dbAccount.id
-    ]
-    evaluationFrequency: 'PT15M'
-    windowSize: 'PT30M'
-    criteria: {
-      'odata.type': 'Microsoft.Azure.Monitor.SingleResourceMultipleMetricCriteria'
-      allOf: [
-        {
-          name: 'NormalizedRUConsumption'
-          criterionType: 'StaticThresholdCriterion'
-          metricName: 'NormalizedRUConsumption'
-          timeAggregation: 'Average'
-          operator: 'GreaterThan'
-          threshold: 90
-        }
-      ]
-    }
-    actions: [
-      {
-        actionGroupId: alertEmails.id
-      }
-    ]
-  }
-}
-
 // A Burstable server banks CPU credits while it's quiet and spends them when busy; without any, it runs at a fifth
 // of its processor. A new server starts with few, so this waits for an hour without even 10.
-resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
+resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
   name: 'alert-pg-cpu-credits-${unique}'
   location: 'global'
   properties: {
@@ -900,7 +767,7 @@ resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
 }
 
 // Before auto-grow doubles the disk at 90%, after which main.bicep's storageSizeGB must be raised to match
-resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
+resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
   name: 'alert-pg-storage-${unique}'
   location: 'global'
   properties: {
@@ -934,7 +801,7 @@ resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
 }
 
 // The site or a workflow with a wrong password, or someone trying passwords from the internet
-resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (postgres && !drill) {
+resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
   name: 'alert-pg-failed-connections-${unique}'
   location: 'global'
   properties: {
@@ -1053,7 +920,7 @@ resource backupCheck 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
             uri: '@parameters(\'listDumpsUrl\')'
           }
         }
-        // Dumps are named daily/<yyyy-mm-dd>T<hhmm>Z.archive.gz (Cosmos DB) or .dump (PostgreSQL) and listed in
+        // Dumps are named daily/<yyyy-mm-dd>T<hhmm>Z.dump (older ones, from Cosmos DB, .archive.gz) and listed in
         // name order, so the last is the newest
         newest: {
           type: 'Compose'
@@ -1131,11 +998,7 @@ resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!dri
 
 output webAppName string = appService.name
 output siteUrl string = publicUrl
-// For scripts/dedicated-collections.sh; empty for a drill copy without Cosmos DB
-output databaseAccountName string = cosmos ? dbAccount.name : ''
-// Empty until the POSTGRES_ADMIN_PASSWORD secret is set
-output postgresServerName string = postgres ? postgresServer.name : ''
-output database string = database
+output postgresServerName string = postgresServer.name
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
 output webAppPrincipalId string = appService.identity.principalId
 output releasesAccount string = releaseStorage.name
