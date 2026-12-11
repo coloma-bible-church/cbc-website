@@ -229,10 +229,11 @@ jobs:
           echo "Infrastructure deployed: **$webAppName** at $siteUrl, on $database" >> "$GITHUB_STEP_SUMMARY"
       # The PostgreSQL server's firewall: a rule for each address the web app may connect from, added only
       # where one is missing, since each change takes the server a minute (scripts/pg-firewall.sh). Before the
-      # deploy job's preflight opens its runner's rule
+      # deploy job's preflight opens its runner's rule. The first run adds them all, about 20 minutes
       - name: Let the web app into PostgreSQL
-        if: vars.DATABASE == 'postgres'
-        run: bash scripts/pg-firewall.sh allow-app "${{ vars.AZURE_RESOURCE_GROUP }}"
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: bash scripts/pg-firewall.sh allow-app "$RG"
       # Before the new code starts: Payload can't make these itself (docs/OPERATIONS.md, "Adding a collection")
       - name: Make the collections that have their own throughput
         env:
