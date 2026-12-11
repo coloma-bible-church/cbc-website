@@ -38,7 +38,8 @@ env:
 jobs:
   backup:
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # Room for the firewall steps to wait out a deploy's rule changes, up to 15 minutes each
+    timeout-minutes: 45
     services:
       # Throwaway databases to prove every dump actually restores: MongoDB for Cosmos DB's, PostgreSQL
       # for PostgreSQL's

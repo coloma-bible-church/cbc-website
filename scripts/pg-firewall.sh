@@ -34,14 +34,16 @@ esac
 
 app=$(az webapp list -g "$rg" --query "[0].name" -o tsv)
 server=pg-${app#app-}
-# The server turns away a change while another is under way, such as a deploy's: try again a little later
-for try in 1 2 3 4; do
+# The server turns away a change while another is under way. A deploy sets its 23 rules one at a time,
+# which can keep it busy for many minutes, so wait up to 15: try again every 30 seconds
+tries=30
+for try in $(seq "$tries"); do
   # Creating a rule that's there already changes it
   if az postgres flexible-server firewall-rule create -g "$rg" --server-name "$server" -n "$rule" \
     --start-ip-address "$ip" --end-ip-address "$ip" -o none; then
     break
   fi
-  if [ "$try" = 4 ]; then exit 1; fi
+  if [ "$try" = "$tries" ]; then exit 1; fi
   echo "Trying again in 30 seconds."
   sleep 30
 done
