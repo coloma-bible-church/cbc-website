@@ -64,7 +64,7 @@ describe('the footer', () => {
     const footer = screen.getByRole('contentinfo')
     const address = within(footer).getByRole('link', { name: /211 Wilson St/ })
     expect(address.textContent).toBe(
-      '211 Wilson StColoma, MI 49038 (directions, opens in a new tab)',
+      '211 Wilson St, Coloma, MI 49038 (directions, opens in a new tab)',
     )
     expect(address.getAttribute('href')).toBe(DIRECTIONS)
     expect(address.getAttribute('target')).toBe('_blank')

@@ -70,14 +70,9 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
                 <p>
                   {directions ? (
                     <a className={linkClass} href={directions} {...NEW_TAB}>
-                      <span>
-                        {lines.map((line) => (
-                          <span className="after:content-[',_'] last:after:content-none" key={line}>
-                            {line}
-                          </span>
-                        ))}{' '}
-                        <span className="sr-only">(directions, opens in a new tab)</span>
-                      </span>
+                      {/* A real comma, not a CSS one, so screen readers and copying get it too */}
+                      {lines.join(', ')}{' '}
+                      <span className="sr-only">(directions, opens in a new tab)</span>
                     </a>
                   ) : (
                     lines.join(', ')
