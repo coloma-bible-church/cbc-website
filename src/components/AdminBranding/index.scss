@@ -4,7 +4,7 @@
   img {
     display: block;
     width: auto;
-    height: 3.5rem;
+    height: 5rem;
   }
 
   &__white {
@@ -26,4 +26,24 @@ html[data-theme='dark'] .cbc-admin-logo {
   display: block;
   width: 18px;
   height: 18px;
+
+  img {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  &__white {
+    display: none !important;
+  }
+}
+
+html[data-theme='dark'] .cbc-admin-icon {
+  &__navy {
+    display: none !important;
+  }
+
+  &__white {
+    display: block !important;
+  }
 }

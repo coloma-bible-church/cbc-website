@@ -117,7 +117,7 @@ export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }>
         {/* Where the header's logo and ☰ button are, so the close button is under the thumb */}
         <div className="container flex h-header shrink-0 items-center justify-between">
           <Link aria-label={`${SITE_NAME} home`} href="/" onClick={() => setOpen(false)}>
-            <Logo alt="" className="h-9" variant="white" />
+            <Logo alt="" className="h-[58px]" variant="white" />
           </Link>
           <button
             className="-mr-2 inline-flex size-11 items-center justify-center"

@@ -34,11 +34,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const { isEnabled } = await draftMode()
 
   return (
-    // One colour scheme, the design's, whatever the visitor's device prefers
+    // One color scheme, the design's, whatever the visitor's device prefers
     <html className={cn(poppins.variable, manrope.variable)} data-theme="light" lang="en">
       <head>
         <link href="/favicon.ico" rel="icon" sizes="32x32" />
         <link href="/favicon.svg" rel="icon" type="image/svg+xml" />
+        <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
       </head>
       <body>
         <Providers>

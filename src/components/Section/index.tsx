@@ -8,7 +8,7 @@ import React from 'react'
  */
 export type Band = 'navy' | 'light-gray' | 'off-white'
 
-/** The class that gives an element a band's colours (globals.css), for parts that aren't a Section */
+/** The class that gives an element a band's colors (globals.css), for parts that aren't a Section */
 export const bandClass = (band: Band) => `band-${band}`
 
 type SectionProps = Omit<React.HTMLAttributes<HTMLElement>, 'children'> & {
@@ -26,7 +26,7 @@ type SectionProps = Omit<React.HTMLAttributes<HTMLElement>, 'children'> & {
 
 /**
  * One band of a page. Inside it, text-band-heading and text-band-foreground are the band's
- * colours, the focus outline shows on its background, and @container variants (@md:, @3xl:…) follow
+ * colors, the focus outline shows on its background, and @container variants (@md:, @3xl:…) follow
  * the band's width.
  */
 export const Section: React.FC<SectionProps> = ({

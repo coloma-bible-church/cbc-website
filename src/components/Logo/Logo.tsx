@@ -11,8 +11,8 @@ export type LogoVariant = 'navy' | 'white'
  * change the logo, replace them (design/figma/README.md says how) and, if its shape changed, the
  * width and height below, which are its SVG's viewBox.
  */
-export const LOGO_WIDTH = 104
-export const LOGO_HEIGHT = 48
+export const LOGO_WIDTH = 807
+export const LOGO_HEIGHT = 664
 
 export const logoSrc = (variant: LogoVariant) => `/logo/cbc-logo-${variant}.svg`
 

@@ -99,7 +99,7 @@ export const formatAddress = (address?: Address | null) => addressLines(address)
 
 /**
  * Directions to the church in Google Maps, which opens the Maps app on a phone. With the church's
- * name, so the pin is labelled. Nothing without an address.
+ * name, so the pin is labeled. Nothing without an address.
  */
 export function mapsUrl(address?: Address | null): string | null {
   const text = formatAddress(address)

@@ -30,8 +30,27 @@ export const AdminLogo: React.FC = () => (
   </span>
 )
 
-/** The church's mark in the admin's menu and page trail, where Payload would show its own */
+/**
+ * The church's mark (the cross and Bible, without the lettering) in the admin's menu and page
+ * trail, where Payload would show its own: navy, or white in the admin's dark theme.
+ */
 export const AdminIcon: React.FC = () => (
-  // eslint-disable-next-line @next/next/no-img-element -- an SVG
-  <img alt={SITE_NAME} className="cbc-admin-icon" height={18} src="/favicon.svg" width={18} />
+  <span className="cbc-admin-icon">
+    {/* eslint-disable-next-line @next/next/no-img-element -- an SVG */}
+    <img
+      alt={SITE_NAME}
+      className="cbc-admin-icon__navy"
+      height={18}
+      src="/logo/cbc-mark-navy.svg"
+      width={18}
+    />
+    {/* eslint-disable-next-line @next/next/no-img-element -- an SVG */}
+    <img
+      alt=""
+      className="cbc-admin-icon__white"
+      height={18}
+      src="/logo/cbc-mark-white.svg"
+      width={18}
+    />
+  </span>
 )

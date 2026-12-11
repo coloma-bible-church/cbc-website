@@ -20,7 +20,7 @@ export const PAGE_NAME = 'Page 1'
 export const LOGO_NAME = 'CBC Logo Vector'
 /** Frames that also get a sharper copy, for the details in them */
 export const DETAIL_FRAMES = [/style guide/i]
-/** The navy in the logo, as Figma gives colours: 0 to 1 */
+/** The navy in the logo, as Figma gives colors: 0 to 1 */
 const NAVY = { r: 0x1a / 255, g: 0x30 / 255, b: 0x49 / 255 }
 
 const API = 'https://api.figma.com/v1'
@@ -289,25 +289,24 @@ function walk(node, visit, ancestors = []) {
 
 const near = (a, b) => Math.abs(a.r - b.r) + Math.abs(a.g - b.g) + Math.abs(a.b - b.b) < 0.08
 
-/** Whether a logo is the navy or the white one, from its colours, or else its name */
-export function logoColour(node) {
-  const colours = []
+/** Whether a logo is the navy or the white one, from its colors, or else its name */
+export function logoColor(node) {
+  const colors = []
   walk(node, (child) => {
     if (child.visible === false) return false
     for (const paint of [...(child.fills ?? []), ...(child.strokes ?? [])]) {
-      if (paint.type === 'SOLID' && paint.visible !== false && paint.color)
-        colours.push(paint.color)
+      if (paint.type === 'SOLID' && paint.visible !== false && paint.color) colors.push(paint.color)
     }
   })
-  if (colours.some((c) => near(c, NAVY))) return 'navy'
-  if (colours.length && colours.every((c) => c.r > 0.95 && c.g > 0.95 && c.b > 0.95)) return 'white'
+  if (colors.some((c) => near(c, NAVY))) return 'navy'
+  if (colors.length && colors.every((c) => c.r > 0.95 && c.g > 0.95 && c.b > 0.95)) return 'white'
   if (/white/i.test(node.name)) return 'white'
   if (/navy|blue|dark/i.test(node.name)) return 'navy'
   return null
 }
 
 /**
- * The logo layers: every layer whose name starts "CBC Logo Vector", one of each colour, the
+ * The logo layers: every layer whose name starts "CBC Logo Vector", one of each color, the
  * component itself rather than a copy of it where there's one.
  */
 export function findLogos(document, name = LOGO_NAME) {
@@ -319,27 +318,27 @@ export function findLogos(document, name = LOGO_NAME) {
     // A logo's own layers aren't more logos
     return false
   })
-  const byColour = new Map()
+  const byColor = new Map()
   const unknown = []
   const rank = (node) => (node.type === 'COMPONENT' ? 0 : node.type === 'INSTANCE' ? 2 : 1)
   for (const match of found) {
-    const colour = logoColour(match.node)
-    if (!colour) {
+    const color = logoColor(match.node)
+    if (!color) {
       unknown.push(match)
       continue
     }
-    const best = byColour.get(colour)
-    if (!best || rank(match.node) < rank(best.node)) byColour.set(colour, match)
+    const best = byColor.get(color)
+    if (!best || rank(match.node) < rank(best.node)) byColor.set(color, match)
   }
-  const logos = [...byColour]
+  const logos = [...byColor]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([colour, { node, frame }]) => ({
+    .map(([color, { node, frame }]) => ({
       id: node.id,
       name: node.name,
       type: node.type,
       frame,
-      colour,
-      file: `cbc-logo-${colour}.svg`,
+      color,
+      file: `cbc-logo-${color}.svg`,
     }))
   // One of each that couldn't be told apart, by order, so nothing is silently dropped
   if (!logos.length) {
@@ -349,7 +348,7 @@ export function findLogos(document, name = LOGO_NAME) {
         name: node.name,
         type: node.type,
         frame,
-        colour: null,
+        color: null,
         file: `cbc-logo-${i + 1}.svg`,
       }),
     )
@@ -560,12 +559,12 @@ export async function run(
         .map(fileEntry)
         .filter(Boolean),
     })),
-    logos: savedLogos.map(({ id, name, type, frame, colour, path: file }) => ({
+    logos: savedLogos.map(({ id, name, type, frame, color, path: file }) => ({
       id,
       name,
       type,
       frame,
-      colour,
+      color,
       path: file,
     })),
   }

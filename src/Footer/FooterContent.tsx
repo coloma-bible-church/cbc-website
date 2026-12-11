@@ -36,7 +36,7 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
       <div className="container grid gap-10 py-section @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.4fr)] @5xl:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)_minmax(0,1fr)_minmax(0,1.4fr)]">
         <div className="@3xl:col-span-3 @5xl:col-span-1">
           <Link aria-label={`${SITE_NAME} home`} className="inline-block" href="/">
-            <Logo alt="" className="h-12" variant="navy" />
+            <Logo alt="" className="h-[76px] @3xl:h-[87px]" variant="navy" />
           </Link>
         </div>
 

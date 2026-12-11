@@ -128,6 +128,7 @@ export default buildConfig({
       icons: [
         { rel: 'icon', type: 'image/svg+xml', url: '/favicon.svg' },
         { rel: 'icon', sizes: '32x32', url: '/favicon.ico' },
+        { rel: 'apple-touch-icon', url: '/apple-touch-icon.png' },
       ],
       openGraph: {
         siteName: SITE_NAME,

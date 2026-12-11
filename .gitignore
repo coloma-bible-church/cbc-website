@@ -38,3 +38,7 @@ cms-old-site*.json
 
 # TypeScript's incremental build cache
 *.tsbuildinfo
+
+# Figma's frame pictures stay local: they contain watermarked Adobe Stock previews and this repository may
+# become public. Anyone with a FIGMA_TOKEN can export them again (design/figma/README.md).
+design/figma/frames/

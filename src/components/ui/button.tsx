@@ -8,7 +8,7 @@ import * as React from 'react'
 /**
  * The design's button: square corners, Poppins SemiBold 14, about 135 x 31. `default` is the
  * orange (accent) button with white text, on any band; `light` is white with navy text, for a
- * navy band. The focus outline is the site's own (globals.css), in the band's focus colour.
+ * navy band. The focus outline is the site's own (globals.css), in the band's focus color.
  */
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 rounded-none font-heading font-semibold whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 [&_svg]:shrink-0 motion-reduce:transition-none",

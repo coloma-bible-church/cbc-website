@@ -101,14 +101,14 @@
   --header-height: 5rem;
   /* Space above and below each band: 48px on a phone, 88px wide */
   --section-space: clamp(3rem, 2.1197rem + 3.7559vw, 5.5rem);
-  /* The colour of the focus outline; each band sets one that shows on its background */
+  /* The color of the focus outline; each band sets one that shows on its background */
   --focus-ring: var(--color-navy);
   /* The band a component is in; Section sets these, and the page itself is off-white */
   --band-bg: var(--color-off-white);
   --band-fg: var(--color-navy);
   --band-heading: var(--color-navy);
 
-  /* The names the older components (shadcn/ui) use, in the design's colours */
+  /* The names the older components (shadcn/ui) use, in the design's colors */
   --background: #f8f8f8;
   --foreground: #1a3049;
   --card: #ffffff;
@@ -150,7 +150,7 @@
 
 @media (width >= 64rem) {
   :root {
-    --header-height: 6rem;
+    --header-height: 7rem;
   }
 }
 
@@ -269,7 +269,7 @@
     font-size: unset;
   }
 
-  /* A clear outline on whatever the keyboard is on, in a colour that shows on its band */
+  /* A clear outline on whatever the keyboard is on, in a color that shows on its band */
   :focus-visible {
     outline: 3px solid var(--focus-ring);
     outline-offset: 3px;

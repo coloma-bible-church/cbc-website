@@ -8,7 +8,7 @@ import { type ClassValue, clsx } from 'clsx'
 import { extendTailwindMerge } from 'tailwind-merge'
 
 // The design's own text sizes (globals.css). Without them, tailwind-merge would take text-button
-// for a colour and drop the text colour next to it.
+// for a color and drop the text color next to it.
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {

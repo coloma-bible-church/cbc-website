@@ -253,10 +253,10 @@ describe('the Figma export: finding what to save', () => {
     expect(fileSlug('Désktop / Scroll  State', taken)).toBe('desktop-scroll-state')
   })
 
-  it('finds one logo of each colour, preferring the component to its copies', () => {
+  it('finds one logo of each color, preferring the component to its copies', () => {
     expect(findLogos(designDoc)).toEqual([
-      expect.objectContaining({ id: '1:20', colour: 'navy', file: 'cbc-logo-navy.svg' }),
-      expect.objectContaining({ id: '1:21', colour: 'white', file: 'cbc-logo-white.svg' }),
+      expect.objectContaining({ id: '1:20', color: 'navy', file: 'cbc-logo-navy.svg' }),
+      expect.objectContaining({ id: '1:21', color: 'white', file: 'cbc-logo-white.svg' }),
     ])
   })
 })
