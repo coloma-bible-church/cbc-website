@@ -56,6 +56,13 @@ describe('short names', () => {
       'Sun. Morning',
     )
     expect(serviceShortName({ name: 'Prayer Meeting' })).toBe('Prayer Meeting')
+    // A default service saved before short names existed gets the default's
+    expect(serviceShortName({ name: 'Sunday Evening Worship', shortName: null })).toBe(
+      'Sun. Evening',
+    )
+    expect(serviceShortName({ name: 'Sunday Evening Worship', shortName: 'Evening' })).toBe(
+      'Evening',
+    )
     expect(serviceShortName({ name: ' Prayer Meeting ', shortName: '  ' })).toBe('Prayer Meeting')
     expect(serviceShortName({ name: null, shortName: null })).toBe('')
   })
