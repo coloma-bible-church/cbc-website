@@ -283,7 +283,7 @@ The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing 
 
 What comes from elsewhere, by itself:
 
-- **The service times** at the top: from **Site settings**, in their order, each by its **Short name** ("Sun. Morning"), or its name if it has none, and its time. Site settings saved before short names existed have none, so the full names show (and wrap onto more lines) until an editor fills them in.
+- **The service times** at the top: from **Site settings**, in their order, each by its **Short name** ("Sun. Morning"), or its name if it has none, and its time. The migration that added short names gave the saved services the defaults' ("Sun. Morning", "Sun. Evening", "Wed. Evening"); a service without one shows its full name, wrapped onto more lines.
 - **This Week's Bulletin:** the newest Sunday in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), linked to its PDF, with a link to the earlier ones.
 - **Most Recent Sermon:** the newest published sermon that has a recording, with a play button. Until a new sermon's recording is uploaded, the one before it shows.
 - **New Hymns:** the three newest in [Hymns](#hymns).

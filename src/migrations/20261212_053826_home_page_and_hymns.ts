@@ -113,6 +113,13 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   
   ALTER TABLE "payload_locked_documents_rels" ADD COLUMN "hymns_id" integer;
   ALTER TABLE "site_settings_service_times" ADD COLUMN "short_name" varchar;
+  -- The saved services, made from the defaults, get the defaults' short names (the home page's corner)
+  UPDATE "site_settings_service_times" SET "short_name" = CASE "name"
+  	WHEN 'Sunday Morning Worship' THEN 'Sun. Morning'
+  	WHEN 'Sunday Evening Worship' THEN 'Sun. Evening'
+  	WHEN 'Wednesday Evening Bible Study and Prayer Meeting' THEN 'Wed. Evening'
+  	END
+  	WHERE "short_name" IS NULL AND "name" IN ('Sunday Morning Worship', 'Sunday Evening Worship', 'Wednesday Evening Bible Study and Prayer Meeting');
   ALTER TABLE "home_page_hero_buttons" ADD CONSTRAINT "home_page_hero_buttons_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."home_page"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "home_page_what_to_expect_items" ADD CONSTRAINT "home_page_what_to_expect_items_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."home_page"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "home_page" ADD CONSTRAINT "home_page_hero_photo_id_media_id_fk" FOREIGN KEY ("hero_photo_id") REFERENCES "public"."media"("id") ON DELETE set null ON UPDATE no action;
