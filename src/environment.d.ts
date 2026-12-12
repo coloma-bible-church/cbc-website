@@ -9,6 +9,16 @@ declare global {
       VERCEL_PROJECT_PRODUCTION_URL: string
       // The church's GroupMe bot; unset until it's made (docs/OPERATIONS.md, GroupMe announcements)
       GROUPME_BOT_ID?: string
+      // Signing in to Google for the bulletin and the calendar (docs/OPERATIONS.md, Google); unset
+      // in local development and the restore drill, which leaves Google switched off
+      GOOGLE_AUDIENCE?: string
+      GOOGLE_WORKLOAD_PROVIDER?: string
+      GOOGLE_SERVICE_ACCOUNT?: string
+      GOOGLE_BULLETIN_DOC?: string
+      GOOGLE_CALENDAR_ID?: string
+      // Set by App Service for the web app's managed identity (src/utilities/managedIdentity.ts)
+      IDENTITY_ENDPOINT?: string
+      IDENTITY_HEADER?: string
     }
   }
 }
