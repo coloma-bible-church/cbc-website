@@ -18,7 +18,6 @@ import { findDuplicateRecording } from '../sermons/duplicates'
 import { storedFileURL } from '../sermons/urls'
 import { forgetVoiceprints } from '../sermons/voice/recordings'
 import { getServerSideURL } from '../utilities/getURL'
-import { isCosmosDb } from '../utilities/isCosmosDb'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
@@ -243,11 +242,8 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
       type: 'text',
       // The address is looked up by it
       index: true,
-      // Not on Cosmos DB, which only builds a unique index on an empty collection, and builds the
-      // indexes as the site starts: there, one would stop the site starting. Elsewhere, recordings
-      // without one yet don't clash: SQL's unique indexes leave out nulls, and Payload makes
-      // MongoDB's sparse for a field that isn't required.
-      unique: !isCosmosDb(),
+      // Recordings without one yet don't clash: SQL's unique indexes leave out nulls
+      unique: true,
       admin: { readOnly: true, hidden: true },
       hooks: {
         // A copy is a new recording, and gets one of its own as it's created

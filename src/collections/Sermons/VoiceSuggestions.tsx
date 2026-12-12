@@ -164,7 +164,7 @@ export function VoiceSuggestions() {
                   <Button
                     buttonStyle="pill"
                     className={`${baseClass}__use`}
-                    // Numbers on SQLite, ObjectId strings on MongoDB
+                    // Numbers on SQLite and PostgreSQL, ObjectId strings on MongoDB
                     onClick={() =>
                       setSpeaker(/^\d+$/.test(s.speaker) ? Number(s.speaker) : s.speaker)
                     }

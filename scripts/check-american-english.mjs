@@ -246,8 +246,7 @@ const RFC_822_DATE = /\b(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun), \d{2} [A-Z][a-z]{2} \d{
 const PER_CENT = /\bper cent\b/i
 
 // Files that are never checked: lockfiles, generated files, binaries, vendored data,
-// this script and its test (they hold British examples on purpose), and files another
-// branch is deleting.
+// and this script and its test (they hold British examples on purpose).
 const SKIP_FILES = [
   /(^|\/)pnpm-lock\.yaml$/,
   /(^|\/)payload-types\.ts$/,
@@ -257,14 +256,6 @@ const SKIP_FILES = [
   /^scripts\/check-american-english\.mjs$/,
   /^tests\/int\/americanEnglish\.int\.spec\.ts$/,
   /\.(webp|png|jpe?g|gif|ico|svg|mp3|wav|onnx|woff2?|ttf|otf|pdf)$/i,
-  // The Cosmos DB removal deletes these.
-  /^\.github\/workflows\/move-database\.yml$/,
-  /^scripts\/move-database\.sh$/,
-  /^scripts\/dedicated-collections\.sh$/,
-  /^src\/database\//,
-  /^scripts\/copy-mongo-to-postgres\.ts$/,
-  /^tests\/int\/collectionCount\.int\.spec\.ts$/,
-  /^tests\/fixtures\/mongo-copy\//,
 ]
 
 export function isSkipped(file) {

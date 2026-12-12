@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Runs a PostgreSQL client tool (psql, pg_dump or pg_restore) from a pinned PostgreSQL 17 image, against the
-# database in PG_URL. The nightly backup, the restore drill and the move from Cosmos DB use it on GitHub's
-# runners, so there's nothing to install, and its version always matches the server's.
+# database in PG_URL. The nightly backup and the restore drill use it on GitHub's runners, so there's nothing to install, and its version always matches the server's.
 #
 # The connection's details reach the tool in its environment, not on a command line, where other processes could
 # read them. The container sees none of the runner's files but PG_DIR, if given, mounted as its working folder

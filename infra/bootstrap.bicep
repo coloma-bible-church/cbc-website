@@ -7,7 +7,7 @@
 // disposable one, so a drill can't touch the site. protect.bicep lets the drill read the backups.
 targetScope = 'subscription'
 
-// This subscription can't create a regular Cosmos DB account in eastus or northcentralus
+// Where the site was made
 param location string = 'centralus'
 param appResourceGroup string = 'rg-cbc-website'
 param identityResourceGroup string = 'rg-cbc-website-identity'

@@ -11,8 +11,6 @@
 #   --resource-group NAME  Where the site goes (default rg-cbc-website). A new name builds a second,
 #                          separate copy with new resource names.
 #   --alert-email ADDRESS  Where alerts go (the ALERT_EMAIL variable). Needed the first time.
-#   --no-free-tier         The subscription's one Cosmos DB free-tier account is taken, e.g. by the
-#                          site being replaced. Sets the COSMOS_FREE_TIER variable to false.
 #   --skip-deploy          Set up Azure and GitHub, and stop before deploying.
 #
 # A new site starts empty. docs/OPERATIONS.md ("Rebuilding from scratch") covers restoring the
@@ -25,13 +23,11 @@ identity_rg=rg-cbc-website-identity
 drill_rg=rg-cbc-website-drill
 location=centralus
 alert_email=
-free_tier=
 deploy=true
 while [ $# -gt 0 ]; do
   case "$1" in
     --resource-group) rg=$2; shift 2 ;;
     --alert-email) alert_email=$2; shift 2 ;;
-    --no-free-tier) free_tier=false; shift ;;
     --skip-deploy) deploy=false; shift ;;
     *) echo "Unknown option $1" >&2; exit 2 ;;
   esac
@@ -76,7 +72,6 @@ gh variable set AZURE_RESOURCE_GROUP --body "$rg"
 gh secret set AZURE_DRILL_CLIENT_ID --body "$(output drillClientId)"
 gh variable set AZURE_DRILL_RESOURCE_GROUP --body "$drill_rg"
 [ -z "$alert_email" ] || gh variable set ALERT_EMAIL --body "$alert_email"
-[ -z "$free_tier" ] || gh variable set COSMOS_FREE_TIER --body "$free_tier"
 if ! gh variable list --json name -q '.[].name' | grep -qx ALERT_EMAIL; then
   echo "Set where alerts go with --alert-email" >&2
   exit 2
@@ -90,11 +85,8 @@ for s in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET; do
     echo "  generated $s"
   fi
 done
-# A site on PostgreSQL (the DATABASE variable) needs its server's password. Until then it stays unset, so the
-# server isn't made before the move (docs/OPERATIONS.md, "Moving to PostgreSQL"). Azure wants upper and lower case
-# letters and digits in it.
-database=$(gh variable list --json name,value -q '.[] | select(.name == "DATABASE") | .value')
-if [ "$database" = postgres ] && ! grep -qx POSTGRES_ADMIN_PASSWORD <<<"$secrets"; then
+# The PostgreSQL server's password. Azure wants upper and lower case letters and digits in it.
+if ! grep -qx POSTGRES_ADMIN_PASSWORD <<<"$secrets"; then
   node -e "
     let p = ''
     while (!/[A-Z]/.test(p) || !/[a-z]/.test(p) || !/[0-9]/.test(p))
@@ -122,12 +114,7 @@ done
 gh run watch "$run" --exit-status --interval 30
 
 echo "Delete locks, the service health alert and the drill's access to the backups (infra/protect.bicep)"
-# The PostgreSQL server gets its lock once it exists, which is once POSTGRES_ADMIN_PASSWORD is set
-postgres=false
-if [ -n "$(az resource list -g "$rg" --resource-type Microsoft.DBforPostgreSQL/flexibleServers --query "[0].name" -o tsv)" ]; then
-  postgres=true
-fi
-az deployment group create -g "$rg" -n cbc-website-protect -f infra/protect.bicep -p postgres="$postgres" -o none
+az deployment group create -g "$rg" -n cbc-website-protect -f infra/protect.bicep -o none
 gh variable set AZURE_BACKUP_ACCOUNT \
   --body "$(az storage account list -g "$rg" --query "[?starts_with(name,'stbak')].name | [0]" -o tsv)"
 

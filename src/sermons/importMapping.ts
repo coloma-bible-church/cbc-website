@@ -926,8 +926,8 @@ type Status = { _status?: 'draft' | 'published' | null }
 export type LatestVersion = Comparable & Status
 
 /**
- * Whether a sermon needs saving again to put its latest version right. Cosmos DB has no
- * transactions, so a save can write the sermon and then fail on its version, which leaves it out
+ * Whether a sermon needs saving again to put its latest version right. A save that fails
+ * partway (as on Cosmos DB, which had no transactions) can write the sermon and then fail on its version, which leaves it out
  * of the admin's list or shows old values there: then there's no latest version, or a published
  * one that disagrees with the sermon on the fields the import owns.
  *
@@ -968,8 +968,8 @@ export type AudioHistory =
 
 /**
  * Whether a database keeps a deleted document's id in the documents and versions that point to
- * it, by its Payload adapter's name. MongoDB (mongoose), which the site runs on, does. SQLite and
- * Postgres don't: their foreign keys set it to null, in every version too.
+ * it, by its Payload adapter's name. MongoDB (mongoose), which the site ran on until 2026-11-03,
+ * does. SQLite and Postgres don't: their foreign keys set it to null, in every version too.
  */
 export const keepsDeletedIds = (adapterName: string) => adapterName === 'mongoose'
 

@@ -11,7 +11,7 @@
  *   --dry-run       Say what it would do, creating and changing nothing.
  *   --replace IDS   Old ids (comma-separated) whose speaker may be replaced; others that have a
  *                   speaker already are left alone.
- *   --delay MS      Pause between writes (default 250), for Cosmos DB's 1000 RU/s.
+ *   --delay MS      Pause between writes (default 250).
  */
 import configPromise from '@payload-config'
 import { readFileSync } from 'fs'
