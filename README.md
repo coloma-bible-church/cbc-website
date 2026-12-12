@@ -41,14 +41,14 @@ Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.
    - A Logic App that runs Payload's job queue every 5 minutes (scheduled publishing, and saving the weekly bulletin as a PDF on Sunday mornings)
    - Email alerts for downtime, server errors and database load, and for the PostgreSQL server's CPU credits, storage and failed connections
 3. **build**: `next build` in compile mode, so the build doesn't need the database. Pages are rendered on request.
-4. **deploy**: zip-deploys Next.js's standalone output and checks that `/api/health` and `/admin` respond.
+4. **deploy**: starts the build on the runner first (preflight), then zip-deploys Next.js's standalone output and checks that `/api/health`, `/admin/login` and `/` answer 200, going back to the last good build if they don't (see [Deploying and rolling back](docs/OPERATIONS.md#deploying-and-rolling-back)).
 
 A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml), backs up the database and media every night, and a third, [`.github/workflows/restore-drill.yml`](.github/workflows/restore-drill.yml), proves every month that those backups restore.
 
 GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. [`scripts/setup-azure.sh`](scripts/setup-azure.sh) sets up a new subscription and repository from nothing (see "Rebuilding from scratch" in [`docs/OPERATIONS.md`](docs/OPERATIONS.md)). The workflows need these repository settings:
 
-- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, `POSTGRES_ADMIN_PASSWORD`, `GROUPME_BOT_ID` once the church's GroupMe bot is made (see [GroupMe announcements](docs/OPERATIONS.md#groupme-announcements)), and `GOOGLE_BULLETIN_DOC`, the bulletin Doc's id (see [Google](docs/OPERATIONS.md#google))
-- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, `GOOGLE_AUDIENCE`, `GOOGLE_WORKLOAD_PROVIDER` and `GOOGLE_SERVICE_ACCOUNT` for signing in to Google, and `GOOGLE_CALENDAR_ID`, the events calendar's id (see [Google](docs/OPERATIONS.md#google))
+- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, `POSTGRES_ADMIN_PASSWORD`, `AZURE_DRILL_CLIENT_ID` (for the restore drill, set by `scripts/setup-azure.sh`), `GROUPME_BOT_ID` once the church's GroupMe bot is made (see [GroupMe announcements](docs/OPERATIONS.md#groupme-announcements)), and `GOOGLE_BULLETIN_DOC`, the bulletin Doc's id (see [Google](docs/OPERATIONS.md#google))
+- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, `AZURE_DRILL_RESOURCE_GROUP` and `AZURE_BACKUP_ACCOUNT` (for the restore drill, set by `scripts/setup-azure.sh`), optionally `SITE_URL` once the site has a custom domain, `GOOGLE_AUDIENCE`, `GOOGLE_WORKLOAD_PROVIDER` and `GOOGLE_SERVICE_ACCOUNT` for signing in to Google, and `GOOGLE_CALENDAR_ID`, the events calendar's id (see [Google](docs/OPERATIONS.md#google))
 
 Until `SITE_URL` is set, the site is built for its `azurewebsites.net` address, and [`next-sitemap.config.cjs`](next-sitemap.config.cjs) writes a `robots.txt` that disallows everything. Whatever `SITE_URL` says, [`next.config.ts`](next.config.ts) sends `X-Robots-Tag: noindex` from the `azurewebsites.net` hostname, so search engines only list the real domain.
 
