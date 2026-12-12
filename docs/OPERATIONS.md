@@ -50,6 +50,8 @@ Every account on `/admin` is an editor or an admin:
 
 To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
 
+A sign-in lasts a week (Payload's default is 2 hours), and the admin keeps renewing it while it's in use, so people sign in about once a week. A stolen session cookie would work for as long, so on a shared or lost computer, sign out, which ends that session at once; resetting a password with the emailed link also ends every session of that account.
+
 The site always keeps at least one admin: the last admin can't remove their own admin role or delete their account. Give admin only to people who need it.
 
 On an empty database, the first account made on `/admin` becomes an admin. In production the site allows that only while the web app's `ALLOW_FIRST_USER` setting is `true`, which only a brand-new site with nothing to restore needs: set it with `az webapp config appsettings set -g rg-cbc-website -n app-heedy36tgrl2q --settings ALLOW_FIRST_USER=true`, create the account, then remove it with `az webapp config appsettings delete -g rg-cbc-website -n app-heedy36tgrl2q --setting-names ALLOW_FIRST_USER`. (The next deploy removes it too.)
