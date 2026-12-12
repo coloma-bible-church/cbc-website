@@ -17,7 +17,7 @@
  * can't say, e.g. after Payload pruned old ones) until AUDIO_OVERRIDES[<its old id>] = null in
  * src/sermons/importMapping.ts settles it.
  *
- * That holds on MongoDB, which the site runs on. SQLite clears a recording deleted under Sermon
+ * That holds on MongoDB, which the site ran on until 2026-11-03. SQLite clears a recording deleted under Sermon
  * audio from every version that had it, so there the import only links a missing recording to a
  * sermon nobody has saved, unpublished or otherwise changed since it was created (and warns about
  * the rest), and a recording deleted while such a sermon still had it comes back on the next run
@@ -58,7 +58,7 @@
  *                           changes and unpublished drafts included. Never publishes or
  *                           unpublishes one.
  *   --delay MS              Pause between database writes (default 250), to leave room for the
- *                           website in Cosmos DB's 1000 RU/s. Busy responses are retried anyway.
+ *                           website. Busy responses are retried anyway.
  *
  * The warnings point out what the old site leaves unclear. Settle them by editing AUDIO_OVERRIDES,
  * SERVICE_OVERRIDES, SERIES_RENAMES and SKIP_LEGACY_IDS in src/sermons/importMapping.ts.

@@ -20,13 +20,13 @@ fi
 empty="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/empty-template.json"
 echo '{"$schema":"https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#","contentVersion":"1.0.0.0","resources":[]}' > "$empty"
 
-# Cosmos DB can take 10 minutes or more to go
+# A database server can take 10 minutes or more to go
 deadline=$((SECONDS + 45 * 60))
 while :; do
   running=$(az deployment group list -g "$rg" \
     --query "[?properties.provisioningState=='Running' || properties.provisioningState=='Accepted'].name" -o tsv)
   for deployment in $running; do
-    echo "Cancelling deployment $deployment"
+    echo "Canceling deployment $deployment"
     az deployment group cancel -g "$rg" -n "$deployment" || true
   done
   left=$(az resource list -g "$rg" --query 'length(@)' -o tsv)

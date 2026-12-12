@@ -9,7 +9,7 @@ updates:
     open-pull-requests-limit: 5
     groups:
       # Payload packages are pinned to one exact version and must move together.
-      # Don't merge these on green checks alone: CI never touches Cosmos DB. See docs/OPERATIONS.md.
+      # Don't merge these on green checks alone: CI never touches the production database. See docs/OPERATIONS.md.
       payload:
         patterns: ['payload', '@payloadcms/*']
       nextjs:
@@ -25,8 +25,8 @@ updates:
         versions: ['>=25'] # match the NODE|24-lts runtime
 
   # Updates the commit SHAs the workflows pin actions to, along with their version comments. The
-  # docker ecosystem only reads Dockerfiles and Kubernetes manifests, so backup.yml's MongoDB
-  # service image is updated by hand.
+  # docker ecosystem only reads Dockerfiles and Kubernetes manifests, so the workflows' PostgreSQL
+  # service images are updated by hand.
   - package-ecosystem: github-actions
     directory: /
     schedule:

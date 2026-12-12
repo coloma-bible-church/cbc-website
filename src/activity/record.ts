@@ -129,11 +129,10 @@ const failed = (req: PayloadRequest, entry: Entry, err: unknown) =>
  *
  * Written straight to the database, not through the Local API: a create that fails there rolls
  * back the request's whole transaction, which would undo the change being recorded. In the
- * request's transaction when it has one (SQLite), so the entry goes if the change is rolled back.
- * Without one (Cosmos DB, which the site uses without transactions), it can't be: the change is
- * saved already. Cosmos DB retries a write it throttles for up to a minute, which the person
- * saving would spend waiting, so the save waits a moment for its entry, then finishes while the
- * entry is still being written.
+ * request's transaction when it has one (SQLite, PostgreSQL), so the entry goes if the change is
+ * rolled back. Without one it can't be: the change is saved already. A database that throttles a
+ * write may retry it for up to a minute, which the person saving would spend waiting, so the save
+ * waits a moment for its entry, then finishes while the entry is still being written.
  */
 export async function recordActivity(req: PayloadRequest, entry: Entry): Promise<void> {
   let write: Promise<void>

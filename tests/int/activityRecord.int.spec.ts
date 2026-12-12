@@ -53,8 +53,8 @@ describe('writing an activity entry', () => {
     vi.useRealTimers()
   })
 
-  it('waits only a moment for a write outside a transaction, as on Cosmos DB', async () => {
-    // Cosmos DB retries a throttled write for up to a minute
+  it('waits only a moment for a write outside a transaction, as when a database throttles it', async () => {
+    // A database may retry a throttled write for up to a minute
     const { req, create, warn } = request({ ms: 60_000, fails: true })
     const recording = start(req)
     await vi.advanceTimersByTimeAsync(UNJOINED_WAIT_MS - 1)
