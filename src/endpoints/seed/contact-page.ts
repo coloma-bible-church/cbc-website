@@ -9,7 +9,7 @@ export const contact: (args: ContactArgs) => RequiredDataFromCollectionSlug<'pag
   contactForm,
 }) => {
   return {
-    slug: 'contact',
+    slug: 'contact-us',
     _status: 'published',
     hero: {
       type: 'none',

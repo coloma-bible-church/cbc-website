@@ -8,6 +8,7 @@ export const BUILT_IN_PAGE_SLUGS = [
   'admin',
   'api',
   'bulletins',
+  'contact',
   'events',
   'next',
   'posts',

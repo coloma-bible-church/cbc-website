@@ -133,6 +133,7 @@ export interface Config {
     'home-page': HomePage;
     'about-page': AboutPage;
     'resources-page': ResourcesPage;
+    'contact-page': ContactPage;
     header: Header;
     footer: Footer;
     'site-settings': SiteSetting;
@@ -142,6 +143,7 @@ export interface Config {
     'home-page': HomePageSelect<false> | HomePageSelect<true>;
     'about-page': AboutPageSelect<false> | AboutPageSelect<true>;
     'resources-page': ResourcesPageSelect<false> | ResourcesPageSelect<true>;
+    'contact-page': ContactPageSelect<false> | ContactPageSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -1296,6 +1298,7 @@ export interface ActivityEntry {
         | 'home-page'
         | 'about-page'
         | 'resources-page'
+        | 'contact-page'
         | 'header'
         | 'footer'
         | 'site-settings'
@@ -2563,6 +2566,48 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
+ * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re always the same as everywhere else. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contact-page".
+ */
+export interface ContactPage {
+  id: number;
+  hero: {
+    /**
+     * A word or two in large type over the photo.
+     */
+    heading: string;
+    /**
+     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+  };
+  body?: {
+    /**
+     * A sentence or two welcoming people. A blank line starts a new paragraph.
+     */
+    intro?: string | null;
+    /**
+     * Shown in a highlighted box under the introduction, for something people should notice, like how to reach the pastor. Leave empty to show no box.
+     */
+    note?: string | null;
+  };
+  meta?: {
+    /**
+     * What search results and shared links show under the church’s name. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
+     */
+    description?: string | null;
+    /**
+     * Shown when someone shares the Contact page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    image?: (number | null) | Media;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * The menu at the top of every page. The church’s logo is always there too, and goes to the home page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2854,6 +2899,34 @@ export interface ResourcesPageSelect<T extends boolean = true> {
     | T
     | {
         heading?: T;
+      };
+  meta?:
+    | T
+    | {
+        description?: T;
+        image?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "contact-page_select".
+ */
+export interface ContactPageSelect<T extends boolean = true> {
+  hero?:
+    | T
+    | {
+        heading?: T;
+        photo?: T;
+      };
+  body?:
+    | T
+    | {
+        intro?: T;
+        note?: T;
       };
   meta?:
     | T

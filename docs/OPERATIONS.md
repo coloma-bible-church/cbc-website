@@ -54,7 +54,7 @@ On PostgreSQL, Payload keeps each collection in a set of tables, made by the mig
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, hymns, media, categories, the **Home page**, **About page** and **Resources page**, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
+- **Editors** manage pages, posts, sermons, hymns, media, categories, the **Home page**, **About page**, **Resources page** and **Contact page**, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
 - **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details. In the activity log they also see account changes and who signed in.
 
 To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
@@ -71,7 +71,7 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 
 What it records:
 
-- **Changes** to pages, posts, sermons, speakers, series, sermon audio, hymns, media and its folders, categories, the home, About and Resources pages, the header, footer and site settings, forms (a form's **Emails**, which say who receives its submissions, included), redirects, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, posts, sermons and the home, About and Resources pages it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
+- **Changes** to pages, posts, sermons, speakers, series, sermon audio, hymns, media and its folders, categories, the home, About, Resources and Contact pages, the header, footer and site settings, forms (a form's **Emails**, which say who receives its submissions, included), redirects, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, posts, sermons and the home, About, Resources and Contact pages it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
 - **The speaker check:** an editor saying a recording is by its sermon's speaker (**The speaker is right**), or taking that back. The site taking it back by itself, when the sermon's speaker or the recording's file changes, isn't recorded.
 - **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (one of the site's forms), "scheduled publishing (set up by …)", a script such as "the sermon import", or "the system."
 - **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
@@ -82,7 +82,7 @@ Who sees what: editors see the changes to the site's content. Only admins see ac
 What it never records:
 
 - **What was in a field,** only which fields changed: never the words of a page, a password, or a visitor's answers to a form.
-- **Automatic draft saves** of pages, posts and the home, About and Resources pages, which come every few seconds while someone types. The publish that follows says what changed.
+- **Automatic draft saves** of pages, posts and the home, About, Resources and Contact pages, which come every few seconds while someone types. The publish that follows says what changed.
 - **Saves that change nothing.**
 - **Sign-in attempts the site turns away before checking them:** more than 10 in 15 minutes from one address are told "Too many attempts" (see [`src/proxy.ts`](../src/proxy.ts)).
 - **Changes made around the site's usual saving:** the old-site import's own records, and anything done straight in the database.
@@ -315,7 +315,15 @@ The page is cached. It's refreshed when the Home page is published, a photo in M
 
 The photo left empty uses one built into the site, from Pexels (credit in `src/ResourcesPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ResourcesPage/defaults.ts`. The page is refreshed when the Resources page is published, a photo in Media changes, or a hymn or bulletin changes, and at least hourly otherwise.
 
-**Pages and the site's own addresses:** a page in **Pages** can't be published at an address the site already uses for one of its own pages (`/about`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/posts`, `/search`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
+**Pages and the site's own addresses:** a page in **Pages** can't be published at an address the site already uses for one of its own pages (`/about`, `/contact`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/posts`, `/search`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
+
+## The Contact page
+
+**Contact page** in the admin holds the words and photo of `/contact`, in three tabs: **Top of the page** (the heading and photo), **Words on the page** (a short introduction and an optional note, shown in a highlighted box, such as how to reach the pastor; empty the note to show no box) and **Search engines and sharing**. The page is information only: there's no contact form, and the layout leaves room to add one later.
+
+The facts on the page aren't in the Contact page: the **address** (with a **Get directions** link to Google Maps), **phone number** (tapping it calls), **email address** (tapping it writes) and **service times** come from **Site settings**, so they're changed in one place, and the map is Google's keyless embed, the same as the footer's (`MAP_EMBED_URL` in `src/Footer/FooterContent.tsx`). A fact left empty in Site settings is left out of the page.
+
+The photo left empty uses one built into the site: the chapel picture from the About page (credit in `src/AboutPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ContactPage/defaults.ts`. The page is refreshed when the Contact page is published, when Site settings or a photo in Media changes, and at least hourly otherwise.
 
 ## Hymns
 
