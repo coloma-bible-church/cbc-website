@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from 'fs'
 import os from 'os'
 import path from 'path'
 import { handleEndpoints, type Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { snapshotBulletin, SNAPSHOT_CRON } from '@/bulletins/snapshot'
-import { sundayValue } from '@/bulletins/sunday'
+import { lastSnapshotSunday, sundayValue } from '@/bulletins/sunday'
+import { GoogleStatus } from '@/collections/Bulletins/GoogleStatus'
 import type { Bulletin, User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -60,6 +62,7 @@ const DURING = new Date('2026-12-13T16:00:00Z')
 let payload: Payload
 let stop: () => Promise<void>
 let editor: User
+let noRole: User
 let staticDir: string | undefined
 let tempDir: string
 const tokens: Record<'admin' | 'editor' | 'noRole', string> = { admin: '', editor: '', noRole: '' }
@@ -106,7 +109,11 @@ beforeAll(async () => {
   }
   tokens.admin = (await account('admin@example.test', 'Ada Admin')).token
   ;({ user: editor, token: tokens.editor } = await account('editor@example.test', 'Ed Editor'))
-  tokens.noRole = (await account('former@example.test', 'Fred Former', [])).token
+  ;({ user: noRole, token: tokens.noRole } = await account(
+    'former@example.test',
+    'Fred Former',
+    [],
+  ))
 })
 
 afterAll(async () => {
@@ -454,5 +461,32 @@ describe('GET /api/google-status', () => {
     const status = (await res.json()) as { configured: boolean; signIn: { state: string } }
     expect(status).toMatchObject({ configured: false, signIn: { state: 'not-set-up' } })
     expect(google).not.toHaveBeenCalled()
+  })
+})
+
+describe('above the list of bulletins', () => {
+  const panel = async (user: User) => {
+    const element = await GoogleStatus({ payload, user: { ...user, collection: 'users' } })
+    return element ? renderToStaticMarkup(element) : null
+  }
+
+  it('tells editors last Sunday is missing, and that Google isn’t set up here', async () => {
+    const html = (await panel(editor))!
+    expect(html).toContain('There’s no bulletin for Sunday,')
+    expect(html).toContain('File &gt; Download &gt; PDF Document')
+    expect(html).toContain('Google isn’t set up on this copy of the website')
+    expect(html).toContain('google-status--problem')
+    expect(google).not.toHaveBeenCalled()
+
+    await payload.create({
+      collection: 'bulletins',
+      data: { sunday: sundayValue(lastSnapshotSunday(new Date())), source: 'uploaded' },
+      file: pdfFile('last-sunday.pdf'),
+    })
+    expect(await panel(editor)).not.toContain('There’s no bulletin')
+  })
+
+  it('shows nothing to an account without a role', async () => {
+    expect(await panel(noRole)).toBeNull()
   })
 })
