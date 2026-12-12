@@ -393,7 +393,9 @@ describe('the Sunday snapshot', () => {
 
   it('is queued by each call to the jobs endpoint, by its cron', async () => {
     const task = payload.config.jobs.tasks?.find(({ slug }) => slug === 'snapshotBulletin')
-    expect(task?.schedule).toEqual([{ cron: SNAPSHOT_CRON, queue: 'default' }])
+    expect(task?.schedule).toEqual([
+      { cron: SNAPSHOT_CRON, queue: 'default', hooks: { beforeSchedule: expect.any(Function) } },
+    ])
     // A job of its own is waiting, and only one however often the endpoint is called
     for (let i = 0; i < 2; i++) await payload.jobs.handleSchedules()
     const { docs } = await payload.find({
@@ -409,6 +411,34 @@ describe('the Sunday snapshot', () => {
     expect(waitUntil.getHours()).toBeGreaterThanOrEqual(10)
     expect(waitUntil.getHours()).toBeLessThanOrEqual(16)
     expect(waitUntil.getMinutes() % 5).toBe(0)
+  })
+
+  it('isn’t held up for good by a run a restart cut off', async () => {
+    await payload.db.deleteMany({ collection: 'payload-jobs', where: {} })
+    // Claimed an hour ago, and never finished
+    const stuck = await payload.create({
+      collection: 'payload-jobs',
+      data: {
+        taskSlug: 'snapshotBulletin',
+        queue: 'default',
+        processing: true,
+        meta: { scheduled: true },
+      },
+    })
+    await payload.db.updateOne({
+      collection: 'payload-jobs',
+      id: stuck.id,
+      data: { updatedAt: new Date(Date.now() - 3600_000).toISOString() },
+    })
+    await payload.jobs.handleSchedules()
+    const { docs } = await payload.find({
+      collection: 'payload-jobs',
+      where: { taskSlug: { equals: 'snapshotBulletin' } },
+      depth: 0,
+    })
+    // Only the new one is left (SQLite may give it the old one's id)
+    expect(docs).toHaveLength(1)
+    expect(docs[0]).toMatchObject({ processing: false, meta: { scheduled: true } })
   })
 })
 

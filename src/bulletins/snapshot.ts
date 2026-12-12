@@ -79,6 +79,34 @@ export async function snapshotBulletin(
   }
 }
 
+type BeforeSchedule = NonNullable<
+  NonNullable<NonNullable<TaskConfig['schedule']>[number]['hooks']>['beforeSchedule']
+>
+
+// A run takes seconds; one still "processing" after this long was cut off
+const STUCK_AFTER_MS = 30 * 60 * 1000
+
+/**
+ * Payload queues the next run only when none is waiting or processing. A run cut off by a restart
+ * (a deploy, say) would stay "processing" for good, and no snapshot would ever be queued again, so
+ * such a run is cleared away first.
+ */
+export const clearStuckSnapshots: BeforeSchedule = async (args) => {
+  const { defaultBeforeSchedule, req } = args
+  await req.payload.db.deleteMany({
+    collection: 'payload-jobs',
+    where: {
+      and: [
+        { taskSlug: { equals: 'snapshotBulletin' } },
+        { processing: { equals: true } },
+        { updatedAt: { less_than: new Date(Date.now() - STUCK_AFTER_MS).toISOString() } },
+      ],
+    },
+    req,
+  })
+  return defaultBeforeSchedule(args)
+}
+
 /**
  * The Payload job that takes the snapshot. The Logic App calls /api/payload-jobs/run every 5
  * minutes; each call queues this task by SNAPSHOT_CRON (when none is waiting already) and runs it
@@ -88,7 +116,9 @@ export async function snapshotBulletin(
 export const snapshotBulletinTask: TaskConfig<'snapshotBulletin'> = {
   slug: 'snapshotBulletin',
   label: 'Sunday bulletin snapshot',
-  schedule: [{ cron: SNAPSHOT_CRON, queue: 'default' }],
+  schedule: [
+    { cron: SNAPSHOT_CRON, queue: 'default', hooks: { beforeSchedule: clearStuckSnapshots } },
+  ],
   // One of SnapshotResult, kept in the job's log while it runs
   outputSchema: [{ name: 'result', type: 'text' }],
   // Failures are logged and left for the next run, 5 minutes later
