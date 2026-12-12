@@ -418,6 +418,25 @@ describe('the sections’ content from plain data', () => {
       BUILT_IN.services[3],
       BUILT_IN.services[1],
     ])
+    // Delete one default and add another: all four photos stay different
+    const swapped = data.toAboutContent({
+      about: {
+        ...ABOUT_DEFAULTS,
+        services: [
+          ABOUT_DEFAULTS.services[0],
+          ABOUT_DEFAULTS.services[1],
+          ABOUT_DEFAULTS.services[3],
+          { name: 'Youth Group', time: '7 pm', lines: [] },
+        ],
+      },
+      photos: BUILT_IN,
+    })
+    expect(swapped.services.map((service) => service.photo)).toEqual([
+      BUILT_IN.services[0],
+      BUILT_IN.services[1],
+      BUILT_IN.services[3],
+      BUILT_IN.services[2],
+    ])
     expect(paragraphsOf('One.\n\nTwo\nlines.\n\n\nThree.')).toEqual([
       'One.',
       'Two lines.',

@@ -50,7 +50,7 @@ export const findHomePage = (payload: Payload, user: TypedUser | null = null) =>
   findPageGlobal(payload, 'home-page', user)
 
 /**
- * The published Home page global, cached until it's published again (revalidateHomePage) or a
+ * The published Home page global, cached until it's published again (revalidatePageGlobal) or a
  * photo in Media changes, or for an hour
  */
 export const getHomePage = cachedPageGlobal('home-page')

@@ -80,17 +80,20 @@ const toLink = (link: { label?: string | null; url?: string | null } | null | un
     : null
 
 /**
- * A service's built-in photo: the one made for the service of that name, so moving or deleting
- * rows keeps each photo with its service. Any other service takes the photo for its row's place,
- * starting over after the fourth.
+ * Each service's built-in photo: the one made for the service of that name, so moving or deleting
+ * rows keeps each photo with its service. Any other service takes the next built-in photo no
+ * named service uses, in order. Photos repeat (by row place) only once all four are taken.
  */
-function builtInServicePhoto(
-  photos: AboutBuiltInPhotos,
-  name: string | null | undefined,
-  index: number,
-) {
-  const made = ABOUT_DEFAULTS.services.findIndex((service) => service.name === name?.trim())
-  return photos.services[(made >= 0 ? made : index) % photos.services.length]
+function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null | undefined)[]) {
+  const made = names.map((name) =>
+    ABOUT_DEFAULTS.services.findIndex((service) => service.name === name?.trim()),
+  )
+  const free = photos.services.map((_, place) => place).filter((place) => !made.includes(place))
+  return made.map((place, index) => {
+    if (place >= 0) return photos.services[place % photos.services.length]
+    const next = free.shift()
+    return photos.services[(next ?? index) % photos.services.length]
+  })
 }
 
 /** Everything the About page shows, from what was read */
@@ -103,6 +106,11 @@ export function toAboutContent({
 }): AboutContent {
   const { hero, beliefs, cta } = about
   const fullStatement = pdfHref(beliefs?.fullStatement)
+  const services = about.services ?? []
+  const builtIn = builtInServicePhotos(
+    photos,
+    services.map((service) => service.name),
+  )
   return {
     hero: {
       heading: hero?.heading ?? '',
@@ -111,11 +119,11 @@ export function toAboutContent({
     constitution: toConstitution(about.constitution),
     why: about.why?.text ?? '',
     who: about.who?.text ?? '',
-    services: (about.services ?? []).map((service, index) => ({
+    services: services.map((service, index) => ({
       name: service.name ?? '',
       time: formatTime(service.time),
       lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
-      photo: mediaPhoto(service.photo) ?? builtInServicePhoto(photos, service.name, index),
+      photo: mediaPhoto(service.photo) ?? builtIn[index],
     })),
     beliefs: {
       summary: beliefs?.summary ?? '',
