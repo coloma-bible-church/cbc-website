@@ -33,6 +33,9 @@ import { ItemLink as ItemLink_1003a155e7aa49053edc1f71dbd1ebc8 } from '@/activit
 import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { ButtonRowLabel as ButtonRowLabel_bf804aaa5ed48b08182ce9ec1841442d } from '@/HomePage/RowLabel'
 import { ListItemRowLabel as ListItemRowLabel_bf804aaa5ed48b08182ce9ec1841442d } from '@/HomePage/RowLabel'
+import { LineRowLabel as LineRowLabel_16f768dc3d033a1e6de1d452ac5dafe2 } from '@/AboutPage/RowLabel'
+import { ServiceRowLabel as ServiceRowLabel_16f768dc3d033a1e6de1d452ac5dafe2 } from '@/AboutPage/RowLabel'
+import { ArticleRowLabel as ArticleRowLabel_16f768dc3d033a1e6de1d452ac5dafe2 } from '@/AboutPage/RowLabel'
 import { RowLabel as RowLabel_ec255a65fa6fa8d1faeb09cf35284224 } from '@/Header/RowLabel'
 import { ServiceRowLabel as ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd } from '@/SiteSettings/RowLabel'
 import { AdminIcon as AdminIcon_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
@@ -105,6 +108,9 @@ export const importMap = {
   '@payloadcms/next/client#FolderTypeField': FolderTypeField_2b8867833a34864a02ddf429b0728a40,
   '@/HomePage/RowLabel#ButtonRowLabel': ButtonRowLabel_bf804aaa5ed48b08182ce9ec1841442d,
   '@/HomePage/RowLabel#ListItemRowLabel': ListItemRowLabel_bf804aaa5ed48b08182ce9ec1841442d,
+  '@/AboutPage/RowLabel#LineRowLabel': LineRowLabel_16f768dc3d033a1e6de1d452ac5dafe2,
+  '@/AboutPage/RowLabel#ServiceRowLabel': ServiceRowLabel_16f768dc3d033a1e6de1d452ac5dafe2,
+  '@/AboutPage/RowLabel#ArticleRowLabel': ArticleRowLabel_16f768dc3d033a1e6de1d452ac5dafe2,
   '@/Header/RowLabel#RowLabel': RowLabel_ec255a65fa6fa8d1faeb09cf35284224,
   '@/SiteSettings/RowLabel#ServiceRowLabel': ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd,
   '@/components/AdminBranding#AdminIcon': AdminIcon_f9c9f7175d475499f9d3342a8b7225c9,

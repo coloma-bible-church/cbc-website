@@ -1,12 +1,19 @@
 // @vitest-environment node
 import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { handleEndpoints, type Payload } from 'payload'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ActivityEntry, ResourcesPage as ResourcesPageDoc, User } from '@/payload-types'
+import { startTestPayload } from '../helpers/testPayload'
+
+// Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
+// pages, which the tests watch.
+const nextCache = vi.hoisted(() => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }))
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
-  revalidatePath: vi.fn(),
-  revalidateTag: vi.fn(),
+  revalidatePath: nextCache.revalidatePath,
+  revalidateTag: nextCache.revalidateTag,
 }))
 
 import { ResourcesPage } from '@/ResourcesPage/config'
@@ -143,5 +150,209 @@ describe('the route', () => {
     expect(
       readFileSync(path.resolve(process.cwd(), 'src/app/(frontend)/resources/page.tsx'), 'utf8'),
     ).toContain('Resources | Coloma Bible Church')
+  })
+})
+
+describe('the Resources page global on a database', () => {
+  let payload: Payload
+  let stop: () => Promise<void>
+  let editor: User
+  let token = ''
+  let data: typeof import('@/ResourcesPage/data')
+  const password = 'resources-page-test-password'
+  const photos = { hero: { image, alt: '' } }
+
+  beforeAll(async () => {
+    ;({ payload, stop } = await startTestPayload('resources-page'))
+    // The first account is an admin; the editor is the second
+    await payload.create({
+      collection: 'users',
+      data: { email: 'admin@example.test', password, name: 'Ada Admin' },
+    })
+    editor = await payload.create({
+      collection: 'users',
+      data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+    })
+    token = (
+      await payload.login({ collection: 'users', data: { email: 'editor@example.test', password } })
+    ).token!
+    // Loaded once Payload has its database: it reads the config as it loads
+    data = await import('@/ResourcesPage/data')
+  })
+
+  afterAll(async () => {
+    await stop?.()
+  })
+
+  beforeEach(() => {
+    nextCache.revalidateTag.mockClear()
+    nextCache.revalidatePath.mockClear()
+  })
+
+  const api = (path: string, init: RequestInit = {}, signedIn = false) =>
+    handleEndpoints({
+      config: payload.config,
+      request: new Request(`http://localhost/api${path}`, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(signedIn ? { Authorization: `JWT ${token}` } : {}),
+        },
+      }),
+    })
+
+  const asEditor = () => ({ user: editor, overrideAccess: false }) as const
+  const publish = (doc: Partial<ResourcesPageDoc>) =>
+    payload.updateGlobal({
+      slug: 'resources-page',
+      data: { ...doc, _status: 'published' },
+      ...asEditor(),
+    })
+  const saveDraft = (doc: Partial<ResourcesPageDoc>) =>
+    payload.updateGlobal({ slug: 'resources-page', data: doc, draft: true, ...asEditor() })
+  const read = (draft = false, user: User | null = null) =>
+    payload.findGlobal({ slug: 'resources-page', draft, overrideAccess: false, user })
+  const newestEntry = async () =>
+    (
+      await payload.find({
+        collection: 'activity',
+        where: { itemType: { equals: 'resources-page' } },
+        sort: '-id',
+        limit: 1,
+        depth: 0,
+      })
+    ).docs[0] as ActivityEntry | undefined
+  const entryCount = async () =>
+    (
+      await payload.count({
+        collection: 'activity',
+        where: { itemType: { equals: 'resources-page' } },
+      })
+    ).totalDocs
+
+  // Run first: nothing is saved yet
+  it('shows visitors the defaults until it is first published', async () => {
+    const visitor = await read()
+    expect(visitor.updatedAt).toBeUndefined()
+    expect(visitor.hero).toBeUndefined()
+    expect(data.withResourcesDefaults(visitor)).toEqual(RESOURCES_DEFAULTS)
+    const content = await data.getResourcesContent({ photos })
+    expect(content.hero.heading).toBe('Resources')
+    expect(content.hymns).toEqual({ heading: 'New Hymns', hymns: [] })
+    expect(content.bulletins).toEqual({ heading: 'Latest Bulletins', bulletins: [] })
+  })
+
+  it('shows the three newest hymns and bulletins, newest first', async () => {
+    for (const [n, day] of [1, 2, 3, 4].entries()) {
+      await payload.create({
+        collection: 'hymns',
+        data: {
+          title: `Hymn ${day}`,
+          introduced: `2026-11-0${day}T12:00:00.000Z`,
+          youtubeUrl: n % 2 ? 'https://youtu.be/dQw4w9WgXcQ' : null,
+        },
+      })
+    }
+    const now = new Date().toISOString()
+    for (const day of ['2026-11-22', '2026-11-29', '2026-12-06', '2026-12-13']) {
+      await payload.db.create({
+        collection: 'bulletins',
+        data: {
+          sunday: `${day}T17:00:00.000Z`,
+          title: `Bulletin ${day}`,
+          source: 'uploaded',
+          filename: `bulletin-${day}.pdf`,
+          mimeType: 'application/pdf',
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
+    }
+    const content = await data.getResourcesContent({ photos })
+    expect(content.hymns.hymns.map(({ title }) => title)).toEqual(['Hymn 4', 'Hymn 3', 'Hymn 2'])
+    expect(content.hymns.hymns.map(({ video }) => Boolean(video))).toEqual([true, false, true])
+    expect(content.bulletins.bulletins).toEqual([
+      { title: 'Bulletin 2026-12-13', href: expect.stringContaining('bulletin-2026-12-13.pdf') },
+      { title: 'Bulletin 2026-12-06', href: expect.stringContaining('bulletin-2026-12-06.pdf') },
+      { title: 'Bulletin 2026-11-29', href: expect.stringContaining('bulletin-2026-11-29.pdf') },
+    ])
+  })
+
+  it('publishes for everyone, refreshes the Resources page at once, and records it', async () => {
+    await publish({ hero: { heading: 'Version A' } })
+    expect((await read()).hero?.heading).toBe('Version A')
+    // The rest is the defaults, filled in by the admin
+    expect((await read()).hymns?.heading).toBe('New Hymns')
+    expect(nextCache.revalidateTag).toHaveBeenCalledWith('global_resources-page', { expire: 0 })
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/resources')
+    expect(await newestEntry()).toMatchObject({
+      action: 'published',
+      itemType: 'resources-page',
+      title: 'Resources page',
+      who: 'Ed Editor (editor@example.test)',
+      audience: 'editors',
+    })
+    expect((await data.getResourcesContent({ photos })).hero.heading).toBe('Version A')
+  })
+
+  it('keeps a draft to signed-in people, and leaves the site as it was', async () => {
+    const before = await entryCount()
+    await saveDraft({ hero: { heading: 'Version B' } })
+    expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled()
+
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect((await read(true)).hero?.heading).toBe('Version A')
+    const rest = await api('/globals/resources-page?draft=true')
+    expect(((await rest.json()) as ResourcesPageDoc).hero?.heading).toBe('Version A')
+    expect((await read(true, editor)).hero?.heading).toBe('Version B')
+    expect((await data.findResourcesPage(payload, editor)).hero?.heading).toBe('Version B')
+    expect((await data.getResourcesContent({ photos })).hero.heading).toBe('Version A')
+    expect((await data.getResourcesContent({ photos, previewUser: editor })).hero.heading).toBe(
+      'Version B',
+    )
+    expect(await entryCount()).toBe(before + 1)
+    expect(await newestEntry()).toMatchObject({ action: 'savedDraft' })
+  })
+
+  it('doesn’t record the live preview’s autosaves', async () => {
+    const before = await entryCount()
+    const autosave = await api(
+      '/globals/resources-page?draft=true&autosave=true',
+      { method: 'POST', body: JSON.stringify({ hymns: { heading: 'Typing…' } }) },
+      true,
+    )
+    expect(autosave.status).toBe(200)
+    expect(await entryCount()).toBe(before)
+    expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+    expect((await read(true, editor)).hymns?.heading).toBe('Typing…')
+    expect((await read()).hymns?.heading).toBe('New Hymns')
+  })
+
+  it('can be changed only by someone signed in', async () => {
+    await expect(
+      payload.updateGlobal({
+        slug: 'resources-page',
+        data: { hero: { heading: 'Vandalized' } },
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow()
+    const rest = await api('/globals/resources-page', {
+      method: 'POST',
+      body: JSON.stringify({ hero: { heading: 'Vandalized' } }),
+    })
+    expect(rest.status).toBe(403)
+  })
+
+  it('can be unpublished, which puts the defaults back on the site', async () => {
+    const unpublish = await api(
+      '/globals/resources-page',
+      { method: 'POST', body: JSON.stringify({ _status: 'draft' }) },
+      true,
+    )
+    expect(unpublish.status).toBe(200)
+    expect(await newestEntry()).toMatchObject({ action: 'unpublished', title: 'Resources page' })
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/resources')
+    expect(data.withResourcesDefaults(await data.getResourcesPage())).toEqual(RESOURCES_DEFAULTS)
   })
 })

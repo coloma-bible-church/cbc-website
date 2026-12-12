@@ -10,6 +10,7 @@ import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { RenderHero } from '@/heros/RenderHero'
 import { draftOptions, getPreviewUser } from '@/utilities/drafts'
 import { generateMeta } from '@/utilities/generateMeta'
+import { isBuiltInPageSlug } from '@/utilities/builtInPages'
 import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 
@@ -26,7 +27,8 @@ export async function generateStaticParams() {
     },
   })
 
-  return pages.docs.map(({ slug }) => ({ slug }))
+  // The site's own pages (/about, /resources…) win over a page saved with the same address
+  return pages.docs.filter(({ slug }) => !isBuiltInPageSlug(slug)).map(({ slug }) => ({ slug }))
 }
 
 type Args = {

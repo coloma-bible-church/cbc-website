@@ -12,6 +12,8 @@ export function DashboardShortcuts({ payload }: { payload: Payload }) {
   const shortcuts: [label: string, path: `/${string}`][] = [
     ['Add a sermon', '/collections/sermons/create'],
     ['Change the home page', '/globals/home-page'],
+    ['Change the About page', '/globals/about-page'],
+    ['Change the Resources page', '/globals/resources-page'],
     ['Add a hymn', '/collections/hymns/create'],
     ['Change the service times, address, phone number or email', '/globals/site-settings'],
     ['Change the menu at the top of the website', '/globals/header'],

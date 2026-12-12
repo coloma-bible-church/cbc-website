@@ -35,4 +35,74 @@ test.describe('Frontend', () => {
     )
     expect(overflow).toBeLessThanOrEqual(0)
   })
+
+  // The hero comes first, under the header's see-through bar, with one heading, and its photo loads
+  const expectHero = async (page: import('@playwright/test').Page) => {
+    const heading = page.locator('h1')
+    await expect(heading).toHaveCount(1)
+    await expect(heading).not.toBeEmpty()
+    const hero = page.locator('main > :first-child')
+    await expect(hero).toHaveAttribute('data-header-overlay')
+    const photo = hero.locator('img').first()
+    await expect
+      .poll(() => photo.evaluate((img: HTMLImageElement) => (img.complete ? img.naturalWidth : 0)))
+      .toBeGreaterThan(0)
+  }
+
+  test('can load the About page, and its sections the home page links to', async ({ page }) => {
+    await page.goto('http://localhost:3000/about')
+    await expect(page).toHaveTitle(/About/)
+    await expectHero(page)
+
+    // The home page's Plan a Visit and What to Expect buttons go to these
+    for (const [id, name] of [
+      ['services', 'Services'],
+      ['beliefs', 'What we believe'],
+    ]) {
+      await page.goto(`http://localhost:3000/about#${id}`)
+      const section = page.locator(`section#${id}`)
+      await expect(section.getByRole('heading', { level: 2, name })).toBeInViewport()
+    }
+
+    // The statement of faith's sections start closed, and open and close with a click
+    const first = page.locator('#beliefs details').first()
+    await expect(first).not.toHaveAttribute('open')
+    await first.locator('summary').click()
+    await expect(first).toHaveAttribute('open')
+    await first.locator('summary').click()
+    await expect(first).not.toHaveAttribute('open')
+
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeAttached()
+    await expect(page.getByRole('contentinfo')).toContainText('All Rights Reserved')
+  })
+
+  test('can load the Resources page, without asking YouTube for anything', async ({ page }) => {
+    const youtube: string[] = []
+    page.on('request', (request) => {
+      if (
+        /(^|\.)(youtube\.com|youtube-nocookie\.com|ytimg\.com)$/.test(new URL(request.url()).host)
+      ) {
+        youtube.push(request.url())
+      }
+    })
+    await page.goto('http://localhost:3000/resources')
+    await expect(page).toHaveTitle('Resources | Coloma Bible Church')
+    await expectHero(page)
+    await expect(page.locator('main h2')).toHaveCount(2)
+    // A hymn's player loads only after a click
+    await expect(page.locator('iframe[src*="youtube"]')).toHaveCount(0)
+    expect(youtube).toEqual([])
+  })
+
+  for (const path of ['/about', '/resources']) {
+    test(`${path} fits a phone without scrolling sideways`, async ({ page }) => {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.goto(`http://localhost:3000${path}`)
+      await expect(page.locator('h1')).toHaveCount(1)
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      )
+      expect(overflow).toBeLessThanOrEqual(0)
+    })
+  }
 })
