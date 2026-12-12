@@ -9,7 +9,7 @@ import {
   SEARCH_SERMON_LIMIT,
   searchSermons,
 } from '@/app/(frontend)/search/searchSermons'
-import type { Post, Sermon } from '@/payload-types'
+import type { Sermon } from '@/payload-types'
 import { kebab, sermonSlug } from '@/sermons/services'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -40,7 +40,8 @@ vi.mock('next/cache', async () => {
     revalidateTag: vi.fn(),
   }
 })
-// The post cards ask for the router, which only Next.js provides
+
+// The search box asks for the router, which only Next.js provides
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
   useRouter: () => ({ prefetch: () => {}, push: () => {} }),
@@ -155,27 +156,6 @@ describe('the site search', () => {
       },
       true,
     )
-
-    const content = (text: string): Post['content'] => ({
-      root: {
-        type: 'root',
-        children: [
-          { type: 'paragraph', children: [{ type: 'text', text, version: 1 }], version: 1 },
-        ],
-        direction: 'ltr',
-        format: '',
-        indent: 0,
-        version: 1,
-      },
-    })
-    // Published posts are copied into the search index
-    for (const title of ['Grace for Today', 'Church Picnic']) {
-      await payload.create({
-        collection: 'posts',
-        data: { title, slug: kebab(title), content: content(title), _status: 'published' },
-        context,
-      })
-    }
   })
 
   afterAll(async () => {
@@ -272,17 +252,15 @@ describe('the site search', () => {
         text,
       }))
 
-    it('shows sermons, speakers and series before posts, each in a section', async () => {
+    it('shows sermons, speakers and series, each in a section', async () => {
       const html = await searchPage('grace')
-      expect(headings(html)).toEqual(['Sermons', 'Series', 'Posts'])
+      expect(headings(html)).toEqual(['Sermons', 'Series'])
       expect(links(html)).toEqual(
         expect.arrayContaining([
           { href: '/sermons?q=grace', text: `See all ${SEARCH_SERMON_LIMIT + 1} sermons` },
           { href: `/sermons/series/${slugs.grace}`, text: 'Amazing Grace' },
         ]),
       )
-      expect(html).toContain('Grace for Today')
-      expect(html).not.toContain('Church Picnic')
       expect(html).not.toContain('No results found.')
     })
 
@@ -301,18 +279,16 @@ describe('the site search', () => {
       expect(passage).not.toContain('See all')
     })
 
-    it('lists the latest posts for an empty search, as before, without sermons', async () => {
+    it('shows just the box for an empty search, looking nothing up', async () => {
       const find = vi.spyOn(payload, 'find')
       try {
         for (const q of [undefined, '', '   ']) {
           const html = await searchPage(q)
           expect(headings(html)).toEqual([])
-          expect(html).toContain('Grace for Today')
-          expect(html).toContain('Church Picnic')
+          expect(html).toMatch(/<input[^>]*name="q"/)
+          expect(html).not.toContain('No results found.')
         }
-        expect(new Set(find.mock.calls.map(([args]) => args.collection))).toEqual(
-          new Set(['search']),
-        )
+        expect(find).not.toHaveBeenCalled()
       } finally {
         find.mockRestore()
       }
@@ -329,28 +305,26 @@ describe('the site search', () => {
       expect(await searchPage('  living   water ')).toMatch(/<input[^>]*value="living water"/)
     })
 
-    it('searches sermons for the same shortened words as posts', async () => {
+    it('searches sermons for the shortened words', async () => {
       const searched = async (q: string) => {
         const find = vi.spyOn(payload, 'find')
         try {
           await searchPage(q)
-          const where = (collection: string) =>
-            JSON.stringify(find.mock.calls.find(([args]) => args.collection === collection)?.[0])
-          return { posts: where('search'), sermons: where('sermons') }
+          return JSON.stringify(
+            find.mock.calls.find(([args]) => args.collection === 'sermons')?.[0],
+          )
         } finally {
           find.mockRestore()
         }
       }
       const eight = 'one two three four five six seven eight'
       const long = await searched(`${eight} nine ten`)
-      expect(long.posts).toContain(`"like":"${eight}"`)
-      expect(long.sermons).toContain(`"searchText":{"like":"${eight}"}`)
-      expect(long.sermons).not.toContain('nine')
+      expect(long).toContain(`"searchText":{"like":"${eight}"}`)
+      expect(long).not.toContain('nine')
 
       const longWord = await searched('x'.repeat(500))
-      expect(longWord.posts).toContain(`"like":"${'x'.repeat(100)}"`)
-      expect(longWord.sermons).toContain(`"like":"${'x'.repeat(100)}"`)
-      expect(longWord.sermons).not.toContain('x'.repeat(101))
+      expect(longWord).toContain(`"like":"${'x'.repeat(100)}"`)
+      expect(longWord).not.toContain('x'.repeat(101))
     })
   })
 

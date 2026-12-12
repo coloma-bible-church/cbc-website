@@ -92,7 +92,7 @@ describe('proxy rate limiting', () => {
     ]) {
       expect(matches({ config, url }), url).toBe(true)
     }
-    for (const url of ['/', '/posts/hello', '/sermons', '/search', '/podcast.xml']) {
+    for (const url of ['/', '/about', '/sermons', '/search', '/podcast.xml']) {
       expect(matches({ config, url }), url).toBe(false)
     }
   })

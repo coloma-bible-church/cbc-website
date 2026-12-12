@@ -1,5 +1,5 @@
 // @vitest-environment node
-import type { CollectionSlug, Payload, Where } from 'payload'
+import type { CollectionSlug, Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import type { User } from '@/payload-types'
@@ -82,14 +82,14 @@ describe('anonymous REST reads', () => {
 })
 
 describe('the search page', () => {
-  // The words the page searched for, from the query it gave Payload
+  // The words the page searched sermons for, from the query it gave Payload
   const searchedFor = async (q: string | string[]) => {
     const { default: SearchPage } = await import('@/app/(frontend)/search/page')
     const find = vi.spyOn(payload, 'find')
     await SearchPage({ searchParams: Promise.resolve({ q }) })
-    const where = find.mock.calls[0][0].where as { or: { title: { like: string } }[] } & Where
+    const sermons = find.mock.calls.find(([args]) => args.collection === 'sermons')?.[0]
     find.mockRestore()
-    return where.or[0].title.like
+    return /"searchText":\{"like":"([^"]*)"\}/.exec(JSON.stringify(sermons?.where))?.[1]
   }
 
   it('shortens long searches and keeps at most 8 words', async () => {
