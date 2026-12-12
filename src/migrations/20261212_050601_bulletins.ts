@@ -11,7 +11,7 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   	"sunday" timestamp(3) with time zone NOT NULL,
   	"title" varchar,
   	"source" "enum_bulletins_source" DEFAULT 'uploaded' NOT NULL,
-  	"prefix" varchar,
+  	"prefix" varchar DEFAULT 'bulletins',
   	"_objectkey" varchar,
   	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
   	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,

@@ -144,21 +144,29 @@ const STORAGE_FIELDS: TextField[] = ['prefix', '_objectKey'].map((name) => ({
   },
 }))
 
+// The folder in its container that a collection's files go in, where it isn't the top
+const STORAGE_PREFIXES: Record<string, string> = { bulletins: 'bulletins' }
+
 /**
  * The storage plugins add these fields only when they're switched on, which is only on Azure. On
  * PostgreSQL every field is a column, made only by the migrations in src/migrations, so the fields
  * are here whether or not the plugins are on: a migration made on a developer's computer then has
- * the columns production writes. A field the plugin added already is left as it is.
+ * the columns production writes. A field the plugin added already is left as it is. Where a
+ * collection's files go in a folder (`prefixes`), the plugin makes that the prefix column's
+ * default, so this does too: otherwise the column would differ with the plugin on and off.
  */
 export const keepStorageFields =
-  (slugs: string[]): Plugin =>
+  (slugs: string[], prefixes: Record<string, string> = {}): Plugin =>
   (config) => ({
     ...config,
     collections: config.collections?.map((collection) => {
       if (!slugs.includes(collection.slug)) return collection
+      const prefix = prefixes[collection.slug]
       const missing = STORAGE_FIELDS.filter(
         (field) =>
           !collection.fields.some((existing) => 'name' in existing && existing.name === field.name),
+      ).map((field) =>
+        field.name === 'prefix' && prefix ? { ...field, defaultValue: prefix } : field,
       )
       return { ...collection, fields: [...collection.fields, ...missing] }
     }),
@@ -266,7 +274,7 @@ export const plugins: Plugin[] = [
     collections: {
       media: true,
       // The weekly bulletins' PDFs, in the same private container, which the site serves
-      bulletins: { prefix: 'bulletins' },
+      bulletins: { prefix: STORAGE_PREFIXES.bulletins },
     },
     connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING || '',
     containerName: process.env.AZURE_STORAGE_CONTAINER_NAME || 'media',
@@ -286,7 +294,7 @@ export const plugins: Plugin[] = [
     allowContainerCreate: false,
     clientUploads: true,
   }),
-  keepStorageFields(['media', 'sermon-audio', 'bulletins']),
+  keepStorageFields(['media', 'sermon-audio', 'bulletins'], STORAGE_PREFIXES),
   onlyAudioClientUploads,
   // Last, so it can record changes to the collections the plugins above add
   activityLog(),
