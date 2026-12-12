@@ -18,7 +18,8 @@ param groupmeBotId string = ''
 @description('Public site URL without a trailing slash. Leave empty to use the azurewebsites.net hostname.')
 param siteUrl string = ''
 // Google: reading the weekly bulletin Doc and the events calendar (see Google in docs/OPERATIONS.md). None is a
-// secret. Empty, as on a drill copy, leaves Google switched off; Google trusts only the live web app's identity anyway.
+// password; the Doc's and calendar's ids are GitHub secrets only so deploy logs hide them. Empty, as on a drill copy,
+// leaves Google switched off; Google trusts only the live web app's identity anyway.
 @description('What the web app\'s Azure tokens for Google are issued for: api://<app id> (the GOOGLE_AUDIENCE variable)')
 param googleAudience string = ''
 @description('Google\'s trust for the web app: projects/<number>/locations/global/workloadIdentityPools/azure/providers/church-tenant')

@@ -47,8 +47,8 @@ A second workflow, [`.github/workflows/backup.yml`](.github/workflows/backup.yml
 
 GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are stored in GitHub. [`scripts/setup-azure.sh`](scripts/setup-azure.sh) sets up a new subscription and repository from nothing (see "Rebuilding from scratch" in [`docs/OPERATIONS.md`](docs/OPERATIONS.md)). The workflows need these repository settings:
 
-- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, `POSTGRES_ADMIN_PASSWORD`, and `GROUPME_BOT_ID` once the church's GroupMe bot is made (see [GroupMe announcements](docs/OPERATIONS.md#groupme-announcements))
-- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, and `GOOGLE_AUDIENCE`, `GOOGLE_WORKLOAD_PROVIDER`, `GOOGLE_SERVICE_ACCOUNT`, `GOOGLE_BULLETIN_DOC` and `GOOGLE_CALENDAR_ID` for reading the bulletin and the calendar from Google (see [Google](docs/OPERATIONS.md#google))
+- Secrets: `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`, `PAYLOAD_SECRET`, `PREVIEW_SECRET`, `CRON_SECRET`, `POSTGRES_ADMIN_PASSWORD`, `GROUPME_BOT_ID` once the church's GroupMe bot is made (see [GroupMe announcements](docs/OPERATIONS.md#groupme-announcements)), and `GOOGLE_BULLETIN_DOC` and `GOOGLE_CALENDAR_ID`, the bulletin Doc's and the events calendar's ids (see [Google](docs/OPERATIONS.md#google))
+- Variables: `AZURE_RESOURCE_GROUP`, `ALERT_EMAIL`, optionally `SITE_URL` once the site has a custom domain, and `GOOGLE_AUDIENCE`, `GOOGLE_WORKLOAD_PROVIDER` and `GOOGLE_SERVICE_ACCOUNT` for signing in to Google (see [Google](docs/OPERATIONS.md#google))
 
 Until `SITE_URL` is set, the site is built for its `azurewebsites.net` address, and [`next-sitemap.config.cjs`](next-sitemap.config.cjs) writes a `robots.txt` that disallows everything. Whatever `SITE_URL` says, [`next.config.ts`](next.config.ts) sends `X-Robots-Tag: noindex` from the `azurewebsites.net` hostname, so search engines only list the real domain.
 

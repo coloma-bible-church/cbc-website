@@ -10,7 +10,8 @@ param cronSecret = readEnvironmentVariable('CRON_SECRET')
 // Empty until the church makes its GroupMe bot, which leaves posting to GroupMe switched off
 param groupmeBotId = readEnvironmentVariable('GROUPME_BOT_ID', '')
 param siteUrl = readEnvironmentVariable('SITE_URL', '')
-// Google, from the GOOGLE_* repository variables (docs/OPERATIONS.md, Google). Empty leaves Google switched off.
+// Google, from the GOOGLE_* repository variables, and the Doc's and calendar's ids from secrets (docs/OPERATIONS.md,
+// Google). Empty leaves Google switched off.
 param googleAudience = readEnvironmentVariable('GOOGLE_AUDIENCE', '')
 param googleWorkloadProvider = readEnvironmentVariable('GOOGLE_WORKLOAD_PROVIDER', '')
 param googleServiceAccount = readEnvironmentVariable('GOOGLE_SERVICE_ACCOUNT', '')

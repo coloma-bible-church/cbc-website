@@ -467,17 +467,19 @@ The trust accepts only the live web app's identity. So on your own computer and 
 
 ### The settings
 
-Five GitHub repository variables (none is a secret), which the deploy gives the web app as app settings of the same names. Leave any of them empty to switch that part off.
+Three GitHub repository variables and two repository secrets, which the deploy gives the web app as app settings of the same names. Leave any of them empty to switch that part off.
 
-| Variable                   | What it is                                                                                                   | Set by                    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
-| `GOOGLE_AUDIENCE`          | What the web app's Azure tokens for Google are issued for: `api://<app id>` of the app registration          | `scripts/setup-google.sh` |
-| `GOOGLE_WORKLOAD_PROVIDER` | Google's trust: `projects/<project number>/locations/global/workloadIdentityPools/azure/providers/church-tenant` | `scripts/setup-google.sh` |
-| `GOOGLE_SERVICE_ACCOUNT`   | The service account's address                                                                                | `scripts/setup-google.sh` |
-| `GOOGLE_BULLETIN_DOC`      | The bulletin Doc's id: the long part of its address between `/d/` and `/edit`                                | By hand                   |
-| `GOOGLE_CALENDAR_ID`       | The calendar's id: in Google Calendar, the calendar's **Settings and sharing → Integrate calendar → Calendar ID** | By hand                   |
+| Setting                    | Kind     | What it is                                                                                                   | Set by                    |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `GOOGLE_AUDIENCE`          | Variable | What the web app's Azure tokens for Google are issued for: `api://<app id>` of the app registration          | `scripts/setup-google.sh` |
+| `GOOGLE_WORKLOAD_PROVIDER` | Variable | Google's trust: `projects/<project number>/locations/global/workloadIdentityPools/azure/providers/church-tenant` | `scripts/setup-google.sh` |
+| `GOOGLE_SERVICE_ACCOUNT`   | Variable | The service account's address                                                                                | `scripts/setup-google.sh` |
+| `GOOGLE_BULLETIN_DOC`      | Secret   | The bulletin Doc's id: the long part of its address between `/d/` and `/edit`                                | By hand                   |
+| `GOOGLE_CALENDAR_ID`       | Secret   | The calendar's id: in Google Calendar, the calendar's **Settings and sharing → Integrate calendar → Calendar ID** | By hand                   |
 
-To change one: `gh variable set GOOGLE_BULLETIN_DOC --body "<id>"`, then `gh workflow run "Deploy to Azure"`. The site never writes the Doc's or the calendar's id in its logs or the admin.
+The two ids aren't passwords, but they're secrets so that GitHub hides them in the deploy's logs, which anyone could read if the repository became public. If the Doc were ever shared by link, its id alone would open the live, unfinished bulletin. The site never writes either id in its logs or the admin.
+
+To change an id: run `gh secret set GOOGLE_BULLETIN_DOC` (or `GOOGLE_CALENDAR_ID`) and paste it when asked (or in GitHub: **Settings → Secrets and variables → Actions → New repository secret**), then `gh workflow run "Deploy to Azure"`. To change a variable: `gh variable set GOOGLE_AUDIENCE --body "<value>"`, then the same deploy.
 
 ### What's shared with the site
 
@@ -513,13 +515,13 @@ Above the list of bulletins, editors and admins see whether the site can sign in
 What its answers usually mean:
 
 - **Signing in failed** at "exchanging the Azure token": the web app has a new identity, or `GOOGLE_AUDIENCE` or `GOOGLE_WORKLOAD_PROVIDER` is wrong. Run `scripts/setup-google.sh` again. At "acting as the service account": the same, or `GOOGLE_SERVICE_ACCOUNT` is wrong.
-- **Can't read the bulletin Doc or the calendar** (HTTP 404 or 403): it isn't shared with the service account, or its variable has the wrong id.
+- **Can't read the bulletin Doc or the calendar** (HTTP 404 or 403): it isn't shared with the service account, or its secret has the wrong id.
 - **The API is switched off** ("has not been used in project" or `SERVICE_DISABLED`): run `scripts/setup-google.sh` again, which turns the APIs on.
 
 ### If the bulletin moves to a new Doc, or the calendar changes
 
 1. Share the new Doc or calendar with the service account, as above. Remove the service account from the old one's sharing.
-2. Set `GOOGLE_BULLETIN_DOC` or `GOOGLE_CALENDAR_ID` to the new id, and run the deploy.
+2. Set the `GOOGLE_BULLETIN_DOC` or `GOOGLE_CALENDAR_ID` secret to the new id (`gh secret set GOOGLE_BULLETIN_DOC`), and run the deploy.
 3. Check the connection above the list of bulletins.
 
 Saved bulletins stay as they are: they're PDFs on the site, not links to the Doc.
