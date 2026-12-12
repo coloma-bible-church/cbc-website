@@ -35,6 +35,9 @@ export const Users: CollectionConfig = {
     // Lock an account for 15 minutes after 5 wrong passwords
     maxLoginAttempts: 5,
     lockTime: 15 * 60 * 1000,
+    // Stay signed in for a week (in seconds), not Payload's 2 hours, so the Claude bot's account
+    // needs signing in about weekly
+    tokenExpiration: 7 * 24 * 60 * 60,
     cookies: {
       sameSite: 'Lax',
       secure: getServerSideURL().startsWith('https://'),

@@ -10,7 +10,7 @@ export const POSSIBLE = 0.55
 // Two suggestions this close are a toss-up, and the note says so
 const CLOSE = 0.05
 // A speaker with this many known recordings is compared with their average voice; one with fewer
-// with each recording, so a guest heard once can still be recognised
+// with each recording, so a guest heard once can still be recognized
 const AVERAGE_FROM = 3
 // Stretches less like the rest than this are likely someone else (a reading, an announcement) or
 // music, and are left out

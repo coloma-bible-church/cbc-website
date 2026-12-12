@@ -4,13 +4,16 @@ import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
 import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
+import { loadSermonFacets } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
 import {
   SERIES_LIST_PATH,
   SERVICES_LIST_PATH,
   SPEAKERS_LIST_PATH,
   sermonPath,
+  seriesPath,
   servicePath,
+  speakerPath,
 } from '@/sermons/urls'
 
 const getSermonsSitemap = unstable_cache(
@@ -36,6 +39,8 @@ const getSermonsSitemap = unstable_cache(
       select: {
         slug: true,
         service: true,
+        speaker: true,
+        series: true,
         updatedAt: true,
       },
     })
@@ -51,8 +56,13 @@ const getSermonsSitemap = unstable_cache(
           }))
       : []
 
-    // The lists of sermons, each changed when one of its sermons last was. A service without
-    // sermons is left out: its page has nothing to find.
+    // The series and speakers that have published sermons, which is all the facets hold. The page
+    // of one without is noindex. Loaded here rather than through the facets' cache, which Next.js
+    // skips inside another cached function.
+    const facets = await loadSermonFacets(payload)
+
+    // The lists of sermons, each changed when one of its sermons last was. A service, series or
+    // speaker without sermons is left out: its page has nothing to find.
     const lastChange = (docs: { updatedAt: string }[]) =>
       docs.reduce((last, doc) => (doc.updatedAt > last ? doc.updatedAt : last), '')
     const lists = [
@@ -63,6 +73,15 @@ const getSermonsSitemap = unstable_cache(
       ...SERVICES.map(({ value }) => ({
         path: servicePath(value),
         docs: results.docs.filter((sermon) => sermon.service === value),
+      })),
+      // Compared as strings, as the facets' tallies are, so the id's type doesn't matter
+      ...facets.series.map((series) => ({
+        path: seriesPath(series),
+        docs: results.docs.filter((sermon) => String(sermon.series) === String(series.id)),
+      })),
+      ...facets.speakers.map((speaker) => ({
+        path: speakerPath(speaker),
+        docs: results.docs.filter((sermon) => String(sermon.speaker) === String(speaker.id)),
       })),
     ]
     const listSitemap = lists
