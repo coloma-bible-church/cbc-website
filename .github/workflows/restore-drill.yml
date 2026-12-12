@@ -219,6 +219,8 @@ jobs:
             --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
           echo "::add-mask::$uri"
           echo "DRILL_DB=$uri" >> "$GITHUB_ENV"
+          # The copy's URL has sslmode=verify-full, like the site's, so pg.sh checks the throwaway server's certificate too
+          # (against its image's CA list); a certificate that isn't trusted fails the drill here
           # Without the site server's own roles and grants. Its messages stay off the log, which would
           # quote any data in an error; only its first error shows, with names and values hidden.
           if ! PG_URL=$uri PG_DIR=$RUNNER_TEMP/pg bash scripts/pg.sh pg_restore --dbname=cbc \

@@ -6,7 +6,7 @@
 # read them. The container sees none of the runner's files but PG_DIR, if given, mounted as its working folder
 # (/work); it runs as the caller's user, so what it writes there is theirs. Standard input is passed on, for SQL.
 #
-#   PG_URL=postgres://user:password@host[:port]/database[?sslmode=require] [PG_DIR=<folder>] \
+#   PG_URL=postgres://user:password@host[:port]/database[?sslmode=verify-full] [PG_DIR=<folder>] \
 #     scripts/pg.sh psql -X -v ON_ERROR_STOP=1 -c 'select 1'
 #
 # Without PG_URL it connects nowhere, for what works on a file alone, like `pg_restore --list`.
@@ -39,6 +39,15 @@ if [ -n "${PG_URL:-}" ]; then
   PGSSLMODE=prefer
   if [[ $query =~ (^|&)sslmode=([a-z-]+) ]]; then PGSSLMODE=${BASH_REMATCH[2]}; fi
   export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE PGSSLMODE
+  # libpq's require doesn't check the server's certificate at all; verify-full does, and the host name, against
+  # PGSSLROOTCERT, a file it won't have here. "system" (libpq 16 or newer; this is 17, and libpq only accepts
+  # it with verify-full) is the image's own CA list, which has the roots of Azure's PostgreSQL certificates:
+  # DigiCert Global Root G2 and Microsoft RSA Root Certificate Authority 2017.
+  if [ "$PGSSLMODE" = verify-full ]; then
+    PGSSLROOTCERT=system
+    export PGSSLROOTCERT
+    args+=(--env PGSSLROOTCERT)
+  fi
   # On stderr, since a caller may be reading the tool's output; the runner reads both
   if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$PGPASSWORD" ]; then echo "::add-mask::$PGPASSWORD" >&2; fi
   args+=(--env PGUSER --env PGPASSWORD --env PGHOST --env PGPORT --env PGDATABASE --env PGSSLMODE)

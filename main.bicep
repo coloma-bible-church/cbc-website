@@ -536,8 +536,11 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
   parent: appService
   name: 'appsettings'
   properties: {
-    // With sslmode=require, the site's PostgreSQL driver (node-postgres) checks the server's certificate and name as well
-    DATABASE_URL: 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=require'
+    // sslmode=verify-full: the site's driver (node-postgres) checks the server's certificate against Node's own CA list, and
+    // its name against the host. Same in pg 8, where require and verify-ca act as verify-full too, and in pg 9, where they
+    // won't (libpq's meaning: no check), so this says what it means. The deploy checks Node trusts the server's certificate
+    // before this setting changes (scripts/check-pg-tls.mjs), and the libpq tools do too (scripts/pg.sh)
+    DATABASE_URL: 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=verify-full'
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret

@@ -150,6 +150,40 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      # The site's DATABASE_URL asks its driver to verify the server's certificate (sslmode=verify-full in
+      # main.bicep). If Node didn't trust it, the site would lose its database the moment the Bicep deploy
+      # below changed that setting, before the preflight could object. So this checks first, with Node's own
+      # CA list as the site has, and stops the run before anything changes. Skipped when there's no server
+      # yet. A check that can't reach the server (exit 2) only warns: it proves nothing either way, and the
+      # preflight still runs the new build against the live database before the zip deploy.
+      - name: Check Node trusts the PostgreSQL server's certificate
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: |
+          set -uo pipefail
+          # The site's own server, by name, as in backup.yml
+          app=$(az webapp list -g "$RG" --query "[0].name" -o tsv)
+          server=
+          if [ -n "$app" ]; then
+            server=$(az postgres flexible-server show -g "$RG" -n "pg-${app#app-}" \
+              --query fullyQualifiedDomainName -o tsv 2>/dev/null || true)
+          fi
+          if [ -z "$server" ]; then
+            echo "No PostgreSQL server yet, so nothing to check."
+            exit 0
+          fi
+          node scripts/check-pg-tls.mjs "$server"
+          rc=$?
+          if [ "$rc" = 2 ]; then
+            echo "::warning::Couldn't reach $server to check its certificate; carrying on, and the preflight will tell."
+          elif [ "$rc" != 0 ]; then
+            echo "::error::Node doesn't trust $server's certificate, so the site couldn't connect with" \
+              "sslmode=verify-full. Nothing has been changed. See the output above, and \"PostgreSQL's TLS\" in docs/OPERATIONS.md."
+            exit 1
+          fi
       - name: Deploy Bicep
         id: deploy
         env:
