@@ -4,14 +4,6 @@ on:
   schedule:
     - cron: '17 8 * * *' # daily at 08:17 UTC (off the hour, when GitHub delays scheduled runs)
   workflow_dispatch:
-    inputs:
-      database:
-        # postgres before the move, after a rehearsal copy, gives the restore drill a PostgreSQL
-        # dump to rehearse on (docs/OPERATIONS.md, "Moving to PostgreSQL")
-        description: Which database to back up (site = the one the DATABASE variable names)
-        type: choice
-        options: [site, cosmos, postgres]
-        default: site
 
 permissions:
   contents: read
@@ -22,14 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  TOOLS: mongodb-database-tools-ubuntu2604-x86_64-100.19.1
-  TOOLS_SHA256: 1913e492316f71869cd8149ec6b1491558b04c647ebee40c191ef97f6c899324
   DB_NAME: cbc
-  # The database the site uses, as the DATABASE variable says (docs/OPERATIONS.md, "Moving to
-  # PostgreSQL"): Cosmos DB until it's set to postgres. A run by hand can choose.
-  DATABASE: >-
-    ${{ (inputs.database == 'cosmos' || inputs.database == 'postgres') && inputs.database
-    || vars.DATABASE || 'cosmos' }}
   # Sets git's init.defaultBranch, which silences the "initial branch name" hint in actions/checkout
   GIT_CONFIG_COUNT: 1
   GIT_CONFIG_KEY_0: init.defaultBranch
@@ -40,13 +25,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     services:
-      # Throwaway databases to prove every dump actually restores: MongoDB for Cosmos DB's, PostgreSQL
-      # for PostgreSQL's
-      mongo:
-        # 7.0.45. Dependabot doesn't update service images: refresh the digest by hand, from
-        # `docker buildx imagetools inspect mongo:7.0`.
-        image: mongo:7.0@sha256:8bb4442761a63a8dda452744082cdac9644b429807eb977b42324a63cef59ca4
-        ports: ['27017:27017']
+      # A throwaway database to prove every dump actually restores
       postgres:
         # 17.11, as in scripts/pg.sh, which runs pg_dump and pg_restore from the same image
         image: postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
@@ -57,28 +36,11 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      - name: Check the DATABASE variable
-        run: |
-          case "$DATABASE" in
-            cosmos | postgres) echo "Backing up the $DATABASE database" ;;
-            *) echo "::error::The DATABASE variable must be cosmos or postgres."; exit 1 ;;
-          esac
-
       # For scripts/pg.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: env.DATABASE == 'postgres'
         with:
           sparse-checkout: scripts
           persist-credentials: false
-
-      - name: Install MongoDB Database Tools
-        if: env.DATABASE == 'cosmos'
-        run: |
-          set -euo pipefail
-          curl -fsSL -o tools.tgz "https://fastdl.mongodb.org/tools/db/$TOOLS.tgz"
-          echo "$TOOLS_SHA256  tools.tgz" | sha256sum -c
-          tar -xzf tools.tgz
-          echo "$PWD/$TOOLS/bin" >> "$GITHUB_PATH"
 
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
@@ -86,47 +48,9 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Dump the database (read-only key)
-        if: env.DATABASE == 'cosmos'
-        env:
-          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
-        run: |
-          set -euo pipefail
-          account=$(az cosmosdb list -g "$RG" --query "[0].name" -o tsv)
-          uri=$(az cosmosdb keys list -g "$RG" -n "$account" --type connection-strings \
-            --query "connectionStrings[?keyKind=='PrimaryReadonly'].connectionString | [0]" -o tsv)
-          echo "::add-mask::$uri"
-          # The tools' own logs list every collection and its size, so they stay on the runner
-          if ! mongodump --uri="$uri" --db="$DB_NAME" --archive=cbc.archive.gz --gzip >dump.log 2>&1; then
-            grep 'Failed:' dump.log || echo 'mongodump failed'
-            exit 1
-          fi
-          awk '/done dumping/ { gsub(/[()]/, ""); n++; docs += $(NF-1) }
-            END { printf "Dumped %d collections, %d documents\n", n, docs }' dump.log
-          ls -l cbc.archive.gz
-
-      - name: Test-restore into a scratch MongoDB
-        if: env.DATABASE == 'cosmos'
-        run: |
-          set -euo pipefail
-          if ! mongorestore --uri=mongodb://localhost:27017 --archive=cbc.archive.gz --gzip \
-            --nsInclude="$DB_NAME.*" --noIndexRestore >restore.log 2>&1; then
-            grep 'Failed:' restore.log || echo 'mongorestore failed'
-            exit 1
-          fi
-          # Just the totals, as in "8 document(s) restored successfully. 0 document(s) failed to restore."
-          grep -o '[0-9]* document(s) restored successfully.*' restore.log
-          grep -q ' 0 document(s) failed to restore' restore.log
-          # Every working site has at least one admin user
-          users=$(docker exec "${{ job.services.mongo.id }}" mongosh --quiet \
-            --eval "db.getSiblingDB('$DB_NAME').users.countDocuments()")
-          if [ "$users" -gt 0 ]; then echo 'users present: yes'; else echo 'users present: no'; exit 1; fi
-
-      # Connecting as main.bicep has the site connect once DATABASE is postgres, with the password the
-      # deploy gave the server. pg_dump only reads; its custom format is compressed, and restores with
-      # pg_restore.
+      # Connecting as main.bicep has the site connect, with the password the deploy gave the server.
+      # pg_dump only reads; its custom format is compressed, and restores with pg_restore.
       - name: Dump the PostgreSQL database
-        if: env.DATABASE == 'postgres'
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
@@ -138,8 +62,7 @@ jobs:
           server=$(az postgres flexible-server show -g "$RG" -n "pg-${app#app-}" \
             --query fullyQualifiedDomainName -o tsv 2>/dev/null || true)
           if [ -z "$server" ] || [ -z "$POSTGRES_ADMIN_PASSWORD" ]; then
-            echo "::error::There's no PostgreSQL server to back up: see \"Moving to PostgreSQL\" in" \
-              "docs/OPERATIONS.md."
+            echo "::error::There's no PostgreSQL server to back up, or no POSTGRES_ADMIN_PASSWORD secret."
             exit 1
           fi
           password=$(jq -rn 'env.POSTGRES_ADMIN_PASSWORD | @uri')
@@ -158,7 +81,6 @@ jobs:
           ls -l "$RUNNER_TEMP/pg/cbc.dump"
 
       - name: Test-restore into a scratch PostgreSQL
-        if: env.DATABASE == 'postgres'
         env:
           SCRATCH: postgres://postgres:test-only@localhost:5432
         run: |
@@ -182,26 +104,22 @@ jobs:
           if [ "$users" -gt 0 ]; then echo 'users present: yes'; else echo 'users present: no'; exit 1; fi
 
       # The backup account is immutable: nothing can be overwritten or deleted for 120 days,
-      # so every file name is unique. Cosmos DB's dumps end in .archive.gz, PostgreSQL's in .dump.
+      # so every file name is unique.
       - name: Upload the dump to the backup account
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
           set -euo pipefail
-          if [ "$DATABASE" = postgres ]; then
-            dump=$RUNNER_TEMP/pg/cbc.dump ending=dump
-          else
-            dump=cbc.archive.gz ending=archive.gz
-          fi
+          dump=$RUNNER_TEMP/pg/cbc.dump
           bak=$(az storage account list -g "$RG" --query "[?starts_with(name,'stbak')].name | [0]" -o tsv)
           stamp=$(date -u +%Y-%m-%dT%H%MZ)
           up() {
             az storage blob upload --account-name "$bak" --auth-mode key --only-show-errors \
               --container-name database --name "$1" --file "$dump"
           }
-          up "daily/$stamp.$ending"
-          if [ "$(date -u +%d)" = "01" ]; then up "monthly/$stamp.$ending"; fi
-          echo "Database: $(du -h "$dump" | cut -f1) to $bak/database/daily/$stamp.$ending" >> "$GITHUB_STEP_SUMMARY"
+          up "daily/$stamp.dump"
+          if [ "$(date -u +%d)" = "01" ]; then up "monthly/$stamp.dump"; fi
+          echo "Database: $(du -h "$dump" | cut -f1) to $bak/database/daily/$stamp.dump" >> "$GITHUB_STEP_SUMMARY"
 
       # Server-side copy of new and changed media, sermon recordings and voice models. Deleted files
       # stay in the copy; replaced files keep their old versions for 120 days.

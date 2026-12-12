@@ -1,4 +1,3 @@
-import { MapPinIcon } from 'lucide-react'
 import Link from 'next/link'
 import React from 'react'
 
@@ -15,6 +14,15 @@ export type FooterContentProps = {
   year: number
 }
 
+/**
+ * Google Maps' own keyless embed of the church. To make it again (say, if the church moves): in
+ * Google Maps open the church, then Share > Embed a map > Copy HTML, and paste the iframe's src
+ * here. The site's Content-Security-Policy (next.config.ts) lets pages frame www.google.com.
+ */
+export const MAP_EMBED_URL =
+  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2955.9736407669598!2d-86.3085377!3d42.1936311!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8810b5970ac611ad%3A0xe2a81d78c197b19a!2sColoma%20Bible%20Church!5e0!3m2!1sen!2sus!4v1797035603557!5m2!1sen!2sus'
+export const MAP_TITLE = 'Map of Coloma Bible Church, 211 Wilson St, Coloma'
+
 const NEW_TAB = { rel: 'noopener noreferrer', target: '_blank' } as const
 
 const linkClass =
@@ -25,7 +33,7 @@ const linkClass =
  * links beside it, the phone number and address (from Site settings) under them, the map, and
  * "All Rights Reserved". From a footer 56rem wide, the logo with the links under it on the left,
  * the map on the right and the address and phone number right-aligned at the map's bottom left,
- * with the rights line centered under it all. The map is a drawing that opens directions. Its
+ * with the rights line centered under it all. The map is Google's embed, with a "Get directions" link under it. Its
  * layout follows its own width, not the window's.
  */
 export const FooterContent: React.FC<FooterContentProps> = ({ links, address, phone, year }) => {
@@ -94,24 +102,23 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
           )}
 
           {directions && (
-            <a
-              className="group relative -mt-5 flex aspect-[281/268] w-full items-center justify-center overflow-hidden bg-off-white text-navy outline-offset-4 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
-              href={directions}
-              {...NEW_TAB}
-            >
-              {/* A drawing of streets, not a real map: the link opens the real one */}
-              <span
-                aria-hidden
-                className="absolute inset-0 opacity-60 [background-image:linear-gradient(90deg,var(--color-light-gray)_2px,transparent_2px),linear-gradient(var(--color-light-gray)_2px,transparent_2px),linear-gradient(35deg,transparent_48%,var(--color-light-gray)_48%,var(--color-light-gray)_52%,transparent_52%)] [background-size:56px_56px,56px_56px,100%_100%]"
+            <div className="-mt-5 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0">
+              <iframe
+                allowFullScreen
+                className="block aspect-[281/268] w-full border-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
+                loading="lazy"
+                referrerPolicy="strict-origin-when-cross-origin"
+                src={MAP_EMBED_URL}
+                title={MAP_TITLE}
               />
-              <span className="relative flex flex-col items-center gap-2 font-heading font-semibold">
-                <MapPinIcon aria-hidden className="size-9 text-accent" strokeWidth={2} />
-                <span className="underline-offset-4 decoration-2 decoration-accent group-hover:underline">
-                  Get directions{' '}
-                  <span className="sr-only">to {SITE_NAME} (opens in a new tab)</span>
-                </span>
-              </span>
-            </a>
+              <a
+                className={`${linkClass} mt-2 font-heading font-semibold`}
+                href={directions}
+                {...NEW_TAB}
+              >
+                Get directions <span className="sr-only">to {SITE_NAME} (opens in a new tab)</span>
+              </a>
+            </div>
           )}
         </div>
       </div>

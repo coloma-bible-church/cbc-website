@@ -2,9 +2,9 @@
 /**
  * Makes the site's icons from the church's logo (design/figma/logo/*.svg):
  *
- *   public/favicon.svg         the mark (cross and Bible, no lettering), navy, on a square
+ *   public/favicon.svg         the mark (cross and Bible, no lettering), white on a navy rounded square
  *   public/logo/cbc-mark-navy.svg and cbc-mark-white.svg  the same mark, for the admin's menu
- *   public/favicon.ico         the mark at 16, 32 and 48px, as PNGs inside an ICO file
+ *   public/favicon.ico         the same icon at 16, 32 and 48px, as PNGs inside an ICO file
  *   public/apple-touch-icon.png  180 x 180, the white mark on navy
  *   public/og-image.png        1200 x 630, the white logo centered on navy (shared links)
  *
@@ -39,8 +39,12 @@ if (paths(navyLogo).length <= MARK_PATHS) throw new Error('The logo has no lette
 // The mark spans x 90 to 706 and y 0 to 445 of the logo's 807 x 664 box. A square around it, with
 // a little room on every side, so it reads at 16px without touching the edges.
 const MARK_BOX = { x: 76, y: -95, size: 644 }
-const markSvg = (fill, background) => {
-  const { x, y, size } = MARK_BOX
+// The favicon sits on a navy rounded square, so a dark tab bar can't swallow the mark. Its box is
+// the same center with more room around the mark, and the corners are 20% of the size.
+const ICON_BOX = { x: 28, y: -143, size: 740 }
+const ICON_RADIUS = 0.2
+const markSvg = (fill, background, box = MARK_BOX, radius = 0) => {
+  const { x, y, size } = box
   const shapes = paths(navyLogo)
     .slice(0, MARK_PATHS)
     .map((path) => path.replace(/fill="[^"]*"/, `fill="${fill}"`))
@@ -48,7 +52,7 @@ const markSvg = (fill, background) => {
   return [
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${size} ${size}" width="64" height="64">`,
     background
-      ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" fill="${background}"/>`
+      ? `<rect x="${x}" y="${y}" width="${size}" height="${size}" rx="${size * radius}" fill="${background}"/>`
       : '',
     shapes,
     '</svg>',
@@ -84,12 +88,13 @@ const ico = (images) => {
 }
 
 // The browser-tab icon
-await write('public/favicon.svg', markSvg(NAVY))
+const faviconSvg = markSvg('#FFFFFF', NAVY, ICON_BOX, ICON_RADIUS)
+await write('public/favicon.svg', faviconSvg)
 await write('public/logo/cbc-mark-navy.svg', markSvg(NAVY))
 await write('public/logo/cbc-mark-white.svg', markSvg('#FFFFFF'))
 const sizes = [16, 32, 48]
 const images = []
-for (const size of sizes) images.push({ size, data: await png(markSvg(NAVY), size) })
+for (const size of sizes) images.push({ size, data: await png(faviconSvg, size) })
 await write('public/favicon.ico', ico(images))
 
 // The home-screen icon: white on navy, filling the square (iOS rounds the corners itself)

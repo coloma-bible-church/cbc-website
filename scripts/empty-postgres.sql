@@ -1,10 +1,9 @@
 -- Empties the site's PostgreSQL database: drops every table, with its rows, and every enum type that Payload's
--- migrations made, so a dump can be restored into it, or the move from Cosmos DB can start again. It leaves the
--- database itself, its schema and who may use them, which the server's admin can't always make again.
+-- migrations made, so a dump can be restored into it. It leaves the database itself, its schema and who may use
+-- them, which the server's admin can't always make again.
 --
 -- It deletes everything in the database, so first be sure which database it is. To restore one that has content
--- (docs/OPERATIONS.md, "Restoring"), stop the web app first. The "Move database" workflow runs it, when asked to
--- start over, only while the site still uses Cosmos DB.
+-- (docs/OPERATIONS.md, "Restoring"), stop the web app first.
 --
 --   psql "<the database's URL>" -v ON_ERROR_STOP=1 -f scripts/empty-postgres.sql
 do $$

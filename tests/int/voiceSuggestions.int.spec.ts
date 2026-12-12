@@ -325,7 +325,8 @@ describe('speaker suggestions', () => {
     expect((await say(black, '')).status).toBe(403)
     expect((await say('not an id')).status).toBe(400)
     expect((await say(999999)).status).toBe(404)
-  })
+    // Three recordings to listen to and a few dozen requests, while other test files run beside it
+  }, 60_000)
 
   it('take a speaker just corrected into account at once', async () => {
     const recording = await upload(330, 'corrected.mp3')

@@ -6,7 +6,7 @@
 
 /**
  * Pass `context: { [ACTIVITY_ACTOR]: 'the sermon import' }` so the activity log says which script
- * made a change, rather than "the system". A signed-in person, when there is one, comes first.
+ * made a change, rather than "the system." A signed-in person, when there is one, comes first.
  */
 export const ACTIVITY_ACTOR = 'activityActor'
 

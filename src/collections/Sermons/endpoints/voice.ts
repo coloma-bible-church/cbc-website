@@ -17,7 +17,7 @@ const isId = (value: unknown): value is number | string =>
   // SQLite's numbers, or MongoDB's ObjectIds
   (typeof value === 'string' && /^(\d{1,15}|[\da-f]{24})$/i.test(value))
 
-// As the database keeps it: a number on SQLite, an ObjectId string on MongoDB
+// As the database keeps it: a number on SQLite and PostgreSQL, an ObjectId string on MongoDB
 const asId = (value: number | string) =>
   typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value
 

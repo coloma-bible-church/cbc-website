@@ -5276,6 +5276,21 @@
           "method": "btree",
           "with": {}
         },
+        "sermons_podcast_guid_idx": {
+          "name": "sermons_podcast_guid_idx",
+          "columns": [
+            {
+              "expression": "podcast_guid",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "sermons_slug_idx": {
           "name": "sermons_slug_idx",
           "columns": [
@@ -5796,6 +5811,21 @@
           "columns": [
             {
               "expression": "version_legacy_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_v_version_version_podcast_guid_idx": {
+          "name": "_sermons_v_version_version_podcast_guid_idx",
+          "columns": [
+            {
+              "expression": "version_podcast_guid",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -11715,171 +11745,6 @@
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
-    },
-    "public.site_settings_service_times": {
-      "name": "site_settings_service_times",
-      "schema": "",
-      "columns": {
-        "_order": {
-          "name": "_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "_parent_id": {
-          "name": "_parent_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "id": {
-          "name": "id",
-          "type": "varchar",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "day": {
-          "name": "day",
-          "type": "enum_site_settings_service_times_day",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'sunday'"
-        },
-        "time": {
-          "name": "time",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {
-        "site_settings_service_times_order_idx": {
-          "name": "site_settings_service_times_order_idx",
-          "columns": [
-            {
-              "expression": "_order",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "site_settings_service_times_parent_id_idx": {
-          "name": "site_settings_service_times_parent_id_idx",
-          "columns": [
-            {
-              "expression": "_parent_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "site_settings_service_times_parent_id_fk": {
-          "name": "site_settings_service_times_parent_id_fk",
-          "tableFrom": "site_settings_service_times",
-          "tableTo": "site_settings",
-          "columnsFrom": ["_parent_id"],
-          "columnsTo": ["id"],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.site_settings": {
-      "name": "site_settings",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "serial",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "address_street": {
-          "name": "address_street",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'211 Wilson St'"
-        },
-        "address_city": {
-          "name": "address_city",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'Coloma'"
-        },
-        "address_state": {
-          "name": "address_state",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'MI'"
-        },
-        "address_zip": {
-          "name": "address_zip",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'49038'"
-        },
-        "phone": {
-          "name": "phone",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "'(269) 468-3411'"
-        },
-        "email": {
-          "name": "email",
-          "type": "varchar",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "'info@colomabible.org'"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
     }
   },
   "enums": {
@@ -12237,8 +12102,7 @@
         "form-submissions",
         "payload-folders",
         "header",
-        "footer",
-        "site-settings"
+        "footer"
       ]
     },
     "public.enum_activity_audience": {
@@ -12275,11 +12139,6 @@
       "name": "enum_footer_nav_items_link_type",
       "schema": "public",
       "values": ["reference", "custom"]
-    },
-    "public.enum_site_settings_service_times_day": {
-      "name": "enum_site_settings_service_times_day",
-      "schema": "public",
-      "values": ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
     }
   },
   "schemas": {},
@@ -12292,6 +12151,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "31d37300-c39a-4aa3-9ad2-88f0bb0f6151",
+  "id": "82ccba45-57d8-4af2-9a14-68443702cf65",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

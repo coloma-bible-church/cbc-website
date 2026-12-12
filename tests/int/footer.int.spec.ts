@@ -3,7 +3,7 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { Footer as FooterConfig } from '@/Footer/config'
-import { FooterContent, type FooterContentProps } from '@/Footer/FooterContent'
+import { FooterContent, MAP_EMBED_URL, type FooterContentProps } from '@/Footer/FooterContent'
 import { navLinks } from '@/Header/navLinks'
 import type { Footer } from '@/payload-types'
 import { DEFAULT_ADDRESS, DEFAULT_PHONE } from '@/SiteSettings/format'
@@ -72,8 +72,21 @@ describe('the footer', () => {
     const phone = within(footer).getByRole('link', { name: '(269) 468-3411' })
     expect(phone.getAttribute('href')).toBe('tel:+12694683411')
 
-    const map = within(footer).getByRole('link', { name: /Get directions/ })
-    expect(map.getAttribute('href')).toBe(DIRECTIONS)
+    const directions = within(footer).getByRole('link', { name: /Get directions/ })
+    expect(directions.getAttribute('href')).toBe(DIRECTIONS)
+    expect(directions.getAttribute('target')).toBe('_blank')
+    expect(directions.textContent).toBe(
+      'Get directions to Coloma Bible Church (opens in a new tab)',
+    )
+  })
+
+  it("shows Google's map of the church, loaded lazily", () => {
+    renderFooter()
+    const map = screen.getByRole('contentinfo').querySelector('iframe')
+    expect(map?.getAttribute('src')).toBe(MAP_EMBED_URL)
+    expect(map?.getAttribute('src')).toMatch(/^https:\/\/www\.google\.com\/maps\/embed\?pb=/)
+    expect(map?.getAttribute('title')).toBe('Map of Coloma Bible Church, 211 Wilson St, Coloma')
+    expect(map?.getAttribute('loading')).toBe('lazy')
   })
 
   it('has the navy logo going home, and the year', () => {

@@ -1,7 +1,7 @@
 """
 Builds the speaker-recognition model the site uses to suggest who preached a sermon: SpeechBrain's
 ECAPA-TDNN trained on VoxCeleb (speechbrain/spkrec-ecapa-voxceleb, Apache-2.0), exported to ONNX
-with its spectrogram and normalisation inside, so the site feeds it 10 seconds of plain 16 kHz
+with its spectrogram and normalization inside, so the site feeds it 10 seconds of plain 16 kHz
 audio and gets a 192-number voiceprint back. The length is fixed: the export bakes the length it
 was made with into the model's pooling, so it's exact at that length and only close at others.
 
@@ -50,7 +50,7 @@ MIN_SIMILARITY = 0.9999
 
 
 class DftStft(torch.nn.Module):
-    """SpeechBrain's STFT (Hamming window, centred, zero padding) as a convolution: torch.stft's
+    """SpeechBrain's STFT (Hamming window, centered, zero padding) as a convolution: torch.stft's
     complex output doesn't export to ONNX"""
 
     def __init__(self, n_fft=400, hop=160):
@@ -80,8 +80,8 @@ class Voiceprint(torch.nn.Module):
         assert (stft.sample_rate, stft.n_fft, stft.hop_length, stft.win_length) == (RATE, 400, 160, 400)
         assert stft.center and stft.pad_mode == 'constant' and stft.onesided
         assert not features.deltas and not features.context
-        normalise = encoder.mods.mean_var_norm
-        assert normalise.norm_type == 'sentence' and not normalise.std_norm
+        normalize = encoder.mods.mean_var_norm
+        assert normalize.norm_type == 'sentence' and not normalize.std_norm
         self.stft = DftStft()
         self.fbanks = features.compute_fbanks
         self.embed = encoder.mods.embedding_model
