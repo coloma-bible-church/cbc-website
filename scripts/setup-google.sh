@@ -14,6 +14,8 @@
 #   - gh, as an admin of the repository, for the variables the deploy passes to the site
 # --dry-run prints what it would do and changes nothing. Running it again changes only what's missing.
 # In Git Bash on Windows, leave MSYS_NO_PATHCONV unset: gcloud's launcher needs its path converted.
+# On a brand-new project, Google may refuse the identity pool for a few minutes after the APIs are turned
+# on ("Permission 'iam.workloadIdentityPools.create' denied", even for the owner): wait, then run it again.
 #
 # Afterwards, share the bulletin Doc with the service account's address as a Viewer (never its folder),
 # and the calendar with "See all event details". Docs/OPERATIONS.md, "Google", says more.
@@ -45,11 +47,22 @@ if [ -z "$principal" ]; then
   echo "$app has no Azure identity of its own" >&2
   exit 1
 fi
-# Google project ids are global; the tenant's start keeps this one ours and the same on every run
-project=${GOOGLE_PROJECT:-cbc-website-${tenant:0:6}}
+# Google project ids are global and can't be renamed
+project=${GOOGLE_PROJECT:-coloma-bible-church-website}
 echo "Google account: $account; project: $project; web app: $app (identity $principal)"
 
-# 1. Microsoft: an app registration, which gives the web app's tokens for Google an audience Google can
+# First, so a project id someone else has stops the script before anything else is made
+# 1. Google: the project, and the APIs the site and the trust need. All free: no billing account.
+if ! gcloud projects describe "$project" >/dev/null 2>&1; then
+  run gcloud projects create "$project" --name="Coloma Bible Church website"
+fi
+run gcloud services enable --project "$project" \
+  iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
+  drive.googleapis.com calendar-json.googleapis.com
+number=$(gcloud projects describe "$project" --format='value(projectNumber)' 2>/dev/null || true)
+number=${number:-<project number>}
+
+# 2. Microsoft: an app registration, which gives the web app's tokens for Google an audience Google can
 # check. It has no permissions and no secret; it only names the tokens.
 app_id=$(az ad app list --display-name "$APP_NAME" --query "[0].appId" -o tsv)
 if [ -z "$app_id" ]; then
@@ -66,16 +79,6 @@ if [ -n "$app_id" ]; then
     run az ad sp create --id "$app_id" -o none
   fi
 fi
-
-# 2. Google: the project, and the APIs the site and the trust need. All free: no billing account.
-if ! gcloud projects describe "$project" >/dev/null 2>&1; then
-  run gcloud projects create "$project" --name="Coloma Bible Church website"
-fi
-run gcloud services enable --project "$project" \
-  iam.googleapis.com iamcredentials.googleapis.com sts.googleapis.com \
-  drive.googleapis.com calendar-json.googleapis.com
-number=$(gcloud projects describe "$project" --format='value(projectNumber)' 2>/dev/null || true)
-number=${number:-<project number>}
 
 # 3. The service account the site acts as. No key is ever made for it.
 sa="$SA_NAME@$project.iam.gserviceaccount.com"
