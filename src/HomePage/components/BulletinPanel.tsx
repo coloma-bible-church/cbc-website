@@ -27,8 +27,8 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
             <span className="text-[0.9375rem] group-hover:underline">{bulletin.title}</span>
             <BulletinIcon /> <span className="sr-only">bulletin (PDF)</span>
           </a>
-          <p className="mt-2 text-sm">
-            <Link className="underline underline-offset-4" href={BULLETINS_PATH}>
+          <p className="text-sm">
+            <Link className="inline-block py-3 underline underline-offset-4" href={BULLETINS_PATH}>
               Earlier bulletins
             </Link>
           </p>

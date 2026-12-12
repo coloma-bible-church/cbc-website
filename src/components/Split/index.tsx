@@ -67,7 +67,9 @@ export const Split: React.FC<{
       <div
         className={cn(
           'flex items-center px-4 py-12 text-center lg:py-16 lg:text-left',
-          imageSide === 'left' ? 'lg:pr-8 lg:pl-[8.75rem]' : 'lg:pr-[8.75rem] lg:pl-16',
+          imageSide === 'left'
+            ? 'lg:pr-8 lg:pl-16 xl:pl-[8.75rem]'
+            : 'lg:pr-16 lg:pl-16 xl:pr-[8.75rem]',
         )}
       >
         <div className="mx-auto w-full max-w-[28.875rem] lg:mx-0">{children}</div>

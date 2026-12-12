@@ -115,7 +115,9 @@ export const Hero: React.FC<HeroProps> = ({
         >
           <div className={cn('max-w-[40rem]', align === 'center' && 'mx-auto text-center')}>
             {eyebrow && <div className="mb-4 text-sm text-white/85">{eyebrow}</div>}
-            <Heading className="text-h1 font-heading font-semibold text-white">{heading}</Heading>
+            <Heading className="text-h1 font-heading font-semibold text-balance text-white">
+              {heading}
+            </Heading>
             {hasChildren && <div className="mt-6 grid gap-6 text-lead">{children}</div>}
             {actions && (
               <div className="mt-5 flex flex-wrap items-center justify-center gap-6 md:gap-12">
@@ -128,7 +130,9 @@ export const Hero: React.FC<HeroProps> = ({
         </div>
       </div>
       {corner && (
-        <div className="absolute top-[2.0625rem] right-28 z-10 hidden xl:block">{aside}</div>
+        <div className="absolute top-[1.0625rem] right-28 z-10 hidden w-max max-w-[13rem] xl:block">
+          {aside}
+        </div>
       )}
     </section>
   )

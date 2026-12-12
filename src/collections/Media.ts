@@ -30,7 +30,7 @@ const revalidateMedia = ({
   doc: unknown
   req: { context: Record<string, unknown> }
 }) => {
-  if (!context.disableRevalidate) revalidateTag(MEDIA_TAG, 'max')
+  if (!context.disableRevalidate) revalidateTag(MEDIA_TAG, { expire: 0 })
   return doc
 }
 
