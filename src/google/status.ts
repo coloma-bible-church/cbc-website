@@ -7,6 +7,12 @@ import { bulletinDocInfo, GOOGLE_DOC_TYPE } from './drive'
 
 const HELP = 'docs/OPERATIONS.md, “Google”'
 
+// Editors see these fixes, but only the webmaster can change the website's settings
+const forWebmaster = (detail: string) =>
+  `Tell the webmaster, who can fix it. For the webmaster: ${detail} (${HELP}).`
+// Uploading by hand works whatever is wrong with Google
+const UPLOAD_MEANWHILE = 'Until it’s fixed, upload each Sunday’s bulletin here by hand.'
+
 /** How one part of the connection to Google is doing */
 export type GoogleCheck = {
   /** ok: works. failed: doesn't. not-set-up: its setting is empty. skipped: signing in failed first. */
@@ -48,25 +54,27 @@ const httpStatus = (err: unknown) => (err instanceof GoogleError ? err.status : 
 function signInFix(err: unknown): string {
   const step = err instanceof GoogleError ? err.step : undefined
   if (step === 'azure-token') {
-    return (
-      'The web app couldn’t get its own Azure token for Google. Check that its identity is ' +
-      `switched on, and that GOOGLE_AUDIENCE is right (${HELP}).`
-    )
+    return `${forWebmaster(
+      'the web app couldn’t get its own Azure token for Google. Check that its identity is ' +
+        'switched on, and that the GOOGLE_AUDIENCE variable is right',
+    )} ${UPLOAD_MEANWHILE}`
   }
   if (step === 'token-exchange') {
-    return (
-      'Google didn’t accept the web app’s Azure identity. If the web app was made again, it has ' +
-      'a new identity: run scripts/setup-google.sh again. Otherwise check the GOOGLE_AUDIENCE ' +
-      `and GOOGLE_WORKLOAD_PROVIDER variables (${HELP}).`
-    )
+    return `${forWebmaster(
+      'Google didn’t accept the web app’s Azure identity. If the web app was made again, it ' +
+        'has a new identity: run scripts/setup-google.sh again. Otherwise check the ' +
+        'GOOGLE_AUDIENCE and GOOGLE_WORKLOAD_PROVIDER variables',
+    )} ${UPLOAD_MEANWHILE}`
   }
   if (step === 'impersonation') {
-    return (
+    return `${forWebmaster(
       'Google didn’t let the web app act as the service account. Run scripts/setup-google.sh ' +
-      `again, and check the GOOGLE_SERVICE_ACCOUNT variable (${HELP}).`
-    )
+        'again, and check the GOOGLE_SERVICE_ACCOUNT variable',
+    )} ${UPLOAD_MEANWHILE}`
   }
-  return `Try again in a few minutes. If it keeps failing, see ${HELP}.`
+  return (
+    'Reload the page in a few minutes. If it keeps failing, tell the webmaster. ' + UPLOAD_MEANWHILE
+  )
 }
 
 const apiTurnedOff = (err: unknown) =>
@@ -77,37 +85,48 @@ const apiTurnedOff = (err: unknown) =>
 function docFix(err: unknown, sa: string): string {
   const status = httpStatus(err)
   if (apiTurnedOff(err)) {
-    return `The Google Drive API is switched off for the project: run scripts/setup-google.sh again (${HELP}).`
+    return `${forWebmaster(
+      'the Google Drive API is switched off for the project: run scripts/setup-google.sh again',
+    )} ${UPLOAD_MEANWHILE}`
   }
   if (status === 404 || status === 403) {
     return (
-      `Share the bulletin Doc with ${sa} as a Viewer, with Notify people unticked: the Doc ` +
-      'only, never its folder. If it is shared, check that the GOOGLE_BULLETIN_DOC variable is ' +
-      `the Doc’s id, from its address (${HELP}).`
+      `Whoever owns the bulletin Doc should share it with ${sa} as a Viewer, with Notify ` +
+      'people unticked: the Doc only, never its folder. If it is shared, tell the webmaster, ' +
+      'who can check that the GOOGLE_BULLETIN_DOC secret is the Doc’s id, from its address ' +
+      `(${HELP}). ${UPLOAD_MEANWHILE}`
     )
   }
-  return `Google had a problem reading the Doc. Try again in a few minutes; if it keeps failing, see ${HELP}.`
+  return (
+    'Google had a problem reading the Doc. Reload the page in a few minutes; if it keeps ' +
+    `failing, tell the webmaster. ${UPLOAD_MEANWHILE}`
+  )
 }
 
 function calendarFix(err: unknown, sa: string): string {
   const status = httpStatus(err)
   if (apiTurnedOff(err)) {
-    return `The Google Calendar API is switched off for the project: run scripts/setup-google.sh again (${HELP}).`
+    return forWebmaster(
+      'the Google Calendar API is switched off for the project: run scripts/setup-google.sh again',
+    )
   }
   if (status === 404 || status === 403) {
     return (
-      `Share the calendar with ${sa}, with “See all event details”. If it is shared, check ` +
-      'that the GOOGLE_CALENDAR_ID variable is the calendar’s id, from its settings under ' +
-      `“Integrate calendar” (${HELP}).`
+      `Whoever owns the calendar should share it with ${sa}, with “See all event details”. ` +
+      'If it is shared, tell the webmaster, who can check that the GOOGLE_CALENDAR_ID secret ' +
+      `is the calendar’s id, from its settings under “Integrate calendar” (${HELP}).`
     )
   }
-  return `Google had a problem reading the calendar. Try again in a few minutes; if it keeps failing, see ${HELP}.`
+  return (
+    'Google had a problem reading the calendar. Reload the page in a few minutes; if it keeps ' +
+    'failing, tell the webmaster.'
+  )
 }
 
-const notSetUp = (name: string, what: string): GoogleCheck => ({
+const notSetUp = (name: string, what: string, meanwhile = ''): GoogleCheck => ({
   state: 'not-set-up',
   summary: `No ${what} is set: the ${name} setting is empty.`,
-  fix: `Set the ${name} GitHub variable and run the deploy (${HELP}).`,
+  fix: `${forWebmaster(`set the ${name} GitHub secret and run the deploy`)}${meanwhile}`,
 })
 
 const skipped: GoogleCheck = {
@@ -133,8 +152,9 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
         state: 'not-set-up',
         summary,
         fix:
-          'That’s expected on your own computer and in the restore drill: Google trusts only the ' +
-          `live website. On the live website, see ${HELP}.`,
+          'If this is the live website, tell the webmaster: Google’s settings are missing, so ' +
+          `the bulletin isn’t saved each Sunday (${HELP}). ${UPLOAD_MEANWHILE} On a test copy ` +
+          'of the website, this is expected.',
       },
       bulletinDoc: notChecked,
       calendar: notChecked,
@@ -168,7 +188,7 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
   ])
 
   if (!bulletinDocId()) {
-    status.bulletinDoc = notSetUp('GOOGLE_BULLETIN_DOC', 'bulletin Doc')
+    status.bulletinDoc = notSetUp('GOOGLE_BULLETIN_DOC', 'bulletin Doc', ` ${UPLOAD_MEANWHILE}`)
   } else if (doc.status === 'rejected') {
     status.bulletinDoc = {
       state: 'failed',
@@ -180,7 +200,9 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
       state: 'failed',
       name: doc.value.name,
       summary: `“${doc.value.name}” isn’t a Google Doc, so it can’t be saved as a PDF.`,
-      fix: `Set the GOOGLE_BULLETIN_DOC variable to the bulletin Google Doc’s id (${HELP}).`,
+      fix: `${forWebmaster(
+        'set the GOOGLE_BULLETIN_DOC secret to the bulletin Google Doc’s id and run the deploy',
+      )} ${UPLOAD_MEANWHILE}`,
     }
   } else if (doc.value) {
     const edited = Date.parse(doc.value.modifiedTime)

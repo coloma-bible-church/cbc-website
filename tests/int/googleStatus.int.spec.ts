@@ -131,12 +131,12 @@ describe('checkGoogleStatus', () => {
     expect(result.signIn.state).toBe('ok')
     expect(result.bulletinDoc).toMatchObject({ state: 'failed' })
     expect(result.bulletinDoc.fix).toContain(
-      `Share the bulletin Doc with ${SETTINGS.GOOGLE_SERVICE_ACCOUNT} as a Viewer`,
+      `Whoever owns the bulletin Doc should share it with ${SETTINGS.GOOGLE_SERVICE_ACCOUNT} as a Viewer`,
     )
     expect(result.bulletinDoc.fix).toContain('never its folder')
     expect(result.calendar).toMatchObject({ state: 'failed' })
     expect(result.calendar.fix).toContain(
-      `Share the calendar with ${SETTINGS.GOOGLE_SERVICE_ACCOUNT}, with “See all event details”`,
+      `Whoever owns the calendar should share it with ${SETTINGS.GOOGLE_SERVICE_ACCOUNT}, with “See all event details”`,
     )
     const json = JSON.stringify(result)
     expect(json).not.toContain(SETTINGS.GOOGLE_BULLETIN_DOC)
@@ -161,7 +161,9 @@ describe('checkGoogleStatus', () => {
     const result = await status.checkGoogleStatus(now)
     expect(result.signIn).toMatchObject({ state: 'failed' })
     expect(result.signIn.summary).toContain('HTTP 400 invalid_grant - The audience does not match')
+    expect(result.signIn.fix).toMatch(/^Tell the webmaster, who can fix it\./)
     expect(result.signIn.fix).toContain('run scripts/setup-google.sh again')
+    expect(result.signIn.fix).toContain('upload each Sunday’s bulletin here by hand')
     expect(result.bulletinDoc.state).toBe('skipped')
     expect(result.calendar.state).toBe('skipped')
   })
@@ -171,7 +173,8 @@ describe('checkGoogleStatus', () => {
     const result = await status.checkGoogleStatus(now)
     expect(result.bulletinDoc.state).toBe('ok')
     expect(result.calendar).toMatchObject({ state: 'not-set-up' })
-    expect(result.calendar.fix).toContain('Set the GOOGLE_CALENDAR_ID GitHub variable')
+    expect(result.calendar.fix).toContain('Tell the webmaster')
+    expect(result.calendar.fix).toContain('set the GOOGLE_CALENDAR_ID GitHub secret')
   })
 
   it('says Google isn’t set up here, without calling anything', async () => {
@@ -184,6 +187,8 @@ describe('checkGoogleStatus', () => {
       calendar: { state: 'not-set-up' },
     })
     expect(result.signIn.summary).toContain('the App Service managed identity')
+    expect(result.signIn.fix).toContain('If this is the live website, tell the webmaster')
+    expect(result.signIn.fix).toContain('upload each Sunday’s bulletin here by hand')
     expect(fetchMock).not.toHaveBeenCalled()
   })
 

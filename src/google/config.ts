@@ -60,7 +60,7 @@ export const bulletinConfigured = (): boolean => Boolean(googleSignIn() && bulle
 export const calendarConfigured = (): boolean => Boolean(googleSignIn() && calendarId())
 
 /**
- * The Doc's and calendar's ids aren't secrets, but they're kept out of the logs and the admin
+ * The Doc's and calendar's ids aren't passwords, but they're kept out of the logs and the admin
  * anyway (the repository may become public, and logs get shared). Google's errors can quote
  * them, so they're blanked out of every message about Google. So are access tokens and Azure's
  * tokens, should anything ever echo one.
