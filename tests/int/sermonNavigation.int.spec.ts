@@ -80,10 +80,11 @@ const links = (markup: string) =>
     text.replace(/<[^>]+>/g, ''),
   ])
 
-// The titles of the sermons a page links to, in order
+// The titles of the sermons a page's list links to, in order. Not the Latest Sermon above the
+// archive, nor the play buttons' links to the player.
 const sermonLinks = (markup: string) =>
-  links(markup)
-    .filter(([href]) => href.startsWith('/sermons/20'))
+  links(markup.slice(Math.max(0, markup.indexOf('id="sermon-archive"'))))
+    .filter(([href, text]) => href.startsWith('/sermons/20') && !href.includes('#') && text)
     .map(([, text]) => text)
 
 /** What a page threw: a redirect's address and status, or Next.js' code for "not found" */
@@ -348,7 +349,7 @@ describe('sermon navigation', () => {
     it('lists all the service’s sermons, newest first, a page at a time', async () => {
       const { default: ServicePage } = await servicePage()
       const markup = await html(ServicePage(pageArgs({ service: 'morning' })))
-      expect(markup).toMatch(/>Service<\/p><h1[^>]*>Morning worship<\/h1>/)
+      expect(markup).toMatch(/>Service<\/p><\/div><h1[^>]*>Morning worship<\/h1>/)
       expect(markup).toContain('23 sermons</h2>')
       const sermons = sermonLinks(markup)
       expect(sermons).toHaveLength(SERMONS_PER_PAGE)
@@ -475,7 +476,7 @@ describe('sermon navigation', () => {
       const { series } = await pages()
       const slug = slugs['Songs of Ascents']
       const markup = await html(series.default(pageArgs({ slug })))
-      expect(markup).toMatch(/>Sermon series<\/p><h1[^>]*>Songs of Ascents<\/h1>/)
+      expect(markup).toMatch(/>Sermon series<\/p><\/div><h1[^>]*>Songs of Ascents<\/h1>/)
       expect(markup).toContain('21 sermons</h2>')
       const sermons = sermonLinks(markup)
       expect(sermons).toHaveLength(SERMONS_PER_PAGE)
@@ -512,7 +513,9 @@ describe('sermon navigation', () => {
     it('shows a speaker’s role under their name, then their bio and sermons', async () => {
       const { speaker } = await pages()
       const markup = await html(speaker.default(pageArgs({ slug: slugs['Beth Brown'] })))
-      expect(markup).toMatch(/>Speaker<\/p><h1[^>]*>Beth Brown<\/h1><p[^>]*>Pastor<\/p>/)
+      expect(markup).toMatch(
+        />Speaker<\/p><\/div><h1[^>]*>Beth Brown<\/h1><div[^>]*><p[^>]*>Pastor<\/p>/,
+      )
       expect(markup).toContain(BIO)
       expect(markup).toContain('23 sermons</h2>')
       expect(sermonLinks(markup).slice(0, 3)).toEqual([
@@ -527,7 +530,9 @@ describe('sermon navigation', () => {
       const andrew = await html(
         speaker.default(pageArgs({ slug: slugs['Andrew Adams'] }, { sort: 'oldest' })),
       )
-      expect(andrew).toMatch(/>Speaker<\/p><h1[^>]*>Andrew Adams<\/h1><\/div>/)
+      expect(andrew).toMatch(
+        />Speaker<\/p><\/div><h1[^>]*>Andrew Adams<\/h1><\/div><\/div><\/div><\/section>/,
+      )
       expect(andrew).toContain('2 sermons</h2>')
       expect(sermonLinks(andrew)).toEqual(['Born Again', 'Living Water'])
       expect(andrew).not.toContain('Pages of sermons')

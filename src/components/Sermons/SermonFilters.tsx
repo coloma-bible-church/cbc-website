@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import React from 'react'
 
+import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -10,9 +11,12 @@ import { SERVICES } from '@/sermons/services'
 import { cn } from '@/utilities/ui'
 import { SearchForm } from './SearchForm'
 
-// Styled like the template's Input. Native selects, so the form works without JavaScript.
-const selectClass =
-  'border-input bg-background ring-ring/10 dark:ring-ring/20 outline-ring/50 dark:outline-ring/40 flex h-9 w-full min-w-0 rounded-md border px-3 py-1 text-base shadow-xs focus-visible:outline-1 focus-visible:ring-4 md:text-sm'
+// The design's fields: a thin navy outline, square-ish, 44px tall on a phone and 28–30px on a desktop.
+// Native selects, so the form works without JavaScript.
+const fieldClass =
+  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none lg:h-7 lg:text-sm'
+const selectClass = cn(fieldClass, 'lg:h-7')
+const row2Class = 'lg:h-[1.875rem]'
 
 const Field: React.FC<{
   children: React.ReactNode
@@ -21,7 +25,9 @@ const Field: React.FC<{
   label: string
 }> = ({ children, className, htmlFor, label }) => (
   <div className={cn('flex flex-col gap-2', className)}>
-    <Label htmlFor={htmlFor}>{label}</Label>
+    <Label className="text-base font-normal leading-none text-navy" htmlFor={htmlFor}>
+      {label}
+    </Label>
     {children}
   </div>
 )
@@ -43,23 +49,30 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
     <SearchForm
       action="/sermons"
       aria-label="Search sermons"
-      className="grid grid-cols-2 gap-4 lg:grid-cols-6"
+      className="grid gap-x-6 gap-y-4 md:grid-cols-2 lg:grid-cols-3"
       // Starts afresh after each search, so the fields show what's searched (and Clear empties them)
       key={sermonListPath(query)}
       role="search"
     >
-      <Field className="col-span-2 lg:col-span-6" htmlFor="sermon-q" label="Search">
-        <Input
-          defaultValue={query.q}
-          id="sermon-q"
-          maxLength={100}
-          name="q"
-          placeholder="Title, topic or passage, e.g. John 3:16"
-          type="search"
-        />
+      <Field className="md:col-span-2 lg:col-span-3" htmlFor="sermon-q" label="Search">
+        <div className="relative">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-navy"
+          />
+          <Input
+            className={cn(fieldClass, 'rounded-[3px] pl-9 placeholder:text-navy/75 lg:h-7')}
+            defaultValue={query.q}
+            id="sermon-q"
+            maxLength={100}
+            name="q"
+            placeholder="Title, Topic or Keyword (e.g. John 3:16)"
+            type="search"
+          />
+        </div>
       </Field>
 
-      <Field className="lg:col-span-2" htmlFor="sermon-series" label="Series">
+      <Field htmlFor="sermon-series" label="Series">
         <select
           className={selectClass}
           defaultValue={query.series ?? ''}
@@ -75,7 +88,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </select>
       </Field>
 
-      <Field className="lg:col-span-2" htmlFor="sermon-speaker" label="Speaker">
+      <Field htmlFor="sermon-speaker" label="Speaker">
         <select
           className={selectClass}
           defaultValue={query.speaker ?? ''}
@@ -91,7 +104,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </select>
       </Field>
 
-      <Field className="lg:col-span-2" htmlFor="sermon-service" label="Service">
+      <Field htmlFor="sermon-service" label="Service">
         <select
           className={selectClass}
           defaultValue={query.service ?? ''}
@@ -107,9 +120,9 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </select>
       </Field>
 
-      <Field className="lg:col-span-2" htmlFor="sermon-book" label="Book of the Bible">
+      <Field htmlFor="sermon-book" label="Book of the Bible">
         <select
-          className={selectClass}
+          className={cn(selectClass, row2Class)}
           defaultValue={query.book ?? ''}
           id="sermon-book"
           name="book"
@@ -123,44 +136,57 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </select>
       </Field>
 
-      <Field htmlFor="sermon-chapter" label="Chapter">
-        <Input
-          aria-describedby="sermon-chapter-hint"
-          defaultValue={query.chapter}
-          id="sermon-chapter"
-          inputMode="numeric"
-          max={150}
-          min={1}
-          name="chapter"
-          type="number"
-        />
-        <span className="sr-only" id="sermon-chapter-hint">
-          Used with a book
-        </span>
-      </Field>
+      <div className="grid grid-cols-2 gap-x-4 lg:grid-cols-[10.125rem_7.125rem] lg:gap-x-5">
+        <Field htmlFor="sermon-chapter" label="Chapter">
+          <Input
+            aria-describedby="sermon-chapter-hint"
+            className={cn(fieldClass, row2Class)}
+            defaultValue={query.chapter}
+            id="sermon-chapter"
+            inputMode="numeric"
+            max={150}
+            min={1}
+            name="chapter"
+            type="number"
+          />
+          <span className="sr-only" id="sermon-chapter-hint">
+            Used with a book
+          </span>
+        </Field>
 
-      <Field htmlFor="sermon-year" label="Year">
-        <select
-          className={selectClass}
-          defaultValue={query.year ?? ''}
-          id="sermon-year"
-          name="year"
-        >
-          <option value="">All years</option>
-          {years.map((year) => (
-            <option key={year} value={year}>
-              {year}
-            </option>
-          ))}
-        </select>
-      </Field>
+        <Field htmlFor="sermon-year" label="Year">
+          <select
+            className={cn(selectClass, row2Class)}
+            defaultValue={query.year ?? ''}
+            id="sermon-year"
+            name="year"
+          >
+            <option value="">All years</option>
+            {years.map((year) => (
+              <option key={year} value={year}>
+                {year}
+              </option>
+            ))}
+          </select>
+        </Field>
+      </div>
 
       {/* A new search keeps the order; Clear goes back to newest first */}
       {query.sort && <input name="sort" type="hidden" value={query.sort} />}
 
-      <div className="col-span-2 flex items-end gap-2">
-        <Button type="submit">Search</Button>
-        <Button asChild variant="outline">
+      <div className="flex items-end gap-4 md:col-span-2 lg:col-span-1">
+        <Button
+          className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
+          type="submit"
+          variant="navy"
+        >
+          Search
+        </Button>
+        <Button
+          asChild
+          className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
+          variant="light"
+        >
           <Link href="/sermons">Clear</Link>
         </Button>
       </div>

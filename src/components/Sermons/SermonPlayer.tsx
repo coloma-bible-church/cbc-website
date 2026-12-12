@@ -31,7 +31,7 @@ export const SermonPlayer: React.FC<{
     .join(', ')
 
   return (
-    <div className={cn('rounded-lg border border-border bg-card p-4', className)}>
+    <div className={cn('border border-navy/15 bg-white p-4', className)}>
       {/* preload="none": recordings are large, and most visitors only read the page */}
       <audio
         aria-label={`Recording of ${title}`}
