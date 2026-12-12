@@ -1,0 +1,231 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { createElement } from 'react'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { AboutHero } from '@/AboutPage/components/AboutHero'
+import { BeliefsBand } from '@/AboutPage/components/BeliefsBand'
+import { ConstitutionButton } from '@/AboutPage/components/ConstitutionButton'
+import { ServiceRows } from '@/AboutPage/components/ServiceRows'
+import type { AboutContent, HomePhoto } from '@/AboutPage/types'
+import { Accordion } from '@/components/Accordion'
+import { CtaBand } from '@/components/CtaBand'
+import { LabeledBand } from '@/components/LabeledBand'
+
+afterEach(cleanup)
+
+const picture = { src: '/test.jpg', width: 1200, height: 600 }
+const photo = (alt = ''): HomePhoto => ({ image: picture, alt })
+
+const constitution: NonNullable<AboutContent['constitution']> = {
+  label: 'Read Our Constitution',
+  href: 'https://example.org/constitution',
+  isFile: false,
+}
+
+const services: AboutContent['services'] = [
+  { name: 'Sunday School', time: '9:45 am', lines: ['One line.'], photo: photo('A') },
+  {
+    name: 'Sunday Morning Worship',
+    time: '11:00 am',
+    lines: ['We sing.', 'We pray.', 'We read.'],
+    photo: photo('B'),
+  },
+  { name: 'Sunday Evening Worship', time: '6:00 pm', lines: ['Songs.'], photo: photo('C') },
+  {
+    name: 'Wednesday Bible Study',
+    time: '6:30 pm',
+    lines: ['Study.', 'Prayer.'],
+    photo: photo(''),
+  },
+]
+
+const beliefs: AboutContent['beliefs'] = {
+  summary: 'We believe the Bible is God’s Word.',
+  articles: [
+    { title: 'The One True God', paragraphs: ['First paragraph.', 'Second paragraph.'] },
+    { title: 'Scripture', paragraphs: ['Only one.'] },
+  ],
+  fullStatement: null,
+}
+
+describe('the About page hero', () => {
+  const hero = { heading: 'About Our Church', photo: photo() }
+
+  it('has the page’s one h1 and a button that opens the constitution in a new tab', () => {
+    render(createElement(AboutHero, { constitution, hero }))
+    expect(screen.getByRole('heading', { level: 1, name: 'About Our Church' })).toBeTruthy()
+    const link = screen.getByRole('link', { name: /Read Our Constitution/ })
+    expect(link.getAttribute('href')).toBe(constitution.href)
+    expect(link.getAttribute('target')).toBe('_blank')
+    expect(link.getAttribute('rel')).toContain('noopener')
+    expect(link.textContent).toContain('opens in a new tab')
+  })
+
+  it('draws no button without a constitution', () => {
+    render(createElement(AboutHero, { constitution: null, hero }))
+    expect(screen.queryByRole('link')).toBeNull()
+  })
+})
+
+describe('the constitution button', () => {
+  it('says when it opens a PDF', () => {
+    render(
+      createElement(ConstitutionButton, {
+        constitution: { ...constitution, href: '/api/media/file/c.pdf', isFile: true },
+      }),
+    )
+    expect(screen.getByRole('link').textContent).toContain('PDF')
+  })
+
+  it('draws nothing with no constitution', () => {
+    const { container } = render(createElement(ConstitutionButton, { constitution: null }))
+    expect(container.innerHTML).toBe('')
+  })
+})
+
+describe('the labeled bands', () => {
+  it('name their headings in full, and show the big word in capitals through CSS', () => {
+    const band = (
+      label: string,
+      srLabel: string,
+      id: string,
+      bandName: 'navy' | 'accent' | 'light-gray',
+    ) =>
+      createElement(
+        LabeledBand,
+        { band: bandName, id, label, srLabel },
+        createElement('p', null, id),
+      )
+    render(
+      createElement(
+        'div',
+        null,
+        band('Why', ' we exist', 'why', 'navy'),
+        band('Who', ' we are', 'who', 'accent'),
+        band('What', ' we believe', 'beliefs', 'light-gray'),
+      ),
+    )
+    for (const name of ['Why we exist', 'Who we are', 'What we believe']) {
+      const heading = screen.getByRole('heading', { level: 2, name })
+      expect(heading.className).toContain('uppercase')
+    }
+  })
+})
+
+describe('the services', () => {
+  it('has an h3 for each, in order, with its time', () => {
+    render(createElement(ServiceRows, { services }))
+    const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+    expect(names).toEqual(services.map((s) => s.name))
+    for (const service of services) expect(screen.getByText(service.time)).toBeTruthy()
+  })
+
+  it('shows one line as a paragraph and two or more as a list', () => {
+    render(createElement(ServiceRows, { services }))
+    expect(screen.getByText('One line.').tagName).toBe('P')
+    const lists = screen.getAllByRole('list').filter((list) => list.tagName === 'UL')
+    // The rows themselves are a list, and so are the two services with several lines
+    const bulleted = lists.filter((list) => list.className.includes('list-disc'))
+    expect(bulleted.map((list) => within(list).getAllByRole('listitem').length)).toEqual([3, 2])
+  })
+
+  it('is the #services anchor, named by its heading', () => {
+    const { container } = render(createElement(ServiceRows, { services }))
+    const section = container.querySelector('#services')!
+    expect(section.tagName).toBe('SECTION')
+    expect(section.getAttribute('aria-labelledby')).toBe('services-heading')
+    expect(container.querySelector('#services-heading')!.textContent).toBe('Services')
+  })
+})
+
+describe('what we believe', () => {
+  const constitutionLink = () => screen.queryAllByRole('link', { name: /Constitution/ })
+
+  it('shows the summary and a closed section for each article', () => {
+    const { container } = render(createElement(BeliefsBand, { beliefs, constitution }))
+    expect(screen.getByText(beliefs.summary)).toBeTruthy()
+    const details = container.querySelectorAll('details')
+    expect(details).toHaveLength(2)
+    for (const d of details) expect(d.open).toBe(false)
+    expect(container.querySelectorAll('summary')).toHaveLength(2)
+  })
+
+  it('opens a section on a click, with a paragraph for each blank-line break', () => {
+    const { container } = render(createElement(BeliefsBand, { beliefs, constitution }))
+    fireEvent.click(screen.getByText('The One True God'))
+    const first = container.querySelector('details')!
+    expect(first.open).toBe(true)
+    expect(within(first).getAllByText(/paragraph\./)).toHaveLength(2)
+  })
+
+  it('is the #beliefs anchor, named by its heading', () => {
+    const { container } = render(createElement(BeliefsBand, { beliefs, constitution }))
+    const section = container.querySelector('#beliefs')!
+    expect(section.getAttribute('aria-labelledby')).toBe('beliefs-heading')
+    expect(screen.getByRole('heading', { name: 'What we believe' })).toBeTruthy()
+  })
+
+  it('links the full statement only when there is one', () => {
+    const { rerender } = render(createElement(BeliefsBand, { beliefs, constitution: null }))
+    expect(screen.queryByRole('link', { name: /Full Statement/ })).toBeNull()
+    expect(constitutionLink()).toHaveLength(0)
+    rerender(
+      createElement(BeliefsBand, {
+        beliefs: { ...beliefs, fullStatement: { href: '/api/media/file/s.pdf' } },
+        constitution,
+      }),
+    )
+    expect(screen.getByRole('link', { name: /Read the Full Statement/ }).getAttribute('href')).toBe(
+      '/api/media/file/s.pdf',
+    )
+    expect(constitutionLink()).toHaveLength(1)
+  })
+})
+
+describe('the invitation', () => {
+  it('has an h2 and a link', () => {
+    render(
+      createElement(
+        CtaBand,
+        { heading: 'Looking for a church community?' },
+        createElement('a', { href: '/contact' }, 'Get In Touch'),
+      ),
+    )
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Looking for a church community?' }),
+    ).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Get In Touch' }).getAttribute('href')).toBe('/contact')
+  })
+})
+
+describe('the accordion', () => {
+  it('is a details element with a summary, closed unless asked, and a click toggles it', () => {
+    const { container } = render(
+      createElement(
+        Accordion,
+        { title: 'The Trinity' },
+        createElement('p', null, 'Three persons.'),
+      ),
+    )
+    const details = container.querySelector('details')!
+    // Enter and Space on a summary are the browser's own, so a click is all that can be tried here
+    expect(container.querySelector('summary')).toBeTruthy()
+    expect(details.open).toBe(false)
+    fireEvent.click(container.querySelector('summary')!)
+    expect(details.open).toBe(true)
+    fireEvent.click(container.querySelector('summary')!)
+    expect(details.open).toBe(false)
+  })
+
+  it('can start open', () => {
+    const { container } = render(createElement(Accordion, { title: 'T', defaultOpen: true }, 'x'))
+    expect(container.querySelector('details')!.open).toBe(true)
+  })
+
+  it('hides its plus-and-minus icon from screen readers', () => {
+    const { container } = render(createElement(Accordion, { title: 'T' }, 'x'))
+    const icons = container.querySelectorAll('summary svg')
+    expect(icons).toHaveLength(1)
+    for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true')
+  })
+})

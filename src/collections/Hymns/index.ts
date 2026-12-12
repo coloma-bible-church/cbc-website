@@ -46,7 +46,9 @@ export const Hymns: CollectionConfig<'hymns'> = {
   admin: {
     useAsTitle: 'title',
     defaultColumns: ['title', 'introduced', 'youtubeUrl'],
-    description: 'Hymns the church has started singing. The three newest appear on the home page.',
+    description:
+      'Hymns the church has started singing. The three newest appear on the home page and the ' +
+      'Resources page.',
   },
   fields: [
     {

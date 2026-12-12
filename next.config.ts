@@ -20,7 +20,9 @@ const securityHeaders = [
   {
     key: 'Content-Security-Policy',
     // Nothing uses plugins or <base>, and every form (the admin's included) posts to the site itself.
-    // No frame-src: the site frames its own pages (live preview) and Google's map in the footer.
+    // No frame-src: the site frames its own pages (live preview), Google's map in the footer and,
+    // after a click, YouTube's player on Resources (https://www.youtube-nocookie.com). A frame-src
+    // added later must allow all three.
     value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
   },
   {
@@ -69,6 +71,9 @@ const nextConfig: NextConfig = {
           protocol: url.protocol.replace(':', '') as 'http' | 'https',
         }
       }),
+      // The Resources page's hymn thumbnails, fetched by the site's server (never the visitor's
+      // browser) and only from YouTube's thumbnail folder
+      { protocol: 'https', hostname: 'i.ytimg.com', pathname: '/vi/**' },
     ],
   },
   webpack: (webpackConfig) => {

@@ -131,6 +131,8 @@ export interface Config {
   fallbackLocale: null;
   globals: {
     'home-page': HomePage;
+    'about-page': AboutPage;
+    'resources-page': ResourcesPage;
     header: Header;
     footer: Footer;
     'site-settings': SiteSetting;
@@ -138,6 +140,8 @@ export interface Config {
   };
   globalsSelect: {
     'home-page': HomePageSelect<false> | HomePageSelect<true>;
+    'about-page': AboutPageSelect<false> | AboutPageSelect<true>;
+    'resources-page': ResourcesPageSelect<false> | ResourcesPageSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -1138,7 +1142,7 @@ export interface Bulletin {
   height?: number | null;
 }
 /**
- * Hymns the church has started singing. The three newest appear on the home page.
+ * Hymns the church has started singing. The three newest appear on the home page and the Resources page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "hymns".
@@ -1290,6 +1294,8 @@ export interface ActivityEntry {
         | 'form-submissions'
         | 'payload-folders'
         | 'home-page'
+        | 'about-page'
+        | 'resources-page'
         | 'header'
         | 'footer'
         | 'site-settings'
@@ -2409,6 +2415,154 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
+ * What the About page says, with its photos. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "about-page".
+ */
+export interface AboutPage {
+  id: number;
+  hero: {
+    /**
+     * A few words in large type over the photo.
+     */
+    heading: string;
+    /**
+     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+  };
+  why: {
+    /**
+     * The words in the navy band, beside the big WHY.
+     */
+    text: string;
+  };
+  who: {
+    /**
+     * The words in the orange band, beside the big WHO.
+     */
+    text: string;
+  };
+  /**
+   * Drag a row to move it.
+   */
+  services: {
+    name: string;
+    /**
+     * When it starts, like 9:45 am.
+     */
+    time: string;
+    /**
+     * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
+     */
+    lines: {
+      text: string;
+      id?: string | null;
+    }[];
+    /**
+     * About 2 wide by 1 tall looks best. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+    id?: string | null;
+  }[];
+  beliefs: {
+    /**
+     * About three sentences, in plain words. It appears first, above the sections.
+     */
+    summary: string;
+    /**
+     * Each opens when someone clicks its title. Drag a section to move it.
+     */
+    articles?:
+      | {
+          title: string;
+          /**
+           * A blank line starts a new paragraph.
+           */
+          text: string;
+          id?: string | null;
+        }[]
+      | null;
+    /**
+     * Optional. If you add one, a link to it appears under the sections.
+     */
+    fullStatement?: (number | null) | Media;
+  };
+  constitution: {
+    label: string;
+    /**
+     * Upload the constitution as a PDF (or choose one already in Media). If there’s a PDF here, the buttons open it.
+     */
+    file?: (number | null) | Media;
+    /**
+     * Used only if there’s no PDF above. Another website starts with https://. With neither, the buttons disappear.
+     */
+    url?: string | null;
+  };
+  cta: {
+    heading: string;
+    button: {
+      label: string;
+      /**
+       * A page on this website starts with /, like /about. Another website starts with https://.
+       */
+      url: string;
+    };
+  };
+  meta?: {
+    /**
+     * What search results show under the page title. Leave empty to use a standard sentence.
+     */
+    description?: string | null;
+    /**
+     * Shown when someone shares the About page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    image?: (number | null) | Media;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "resources-page".
+ */
+export interface ResourcesPage {
+  id: number;
+  hero: {
+    /**
+     * A word or two in large type over the photo.
+     */
+    heading: string;
+    /**
+     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+  };
+  hymns: {
+    heading: string;
+  };
+  bulletins: {
+    heading: string;
+  };
+  meta?: {
+    /**
+     * What search results and shared links show under the church’s name. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
+     */
+    description?: string | null;
+    /**
+     * Shown when someone shares the Resources page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    image?: (number | null) | Media;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * The menu at the top of every page. The church’s logo is always there too, and goes to the home page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2591,6 +2745,115 @@ export interface HomePageSelect<T extends boolean = true> {
         bulletinHeading?: T;
         sermonHeading?: T;
         hymnsHeading?: T;
+      };
+  meta?:
+    | T
+    | {
+        description?: T;
+        image?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "about-page_select".
+ */
+export interface AboutPageSelect<T extends boolean = true> {
+  hero?:
+    | T
+    | {
+        heading?: T;
+        photo?: T;
+      };
+  why?:
+    | T
+    | {
+        text?: T;
+      };
+  who?:
+    | T
+    | {
+        text?: T;
+      };
+  services?:
+    | T
+    | {
+        name?: T;
+        time?: T;
+        lines?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        photo?: T;
+        id?: T;
+      };
+  beliefs?:
+    | T
+    | {
+        summary?: T;
+        articles?:
+          | T
+          | {
+              title?: T;
+              text?: T;
+              id?: T;
+            };
+        fullStatement?: T;
+      };
+  constitution?:
+    | T
+    | {
+        label?: T;
+        file?: T;
+        url?: T;
+      };
+  cta?:
+    | T
+    | {
+        heading?: T;
+        button?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+            };
+      };
+  meta?:
+    | T
+    | {
+        description?: T;
+        image?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "resources-page_select".
+ */
+export interface ResourcesPageSelect<T extends boolean = true> {
+  hero?:
+    | T
+    | {
+        heading?: T;
+        photo?: T;
+      };
+  hymns?:
+    | T
+    | {
+        heading?: T;
+      };
+  bulletins?:
+    | T
+    | {
+        heading?: T;
       };
   meta?:
     | T

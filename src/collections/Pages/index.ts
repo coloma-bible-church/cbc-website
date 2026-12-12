@@ -1,4 +1,5 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
+import { text } from 'payload/shared'
 
 import { authenticated } from '../../access/authenticated'
 import { authenticatedOrPublished } from '../../access/authenticatedOrPublished'
@@ -11,6 +12,7 @@ import { hero } from '@/heros/config'
 import { slugField } from 'payload'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { populatePublishedAt } from '../../hooks/populatePublishedAt'
+import { isBuiltInPageSlug } from '../../utilities/builtInPages'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { revalidateDelete, revalidatePage } from './hooks/revalidatePage'
 
@@ -21,6 +23,22 @@ import {
   OverviewField,
   PreviewField,
 } from '@payloadcms/plugin-seo/fields'
+
+/** Turns down an address the site already uses for one of its own pages, like /about */
+const validatePageSlug: TextFieldSingleValidation = (value, options) => {
+  if (isBuiltInPageSlug(value)) {
+    return (
+      `/${value?.trim().toLowerCase()} is already one of the site’s own pages, so this page ` +
+      'would never show. Give it another Slug (its address), in the sidebar.'
+    )
+  }
+  return text(value, options)
+}
+
+const withSlugCheck = (field: Field): Field =>
+  field.type === 'text' && field.name === 'slug' && !field.hasMany
+    ? { ...field, validate: validatePageSlug }
+    : field
 
 export const Pages: CollectionConfig<'pages'> = {
   slug: 'pages',
@@ -118,7 +136,7 @@ export const Pages: CollectionConfig<'pages'> = {
         position: 'sidebar',
       },
     },
-    slugField(),
+    slugField({ overrides: (row) => ({ ...row, fields: row.fields.map(withSlugCheck) }) }),
   ],
   hooks: {
     beforeOperation: [capPublicReads()],

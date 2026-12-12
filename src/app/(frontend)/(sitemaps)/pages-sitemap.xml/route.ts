@@ -3,6 +3,8 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
+import { isBuiltInPageSlug } from '@/utilities/builtInPages'
+
 const getPagesSitemap = unstable_cache(
   async () => {
     const payload = await getPayload({ config })
@@ -38,6 +40,14 @@ const getPagesSitemap = unstable_cache(
         lastmod: dateFallback,
       },
       {
+        loc: `${SITE_URL}/about`,
+        lastmod: dateFallback,
+      },
+      {
+        loc: `${SITE_URL}/resources`,
+        lastmod: dateFallback,
+      },
+      {
         loc: `${SITE_URL}/search`,
         lastmod: dateFallback,
       },
@@ -57,7 +67,8 @@ const getPagesSitemap = unstable_cache(
 
     const sitemap = results.docs
       ? results.docs
-          .filter((page) => Boolean(page?.slug))
+          // A page saved before Pages refused the site's own addresses never shows: leave it out
+          .filter((page) => Boolean(page?.slug) && !isBuiltInPageSlug(page.slug))
           .map((page) => {
             return {
               loc: `${SITE_URL}/${page?.slug}`,
