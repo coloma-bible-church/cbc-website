@@ -37,19 +37,15 @@ describe('the site’s own pages', () => {
 describe('a page in Pages', () => {
   let payload: Payload
   let stop: () => Promise<void>
-  const page = (title: string, slug?: string) => ({
-    title,
-    ...(slug ? { slug, generateSlug: false } : {}),
-    hero: { type: 'lowImpact' as const },
-    layout: [
-      {
-        blockType: 'archive' as const,
-        populateBy: 'collection' as const,
-        relationTo: 'posts' as const,
-      },
-    ],
-    _status: 'published' as const,
-  })
+  // Without a slug, Payload makes one from the title, which its types can't tell
+  const page = (title: string, slug?: string) =>
+    ({
+      title,
+      ...(slug ? { slug, generateSlug: false } : {}),
+      hero: { type: 'lowImpact' },
+      layout: [{ blockType: 'archive', populateBy: 'collection', relationTo: 'posts' }],
+      _status: 'published',
+    }) as never
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('built-in-pages'))

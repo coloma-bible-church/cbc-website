@@ -355,4 +355,42 @@ describe('the Resources page global on a database', () => {
     expect(nextCache.revalidatePath).toHaveBeenCalledWith('/resources')
     expect(data.withResourcesDefaults(await data.getResourcesPage())).toEqual(RESOURCES_DEFAULTS)
   })
+
+  it('records restoring an earlier version; restoring a draft takes the page off the site', async () => {
+    const versionOf = async (heading: string, status: 'draft' | 'published') =>
+      (
+        await payload.findGlobalVersions({
+          slug: 'resources-page',
+          where: {
+            'version.hero.heading': { equals: heading },
+            'version._status': { equals: status },
+          },
+          sort: '-updatedAt',
+          limit: 1,
+        })
+      ).docs[0].id
+    await publish({ hero: { heading: 'Version C' } })
+    nextCache.revalidatePath.mockClear()
+
+    await payload.restoreGlobalVersion({
+      slug: 'resources-page',
+      id: await versionOf('Version A', 'published'),
+      ...asEditor(),
+    })
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/resources')
+    expect(await newestEntry()).toMatchObject({
+      action: 'restored',
+      title: 'Resources page',
+      changedFields: expect.arrayContaining(['hero']),
+    })
+
+    await payload.restoreGlobalVersion({
+      slug: 'resources-page',
+      id: await versionOf('Version B', 'draft'),
+      ...asEditor(),
+    })
+    expect(data.withResourcesDefaults(await read())).toEqual(RESOURCES_DEFAULTS)
+    expect(await newestEntry()).toMatchObject({ action: 'restoredUnpublished' })
+  })
 })

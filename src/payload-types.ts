@@ -1142,7 +1142,7 @@ export interface Bulletin {
   height?: number | null;
 }
 /**
- * Hymns the church has started singing. The three newest appear on the home page.
+ * Hymns the church has started singing. The three newest appear on the home page and the Resources page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "hymns".

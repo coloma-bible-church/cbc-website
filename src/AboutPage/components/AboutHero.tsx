@@ -17,6 +17,8 @@ export const AboutHero: React.FC<{
       ) : undefined
     }
     align="center"
+    // A little room under the button, so the heading sits in the middle of the photo, as designed
+    className="pb-11"
     heading={hero.heading}
     image={hero.photo.media ? undefined : hero.photo.image}
     imageAlt=""

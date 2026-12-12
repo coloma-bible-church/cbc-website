@@ -48,7 +48,8 @@ export const ServiceRows: React.FC<{ services: AboutContent['services'] }> = ({ 
   >
     <div className={LABELED_COLUMN}>
       <h2
-        className="mb-14 text-display font-heading text-band-heading uppercase lg:mb-24"
+        // Up by the room above the capitals, so they start a section's space below the band's top
+        className="-mt-[0.15em] mb-14 text-display font-heading text-band-heading uppercase lg:mb-24"
         id="services-heading"
       >
         Services

@@ -308,7 +308,10 @@ export const logDelete =
 // A global's save, noted before it and read after it, as a collection's is (see noteSave)
 const globalKey = (slug: string) => `activity:global:${slug}`
 
-type GlobalSave = Omit<Save, 'passwordChanged'>
+type GlobalSave = Omit<Save, 'passwordChanged'> & {
+  /** Restoring an earlier version, which Payload writes over the global's own row */
+  restoring?: boolean
+}
 
 /**
  * Notes what kind of save a global's is and, for one with drafts that isn't an autosave, what the
@@ -321,7 +324,27 @@ export const noteGlobalSave: GlobalBeforeOperationHook = async ({
   operation,
   req,
 }) => {
-  if (operation !== 'update' || skipped(req)) return args
+  if (skipped(req)) return args
+  if (operation === 'restoreVersion') {
+    // Payload puts the version, published or a draft, in the global's own row: a draft takes the
+    // page off the site
+    let wasPublished = false
+    try {
+      const live = (await req.payload.db.findGlobal({ slug: global.slug, req })) as Doc | null
+      wasPublished = live?._status === 'published'
+    } catch (err) {
+      warn(req, err, `note a restore of ${global.slug}`)
+    }
+    req.context[globalKey(global.slug)] = {
+      draft: Boolean((args as { draft?: boolean } | undefined)?.draft),
+      autosave: false,
+      wasPublished,
+      live: null,
+      restoring: true,
+    } satisfies GlobalSave
+    return args
+  }
+  if (operation !== 'update') return args
   const { autosave, data, draft } = (args ?? {}) as {
     autosave?: boolean
     data?: { _status?: string }
@@ -357,6 +380,15 @@ function describeGlobalSave(
   save: GlobalSave | undefined,
 ): { action: Action; changedFields: string[] } | null {
   const fields = changedFields(global.flattenedFields, previousDoc, doc)
+  if (save?.restoring) {
+    const action: Action =
+      doc._status === 'published'
+        ? 'restored'
+        : save.wasPublished
+          ? 'restoredUnpublished'
+          : 'restoredDraft'
+    return { action, changedFields: fields }
+  }
   if (!hasDrafts(global)) return fields.length ? { action: 'updated', changedFields: fields } : null
   // Autosaves come every few seconds while someone edits it with the live preview. The publish
   // that follows says what changed on the site.
@@ -384,7 +416,12 @@ export const logGlobalChange =
       const key = globalKey(global.slug)
       const save = req.context[key] as GlobalSave | undefined
       delete req.context[key]
-      const what = describeGlobalSave(global, doc, previousDoc, save)
+      // A restore hands its hooks the version Payload saved, with the global's fields in it
+      const saved =
+        save?.restoring && doc?.version && typeof doc.version === 'object'
+          ? (doc.version as Doc)
+          : doc
+      const what = describeGlobalSave(global, saved, previousDoc, save)
       if (!what) return doc
       await recordActivity(req, {
         ...actorOf(req),

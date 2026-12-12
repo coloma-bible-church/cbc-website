@@ -32,7 +32,8 @@ export const AboutSections: React.FC<{ content: AboutContent }> = ({ content }) 
     <ServiceRows services={content.services} />
     <BeliefsBand beliefs={content.beliefs} constitution={content.constitution} />
     <CtaBand heading={content.cta.heading}>
-      {content.cta.button && <ButtonLink link={content.cta.button} />}
+      {/* As wide as the Read Our Constitution buttons, as designed */}
+      {content.cta.button && <ButtonLink className="min-w-[13rem]" link={content.cta.button} />}
     </CtaBand>
   </>
 )
