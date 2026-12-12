@@ -1,7 +1,7 @@
 {
   "name": "coloma-bible-church",
   "version": "1.0.0",
-  "description": "Website template for Payload",
+  "description": "Coloma Bible Church website",
   "license": "MIT",
   "type": "module",
   "scripts": {

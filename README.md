@@ -6,7 +6,7 @@ Design work is in progress at https://www.figma.com/design/2IT4Lc1iTPImJCnFQwWJW
 
 The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**, hidden from search engines until it moves to colomabible.org.
 
-It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16, starting from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website). See the template's documentation for how pages, posts, the layout builder, drafts, live preview, search, redirects and scheduled publishing work.
+It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16. It started from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website), whose documentation covers the parts still left from it: the Pages collection with its layout builder, the form builder and redirects.
 
 ## Local development
 
