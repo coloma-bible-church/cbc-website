@@ -33,7 +33,15 @@ The site's content is in PostgreSQL, the database Payload supports best. The dep
 - **Burstable** means it normally runs at a fifth of its processor and banks credits while it does, which it spends to run faster when it's busy. If they run out, pages slow down, and an alert says so (see [Alerts](#alerts)).
 - **The admin account** is `cbcadmin`, with the password in the `POSTGRES_ADMIN_PASSWORD` secret, which nobody needs to see: the deploy gives it to the server and to the site together. To change it, see [Rotating keys and secrets](#rotating-keys-and-secrets).
 - **Connections.** The server allows about 35. The site keeps up to 10 open; while a deploy's preflight runs, its copy of the site keeps up to 10 more; the backup uses one or two.
-- **Who can reach it.** It's on the internet, for any address, but only over an encrypted connection (TLS) and with the admin password, which is long and random. The deploy's preflight and the nightly backup connect from GitHub's runners, whose addresses change with every run. A stricter set-up would allow only the web app's own outbound addresses, and have each workflow add a firewall rule for its runner while it runs and remove it after; the delete lock would then have to let it remove the rules.
+- **Who can reach it.** It's on the internet, but its firewall lets in only the web app's outbound addresses (one `app-<address>` rule each), and only over an encrypted connection (TLS) with the admin password, which is long and random. Other customers' web apps in Azure share those addresses, so the password still matters. Anything else that connects opens a rule of its own for its address first, and closes it after, with [`scripts/pg-firewall.sh`](../scripts/pg-firewall.sh): `runner-deploy` for the deploy's preflight, `runner-backup` for the nightly backup, and `admin` for an admin's computer. Closing a rule points it at 192.0.2.1, an address no machine uses, since the delete lock keeps rules from being deleted; the old `every-address` rule, which let in every address, points there too. Each rule change takes the server about a minute, so every runner's open and close adds about a minute to its workflow.
+  - **The web app's rules** are kept by the deploy (`scripts/pg-firewall.sh allow-app`, right after the Bicep step): it lists the rules once and adds an `app-…` rule only for an outbound address that has none, so a deploy with nothing to add makes no changes. Once every address has a rule, it narrows `every-address` to 192.0.2.1. If the app's addresses change (a plan change can do it), the next deploy adds the new ones. Rules for addresses the app has lost stay, since the lock forbids deleting them; they let in only addresses that were the app's. To close one: lift the lock briefly and delete it, or point it at 192.0.2.1 (`az postgres flexible-server firewall-rule create -g rg-cbc-website --server-name pg-heedy36tgrl2q -n app-<address with dashes> --start-ip-address 192.0.2.1 --end-ip-address 192.0.2.1`).
+  - **From your computer**, to restore a dump or run a script with `DATABASE_URL` set to the site's database, open the server to your address first, and close it after:
+    ```bash
+    bash scripts/pg-firewall.sh open rg-cbc-website admin
+    # ...psql, pg_restore or pnpm payload run...
+    bash scripts/pg-firewall.sh close rg-cbc-website admin
+    ```
+  - **A workflow run canceled partway** may leave its rule open until that workflow next runs. To close it now: `bash scripts/pg-firewall.sh close rg-cbc-website runner-deploy` (or `runner-backup`). To see every rule: `az postgres flexible-server firewall-rule list -g rg-cbc-website --server-name pg-heedy36tgrl2q -o table`.
 - **Cost.** About $18 a month.
 
 On PostgreSQL, Payload keeps each collection in a set of tables, made by the migrations in [`src/migrations`](../src/migrations): see [Changing the database's tables](#changing-the-databases-tables).
@@ -82,7 +90,7 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
-- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database, and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
+- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database (which lets the runner in only while the job runs: see [PostgreSQL](#postgresql)), and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
   - **Time:** a minute or two when the build is good; up to about 5 minutes before it gives up on one that isn't.
   - **In a container.** The build runs in a Docker container (a pinned Node 24 image) that sees only its own folder and the app's settings: not the runner's files, processes or environment. So its code, every npm package in it, can't reach the job's Azure sign-in, its GitHub tokens or the tools later steps run: it gets what it gets on App Service. (A separate Linux user isn't enough, since the runner image leaves the Azure CLI's and Node's folders writable by everyone.) CI tests this on a stand-in release ([`scripts/test-preflight.sh`](../scripts/test-preflight.sh)).
   - **What it does to the database** is what the deploy would have done: Payload runs any new migrations and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
@@ -105,7 +113,7 @@ Alerts are emailed to the address in the `ALERT_EMAIL` GitHub variable (`gh vari
 | Server errors (HTTP 5xx)   | 5 or more errors in 15 minutes. Check the logs for the error.                                                 |
 | PostgreSQL CPU credits     | The PostgreSQL server has had almost no CPU credits for an hour, so it runs at a fifth of its speed and pages are slow. Usually a burst of visitors or a heavy import; it recovers once things are quiet. If it keeps happening, the next size up (Standard_B2s, in `main.bicep`) is faster, but costs several times as much: check the price first. |
 | PostgreSQL storage         | The server's disk is over 80% full. At 90% Azure doubles it by itself; when that happens, raise `storageSizeGB` in `main.bicep` to match, or every deploy fails (a disk can't shrink). |
-| PostgreSQL failed connections | 25 or more connections failed in 15 minutes. If the site is down too, the password it has may be wrong: redeploy (`gh workflow run "Deploy to Azure"`). If the site works, someone on the internet is probably trying passwords; the long random password stops them, but if it keeps up, consider the stricter set-up in [PostgreSQL](#postgresql). |
+| PostgreSQL failed connections | 25 or more connections failed in 15 minutes. If the site is down too, the password it has may be wrong: redeploy (`gh workflow run "Deploy to Azure"`). If the site works, a workflow or script may have the wrong password, or someone is trying passwords from an address the firewall lets in, such as another app sharing the web app's addresses (see [PostgreSQL](#postgresql)); the long random password stops them. |
 | Resource health            | Azure reports a resource in this group as unavailable or degraded. Usually an Azure-side problem.            |
 | Service health             | Azure outages, planned maintenance and retirements affecting this subscription's services in Central US.     |
 | Backup late                | The newest database dump is over 2 days old, or the check can't list the dumps. See [Backups](#backups).   |
@@ -169,11 +177,13 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
    Remove it afterwards with `docker rm -f cbc-restore`.
 3. Restore into production during a quiet time. Stop the web app (`az webapp stop -g rg-cbc-website -n app-heedy36tgrl2q`) and disable the Logic App, so nobody uses the site while its database is empty. This needs PostgreSQL 17's `psql` and `pg_restore` (on Windows, from the PostgreSQL installer, choosing only its command line tools). From the repository's root:
    ```bash
+   bash scripts/pg-firewall.sh open rg-cbc-website admin
    url=$(az webapp config appsettings list -g rg-cbc-website -n app-heedy36tgrl2q --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
    psql "$url" -v ON_ERROR_STOP=1 -f scripts/empty-postgres.sql
    pg_restore --dbname="$url" --no-owner --no-privileges --exit-on-error ~/cbc-restore/cbc.dump
+   bash scripts/pg-firewall.sh close rg-cbc-website admin
    ```
-   `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
+   The first and last lines let your computer reach the server, and then stop it (see [PostgreSQL](#postgresql)). `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
 4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
 5. Delete `~/cbc-restore`: the dump holds password hashes and form submissions.
 
@@ -329,7 +339,7 @@ Episode links in the feed, and the download link under each sermon's player, go 
 
 [`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, unless `--overwrite` is given.
 
-To bring over sermons added to the old site since the last run, take a fresh export (below) and run it with that alone, pointing `DATABASE_URL` and the `AZURE_AUDIO_*` settings at the site:
+To bring over sermons added to the old site since the last run, take a fresh export (below) and run it with that alone, pointing `DATABASE_URL` and the `AZURE_AUDIO_*` settings at the site, with the database opened to your computer (and closed after) as in [PostgreSQL](#postgresql):
 
 ```bash
 pnpm payload run scripts/import-sermons.ts -- --old-site cms-old-site.json --dry-run
