@@ -6,10 +6,13 @@ import { googleSignIn, missingSignInSettings, redact } from './config'
 export const STS_URL = 'https://sts.googleapis.com/v1/token'
 export const IAM_CREDENTIALS_URL =
   'https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts'
-/** Read-only: the site only reads the Doc and the calendar */
+/**
+ * Read-only, and no more than the site uses: drive.readonly is the narrowest scope that can export
+ * a Doc the site didn't make; calendar.events.readonly reads events, not calendars' settings.
+ */
 export const GOOGLE_SCOPES = [
   'https://www.googleapis.com/auth/drive.readonly',
-  'https://www.googleapis.com/auth/calendar.readonly',
+  'https://www.googleapis.com/auth/calendar.events.readonly',
 ]
 
 // Google's tokens last an hour; one is renewed this long before it expires

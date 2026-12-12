@@ -118,7 +118,7 @@ describe('googleAccessToken', () => {
     expect(JSON.parse(iam.init.body as string)).toEqual({
       scope: [
         'https://www.googleapis.com/auth/drive.readonly',
-        'https://www.googleapis.com/auth/calendar.readonly',
+        'https://www.googleapis.com/auth/calendar.events.readonly',
       ],
     })
   })
