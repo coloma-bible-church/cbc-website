@@ -669,7 +669,7 @@ describe('the activity log', () => {
     const res = await send('POST', '/form-submissions', {
       form: form.id,
       submissionData: [
-        { field: 'request', value: 'Please pray for my neighbour Joan' },
+        { field: 'request', value: 'Please pray for my neighbor Joan' },
         { field: 'email', value: 'visitor@example.test' },
       ],
     })

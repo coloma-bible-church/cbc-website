@@ -36,7 +36,7 @@ if ($appRoles.Count) { throw "The identity holds $($appRoles.Count) Entra app ro
 Connect-ExchangeOnline -UserPrincipalName $Admin -ShowBanner:$false -DisableWAM:$DisableWAM
 
 Step "Shared mailbox $Mailbox"
-# A shared mailbox needs no licence. Hidden from the address book so staff don't pick it by mistake.
+# A shared mailbox needs no license. Hidden from the address book so staff don't pick it by mistake.
 $filter = "EmailAddresses -eq '$Mailbox'"
 $existing = @(Get-Recipient -Filter $filter -IncludeSoftDeletedRecipients)
 if ($existing.Count -eq 0) {

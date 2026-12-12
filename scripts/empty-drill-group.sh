@@ -26,7 +26,7 @@ while :; do
   running=$(az deployment group list -g "$rg" \
     --query "[?properties.provisioningState=='Running' || properties.provisioningState=='Accepted'].name" -o tsv)
   for deployment in $running; do
-    echo "Cancelling deployment $deployment"
+    echo "Canceling deployment $deployment"
     az deployment group cancel -g "$rg" -n "$deployment" || true
   done
   left=$(az resource list -g "$rg" --query 'length(@)' -o tsv)
