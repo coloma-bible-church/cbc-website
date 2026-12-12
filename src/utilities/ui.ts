@@ -11,6 +11,8 @@ import { extendTailwindMerge } from 'tailwind-merge'
 // for a color and drop the text color next to it.
 const twMerge = extendTailwindMerge({
   extend: {
+    // The design's own spacing values: min-h-hero, pt-header, py-section
+    theme: { spacing: ['hero', 'header', 'section'] },
     classGroups: {
       'font-size': [
         {

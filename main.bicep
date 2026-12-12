@@ -549,8 +549,10 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
   parent: appService
   name: 'appsettings'
   properties: {
-    // With sslmode=require, the site's PostgreSQL driver (node-postgres) checks the server's certificate and name as well
-    DATABASE_URL: 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=require'
+    // sslmode=verify-full: the site's driver (node-postgres) checks the server's certificate against Node's own CA list, and
+    // its name against the host. pg 8 already does exactly this for require, so the switch changes nothing today; pg 9 gives
+    // require libpq's meaning (no check), so this says what it means. The libpq tools verify too (scripts/pg.sh)
+    DATABASE_URL: 'postgres://${postgresAdmin}:${uriComponent(postgresAdminPassword)}@${postgresServer.properties.fullyQualifiedDomainName}:5432/${dbName}?sslmode=verify-full'
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret

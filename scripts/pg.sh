@@ -6,7 +6,7 @@
 # read them. The container sees none of the runner's files but PG_DIR, if given, mounted as its working folder
 # (/work); it runs as the caller's user, so what it writes there is theirs. Standard input is passed on, for SQL.
 #
-#   PG_URL=postgres://user:password@host[:port]/database[?sslmode=require] [PG_DIR=<folder>] \
+#   PG_URL=postgres://user:password@host[:port]/database[?sslmode=verify-full] [PG_DIR=<folder>] \
 #     scripts/pg.sh psql -X -v ON_ERROR_STOP=1 -c 'select 1'
 #
 # Without PG_URL it connects nowhere, for what works on a file alone, like `pg_restore --list`.
@@ -39,6 +39,21 @@ if [ -n "${PG_URL:-}" ]; then
   PGSSLMODE=prefer
   if [[ $query =~ (^|&)sslmode=([a-z-]+) ]]; then PGSSLMODE=${BASH_REMATCH[2]}; fi
   export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE PGSSLMODE
+  # libpq's require doesn't check the server's certificate at all; verify-full does, and the host name, against
+  # PGSSLROOTCERT. The image has no CA list of its own (the official Debian image purges ca-certificates, so
+  # PGSSLROOTCERT=system finds nothing), so this mounts the runner's, which has the roots of Azure's PostgreSQL
+  # certificates: DigiCert Global Root G2 and Microsoft RSA Root Certificate Authority 2017. PG_CA_BUNDLE
+  # names another PEM file.
+  if [ "$PGSSLMODE" = verify-full ]; then
+    ca=${PG_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
+    if [ ! -r "$ca" ]; then
+      echo "No CA list at $ca to verify the server's certificate; set PG_CA_BUNDLE to a PEM file" >&2
+      exit 1
+    fi
+    PGSSLROOTCERT=/ca-bundle.crt
+    export PGSSLROOTCERT
+    args+=(--env PGSSLROOTCERT --volume "$ca:/ca-bundle.crt:ro")
+  fi
   # On stderr, since a caller may be reading the tool's output; the runner reads both
   if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$PGPASSWORD" ]; then echo "::add-mask::$PGPASSWORD" >&2; fi
   args+=(--env PGUSER --env PGPASSWORD --env PGHOST --env PGPORT --env PGDATABASE --env PGSSLMODE)

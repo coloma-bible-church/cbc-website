@@ -76,7 +76,7 @@ jobs:
           fi
           password=$(jq -rn 'env.POSTGRES_ADMIN_PASSWORD | @uri')
           echo "::add-mask::$password"
-          url="postgres://cbcadmin:$password@$server:5432/$DB_NAME?sslmode=require"
+          url="postgres://cbcadmin:$password@$server:5432/$DB_NAME?sslmode=verify-full"
           echo "::add-mask::$url"
           mkdir -p "$RUNNER_TEMP/pg"
           if ! PG_URL=$url PG_DIR=$RUNNER_TEMP/pg bash scripts/pg.sh \

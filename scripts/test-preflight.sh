@@ -27,7 +27,7 @@ JS
 }
 settings='[
   {"name": "PAYLOAD_SECRET", "value": "made-up-payload-secret"},
-  {"name": "DATABASE_URL", "value": "postgres://account:bWFkZS11cA%3D%3D@db.example.test:5432/cbc?sslmode=require"},
+  {"name": "DATABASE_URL", "value": "postgres://account:bWFkZS11cA%3D%3D@db.example.test:5432/cbc?sslmode=verify-full"},
   {"name": "NEXT_TELEMETRY_DISABLED", "value": "1"},
   {"name": "WEBSITE_WARMUP_PATH", "value": "/api/health"}
 ]'
