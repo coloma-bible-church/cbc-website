@@ -13,6 +13,7 @@ import path from 'path'
 import { date } from 'payload/shared'
 import { fileURLToPath } from 'url'
 
+import { isAdmin } from '../../access/admins'
 import { anyone } from '../../access/anyone'
 import { editorsAndAdmins } from '../../access/editors'
 import { BULLETINS_TAG, findBulletinFor } from '../../bulletins/find'
@@ -89,12 +90,14 @@ const deriveFields: CollectionBeforeChangeHook<Bulletin> = ({
 }) => {
   const sunday = data.sunday ?? originalDoc?.sunday
   if (sunday) data.title = bulletinTitle(sundayDay(sunday))
-  // Only the website itself says a PDF came from the weekly snapshot or from version history
-  // (through the Local API). A PDF uploaded in the admin, or through the REST API, is an editor's,
-  // and so is a snapshot whose file an editor replaced.
+  // Only the website itself says a PDF came from the weekly snapshot (through the Local API). A PDF
+  // uploaded in the admin, or through the REST API, is an editor's, and so is a snapshot whose file
+  // an editor replaced. The one exception: an admin adding a Sunday restored from the Doc's version
+  // history (the one-time backfill, docs/OPERATIONS.md) may say so.
   if (req.payloadAPI !== 'local') {
+    const restored = operation === 'create' && data.source === 'history' && isAdmin(req.user)
     const newFile = operation === 'create' || Boolean(req.file)
-    data.source = newFile ? 'uploaded' : (originalDoc?.source ?? 'uploaded')
+    data.source = restored ? 'history' : newFile ? 'uploaded' : (originalDoc?.source ?? 'uploaded')
   }
   return data
 }
