@@ -36,11 +36,12 @@ export const HeaderClient: React.FC<{ links: NavLink[] }> = ({ links }) => {
       {/* The logo and links line up with the page's content (container) on a phone */}
       <div className="container w-full">
         <div className="relative mx-auto flex h-16 max-w-full items-center justify-between gap-6 transition-[height] duration-300 ease-out lg:h-[4.875rem] lg:justify-center lg:group-data-[scrolled=true]/header:h-[4.5rem]">
-          {/* The frosted pill: Off White at 79%, 646px wide and centered, blurring what scrolls
-              under it. Only its background changes; the logo and links stay where they are. */}
+          {/* The frosted pill, 646px wide and centered. Its color and opacity, blur and shadow are
+              --color-pill, --blur-pill and --shadow-pill in globals.css. Only its background
+              changes; the logo and links stay where they are. */}
           <div
             aria-hidden
-            className="absolute inset-y-0 -inset-x-3 -z-10 rounded-pill bg-off-white/79 opacity-0 shadow-[0_6px_24px_rgb(26_48_73/0.12)] backdrop-blur-md transition-opacity duration-300 group-data-[scrolled=true]/header:opacity-100 lg:inset-x-auto lg:left-1/2 lg:w-pill lg:max-w-full lg:-translate-x-1/2"
+            className="absolute inset-y-0 -inset-x-3 -z-10 rounded-pill bg-pill opacity-0 shadow-pill backdrop-blur-pill transition-opacity duration-300 group-data-[scrolled=true]/header:opacity-100 lg:inset-x-auto lg:left-1/2 lg:w-pill lg:max-w-full lg:-translate-x-1/2"
           />
 
           {/* The logo and links, centered together. The design puts them 10px left of center, and

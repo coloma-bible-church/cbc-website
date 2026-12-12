@@ -20,9 +20,8 @@ const securityHeaders = [
   {
     key: 'Content-Security-Policy',
     // Nothing uses plugins or <base>, and every form (the admin's included) posts to the site itself.
-    // The footer frames Google Maps' embed, the only page the site frames.
-    value:
-      "frame-ancestors 'self'; frame-src https://www.google.com; object-src 'none'; base-uri 'self'; form-action 'self'",
+    // No frame-src: the site frames its own pages (live preview) and Google's map in the footer.
+    value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
   },
   {
     key: 'Permissions-Policy',

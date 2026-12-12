@@ -94,6 +94,12 @@
   /* The header's frosted pill once the page scrolls: 646 x 72, corners of 27 */
   --spacing-pill: 40.375rem;
   --radius-pill: 27px;
+  /* Its fill: Off White at 79% opacity, as in the design (bg-pill). The design has no blur or shadow;
+     the blur frosts what scrolls behind it (backdrop-blur-pill), and the faint shadow (shadow-pill)
+     lifts it off light pages. Lower the 79% to see more through it. */
+  --color-pill: rgb(248 248 248 / 79%);
+  --blur-pill: 12px;
+  --shadow-pill: 0 6px 24px rgb(26 48 73 / 0.12);
 }
 
 :root {
