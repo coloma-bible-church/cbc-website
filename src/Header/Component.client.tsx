@@ -1,42 +1,85 @@
 'use client'
-import { useHeaderTheme } from '@/providers/HeaderTheme'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import React, { useEffect, useState } from 'react'
-
-import type { Header } from '@/payload-types'
+import React from 'react'
 
 import { Logo } from '@/components/Logo/Logo'
+import { SITE_NAME } from '@/utilities/siteName'
+import { MobileMenu } from './MobileMenu'
 import { HeaderNav } from './Nav'
+import type { NavLink } from './navLinks'
+import { useScrolled } from './useScrolled'
 
-interface HeaderClientProps {
-  data: Header
-}
+/**
+ * The logo's height (its width follows): 58px on a phone, 78px (94 wide) at the top of a page on
+ * a wide screen and 58px (70 wide) in the scrolled pill, as the design draws it.
+ */
+const LOGO_SIZE = 'h-[58px] lg:h-[78px] lg:group-data-[scrolled=true]/header:h-[58px]'
 
-export const HeaderClient: React.FC<HeaderClientProps> = ({ data }) => {
-  /* Storing the value in a useState to avoid hydration errors */
-  const [theme, setTheme] = useState<string | null>(null)
-  const { headerTheme, setHeaderTheme } = useHeaderTheme()
+/**
+ * The header, as the design's Homepage and "Desktop Scroll State" frames draw it. At the top of a
+ * page it's see-through: white logo and links over a hero, navy anywhere else (globals.css,
+ * .site-header). Once the page scrolls it stays where it is and becomes a frosted pill in the
+ * middle, 646px wide, with the navy logo and links. One change, without sliding away and back, and
+ * none at all for visitors who ask for less motion. On phones and tablets the links are behind
+ * the ☰ button (MobileMenu).
+ */
+export const HeaderClient: React.FC<{ links: NavLink[] }> = ({ links }) => {
+  const scrolled = useScrolled()
   const pathname = usePathname()
 
-  useEffect(() => {
-    setHeaderTheme(null)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname])
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- applied after mount to avoid a hydration mismatch
-    if (headerTheme && headerTheme !== theme) setTheme(headerTheme)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [headerTheme])
-
   return (
-    <header className="container relative z-20   " {...(theme ? { 'data-theme': theme } : {})}>
-      <div className="py-8 flex justify-between">
-        <Link href="/">
-          <Logo loading="eager" priority="high" className="invert dark:invert-0" />
-        </Link>
-        <HeaderNav data={data} />
+    <header
+      className="site-header group/header sticky top-0 z-40 py-2 transition-colors duration-300 lg:flex lg:h-header lg:items-center lg:py-0"
+      data-scrolled={scrolled ? 'true' : 'false'}
+    >
+      {/* The logo and links line up with the page's content (container) on a phone */}
+      <div className="container w-full">
+        <div className="relative mx-auto flex h-16 max-w-full items-center justify-between gap-6 transition-[height] duration-300 ease-out lg:h-[4.875rem] lg:justify-center lg:group-data-[scrolled=true]/header:h-[4.5rem]">
+          {/* The frosted pill, 646px wide and centered. Its color and opacity, blur and shadow are
+              --color-pill, --blur-pill and --shadow-pill in globals.css. Only its background
+              changes; the logo and links stay where they are. */}
+          <div
+            aria-hidden
+            className="absolute inset-y-0 -inset-x-3 -z-10 rounded-pill bg-pill opacity-0 shadow-pill backdrop-blur-pill transition-opacity duration-300 group-data-[scrolled=true]/header:opacity-100 lg:inset-x-auto lg:left-1/2 lg:w-pill lg:max-w-full lg:-translate-x-1/2"
+          />
+
+          {/* The logo and links, centered together. The design puts them 10px left of center, and
+              the logo in a fixed slot, right-aligned, so the links don't move as the logo shrinks. */}
+          <div className="contents lg:mr-5 lg:flex lg:items-center">
+            <Link
+              aria-label={`${SITE_NAME} home`}
+              className="relative grid shrink-0 [&>img]:col-start-1 [&>img]:row-start-1 lg:w-[7.3125rem] lg:justify-end lg:pr-[23px]"
+              href="/"
+            >
+              {/* Both logos, one over the other, so the change between them is a fade */}
+              <Logo
+                alt=""
+                className={`${LOGO_SIZE} opacity-[calc(1_-_var(--header-white-logo))] transition-[opacity,height] duration-300`}
+                loading="eager"
+                priority="high"
+                variant="navy"
+              />
+              <Logo
+                alt=""
+                className={`${LOGO_SIZE} opacity-[var(--header-white-logo)] transition-[opacity,height] duration-300`}
+                loading="eager"
+                priority="high"
+                variant="white"
+              />
+            </Link>
+
+            <HeaderNav
+              className="hidden lg:block"
+              linkClassName="inline-flex min-h-11 items-center text-nav"
+              links={links}
+              listClassName="flex items-center gap-[31px]"
+              pathname={pathname}
+            />
+          </div>
+
+          <MobileMenu links={links} pathname={pathname} />
+        </div>
       </div>
     </header>
   )

@@ -31,10 +31,12 @@ import { ReindexButton as ReindexButton_aead06e4cbf6b2620c5c51c9ab283634 } from 
 import { ItemLink as ItemLink_1003a155e7aa49053edc1f71dbd1ebc8 } from '@/activity/ItemLink'
 import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { RowLabel as RowLabel_ec255a65fa6fa8d1faeb09cf35284224 } from '@/Header/RowLabel'
-import { RowLabel as RowLabel_1f6ff6ff633e3695d348f4f3c58f1466 } from '@/Footer/RowLabel'
+import { ServiceRowLabel as ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd } from '@/SiteSettings/RowLabel'
+import { AdminIcon as AdminIcon_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
+import { AdminLogo as AdminLogo_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
 import { VoiceCheck as VoiceCheck_1a9bc34de0a8b9dfef84512328e6d8ee } from '@/components/VoiceCheck'
 import { RecentActivity as RecentActivity_1a1dfde19a91e5aab56a4a7ad191c512 } from '@/activity/RecentActivity'
-import { default as default_1a7510af427896d367a49dbf838d2de6 } from '@/components/BeforeDashboard'
+import { DashboardShortcuts as DashboardShortcuts_08edd84038240803232be93ba91460db } from '@/components/DashboardShortcuts'
 import { default as default_8a7ab0eb7ab5c511aba12e68480bfe5e } from '@/components/BeforeLogin'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { AzureClientUploadHandler as AzureClientUploadHandler_635fb302eaf52f6baca4f9f8ad9ce104 } from '@payloadcms/storage-azure/client'
@@ -97,10 +99,13 @@ export const importMap = {
   '@/activity/ItemLink#ItemLink': ItemLink_1003a155e7aa49053edc1f71dbd1ebc8,
   '@payloadcms/next/client#FolderTypeField': FolderTypeField_2b8867833a34864a02ddf429b0728a40,
   '@/Header/RowLabel#RowLabel': RowLabel_ec255a65fa6fa8d1faeb09cf35284224,
-  '@/Footer/RowLabel#RowLabel': RowLabel_1f6ff6ff633e3695d348f4f3c58f1466,
+  '@/SiteSettings/RowLabel#ServiceRowLabel': ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd,
+  '@/components/AdminBranding#AdminIcon': AdminIcon_f9c9f7175d475499f9d3342a8b7225c9,
+  '@/components/AdminBranding#AdminLogo': AdminLogo_f9c9f7175d475499f9d3342a8b7225c9,
   '@/components/VoiceCheck#VoiceCheck': VoiceCheck_1a9bc34de0a8b9dfef84512328e6d8ee,
   '@/activity/RecentActivity#RecentActivity': RecentActivity_1a1dfde19a91e5aab56a4a7ad191c512,
-  '@/components/BeforeDashboard#default': default_1a7510af427896d367a49dbf838d2de6,
+  '@/components/DashboardShortcuts#DashboardShortcuts':
+    DashboardShortcuts_08edd84038240803232be93ba91460db,
   '@/components/BeforeLogin#default': default_8a7ab0eb7ab5c511aba12e68480bfe5e,
   '@payloadcms/next/rsc#CollectionCards': CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1,
   '@payloadcms/storage-azure/client#AzureClientUploadHandler':

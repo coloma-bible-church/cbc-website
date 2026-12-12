@@ -5,7 +5,21 @@
  */
 
 import { type ClassValue, clsx } from 'clsx'
-import { twMerge } from 'tailwind-merge'
+import { extendTailwindMerge } from 'tailwind-merge'
+
+// The design's own text sizes (globals.css). Without them, tailwind-merge would take text-button
+// for a color and drop the text color next to it.
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      'font-size': [
+        {
+          text: ['display', 'h1', 'h2', 'h3', 'lead', 'body', 'body-sm', 'nav', 'footer', 'button'],
+        },
+      ],
+    },
+  },
+})
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))

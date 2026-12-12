@@ -128,10 +128,12 @@ export interface Config {
   globals: {
     header: Header;
     footer: Footer;
+    'site-settings': SiteSetting;
   };
   globalsSelect: {
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
+    'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -1226,6 +1228,7 @@ export interface ActivityEntry {
         | 'payload-folders'
         | 'header'
         | 'footer'
+        | 'site-settings'
       )
     | null;
   docId?: string | null;
@@ -2206,11 +2209,16 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * The menu at the top of every page. The church’s logo is always there too, and goes to the home page.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
  */
 export interface Header {
   id: number;
+  /**
+   * In the order they appear, left to right. Drag a link to move it. On phones they’re in the menu behind the ☰ button. Keep the labels short: they share one line.
+   */
   navItems?:
     | {
         link: {
@@ -2235,11 +2243,16 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
+ * The links at the bottom of every page. The address and phone number beside them come from Site settings.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "footer".
  */
 export interface Footer {
   id: number;
+  /**
+   * In the order they appear, top to bottom. Drag a link to move it.
+   */
   navItems?:
     | {
         link: {
@@ -2260,6 +2273,48 @@ export interface Footer {
         id?: string | null;
       }[]
     | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * The church’s service times, address, phone number and email address. Change them here and every page that shows them changes too.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings".
+ */
+export interface SiteSetting {
+  id: number;
+  /**
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it.
+   */
+  serviceTimes?:
+    | {
+        name: string;
+        day: 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
+        /**
+         * When it starts, like 9:45 am
+         */
+        time: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Where the church meets. It’s at the bottom of every page, with a link to directions.
+   */
+  address: {
+    street: string;
+    city: string;
+    state: string;
+    zip: string;
+  };
+  /**
+   * Shown as you write it. On a phone, tapping it calls the church.
+   */
+  phone?: string | null;
+  /**
+   * Where visitors can write to the church.
+   */
+  email?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2305,6 +2360,33 @@ export interface FooterSelect<T extends boolean = true> {
             };
         id?: T;
       };
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "site-settings_select".
+ */
+export interface SiteSettingsSelect<T extends boolean = true> {
+  serviceTimes?:
+    | T
+    | {
+        name?: T;
+        day?: T;
+        time?: T;
+        id?: T;
+      };
+  address?:
+    | T
+    | {
+        street?: T;
+        city?: T;
+        state?: T;
+        zip?: T;
+      };
+  phone?: T;
+  email?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

@@ -19,7 +19,8 @@ const securityHeaders = [
   { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
   {
     key: 'Content-Security-Policy',
-    // Nothing uses plugins or <base>, and every form (the admin's included) posts to the site itself
+    // Nothing uses plugins or <base>, and every form (the admin's included) posts to the site itself.
+    // No frame-src: the site frames its own pages (live preview) and Google's map in the footer.
     value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
   },
   {

@@ -4,8 +4,8 @@ const BeforeLogin: React.FC = () => {
   return (
     <div>
       <p>
-        <b>Welcome to your dashboard!</b>
-        {' This is where site admins will log in to manage your website.'}
+        <b>Coloma Bible Church website</b>
+        {' — sign in to update sermons, pages and the church’s details.'}
       </p>
     </div>
   )
