@@ -405,6 +405,15 @@ describe('the sections’ content from plain data', () => {
     expect(content.services).toHaveLength(5)
     expect(content.services[4].photo).toBe(BUILT_IN.services[0])
     expect(content.services[4].time).toBe('7:00 pm')
+    // Reordered or removed rows keep their own photos
+    const moved = data.toAboutContent({
+      about: { ...ABOUT_DEFAULTS, services: [ABOUT_DEFAULTS.services[3], ABOUT_DEFAULTS.services[1]] },
+      photos: BUILT_IN,
+    })
+    expect(moved.services.map((service) => service.photo)).toEqual([
+      BUILT_IN.services[3],
+      BUILT_IN.services[1],
+    ])
     expect(data.paragraphsOf('One.\n\nTwo\nlines.\n\n\nThree.')).toEqual([
       'One.',
       'Two lines.',

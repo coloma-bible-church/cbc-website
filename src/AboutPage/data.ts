@@ -106,6 +106,16 @@ const toLink = (link: { label?: string | null; url?: string | null } | null | un
     ? ({ label: link.label.trim(), href: link.url.trim() } satisfies HomeLink)
     : null
 
+/**
+ * A service's built-in photo: the one made for the service of that name, so moving or deleting
+ * rows keeps each photo with its service. Any other service takes the photo for its row's place,
+ * starting over after the fourth.
+ */
+function builtInServicePhoto(photos: AboutBuiltInPhotos, name: string | null | undefined, index: number) {
+  const made = ABOUT_DEFAULTS.services.findIndex((service) => service.name === name?.trim())
+  return photos.services[(made >= 0 ? made : index) % photos.services.length]
+}
+
 /** Everything the About page shows, from what was read */
 export function toAboutContent({
   about,
@@ -129,9 +139,7 @@ export function toAboutContent({
       time: formatTime(service.time),
       lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
       photo:
-        mediaPhoto(service.photo) ??
-        // A fifth service has no built-in photo of its own: the photos start over
-        photos.services[index % photos.services.length],
+        mediaPhoto(service.photo) ?? builtInServicePhoto(photos, service.name, index),
     })),
     beliefs: {
       summary: beliefs?.summary ?? '',
