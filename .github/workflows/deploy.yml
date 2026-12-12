@@ -175,8 +175,8 @@ jobs:
             echo "No PostgreSQL server yet, so nothing to check."
             exit 0
           fi
-          node scripts/check-pg-tls.mjs "$server"
-          rc=$?
+          rc=0
+          node scripts/check-pg-tls.mjs "$server" || rc=$?
           if [ "$rc" = 2 ]; then
             echo "::warning::Couldn't reach $server to check its certificate; carrying on, and the preflight will tell."
           elif [ "$rc" != 0 ]; then

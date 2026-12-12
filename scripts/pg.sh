@@ -40,13 +40,19 @@ if [ -n "${PG_URL:-}" ]; then
   if [[ $query =~ (^|&)sslmode=([a-z-]+) ]]; then PGSSLMODE=${BASH_REMATCH[2]}; fi
   export PGUSER PGPASSWORD PGHOST PGPORT PGDATABASE PGSSLMODE
   # libpq's require doesn't check the server's certificate at all; verify-full does, and the host name, against
-  # PGSSLROOTCERT, a file it won't have here. "system" (libpq 16 or newer; this is 17, and libpq only accepts
-  # it with verify-full) is the image's own CA list, which has the roots of Azure's PostgreSQL certificates:
-  # DigiCert Global Root G2 and Microsoft RSA Root Certificate Authority 2017.
+  # PGSSLROOTCERT. The image has no CA list of its own (the official Debian image purges ca-certificates, so
+  # PGSSLROOTCERT=system finds nothing), so this mounts the runner's, which has the roots of Azure's PostgreSQL
+  # certificates: DigiCert Global Root G2 and Microsoft RSA Root Certificate Authority 2017. PG_CA_BUNDLE
+  # names another PEM file.
   if [ "$PGSSLMODE" = verify-full ]; then
-    PGSSLROOTCERT=system
+    ca=${PG_CA_BUNDLE:-/etc/ssl/certs/ca-certificates.crt}
+    if [ ! -r "$ca" ]; then
+      echo "No CA list at $ca to verify the server's certificate; set PG_CA_BUNDLE to a PEM file" >&2
+      exit 1
+    fi
+    PGSSLROOTCERT=/ca-bundle.crt
     export PGSSLROOTCERT
-    args+=(--env PGSSLROOTCERT)
+    args+=(--env PGSSLROOTCERT --volume "$ca:/ca-bundle.crt:ro")
   fi
   # On stderr, since a caller may be reading the tool's output; the runner reads both
   if [ -n "${GITHUB_ACTIONS:-}" ] && [ -n "$PGPASSWORD" ]; then echo "::add-mask::$PGPASSWORD" >&2; fi

@@ -57,6 +57,8 @@ function check() {
       socket.setTimeout(0)
       // As node-postgres: the host name as the server name, and every default
       const secure = tls.connect({ socket, servername: net.isIP(host) === 0 ? host : undefined })
+      // Node's TLS client has no handshake timeout of its own
+      secure.setTimeout(20_000, () => finish(NETWORK, 'TLS handshake timed out'))
       secure.once('secureConnect', () => {
         const chain = []
         for (let cert = secure.getPeerCertificate(true); cert;) {
