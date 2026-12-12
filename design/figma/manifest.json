@@ -1,0 +1,162 @@
+{
+  "file": "2IT4Lc1iTPImJCnFQwWJWo",
+  "fileName": "Coloma Bible Church",
+  "fileLastModified": "2026-11-24T17:17:07Z",
+  "fileVersion": "2431686144784145265",
+  "page": "Page 1",
+  "exportedAt": "2026-12-11T13:39:44.490Z",
+  "frames": [
+    {
+      "id": "9:2",
+      "name": "Web Style Guide",
+      "type": "FRAME",
+      "width": 11602,
+      "height": 11064,
+      "files": [
+        {
+          "path": "frames/web-style-guide.png",
+          "scale": 1
+        },
+        {
+          "path": "frames/web-style-guide@2x.png",
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "id": "24:2",
+      "name": "Homepage",
+      "type": "FRAME",
+      "width": 1440,
+      "height": 30364,
+      "files": [
+        {
+          "path": "frames/homepage.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "26:64",
+      "name": "Desktop Scroll State",
+      "type": "FRAME",
+      "width": 1440,
+      "height": 656,
+      "files": [
+        {
+          "path": "frames/desktop-scroll-state.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "51:8",
+      "name": "About",
+      "type": "FRAME",
+      "width": 1440,
+      "height": 5820,
+      "files": [
+        {
+          "path": "frames/about.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "59:135",
+      "name": "Resources",
+      "type": "FRAME",
+      "width": 1440,
+      "height": 5820,
+      "files": [
+        {
+          "path": "frames/resources.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "109:2",
+      "name": "Contact",
+      "type": "FRAME",
+      "width": 1440,
+      "height": 5820,
+      "files": [
+        {
+          "path": "frames/contact.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "59:16",
+      "name": "Watch",
+      "type": "FRAME",
+      "width": 1440,
+      "height": 5820,
+      "files": [
+        {
+          "path": "frames/watch.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "82:4",
+      "name": "Body Font Comparison",
+      "type": "FRAME",
+      "width": 6637,
+      "height": 5969,
+      "files": [
+        {
+          "path": "frames/body-font-comparison.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "111:6",
+      "name": "Home Mobile",
+      "type": "FRAME",
+      "width": 393,
+      "height": 2666,
+      "files": [
+        {
+          "path": "frames/home-mobile.png",
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "id": "112:173",
+      "name": "About Mobile",
+      "type": "FRAME",
+      "width": 394,
+      "height": 3774,
+      "files": [
+        {
+          "path": "frames/about-mobile.png",
+          "scale": 1
+        }
+      ]
+    }
+  ],
+  "logos": [
+    {
+      "id": "7:3",
+      "name": "CBC Logo Vector",
+      "type": "FRAME",
+      "frame": "Web Style Guide",
+      "color": "navy",
+      "path": "logo/cbc-logo-navy.svg"
+    },
+    {
+      "id": "26:12",
+      "name": "CBC Logo Vector",
+      "type": "FRAME",
+      "frame": "Web Style Guide",
+      "color": "white",
+      "path": "logo/cbc-logo-white.svg"
+    }
+  ]
+}

@@ -1,0 +1,198 @@
+// @vitest-environment node
+import type { Payload } from 'payload'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+
+import type { User } from '@/payload-types'
+import {
+  addressLines,
+  formatAddress,
+  formatTime,
+  mapsUrl,
+  parseTime,
+  telHref,
+} from '@/SiteSettings/format'
+import { startTestPayload } from '../helpers/testPayload'
+
+// Saving asks Next.js to refresh pages, and Next.js isn't running here
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}))
+
+describe('service times', () => {
+  it('read however an editor types them', () => {
+    for (const [typed, shown] of [
+      ['9:45 am', '9:45 am'],
+      ['9:45am', '9:45 am'],
+      ['9:45 AM', '9:45 am'],
+      ['9.45 a.m.', '9:45 am'],
+      ['11 am', '11:00 am'],
+      ['6pm', '6:00 pm'],
+      ['6:30 p.m.', '6:30 pm'],
+      ['12 pm', '12:00 pm'],
+      ['12:15 am', '12:15 am'],
+      ['noon', '12:00 pm'],
+      ['18:30', '6:30 pm'],
+      ['  7:05   PM ', '7:05 pm'],
+    ]) {
+      expect(formatTime(typed), typed).toBe(shown)
+    }
+  })
+
+  it("aren't anything else", () => {
+    for (const typed of ['13 pm', '0 am', '9:60 am', '25:00', 'evening', '9', '', '9:45 xm']) {
+      expect(parseTime(typed), typed).toBeNull()
+    }
+    // Shown as typed, should one ever get past the check
+    expect(formatTime('evening')).toBe('evening')
+  })
+})
+
+describe('the address and phone number', () => {
+  it('make the lines, the map link and the number to call', () => {
+    const address = { street: ' 211 Wilson St ', city: 'Coloma', state: 'MI', zip: '49038' }
+    expect(addressLines(address)).toEqual(['211 Wilson St', 'Coloma, MI 49038'])
+    expect(formatAddress(address)).toBe('211 Wilson St, Coloma, MI 49038')
+    expect(mapsUrl(address)).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Coloma%20Bible%20Church%2C%20211%20Wilson%20St%2C%20Coloma%2C%20MI%2049038',
+    )
+    expect(addressLines({ city: 'Coloma', state: 'MI' })).toEqual(['Coloma, MI'])
+    expect(mapsUrl({})).toBeNull()
+
+    expect(telHref('(269) 468-3411')).toBe('tel:+12694683411')
+    expect(telHref('1-269-468-3411')).toBe('tel:+12694683411')
+    expect(telHref('468-3411')).toBeNull()
+  })
+})
+
+describe('the Site settings global', () => {
+  let payload: Payload
+  let stop: () => Promise<void>
+  let editor: User
+
+  beforeAll(async () => {
+    ;({ payload, stop } = await startTestPayload('site-settings'))
+    // The first account is an admin; the editor is the second
+    await payload.create({
+      collection: 'users',
+      data: { email: 'admin@example.test', password: 'settings-test', name: 'Ada Admin' },
+    })
+    editor = await payload.create({
+      collection: 'users',
+      data: { email: 'editor@example.test', password: 'settings-test', name: 'Ed Editor' },
+    })
+  })
+
+  afterAll(async () => {
+    await stop?.()
+  })
+
+  const asEditor = () => ({ user: editor, overrideAccess: false }) as const
+  const quiet = () => ({ disableRevalidate: true })
+
+  it("has the church's facts on a new site, for anyone to read", async () => {
+    const settings = await payload.findGlobal({ slug: 'site-settings', overrideAccess: false })
+    expect(
+      settings.serviceTimes?.map(({ name, day, time }) => [name, day, formatTime(time)]),
+    ).toEqual([
+      ['Sunday School', 'sunday', '9:45 am'],
+      ['Sunday Morning Worship', 'sunday', '11:00 am'],
+      ['Sunday Evening Worship', 'sunday', '6:00 pm'],
+      ['Wednesday Evening Bible Study and Prayer Meeting', 'wednesday', '6:30 pm'],
+    ])
+    expect(settings.address).toMatchObject({
+      street: '211 Wilson St',
+      city: 'Coloma',
+      state: 'MI',
+      zip: '49038',
+    })
+    expect(settings.phone).toBe('(269) 468-3411')
+    expect(settings.email).toBe('info@colomabible.org')
+  })
+
+  it('turns down what the site could not show, saying how to write it', async () => {
+    const save = (data: Record<string, unknown>) =>
+      payload.updateGlobal({ slug: 'site-settings', data, context: quiet(), ...asEditor() })
+
+    await expect(
+      save({ serviceTimes: [{ name: 'Prayer', day: 'wednesday', time: 'after supper' }] }),
+    ).rejects.toThrow(/Time/)
+    await expect(save({ phone: '468-3411' })).rejects.toThrow(/Phone number/)
+    await expect(
+      save({
+        address: { street: '211 Wilson St', city: 'Coloma', state: 'Michigan', zip: '49038' },
+      }),
+    ).rejects.toThrow(/State/)
+    await expect(
+      save({ address: { street: '211 Wilson St', city: 'Coloma', state: 'MI', zip: '490' } }),
+    ).rejects.toThrow(/ZIP code/)
+    await expect(save({ email: 'not an address' })).rejects.toThrow(/Email address/)
+    await expect(
+      save({ serviceTimes: [{ name: '', day: 'sunday', time: '9:45 am' }] }),
+    ).rejects.toThrow(/Name/)
+  })
+
+  it('keeps the state in capitals, however it was typed', async () => {
+    const saved = await payload.updateGlobal({
+      slug: 'site-settings',
+      data: { address: { street: '211 Wilson St', city: 'Coloma', state: ' mi ', zip: '49038' } },
+      context: quiet(),
+      ...asEditor(),
+    })
+    expect(saved.address?.state).toBe('MI')
+  })
+
+  it('keeps what an editor saves, and records it in the activity log', async () => {
+    await payload.updateGlobal({
+      slug: 'site-settings',
+      data: {
+        serviceTimes: [
+          { name: 'Sunday Morning Worship', day: 'sunday', time: '10:30am' },
+          { name: 'Prayer Meeting', day: 'wednesday', time: '7 pm' },
+        ],
+        phone: '269.468.3411',
+        email: '',
+      },
+      context: quiet(),
+      ...asEditor(),
+    })
+
+    const settings = await payload.findGlobal({ slug: 'site-settings', overrideAccess: false })
+    // As typed: the site shows it in its own way (formatTime)
+    expect(settings.serviceTimes?.map(({ name, time }) => [name, time])).toEqual([
+      ['Sunday Morning Worship', '10:30am'],
+      ['Prayer Meeting', '7 pm'],
+    ])
+    expect(settings.phone).toBe('269.468.3411')
+    expect(telHref(settings.phone)).toBe('tel:+12694683411')
+    // Cleared on purpose, so not filled back in
+    expect(settings.email || null).toBeNull()
+    // Left as it was
+    expect(settings.address?.street).toBe('211 Wilson St')
+
+    const { docs } = await payload.find({
+      collection: 'activity',
+      where: { itemType: { equals: 'site-settings' } },
+      sort: '-createdAt',
+      limit: 1,
+    })
+    expect(docs[0]).toMatchObject({
+      action: 'updated',
+      itemType: 'site-settings',
+      title: 'Site settings',
+      who: 'Ed Editor (editor@example.test)',
+    })
+  })
+
+  it('can be changed only by someone signed in', async () => {
+    await expect(
+      payload.updateGlobal({
+        slug: 'site-settings',
+        data: { phone: '(269) 555-0100' },
+        overrideAccess: false,
+        context: quiet(),
+      }),
+    ).rejects.toThrow()
+  })
+})

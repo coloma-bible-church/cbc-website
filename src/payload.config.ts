@@ -20,10 +20,13 @@ import { GroupMePosts } from './collections/GroupMePosts'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
+import { SiteSettings } from './SiteSettings/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
+import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
+import { SITE_NAME } from './utilities/siteName'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 import { migrations } from './migrations'
@@ -76,16 +79,37 @@ const appServiceOrigin = process.env.WEBSITE_HOSTNAME
 export default buildConfig({
   admin: {
     components: {
-      // The `BeforeLogin` component renders a message that you see while logging into your admin panel.
-      // Feel free to delete this at any time. Simply remove the line below.
+      // A line above the sign-in form
       beforeLogin: ['@/components/BeforeLogin'],
-      // The `BeforeDashboard` component renders the 'welcome' block that you see after logging into your admin panel.
-      // Feel free to delete this at any time. Simply remove the line below.
       beforeDashboard: [
         '@/components/VoiceCheck#VoiceCheck',
         '@/activity/RecentActivity#RecentActivity',
-        '@/components/BeforeDashboard',
+        '@/components/DashboardShortcuts#DashboardShortcuts',
       ],
+      // The church's logo and mark wherever the admin would show Payload's
+      graphics: {
+        Logo: '@/components/AdminBranding#AdminLogo',
+        Icon: '@/components/AdminBranding#AdminIcon',
+      },
+    },
+    // The admin's browser tabs, icon and shared-link preview, without Payload's
+    meta: {
+      titleSuffix: ` – ${SITE_NAME}`,
+      description: `Where editors update the ${SITE_NAME} website.`,
+      icons: [
+        { rel: 'icon', type: 'image/svg+xml', url: '/favicon.svg' },
+        { rel: 'icon', sizes: '32x32', url: '/favicon.ico' },
+        { rel: 'apple-touch-icon', url: '/apple-touch-icon.png' },
+      ],
+      openGraph: {
+        siteName: SITE_NAME,
+        title: SITE_NAME,
+        description: `Where editors update the ${SITE_NAME} website.`,
+        images: [{ url: `${getServerSideURL()}${DEFAULT_OG_IMAGE}`, width: 1200, height: 630 }],
+      },
+      robots: 'noindex, nofollow',
+      // Payload would draw each admin page's shared-link picture with its own logo
+      defaultOGImageType: 'off',
     },
     importMap: {
       baseDir: path.resolve(dirname),
@@ -147,7 +171,7 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
-  globals: [Header, Footer],
+  globals: [Header, Footer, SiteSettings],
   i18n: {
     translations: {
       en: {

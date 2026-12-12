@@ -1,0 +1,122 @@
+/**
+ * Site settings' facts, as the site shows them: service times, the address and its map link, and
+ * the phone number as a link to call. No Payload here, so the frontend and the tests can use it.
+ */
+import { SITE_NAME } from '@/utilities/siteName'
+
+export const DAYS = [
+  { label: 'Sunday', value: 'sunday' },
+  { label: 'Monday', value: 'monday' },
+  { label: 'Tuesday', value: 'tuesday' },
+  { label: 'Wednesday', value: 'wednesday' },
+  { label: 'Thursday', value: 'thursday' },
+  { label: 'Friday', value: 'friday' },
+  { label: 'Saturday', value: 'saturday' },
+] as const
+
+export type Day = (typeof DAYS)[number]['value']
+
+/** "Sunday" */
+export const dayName = (day?: string | null) => DAYS.find(({ value }) => value === day)?.label
+
+/** "Sun" */
+export const shortDayName = (day?: string | null) => dayName(day)?.slice(0, 3)
+
+/**
+ * A time as an editor might type it: "9:45 am", "9:45am", "6 PM", "6:30 p.m.", "noon" or "18:30".
+ * Nothing when it isn't one.
+ */
+export function parseTime(value?: string | null): { hour: number; minute: number } | null {
+  const text = (value ?? '').trim().toLowerCase().replace(/\s+/g, ' ')
+  if (text === 'noon') return { hour: 12, minute: 0 }
+
+  const twelveHour = /^(\d{1,2})(?:[:.](\d{2}))? ?([ap])\.? ?m?\.?$/.exec(text)
+  if (twelveHour) {
+    const hour = Number(twelveHour[1])
+    const minute = Number(twelveHour[2] ?? 0)
+    if (hour < 1 || hour > 12 || minute > 59) return null
+    return { hour: (hour % 12) + (twelveHour[3] === 'p' ? 12 : 0), minute }
+  }
+
+  const twentyFourHour = /^(\d{1,2}):(\d{2})$/.exec(text)
+  if (twentyFourHour) {
+    const hour = Number(twentyFourHour[1])
+    const minute = Number(twentyFourHour[2])
+    if (hour > 23 || minute > 59) return null
+    return { hour, minute }
+  }
+
+  return null
+}
+
+/** "9:45 am", "6:00 pm", however it was typed; as typed if it isn't a time */
+export function formatTime(value?: string | null): string {
+  const time = parseTime(value)
+  if (!time) return (value ?? '').trim()
+  const hour = time.hour % 12 || 12
+  const minute = String(time.minute).padStart(2, '0')
+  return `${hour}:${minute} ${time.hour < 12 ? 'am' : 'pm'}`
+}
+
+export type ServiceTime = { name?: string | null; day?: string | null; time?: string | null }
+
+/** The church's services on a new site, from https://www.colomabible.org/service-times */
+export const DEFAULT_SERVICE_TIMES: { name: string; day: Day; time: string }[] = [
+  { name: 'Sunday School', day: 'sunday', time: '9:45 am' },
+  { name: 'Sunday Morning Worship', day: 'sunday', time: '11:00 am' },
+  { name: 'Sunday Evening Worship', day: 'sunday', time: '6:00 pm' },
+  { name: 'Wednesday Evening Bible Study and Prayer Meeting', day: 'wednesday', time: '6:30 pm' },
+]
+
+export type Address = {
+  street?: string | null
+  city?: string | null
+  state?: string | null
+  zip?: string | null
+}
+
+export const DEFAULT_ADDRESS = {
+  street: '211 Wilson St',
+  city: 'Coloma',
+  state: 'MI',
+  zip: '49038',
+}
+export const DEFAULT_PHONE = '(269) 468-3411'
+export const DEFAULT_EMAIL = 'info@colomabible.org'
+
+/** ["211 Wilson St", "Coloma, MI 49038"], leaving out whatever is blank */
+export function addressLines(address?: Address | null): string[] {
+  const clean = (text?: string | null) => (text ?? '').trim()
+  const street = clean(address?.street)
+  const town = [clean(address?.city), [clean(address?.state), clean(address?.zip)].join(' ').trim()]
+    .filter(Boolean)
+    .join(', ')
+  return [street, town].filter(Boolean)
+}
+
+/** "211 Wilson St, Coloma, MI 49038" */
+export const formatAddress = (address?: Address | null) => addressLines(address).join(', ')
+
+/**
+ * Directions to the church in Google Maps, which opens the Maps app on a phone. With the church's
+ * name, so the pin is labeled. Nothing without an address.
+ */
+export function mapsUrl(address?: Address | null): string | null {
+  const text = formatAddress(address)
+  if (!text) return null
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${SITE_NAME}, ${text}`)}`
+}
+
+/** A US phone number's ten digits, from however it's written; nothing if it isn't one */
+export function phoneDigits(phone?: string | null): string | null {
+  const digits = (phone ?? '').replace(/\D/g, '')
+  if (digits.length === 10) return digits
+  if (digits.length === 11 && digits.startsWith('1')) return digits.slice(1)
+  return null
+}
+
+/** "tel:+12694683411", so a phone calls it when tapped */
+export function telHref(phone?: string | null): string | null {
+  const digits = phoneDigits(phone)
+  return digits ? `tel:+1${digits}` : null
+}

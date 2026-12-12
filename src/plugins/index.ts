@@ -29,9 +29,8 @@ import { Page, Post } from '@/payload-types'
 import { getServerSideURL } from '@/utilities/getURL'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME } from '@/utilities/email'
 
-const generateTitle: GenerateTitle<Post | Page> = ({ doc }) => {
-  return doc?.title ? `${doc.title} | Payload Website Template` : 'Payload Website Template'
-}
+// The SEO tab's suggested title; the page adds "| Coloma Bible Church" itself (see generateMeta)
+const generateTitle: GenerateTitle<Post | Page> = ({ doc }) => doc?.title || ''
 
 const generateURL: GenerateURL<Post | Page> = ({ doc }) => {
   const url = getServerSideURL()

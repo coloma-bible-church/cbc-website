@@ -69,11 +69,18 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
     highAvailability: {
       mode: 'Disabled'
     }
-    // Reachable from the internet, but only over TLS (below) and with the admin password, which is long and
-    // random. The deploy's preflight and the nightly backup connect from GitHub's runners, whose addresses change
-    // with every run, so the production firewall rule below allows every address. The stricter alternative: a rule
-    // for each of the web app's outbound addresses, plus one that each workflow run adds for its runner and removes
-    // after (which the delete lock in infra/protect.bicep, covering the server's rules too, would have to allow).
+    // On the internet, but the production firewall lets in only the web app's outbound addresses
+    // (rules named app-<address>), which other customers' web apps in Azure share, so a connection also needs
+    // TLS (below) and the admin password, which is long and random. The deploy's preflight and the nightly backup
+    // connect from GitHub's runners, whose addresses change with every run: each run points a rule of its own
+    // (runner-deploy, runner-backup) at its runner while it needs it, and an admin at their computer does the same
+    // with "admin" (scripts/pg-firewall.sh). No rule is declared here, because the server takes about a minute
+    // to apply each, even when nothing changes: the deploy workflow runs "scripts/pg-firewall.sh allow-app" after
+    // this template, which adds a rule only for a web app address that has none, and narrows the old
+    // every-address rule to 192.0.2.1 once all are covered. A deploy is incremental, so leaving every-address
+    // out here never deletes it (the delete lock wouldn't let it anyway), and never resets a runner's rule mid-run.
+    // Closing one points it at 192.0.2.1, an address no machine uses, rather than deleting it: the delete lock in
+    // infra/protect.bicep covers the server's rules too.
     network: {
       publicNetworkAccess: 'Enabled'
     }
@@ -94,16 +101,6 @@ resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' =
     }
     dependsOn: [
       requireTls
-    ]
-  }
-  resource everyAddress 'firewallRules' = if (!drill) {
-    name: 'every-address'
-    properties: {
-      startIpAddress: '0.0.0.0'
-      endIpAddress: '255.255.255.255'
-    }
-    dependsOn: [
-      db
     ]
   }
   // A drill copy takes connections from Azure, where its web app is, and from the drill's runner. A rule from

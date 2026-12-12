@@ -1,25 +1,53 @@
-'use client'
-
+import Link from 'next/link'
 import React from 'react'
 
-import type { Header as HeaderType } from '@/payload-types'
+import { cn } from '@/utilities/ui'
+import { isCurrentPage, type NavLink } from '../navLinks'
 
-import { CMSLink } from '@/components/Link'
-import Link from 'next/link'
-import { SearchIcon } from 'lucide-react'
-
-export const HeaderNav: React.FC<{ data: HeaderType }> = ({ data }) => {
-  const navItems = data?.navItems || []
-
-  return (
-    <nav className="flex gap-3 items-center">
-      {navItems.map(({ link }, i) => {
-        return <CMSLink key={i} {...link} appearance="link" />
-      })}
-      <Link href="/search">
-        <span className="sr-only">Search</span>
-        <SearchIcon className="w-5 text-primary" />
-      </Link>
-    </nav>
-  )
+type Props = {
+  links: NavLink[]
+  /** The page the visitor is on, whose link is marked as the current page */
+  pathname: string | null
+  className?: string
+  listClassName?: string
+  linkClassName?: string
+  /** Called as a link is followed, e.g. to close the phone menu */
+  onNavigate?: () => void
 }
+
+/** The menu's links, in the header on wide screens and in the phone menu */
+export const HeaderNav: React.FC<Props> = ({
+  links,
+  pathname,
+  className,
+  listClassName,
+  linkClassName,
+  onNavigate,
+}) => (
+  <nav aria-label="Main" className={className}>
+    <ul className={listClassName}>
+      {links.map(({ href, label, newTab }) => (
+        <li key={`${href} ${label}`}>
+          <Link
+            aria-current={isCurrentPage(href, pathname) ? 'page' : undefined}
+            className={cn(
+              'font-heading font-semibold underline-offset-8 decoration-2 decoration-accent hover:underline aria-[current=page]:underline',
+              linkClassName,
+            )}
+            href={href}
+            onClick={onNavigate}
+            {...(newTab ? { rel: 'noopener noreferrer', target: '_blank' } : {})}
+          >
+            {label}
+            {newTab && (
+              <>
+                {' '}
+                <span className="sr-only">(opens in a new tab)</span>
+              </>
+            )}
+          </Link>
+        </li>
+      ))}
+    </ul>
+  </nav>
+)
