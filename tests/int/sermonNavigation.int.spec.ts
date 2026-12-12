@@ -531,7 +531,7 @@ describe('sermon navigation', () => {
         speaker.default(pageArgs({ slug: slugs['Andrew Adams'] }, { sort: 'oldest' })),
       )
       expect(andrew).toMatch(
-        />Speaker<\/p><\/div><h1[^>]*>Andrew Adams<\/h1><\/div><\/div><\/section>/,
+        />Speaker<\/p><\/div><h1[^>]*>Andrew Adams<\/h1><\/div><\/div><\/div><\/section>/,
       )
       expect(andrew).toContain('2 sermons</h2>')
       expect(sermonLinks(andrew)).toEqual(['Born Again', 'Living Water'])

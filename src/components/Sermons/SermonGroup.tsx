@@ -122,7 +122,8 @@ export const SermonGroup: React.FC<{
             </div>
           )
         }
-        className="min-h-0"
+        compact
+        innerClassName="mx-auto w-full max-w-[58rem]"
         eyebrow={
           <>
             <nav aria-label="Breadcrumb" className="mb-2">

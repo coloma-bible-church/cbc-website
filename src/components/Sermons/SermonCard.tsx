@@ -19,7 +19,7 @@ import { SermonPlayButton } from './SermonPlayButton'
 export const dotted = (parts: React.ReactNode[]) =>
   parts.filter(Boolean).map((part, index) => (
     <Fragment key={index}>
-      {index > 0 && <span aria-hidden="true"> · </span>}
+      {index > 0 && <span aria-hidden="true">{'\u00a0· '}</span>}
       {part}
     </Fragment>
   ))
@@ -43,16 +43,20 @@ export const SermonCard: React.FC<{
   const audioPath = audio ? sermonAudioPath(audio) : undefined
 
   const when = dotted([
-    <time key="date" dateTime={sermon.date}>
+    <time className="whitespace-nowrap" key="date" dateTime={sermon.date}>
       {formatSermonDay(sermon.date)}
     </time>,
     // "Other" isn't shown, so it isn't linked either
     service && serviceLabel(service) && (
-      <Link key="service" className="hover:underline" href={servicePath(service)}>
+      <Link key="service" className="whitespace-nowrap hover:underline" href={servicePath(service)}>
         {serviceLabel(service)}
       </Link>
     ),
-    formatDuration(audio?.duration),
+    audio?.duration ? (
+      <span className="whitespace-nowrap" key="duration">
+        {formatDuration(audio.duration)}
+      </span>
+    ) : undefined,
   ])
   const about = dotted([
     sermon.passageLabel,
@@ -88,7 +92,7 @@ export const SermonCard: React.FC<{
         {about.length > 0 && !featured && <p className="mt-0.5 text-sm text-navy/75">{about}</p>}
         {audioPath && !featured && (
           <a
-            className="mt-2 inline-flex items-center gap-1.5 font-heading text-xs font-semibold hover:underline md:text-[0.8125rem]"
+            className="-mb-2.5 mt-0 inline-flex min-h-11 items-center gap-1.5 font-heading text-xs font-semibold hover:underline md:text-[0.8125rem] lg:-mb-0 lg:mt-2 lg:min-h-0"
             download
             href={`${audioPath}?download`}
           >

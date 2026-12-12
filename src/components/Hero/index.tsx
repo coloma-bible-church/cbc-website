@@ -23,6 +23,10 @@ type HeroProps = {
   eyebrow?: React.ReactNode
   /** Centers the heading and what's under it, as on the Sermons page */
   align?: 'start' | 'center'
+  /** For inner pages: no minimum height, and less room above and below */
+  compact?: boolean
+  /** The heading's column, to line up with the page's body: e.g. mx-auto w-full max-w-[48rem] */
+  innerClassName?: string
   className?: string
 }
 
@@ -42,43 +46,52 @@ export const Hero: React.FC<HeroProps> = ({
   aside,
   eyebrow,
   align = 'start',
+  compact,
+  innerClassName,
   className,
-}) => (
-  <section
-    className={cn(
-      'band-navy @container relative isolate -mt-header flex min-h-hero items-center overflow-hidden bg-navy pt-header text-white',
-      className,
-    )}
-    data-header-overlay
-  >
-    {(media || image) && (
-      <Media
-        alt={imageAlt}
-        className="absolute inset-0 -z-20"
-        fill
-        imgClassName="object-cover"
-        priority
-        resource={media}
-        size="100vw"
-        src={image}
-      />
-    )}
-    <div aria-hidden className="absolute inset-0 -z-10 bg-navy/75" />
-
-    <div
+}) => {
+  const hasChildren = React.Children.toArray(children).length > 0
+  return (
+    <section
       className={cn(
-        'container grid gap-10 py-section',
-        aside && '@4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center',
+        'band-navy @container relative isolate -mt-header flex items-center overflow-hidden bg-navy pt-header text-white',
+        compact ? 'min-h-0' : 'min-h-hero',
+        // Centered with nothing under the heading: it sits in the middle of the whole frame, as designed
+        align === 'center' && !hasChildren && !compact && 'pb-header',
+        className,
       )}
+      data-header-overlay
     >
-      <div className={cn('max-w-[40rem]', align === 'center' && 'mx-auto text-center')}>
-        {eyebrow && <div className="mb-4 text-sm text-white/85">{eyebrow}</div>}
-        <Heading className="text-h1 font-heading font-semibold text-white">{heading}</Heading>
-        {React.Children.toArray(children).length > 0 && (
-          <div className="mt-6 grid gap-6 text-lead">{children}</div>
-        )}
+      {(media || image) && (
+        <Media
+          alt={imageAlt}
+          className="absolute inset-0 -z-20"
+          fill
+          imgClassName="object-cover"
+          priority
+          resource={media}
+          size="100vw"
+          src={image}
+        />
+      )}
+      <div aria-hidden className="absolute inset-0 -z-10 bg-navy/75" />
+
+      <div className={cn('container', compact ? 'py-8 md:py-12' : 'py-section')}>
+        <div
+          className={cn(
+            'grid gap-10',
+            aside && '@4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center',
+            innerClassName,
+          )}
+        >
+          <div className={cn('max-w-[40rem]', align === 'center' && 'mx-auto text-center')}>
+            {eyebrow && <div className="mb-4 text-sm text-white/85">{eyebrow}</div>}
+            <Heading className="text-h1 font-heading font-semibold text-white">{heading}</Heading>
+            {hasChildren && <div className="mt-6 grid gap-6 text-lead">{children}</div>}
+          </div>
+          {aside && <div>{aside}</div>}
+        </div>
       </div>
-      {aside && <div>{aside}</div>}
-    </div>
-  </section>
-)
+    </section>
+  )
+}

@@ -83,7 +83,8 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
       {draft && <LivePreviewListener />}
 
       <Hero
-        className="min-h-0"
+        compact
+        innerClassName="mx-auto w-full max-w-[48rem]"
         eyebrow={
           <nav aria-label="Breadcrumb">
             <Link className="hover:underline" href="/sermons">
@@ -102,7 +103,14 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
         heading={sermon.title}
       >
         <p className="text-body">
-          {speaker && <>{speaker.name} · </>}
+          {speaker && (
+            <>
+              <Link className="hover:underline" href={speakerPath(speaker)}>
+                {speaker.name}
+              </Link>{' '}
+              ·{' '}
+            </>
+          )}
           <time dateTime={sermon.date}>{formatSermonDay(sermon.date)}</time>
         </p>
       </Hero>
@@ -122,17 +130,6 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
                 </>
               )}
             </dd>
-
-            {speaker && (
-              <>
-                <dt className="text-muted-foreground">Speaker</dt>
-                <dd>
-                  <Link className="underline" href={speakerPath(speaker)}>
-                    {speaker.name}
-                  </Link>
-                </dd>
-              </>
-            )}
 
             {series && (
               <>

@@ -7,7 +7,7 @@ import { cn } from '@/utilities/ui'
 import { sermonListPath, type SermonQuery } from '@/sermons/queries'
 
 // White on the off-white band, as designed: a hairline keeps its edge. 104px wide, 30px tall.
-const buttonClass = 'min-h-11 w-[6.5rem] border border-navy/15 px-3 md:min-h-[1.875rem]'
+const buttonClass = 'min-h-11 w-[6.5rem] border border-navy/15 px-3 lg:min-h-[1.875rem]'
 
 /** Previous and next links that keep the search, on the list's own address (/sermons if none) */
 export const SermonPagination: React.FC<{

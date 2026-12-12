@@ -63,8 +63,11 @@ export default async function SermonsPage({ searchParams }: Args) {
   const facets = await getSermonFacets()
   const results = await getSermons(query)
 
-  // The newest sermon, whatever page or order the list is on. Searches go straight to results.
-  const latest = isFiltered(query) ? undefined : (await getSermons({ page: 1 })).docs[0]
+  // The newest sermon, on the first page in the default order. Searches and later pages go straight to results.
+  const latest =
+    isFiltered(query) || query.page > 1 || query.sort === 'oldest'
+      ? undefined
+      : (await getSermons({ page: 1 })).docs[0]
 
   return (
     <>

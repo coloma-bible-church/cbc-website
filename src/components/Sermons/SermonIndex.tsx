@@ -51,7 +51,8 @@ export const SermonIndex: React.FC<{
 }> = ({ empty, entries, sort, title }) => (
   <>
     <Hero
-      className="min-h-0"
+      compact
+      innerClassName="mx-auto w-full max-w-[58rem]"
       eyebrow={
         <nav aria-label="Breadcrumb">
           <Link className="hover:underline" href="/sermons">
@@ -86,7 +87,7 @@ export const SermonIndex: React.FC<{
         )}
 
         {entries.length > 0 ? (
-          <ul className="grid gap-x-6 gap-y-8 md:grid-cols-2">
+          <ul className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
             {entries.map(({ count, href, latest, name }) => (
               <li key={href}>
                 <h2 className="text-xl font-semibold leading-snug md:text-[1.375rem]">

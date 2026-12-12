@@ -14,9 +14,9 @@ import { SearchForm } from './SearchForm'
 // The design's fields: a thin navy outline, square-ish, 44px tall on a phone and 28–30px on a desktop.
 // Native selects, so the form works without JavaScript.
 const fieldClass =
-  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none md:h-7 md:text-sm'
-const selectClass = cn(fieldClass, 'md:h-7')
-const row2Class = 'md:h-[1.875rem]'
+  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none lg:h-7 lg:text-sm'
+const selectClass = cn(fieldClass, 'lg:h-7')
+const row2Class = 'lg:h-[1.875rem]'
 
 const Field: React.FC<{
   children: React.ReactNode
@@ -61,7 +61,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
             className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-navy"
           />
           <Input
-            className={cn(fieldClass, 'rounded-[3px] pl-9 placeholder:text-navy/60 md:h-7')}
+            className={cn(fieldClass, 'rounded-[3px] pl-9 placeholder:text-navy/75 lg:h-7')}
             defaultValue={query.q}
             id="sermon-q"
             maxLength={100}
@@ -176,7 +176,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
 
       <div className="flex items-end gap-4 md:col-span-2 lg:col-span-1">
         <Button
-          className="h-11 flex-1 md:h-[1.875rem] md:w-[6.5rem] md:flex-none"
+          className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
           type="submit"
           variant="navy"
         >
@@ -184,7 +184,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </Button>
         <Button
           asChild
-          className="h-11 flex-1 md:h-[1.875rem] md:w-[6.5rem] md:flex-none"
+          className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
           variant="light"
         >
           <Link href="/sermons">Clear</Link>
