@@ -41,7 +41,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Lint Bicep
         run: for f in main.bicep infra/*.bicep; do az bicep lint --file "$f"; done
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
       # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
@@ -93,7 +93,7 @@ jobs:
       TEST_DATABASE_URL: postgres://postgres:test-only@localhost:5432/postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
       # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
@@ -191,7 +191,7 @@ jobs:
       PNPM_CONFIG_NODE_LINKER: hoisted
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
       # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
@@ -254,7 +254,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
