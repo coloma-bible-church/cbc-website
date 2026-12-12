@@ -1,0 +1,82 @@
+import { hasManagedIdentity } from '@/utilities/managedIdentity'
+
+/**
+ * The app settings the site signs in to Google with (docs/OPERATIONS.md, "Google"). The deploy
+ * sets them from GitHub variables; none is a secret (only the bulletin Doc's id is kept as one). Local development, the tests and the restore
+ * drill's copy have none, and Google trusts only the live web app's identity anyway.
+ */
+export const SIGN_IN_SETTINGS = [
+  'GOOGLE_AUDIENCE',
+  'GOOGLE_WORKLOAD_PROVIDER',
+  'GOOGLE_SERVICE_ACCOUNT',
+] as const
+
+const setting = (name: string): string | undefined => process.env[name]?.trim() || undefined
+
+export type GoogleSignIn = {
+  /** What the web app's Azure tokens for Google are issued for: api://<app id> */
+  audience: string
+  /** projects/<number>/locations/global/workloadIdentityPools/<pool>/providers/<provider> */
+  workloadProvider: string
+  /** The service account the site acts as, site-reader@<project>.iam.gserviceaccount.com */
+  serviceAccount: string
+}
+
+/** What's missing for the site to sign in to Google: setting names, and the managed identity */
+export function missingSignInSettings(): string[] {
+  return [
+    ...SIGN_IN_SETTINGS.filter((name) => !setting(name)),
+    ...(hasManagedIdentity() ? [] : ['the App Service managed identity']),
+  ]
+}
+
+/** How the site signs in to Google, or undefined where it can't (see missingSignInSettings) */
+export function googleSignIn(): GoogleSignIn | undefined {
+  if (missingSignInSettings().length) return undefined
+  return {
+    audience: setting('GOOGLE_AUDIENCE')!,
+    // Google's own form starts //iam.googleapis.com/; the setting may have it or not
+    workloadProvider: setting('GOOGLE_WORKLOAD_PROVIDER')!.replace(
+      /^\/\/iam\.googleapis\.com\//,
+      '',
+    ),
+    serviceAccount: setting('GOOGLE_SERVICE_ACCOUNT')!,
+  }
+}
+
+/** The service account's address, for telling people what to share with it */
+export const serviceAccountAddress = (): string | undefined => setting('GOOGLE_SERVICE_ACCOUNT')
+
+/** The weekly bulletin Google Doc's id: the GOOGLE_BULLETIN_DOC setting */
+export const bulletinDocId = (): string | undefined => setting('GOOGLE_BULLETIN_DOC')
+
+/** The church's events Google Calendar's id: the GOOGLE_CALENDAR_ID setting */
+export const calendarId = (): string | undefined => setting('GOOGLE_CALENDAR_ID')
+
+/** Whether the site can read the bulletin Doc: it can sign in, and knows the Doc */
+export const bulletinConfigured = (): boolean => Boolean(googleSignIn() && bulletinDocId())
+
+/** Whether the site can read the calendar: it can sign in, and knows the calendar */
+export const calendarConfigured = (): boolean => Boolean(googleSignIn() && calendarId())
+
+/**
+ * The Doc's and calendar's ids aren't passwords, but they're kept out of the logs and the admin
+ * anyway (the repository may become public, and logs get shared). Google's errors can quote
+ * them, so they're blanked out of every message about Google. So are access tokens and Azure's
+ * tokens, should anything ever echo one.
+ */
+export function redact(text: string): string {
+  let result = text
+  for (const [id, label] of [
+    [bulletinDocId(), '<bulletin Doc>'],
+    [calendarId(), '<calendar>'],
+  ] as const) {
+    // As given, and as it appears in an address
+    for (const form of id ? new Set([id, encodeURIComponent(id)]) : []) {
+      result = result.split(form).join(label)
+    }
+  }
+  return result
+    .replace(/\bya29\.[\w.-]+/g, '<token>')
+    .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, '<token>')
+}

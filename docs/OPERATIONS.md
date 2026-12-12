@@ -14,10 +14,11 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
-| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing                                                   |
+| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing and the bulletin's Sunday snapshot (see [Google](#google)) |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
+| Google Cloud project `coloma-bible-church-website` | Owned by `webmaster@colomabible.org`. Holds the keyless service account `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`, which the site acts as to read the bulletin Doc and the events calendar (see [Google](#google)). Free: no billing account. |
 
 The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
 
@@ -221,7 +222,7 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
    azcopy copy "https://<backup account>.blob.core.windows.net/sermons/*?<sas>" "https://<audio account>.blob.core.windows.net/sermons?<sas>" --recursive
    ```
 
-4. **Email.** The new web app has a new identity, so run `scripts/setup-email.ps1` again (see [Email](#email)).
+4. **Email and Google.** The new web app has a new identity, so run `scripts/setup-email.ps1` again (see [Email](#email)), and `scripts/setup-google.sh` (see [Google](#google)).
 
 5. **The domain.** Point DNS at the new web app and set the `SITE_URL` variable, then redeploy. Until then, search engines are kept away: `robots.txt` disallows everything while the site is built for its `azurewebsites.net` address, and that hostname always answers with `X-Robots-Tag: noindex`.
 
@@ -456,6 +457,79 @@ To switch posting off, delete the secret (`gh secret delete GROUPME_BOT_ID`) and
 A GroupMe bot can have a callback URL, to which GroupMe sends every message anyone posts in the group. The church's group carries prayer requests and other personal news meant only for its members. With no callback, GroupMe never sends any of it to the website, so none of it can end up in the site's database, logs or backups, or leak from them. The website only posts: it has no address for GroupMe to call, and of GroupMe's answer to each post it reads only the status code. All the website keeps is what editors post from the admin.
 
 So keep the callback empty. If anyone ever sets one, GroupMe starts sending every message in the group to that address, whoever it belongs to.
+
+## Google
+
+The site reads two things from the church's Google account, `webmaster@colomabible.org`: the weekly bulletin Google Doc, which it saves as a PDF every Sunday, and the events Google Calendar, whose events it lists in the site's own style. It never shows or links the live Doc: the church edits it all week, so visitors only ever see the PDFs saved here.
+
+### How the site signs in
+
+There's no key, password or secret anywhere. The web app already has an Azure identity (the one that sends email). Google is told to trust tokens that Microsoft issues for that one identity, and to let it act as a Google "service account", `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`. The site sees only what's been shared with that address, and only to read it.
+
+[`scripts/setup-google.sh`](../scripts/setup-google.sh) set all of this up on 2026-12-11: the Google project `coloma-bible-church-website`, the service account, the trust (a workload identity pool, `azure`, with a provider, `church-tenant`), and a Microsoft app registration, "Coloma Bible Church website: Google access", which only names the tokens the web app gets for Google. It has no permissions and no secret. Run the script again after the web app is made again (that gives it a new identity), or to check that everything is still there: it changes only what's missing. `--dry-run` shows what it would do.
+
+The trust accepts only the live web app's identity. So on your own computer and in copies made by [the restore drill](#the-restore-drill), Google is switched off: the admin says so, no snapshot is taken, and pages show their fallback instead of events. That's expected.
+
+### The settings
+
+Four GitHub repository variables and a repository secret, which the deploy gives the web app as app settings of the same names. Leave any of them empty to switch that part off.
+
+| Setting                    | Kind     | What it is                                                                                                   | Set by                    |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
+| `GOOGLE_AUDIENCE`          | Variable | What the web app's Azure tokens for Google are issued for: `api://<app id>` of the app registration          | `scripts/setup-google.sh` |
+| `GOOGLE_WORKLOAD_PROVIDER` | Variable | Google's trust: `projects/<project number>/locations/global/workloadIdentityPools/azure/providers/church-tenant` | `scripts/setup-google.sh` |
+| `GOOGLE_SERVICE_ACCOUNT`   | Variable | The service account's address                                                                                | `scripts/setup-google.sh` |
+| `GOOGLE_BULLETIN_DOC`      | Secret   | The bulletin Doc's id: the long part of its address between `/d/` and `/edit`                                | By hand                   |
+| `GOOGLE_CALENDAR_ID`       | Variable | The calendar's id: in Google Calendar, the calendar's **Settings and sharing → Integrate calendar → Calendar ID** | By hand                   |
+
+The Doc's id isn't a password, but it's a secret so that GitHub hides it in the deploy's logs, which anyone could read if the repository became public: if the Doc were ever shared by link, its id alone would open the live, unfinished bulletin. The site never writes it in its logs or the admin. The calendar's id is public anyway, since the calendar is, and the Events page's subscribe links contain it.
+
+To change the Doc's id: run `gh secret set GOOGLE_BULLETIN_DOC` and paste it when asked (or in GitHub: **Settings → Secrets and variables → Actions → New repository secret**), then `gh workflow run "Deploy to Azure"`. To change a variable, such as the calendar's id: `gh variable set GOOGLE_CALENDAR_ID --body "<value>"`, then the same deploy.
+
+### What's shared with the site
+
+Share from Google, signed in as the account that owns each one, with the service account's address:
+
+- **The bulletin Doc**, as a **Viewer**, with **Notify people** unticked. Share the Doc only, never its folder: the folder holds prayer sheets and other papers that aren't for the website.
+- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), canceled or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
+
+To stop the site reading either one, remove the service account from its sharing.
+
+### The Sunday snapshot
+
+Every Sunday from 10:30 AM until noon, Coloma time, the site saves the bulletin Doc as a PDF in **Bulletins** in the admin, labeled with that Sunday's date ("Sunday, December 13, 2026") and named like `2026-12-13-bulletin.pdf`. Each entry says where it came from: **Weekly snapshot**, **Uploaded by an editor**, or **Restored from version history**. Only the site marks a weekly snapshot. **Restored from version history** is for the Sundays before the site took snapshots, made once from the Doc's past versions: an admin uploading through the REST API may send `source: history` when adding a Sunday; anyone else's upload, or any later change of file, is **Uploaded by an editor**.
+
+- **How it runs.** The Logic App calls `/api/payload-jobs/run` every 5 minutes. On Sundays from 10:00 to 16:55 UTC, each call runs the snapshot job ([`src/bulletins/snapshot.ts`](../src/bulletins/snapshot.ts)), which checks the time in Coloma and does nothing outside 10:30 to noon. In the window it looks for a bulletin for that Sunday; if there's none, it exports the Doc as a PDF (what **File → Download → PDF Document** gives) and saves it. So it saves one PDF per Sunday, at about 10:30, and leaves alone a Sunday that already has one, an editor's upload included.
+- **If it fails,** it logs why ("Couldn't save the bulletin for Sunday, …", with the step that failed and Google's answer) and tries again 5 minutes later, until noon. After that, nothing more happens for that Sunday: the list of bulletins then says the Sunday is missing.
+- **Payload's scheduler** reads the job's cron in the server's time zone, which on App Service is UTC. It keeps one waiting job for the next run, and notes each check in a small `payload-jobs-stats` record, so a call to the endpoint costs a few database queries. A run cut off by a restart (a deploy on a Sunday morning, say) would keep Payload from queuing another, so the site clears away any run still unfinished after 30 minutes.
+- **The PDFs** are in the media storage account's `media` container, under `bulletins/`, so the nightly backup copies them with the rest of the media. On your own computer they go in `public/bulletins/`, which Git ignores.
+
+### A missing or wrong week
+
+Any editor can fix it, from **Bulletins** in the admin:
+
+1. In Google Docs, open the bulletin and choose **File → Download → PDF Document**. For an older week, first open **File → Version history** and pick that Sunday's version.
+2. **A missing Sunday:** choose **Create New**, pick the Sunday, upload the PDF and save. **A wrong one:** open that Sunday's bulletin, choose a new file and save.
+
+The site uses the PDF as uploaded, and marks it **Uploaded by an editor**. A Sunday can have only one bulletin, and only a Sunday can have one: the admin says so if you pick another day.
+
+### Checking the connection
+
+Above the list of bulletins, editors and admins see whether the site can sign in to Google, read the bulletin Doc (with its name and when it was last edited) and read the calendar (with its name and how many upcoming events the site can show), with what to do about anything that fails, and whether last Sunday's bulletin is missing. The same check, as JSON, is at `GET /api/google-status`, for anyone signed in as an editor or admin. The check asks Google at most every 3 minutes; it never shows a token or the Doc's or calendar's id.
+
+What its answers usually mean:
+
+- **Signing in failed** at "exchanging the Azure token": the web app has a new identity, or `GOOGLE_AUDIENCE` or `GOOGLE_WORKLOAD_PROVIDER` is wrong. Run `scripts/setup-google.sh` again. At "acting as the service account": the same, or `GOOGLE_SERVICE_ACCOUNT` is wrong.
+- **Can't read the bulletin Doc or the calendar** (HTTP 404 or 403): it isn't shared with the service account, or its secret has the wrong id.
+- **The API is switched off** ("has not been used in project" or `SERVICE_DISABLED`): run `scripts/setup-google.sh` again, which turns the APIs on.
+
+### If the bulletin moves to a new Doc, or the calendar changes
+
+1. Share the new Doc or calendar with the service account, as above. Remove the service account from the old one's sharing.
+2. Set the `GOOGLE_BULLETIN_DOC` secret (`gh secret set GOOGLE_BULLETIN_DOC`) or the `GOOGLE_CALENDAR_ID` variable (`gh variable set GOOGLE_CALENDAR_ID --body "<id>"`) to the new id, and run the deploy.
+3. Check the connection above the list of bulletins.
+
+Saved bulletins stay as they are: they're PDFs on the site, not links to the Doc.
 
 ## Yearly checklist
 

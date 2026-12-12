@@ -26,6 +26,7 @@ import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cd
 import { OldSiteRecordLink as OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543 } from '@/collections/OldSiteRecordLink'
 import { SermonsUsingRecording as SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde } from '@/collections/SermonsUsingRecording'
 import { PostToGroupMe as PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe } from '@/collections/GroupMePosts/PostToGroupMe'
+import { GoogleStatus as GoogleStatus_c65be34a7be23c3177266aada1512b19 } from '@/collections/Bulletins/GoogleStatus'
 import { LinkToDoc as LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
 import { ReindexButton as ReindexButton_aead06e4cbf6b2620c5c51c9ab283634 } from '@payloadcms/plugin-search/client'
 import { ItemLink as ItemLink_1003a155e7aa49053edc1f71dbd1ebc8 } from '@/activity/ItemLink'
@@ -94,6 +95,8 @@ export const importMap = {
     SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde,
   '@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe':
     PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe,
+  '@/collections/Bulletins/GoogleStatus#GoogleStatus':
+    GoogleStatus_c65be34a7be23c3177266aada1512b19,
   '@payloadcms/plugin-search/client#LinkToDoc': LinkToDoc_aead06e4cbf6b2620c5c51c9ab283634,
   '@payloadcms/plugin-search/client#ReindexButton': ReindexButton_aead06e4cbf6b2620c5c51c9ab283634,
   '@/activity/ItemLink#ItemLink': ItemLink_1003a155e7aa49053edc1f71dbd1ebc8,

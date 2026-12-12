@@ -1,0 +1,201 @@
+// @vitest-environment node
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+// Outside Next.js there's no data cache: cached functions just run
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+  revalidateTag: vi.fn(),
+}))
+
+// Made-up values, easy to spot anywhere they mustn't be
+const SETTINGS = {
+  IDENTITY_ENDPOINT: 'http://identity.local/msi/token',
+  IDENTITY_HEADER: 'identity-header-value',
+  GOOGLE_AUDIENCE: 'api://00000000-test-audience',
+  GOOGLE_WORKLOAD_PROVIDER:
+    'projects/123456/locations/global/workloadIdentityPools/azure/providers/church-tenant',
+  GOOGLE_SERVICE_ACCOUNT: 'site-reader@test-project.iam.gserviceaccount.com',
+  GOOGLE_BULLETIN_DOC: 'doc-id-0123456789abcdef',
+  GOOGLE_CALENDAR_ID: 'calendar-id-test@group.calendar.google.com',
+}
+
+type Answers = { sts?: () => Response; drive?: () => Response; calendar?: () => Response }
+let answers: Answers = {}
+
+// Google, as the website sees it, by address
+const fetchMock = vi.fn<typeof fetch>(async (input) => {
+  const url = String(input)
+  if (url.startsWith(SETTINGS.IDENTITY_ENDPOINT)) {
+    return Response.json({ access_token: 'azure', expires_on: String(Date.now() / 1000 + 3600) })
+  }
+  if (url.startsWith('https://sts.googleapis.com/')) {
+    return answers.sts?.() ?? Response.json({ access_token: 'ya29.federated' })
+  }
+  if (url.startsWith('https://iamcredentials.googleapis.com/')) {
+    return Response.json({
+      accessToken: 'ya29.google',
+      expireTime: new Date(Date.now() + 3600_000).toISOString(),
+    })
+  }
+  if (url.startsWith('https://www.googleapis.com/drive/')) {
+    return (
+      answers.drive?.() ??
+      Response.json({
+        name: 'Weekly bulletin',
+        modifiedTime: '2026-12-13T14:58:00.000Z',
+        mimeType: 'application/vnd.google-apps.document',
+      })
+    )
+  }
+  if (url.startsWith('https://www.googleapis.com/calendar/')) {
+    return (
+      answers.calendar?.() ??
+      Response.json({
+        summary: 'Church events',
+        items: [
+          {
+            id: 'a',
+            summary: 'Potluck',
+            start: { date: '2026-12-20' },
+            end: { date: '2026-12-21' },
+          },
+          {
+            id: 'b',
+            summary: 'Elders',
+            visibility: 'private',
+            start: { date: '2026-12-21' },
+            end: { date: '2026-12-22' },
+          },
+        ],
+      })
+    )
+  }
+  return new Response('Not found', { status: 404 })
+})
+
+const notFound = (message: string) => () =>
+  Response.json({ error: { code: 404, message, status: 'NOT_FOUND' } }, { status: 404 })
+
+type Status = typeof import('@/google/status')
+let status: Status
+
+// Fresh modules, so no token is left over from another test
+const load = async () => {
+  vi.resetModules()
+  status = await import('@/google/status')
+}
+
+beforeAll(async () => {
+  // The first import loads Payload, which takes a while
+  await load()
+})
+
+beforeEach(async () => {
+  vi.stubGlobal('fetch', fetchMock)
+  for (const [name, value] of Object.entries(SETTINGS)) vi.stubEnv(name, value)
+  await load()
+})
+
+afterEach(() => {
+  answers = {}
+  fetchMock.mockClear()
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
+
+const now = new Date('2026-12-14T15:00:00.000Z')
+
+describe('checkGoogleStatus', () => {
+  it('says what it reads when everything works', async () => {
+    const result = await status.checkGoogleStatus(now)
+    expect(result).toMatchObject({
+      configured: true,
+      serviceAccount: SETTINGS.GOOGLE_SERVICE_ACCOUNT,
+      signIn: { state: 'ok' },
+      bulletinDoc: { state: 'ok', name: 'Weekly bulletin' },
+      // The private event isn't counted: the website never shows it
+      calendar: { state: 'ok', name: 'Church events', upcomingEvents: 1 },
+    })
+    expect(result.bulletinDoc.summary.replace(/\s/g, ' ')).toBe(
+      'Reads “Weekly bulletin”, last edited Sunday, December 13, 2026 at 9:58 AM.',
+    )
+    expect(result.calendar.summary).toBe(
+      'Reads “Church events”: 1 event in the next 120 days that the website can show.',
+    )
+  })
+
+  it('says how to share a Doc or calendar it can’t read, without their ids or a token', async () => {
+    answers.drive = notFound(`File not found: ${SETTINGS.GOOGLE_BULLETIN_DOC}.`)
+    answers.calendar = notFound('Not Found')
+    const result = await status.checkGoogleStatus(now)
+    expect(result.signIn.state).toBe('ok')
+    expect(result.bulletinDoc).toMatchObject({ state: 'failed' })
+    expect(result.bulletinDoc.fix).toContain(
+      `Whoever owns the bulletin Doc should share it with ${SETTINGS.GOOGLE_SERVICE_ACCOUNT} as a Viewer`,
+    )
+    expect(result.bulletinDoc.fix).toContain('never its folder')
+    expect(result.calendar).toMatchObject({ state: 'failed' })
+    expect(result.calendar.fix).toContain(
+      `Whoever owns the calendar should share it with ${SETTINGS.GOOGLE_SERVICE_ACCOUNT}, with “See all event details”`,
+    )
+    const json = JSON.stringify(result)
+    expect(json).not.toContain(SETTINGS.GOOGLE_BULLETIN_DOC)
+    expect(json).not.toContain(SETTINGS.GOOGLE_CALENDAR_ID)
+    expect(json).not.toContain('ya29')
+  })
+
+  it('says when the Doc isn’t a Google Doc', async () => {
+    answers.drive = () =>
+      Response.json({ name: 'Bulletin.pdf', modifiedTime: '', mimeType: 'application/pdf' })
+    const result = await status.checkGoogleStatus(now)
+    expect(result.bulletinDoc).toMatchObject({ state: 'failed', name: 'Bulletin.pdf' })
+    expect(result.bulletinDoc.summary).toContain('isn’t a Google Doc')
+  })
+
+  it('stops at a failed sign-in, and says what to run', async () => {
+    answers.sts = () =>
+      Response.json(
+        { error: 'invalid_grant', error_description: 'The audience does not match' },
+        { status: 400 },
+      )
+    const result = await status.checkGoogleStatus(now)
+    expect(result.signIn).toMatchObject({ state: 'failed' })
+    expect(result.signIn.summary).toContain('HTTP 400 invalid_grant - The audience does not match')
+    expect(result.signIn.fix).toMatch(/^Tell the webmaster, who can fix it\./)
+    expect(result.signIn.fix).toContain('run scripts/setup-google.sh again')
+    expect(result.signIn.fix).toContain('upload each Sunday’s bulletin here by hand')
+    expect(result.bulletinDoc.state).toBe('skipped')
+    expect(result.calendar.state).toBe('skipped')
+  })
+
+  it('says which setting is empty', async () => {
+    vi.stubEnv('GOOGLE_CALENDAR_ID', '')
+    const result = await status.checkGoogleStatus(now)
+    expect(result.bulletinDoc.state).toBe('ok')
+    expect(result.calendar).toMatchObject({ state: 'not-set-up' })
+    expect(result.calendar.fix).toContain('Tell the webmaster')
+    expect(result.calendar.fix).toContain('set the GOOGLE_CALENDAR_ID GitHub variable')
+  })
+
+  it('says Google isn’t set up here, without calling anything', async () => {
+    vi.stubEnv('IDENTITY_ENDPOINT', '')
+    const result = await status.checkGoogleStatus(now)
+    expect(result).toMatchObject({
+      configured: false,
+      signIn: { state: 'not-set-up' },
+      bulletinDoc: { state: 'not-set-up' },
+      calendar: { state: 'not-set-up' },
+    })
+    expect(result.signIn.summary).toContain('the App Service managed identity')
+    expect(result.signIn.fix).toContain('If this is the live website, tell the webmaster')
+    expect(result.signIn.fix).toContain('upload each Sunday’s bulletin here by hand')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('is kept for a few minutes', async () => {
+    await status.getGoogleStatus()
+    const calls = fetchMock.mock.calls.length
+    await status.getGoogleStatus()
+    expect(fetchMock.mock.calls.length).toBe(calls)
+  })
+})
