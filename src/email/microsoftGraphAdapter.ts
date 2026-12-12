@@ -1,5 +1,8 @@
 import { APIError, type PayloadEmailAdapter, type SendEmailOptions } from 'payload'
 
+import { errorText } from '@/utilities/errorText'
+import { managedIdentityToken } from '@/utilities/managedIdentity'
+
 type Recipient = { emailAddress: { address: string; name?: string } }
 
 // Payload types these fields with nodemailer's types, which aren't installed, so spell out the
@@ -29,7 +32,7 @@ export const MAX_RECIPIENTS = 5
  */
 export const microsoftGraphAdapter = (args: Args): PayloadEmailAdapter => {
   const { defaultFromAddress, defaultFromName } = args
-  const getToken = managedIdentityToken(GRAPH)
+  const getToken = managedIdentityToken(GRAPH, 'email')
   const url = `${GRAPH}/v1.0/users/${encodeURIComponent(defaultFromAddress)}/sendMail`
 
   return () => ({
@@ -65,33 +68,6 @@ export const microsoftGraphAdapter = (args: Args): PayloadEmailAdapter => {
       }
     },
   })
-}
-
-/** Gets and caches an access token from the App Service managed identity endpoint */
-function managedIdentityToken(resource: string) {
-  let cached: { token: string; expiresAt: number } | undefined
-
-  return async () => {
-    if (cached && cached.expiresAt - Date.now() > 5 * 60 * 1000) return cached.token
-
-    const { IDENTITY_ENDPOINT, IDENTITY_HEADER } = process.env
-    if (!IDENTITY_ENDPOINT || !IDENTITY_HEADER) {
-      throw new APIError('Sending email needs the App Service managed identity', 500)
-    }
-    const res = await fetch(
-      `${IDENTITY_ENDPOINT}?api-version=2019-08-01&resource=${encodeURIComponent(resource)}`,
-      { headers: { 'X-IDENTITY-HEADER': IDENTITY_HEADER } },
-    )
-    if (!res.ok) {
-      throw new APIError(
-        `Error getting a token for email: ${res.status} ${await errorText(res)}`,
-        500,
-      )
-    }
-    const data = (await res.json()) as { access_token: string; expires_on: number | string }
-    cached = { token: data.access_token, expiresAt: Number(data.expires_on) * 1000 }
-    return cached.token
-  }
 }
 
 export function toGraphMessage(
@@ -209,15 +185,4 @@ function toAttachments(attachments: Attachment[] = []) {
 function retryDelay(res: Response) {
   const seconds = Number(res.headers.get('retry-after'))
   return Math.min(Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 1000, 10_000)
-}
-
-async function errorText(res: Response) {
-  const text = await res.text()
-  try {
-    const { error } = JSON.parse(text) as { error?: { code?: string; message?: string } }
-    if (error?.code) return `${error.code} - ${error.message ?? ''}`
-  } catch {
-    // Not JSON, so return the raw body
-  }
-  return text
 }
