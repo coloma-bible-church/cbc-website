@@ -105,7 +105,7 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
             <div className="-mt-5 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0">
               <iframe
                 allowFullScreen
-                className="block aspect-[281/268] w-full border-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
+                className="footer-map block aspect-[281/268] w-full border-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 src={MAP_EMBED_URL}

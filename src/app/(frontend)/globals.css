@@ -356,6 +356,11 @@
   transition: none !important;
 }
 
+/* A page with its own map (the Contact page's data-page-map) doesn't repeat it in the footer */
+:root:has([data-page-map]) .footer-map {
+  display: none;
+}
+
 /* Nothing slides or fades for anyone who has asked their device for less motion */
 @media (prefers-reduced-motion: reduce) {
   *,

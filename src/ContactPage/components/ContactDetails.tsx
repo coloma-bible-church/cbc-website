@@ -114,6 +114,8 @@ export const ContactDetails: React.FC<{
           <iframe
             allowFullScreen
             className="block aspect-[4/3] w-full border-0 bg-white lg:aspect-auto lg:min-h-[28rem] lg:h-full"
+            // The footer leaves out its own map on a page with this one (globals.css)
+            data-page-map
             loading="lazy"
             referrerPolicy="strict-origin-when-cross-origin"
             src={MAP_EMBED_URL}
