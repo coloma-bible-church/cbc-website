@@ -75,7 +75,7 @@ describe('proxy rate limiting', () => {
     }
   })
 
-  it('runs on the API, the admin and /next, so pages stay static', async () => {
+  it('runs on the API and the admin only, so pages stay static', async () => {
     // Next's matcher helper expects the AsyncLocalStorage global its server sets up
     ;(globalThis as { AsyncLocalStorage?: unknown }).AsyncLocalStorage ??= AsyncLocalStorage
     const { unstable_doesMiddlewareMatch: matches } =
@@ -88,11 +88,10 @@ describe('proxy rate limiting', () => {
       '/api/payload-jobs/run',
       '/admin',
       '/admin/collections/sermons',
-      '/next/seed',
     ]) {
       expect(matches({ config, url }), url).toBe(true)
     }
-    for (const url of ['/', '/about', '/sermons', '/search', '/podcast.xml']) {
+    for (const url of ['/', '/about', '/sermons', '/search', '/podcast.xml', '/next/preview']) {
       expect(matches({ config, url }), url).toBe(false)
     }
   })

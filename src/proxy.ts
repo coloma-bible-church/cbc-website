@@ -18,8 +18,8 @@ const LIMITS: Record<string, number> = {
 const MAX_KEYS = 10_000
 
 export const config = {
-  // Only the API, the admin and the template's /next routes run the proxy, so pages stay static
-  matcher: ['/api/:path*', '/admin/:path*', '/next/:path*'],
+  // Only the API and the admin run the proxy, so pages stay static
+  matcher: ['/api/:path*', '/admin/:path*'],
 }
 
 type Window = { count: number; resetAt: number }
