@@ -174,7 +174,7 @@ describe('checkGoogleStatus', () => {
     expect(result.bulletinDoc.state).toBe('ok')
     expect(result.calendar).toMatchObject({ state: 'not-set-up' })
     expect(result.calendar.fix).toContain('Tell the webmaster')
-    expect(result.calendar.fix).toContain('set the GOOGLE_CALENDAR_ID GitHub secret')
+    expect(result.calendar.fix).toContain('set the GOOGLE_CALENDAR_ID GitHub variable')
   })
 
   it('says Google isn’t set up here, without calling anything', async () => {

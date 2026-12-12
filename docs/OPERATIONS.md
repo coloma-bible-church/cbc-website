@@ -472,7 +472,7 @@ The trust accepts only the live web app's identity. So on your own computer and 
 
 ### The settings
 
-Three GitHub repository variables and two repository secrets, which the deploy gives the web app as app settings of the same names. Leave any of them empty to switch that part off.
+Four GitHub repository variables and a repository secret, which the deploy gives the web app as app settings of the same names. Leave any of them empty to switch that part off.
 
 | Setting                    | Kind     | What it is                                                                                                   | Set by                    |
 | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------- |
@@ -480,11 +480,11 @@ Three GitHub repository variables and two repository secrets, which the deploy g
 | `GOOGLE_WORKLOAD_PROVIDER` | Variable | Google's trust: `projects/<project number>/locations/global/workloadIdentityPools/azure/providers/church-tenant` | `scripts/setup-google.sh` |
 | `GOOGLE_SERVICE_ACCOUNT`   | Variable | The service account's address                                                                                | `scripts/setup-google.sh` |
 | `GOOGLE_BULLETIN_DOC`      | Secret   | The bulletin Doc's id: the long part of its address between `/d/` and `/edit`                                | By hand                   |
-| `GOOGLE_CALENDAR_ID`       | Secret   | The calendar's id: in Google Calendar, the calendar's **Settings and sharing → Integrate calendar → Calendar ID** | By hand                   |
+| `GOOGLE_CALENDAR_ID`       | Variable | The calendar's id: in Google Calendar, the calendar's **Settings and sharing → Integrate calendar → Calendar ID** | By hand                   |
 
-The two ids aren't passwords, but they're secrets so that GitHub hides them in the deploy's logs, which anyone could read if the repository became public. If the Doc were ever shared by link, its id alone would open the live, unfinished bulletin. The site never writes either id in its logs or the admin.
+The Doc's id isn't a password, but it's a secret so that GitHub hides it in the deploy's logs, which anyone could read if the repository became public: if the Doc were ever shared by link, its id alone would open the live, unfinished bulletin. The site never writes it in its logs or the admin. The calendar's id is public anyway, since the calendar is, and the Events page's subscribe links contain it.
 
-To change an id: run `gh secret set GOOGLE_BULLETIN_DOC` (or `GOOGLE_CALENDAR_ID`) and paste it when asked (or in GitHub: **Settings → Secrets and variables → Actions → New repository secret**), then `gh workflow run "Deploy to Azure"`. To change a variable: `gh variable set GOOGLE_AUDIENCE --body "<value>"`, then the same deploy.
+To change the Doc's id: run `gh secret set GOOGLE_BULLETIN_DOC` and paste it when asked (or in GitHub: **Settings → Secrets and variables → Actions → New repository secret**), then `gh workflow run "Deploy to Azure"`. To change a variable, such as the calendar's id: `gh variable set GOOGLE_CALENDAR_ID --body "<value>"`, then the same deploy.
 
 ### What's shared with the site
 
@@ -526,7 +526,7 @@ What its answers usually mean:
 ### If the bulletin moves to a new Doc, or the calendar changes
 
 1. Share the new Doc or calendar with the service account, as above. Remove the service account from the old one's sharing.
-2. Set the `GOOGLE_BULLETIN_DOC` or `GOOGLE_CALENDAR_ID` secret to the new id (`gh secret set GOOGLE_BULLETIN_DOC`), and run the deploy.
+2. Set the `GOOGLE_BULLETIN_DOC` secret (`gh secret set GOOGLE_BULLETIN_DOC`) or the `GOOGLE_CALENDAR_ID` variable (`gh variable set GOOGLE_CALENDAR_ID --body "<id>"`) to the new id, and run the deploy.
 3. Check the connection above the list of bulletins.
 
 Saved bulletins stay as they are: they're PDFs on the site, not links to the Doc.

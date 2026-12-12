@@ -162,9 +162,10 @@ jobs:
           GOOGLE_AUDIENCE: ${{ vars.GOOGLE_AUDIENCE }}
           GOOGLE_WORKLOAD_PROVIDER: ${{ vars.GOOGLE_WORKLOAD_PROVIDER }}
           GOOGLE_SERVICE_ACCOUNT: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
-          # Secrets, not variables, so the run's log hides the ids (the repository may become public)
-          GOOGLE_BULLETIN_DOC: ${{ secrets.GOOGLE_BULLETIN_DOC }}
-          GOOGLE_CALENDAR_ID: ${{ secrets.GOOGLE_CALENDAR_ID }}
+          # The Doc's id is a secret, so the run's log hides it (the repository may become public); a variable of
+          # the same name is read until the secret is set. The calendar's id is public: the Events page links to it
+          GOOGLE_BULLETIN_DOC: ${{ secrets.GOOGLE_BULLETIN_DOC || vars.GOOGLE_BULLETIN_DOC }}
+          GOOGLE_CALENDAR_ID: ${{ vars.GOOGLE_CALENDAR_ID }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
         run: |

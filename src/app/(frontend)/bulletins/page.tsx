@@ -8,8 +8,9 @@ import { getBulletins } from '@/bulletins/queries'
 import { BULLETINS_PATH, bulletinsPath, parseBulletinPage } from '@/bulletins/paths'
 import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinList'
 import { BulletinPagination } from '@/components/Bulletins/BulletinPagination'
+import { Hero } from '@/components/Hero'
+import { Section } from '@/components/Section'
 import { sermonMetadata } from '@/components/Sermons/format'
-import { HeaderTheme } from '@/components/Sermons/HeaderTheme'
 
 type Args = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -28,43 +29,43 @@ export default async function BulletinsPage({ searchParams }: Args) {
   const rest = featured ? results.docs.slice(1) : results.docs
 
   return (
-    <div className="pt-24 pb-24">
-      <HeaderTheme />
-      <div className="container">
-        <div className="prose dark:prose-invert max-w-none mb-8">
-          <h1>Bulletins</h1>
-          <p>The Sunday bulletin from Coloma Bible Church, saved as a PDF each week.</p>
+    <>
+      <Hero compact heading="Bulletins" innerClassName="mx-auto w-full max-w-[48rem]">
+        <p>The Sunday bulletin from Coloma Bible Church, saved as a PDF each week.</p>
+      </Hero>
+
+      <Section band="off-white" className="pt-12 pb-14" spaced={false}>
+        <div className="mx-auto max-w-[48rem]">
+          {results.totalDocs === 0 && (
+            <p role="status">
+              There are no bulletins here yet. Please check back after Sunday morning.
+            </p>
+          )}
+
+          {featured && <FeaturedBulletin bulletin={featured} className="mb-10" />}
+
+          {rest.length > 0 && (
+            <section aria-labelledby="earlier-bulletins">
+              <h2 className="mb-2 text-2xl font-semibold" id="earlier-bulletins">
+                {featured ? 'Earlier bulletins' : 'Bulletins'}
+              </h2>
+              <BulletinList bulletins={rest} />
+            </section>
+          )}
+
+          {results.docs.length === 0 && results.totalDocs > 0 && (
+            <p>
+              There are no more bulletins after page {results.totalPages}.{' '}
+              <Link className="underline" href={BULLETINS_PATH}>
+                Back to the first page
+              </Link>
+            </p>
+          )}
+
+          <BulletinPagination page={results.page} totalPages={results.totalPages} />
         </div>
-
-        {results.totalDocs === 0 && (
-          <p role="status">
-            There are no bulletins here yet. Please check back after Sunday morning.
-          </p>
-        )}
-
-        {featured && <FeaturedBulletin bulletin={featured} className="mb-10" />}
-
-        {rest.length > 0 && (
-          <section aria-labelledby="earlier-bulletins">
-            <h2 className="mb-2 text-2xl font-semibold" id="earlier-bulletins">
-              {featured ? 'Earlier bulletins' : 'Bulletins'}
-            </h2>
-            <BulletinList bulletins={rest} />
-          </section>
-        )}
-
-        {results.docs.length === 0 && results.totalDocs > 0 && (
-          <p>
-            There are no more bulletins after page {results.totalPages}.{' '}
-            <Link className="underline" href={BULLETINS_PATH}>
-              Back to the first page
-            </Link>
-          </p>
-        )}
-
-        <BulletinPagination page={results.page} totalPages={results.totalPages} />
-      </div>
-    </div>
+      </Section>
+    </>
   )
 }
 

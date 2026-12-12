@@ -2,7 +2,7 @@ import { hasManagedIdentity } from '@/utilities/managedIdentity'
 
 /**
  * The app settings the site signs in to Google with (docs/OPERATIONS.md, "Google"). The deploy
- * sets them from GitHub variables; none is a secret. Local development, the tests and the restore
+ * sets them from GitHub variables; none is a secret (only the bulletin Doc's id is kept as one). Local development, the tests and the restore
  * drill's copy have none, and Google trusts only the live web app's identity anyway.
  */
 export const SIGN_IN_SETTINGS = [

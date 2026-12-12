@@ -106,3 +106,19 @@ describe('the bulletins list address', () => {
     expect(parseBulletinPage(['2', '3'])).toBe(2)
   })
 })
+
+describe('the links to follow the calendar', () => {
+  it('add it to Google Calendar by its id in base64, and subscribe others to its iCal feed', async () => {
+    const { calendarSubscribeLinks } = await import('@/components/Events/SubscribeLinks')
+    const links = calendarSubscribeLinks('abc123@group.calendar.google.com')
+    expect(links.google).toBe(
+      `https://calendar.google.com/calendar/r?cid=${Buffer.from('abc123@group.calendar.google.com')
+        .toString('base64')
+        .replace(/=+$/, '')}`,
+    )
+    expect(links.google).not.toMatch(/=$/)
+    expect(links.ical).toBe(
+      'webcal://calendar.google.com/calendar/ical/abc123%40group.calendar.google.com/public/basic.ics',
+    )
+  })
+})

@@ -113,7 +113,7 @@ function calendarFix(err: unknown, sa: string): string {
   if (status === 404 || status === 403) {
     return (
       `Whoever owns the calendar should share it with ${sa}, with “See all event details”. ` +
-      'If it is shared, tell the webmaster, who can check that the GOOGLE_CALENDAR_ID secret ' +
+      'If it is shared, tell the webmaster, who can check that the GOOGLE_CALENDAR_ID variable ' +
       `is the calendar’s id, from its settings under “Integrate calendar” (${HELP}).`
     )
   }
@@ -123,10 +123,15 @@ function calendarFix(err: unknown, sa: string): string {
   )
 }
 
-const notSetUp = (name: string, what: string, meanwhile = ''): GoogleCheck => ({
+const notSetUp = (
+  name: string,
+  what: string,
+  kind: 'secret' | 'variable',
+  meanwhile = '',
+): GoogleCheck => ({
   state: 'not-set-up',
   summary: `No ${what} is set: the ${name} setting is empty.`,
-  fix: `${forWebmaster(`set the ${name} GitHub secret and run the deploy`)}${meanwhile}`,
+  fix: `${forWebmaster(`set the ${name} GitHub ${kind} and run the deploy`)}${meanwhile}`,
 })
 
 const skipped: GoogleCheck = {
@@ -188,7 +193,12 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
   ])
 
   if (!bulletinDocId()) {
-    status.bulletinDoc = notSetUp('GOOGLE_BULLETIN_DOC', 'bulletin Doc', ` ${UPLOAD_MEANWHILE}`)
+    status.bulletinDoc = notSetUp(
+      'GOOGLE_BULLETIN_DOC',
+      'bulletin Doc',
+      'secret',
+      ` ${UPLOAD_MEANWHILE}`,
+    )
   } else if (doc.status === 'rejected') {
     status.bulletinDoc = {
       state: 'failed',
@@ -216,7 +226,7 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
   }
 
   if (!calendarId()) {
-    status.calendar = notSetUp('GOOGLE_CALENDAR_ID', 'calendar')
+    status.calendar = notSetUp('GOOGLE_CALENDAR_ID', 'calendar', 'variable')
   } else if (calendar.status === 'rejected') {
     status.calendar = {
       state: 'failed',
