@@ -94,7 +94,20 @@ test.describe('Frontend', () => {
     expect(youtube).toEqual([])
   })
 
-  for (const path of ['/about', '/resources']) {
+  test('can load the Contact page, with its map, phone and email', async ({ page }) => {
+    await page.goto('http://localhost:3000/contact')
+    await expect(page).toHaveTitle('Contact Us | Coloma Bible Church')
+    await expectHero(page)
+    await expect(page.locator('main iframe[title*="Map of Coloma Bible Church"]')).toHaveCount(1)
+    await expect(page.locator('main iframe[title*="Map of Coloma Bible Church"]')).toHaveAttribute(
+      'loading',
+      'lazy',
+    )
+    await expect(page.locator('main a[href^="tel:"]')).toHaveCount(1)
+    await expect(page.locator('main a[href^="mailto:"]')).toHaveCount(1)
+  })
+
+  for (const path of ['/about', '/resources', '/contact']) {
     test(`${path} fits a phone without scrolling sideways`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
       await page.goto(`http://localhost:3000${path}`)

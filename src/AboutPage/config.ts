@@ -130,7 +130,7 @@ export const AboutPage: GlobalConfig = {
           label: 'Services',
           description:
             'One row for each regular service, with a photo. People see them in this order. The ' +
-            'times also appear at the top of the home page and in the footer; those come from ' +
+            'times also appear at the top of the home page and on the Contact page; those come from ' +
             'Site settings, so if a time changes, change it in both places.',
           fields: [
             {
