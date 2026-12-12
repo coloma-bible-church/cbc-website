@@ -1,13 +1,14 @@
 'use client'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 
 import { Logo } from '@/components/Logo/Logo'
 import { SITE_NAME } from '@/utilities/siteName'
 import { MobileMenu } from './MobileMenu'
 import { HeaderNav } from './Nav'
 import type { NavLink } from './navLinks'
+import { SCROLL_THRESHOLD } from './scrollState'
 import { useScrolled } from './useScrolled'
 
 /**
@@ -27,11 +28,38 @@ const LOGO_SIZE = 'h-[58px] lg:h-[78px] lg:group-data-[scrolled=true]/header:h-[
 export const HeaderClient: React.FC<{ links: NavLink[] }> = ({ links }) => {
   const scrolled = useScrolled()
   const pathname = usePathname()
+  const headerRef = useRef<HTMLElement>(null)
+  // Nothing fades or shrinks until the page has loaded (globals.css), so a page reloaded halfway
+  // down starts as the pill instead of animating into it
+  const [animate, setAnimate] = useState(false)
+
+  useEffect(() => {
+    // The script after the header may have guessed from where the visitor left the page
+    // (scrollState.ts); now the page knows where it is
+    headerRef.current?.setAttribute(
+      'data-scrolled',
+      window.scrollY > SCROLL_THRESHOLD ? 'true' : 'false',
+    )
+    let frame = 0
+    const start = () => {
+      frame = requestAnimationFrame(() => setAnimate(true))
+    }
+    if (document.readyState === 'complete') start()
+    else window.addEventListener('load', start, { once: true })
+    return () => {
+      window.removeEventListener('load', start)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
 
   return (
     <header
       className="site-header group/header sticky top-0 z-40 py-2 transition-colors duration-300 lg:flex lg:h-header lg:items-center lg:py-0"
+      data-animate={animate ? 'true' : undefined}
       data-scrolled={scrolled ? 'true' : 'false'}
+      ref={headerRef}
+      // The script after the header sets data-scrolled before React starts (scrollState.ts)
+      suppressHydrationWarning
     >
       {/* The logo and links line up with the page's content (container) on a phone */}
       <div className="container w-full">
