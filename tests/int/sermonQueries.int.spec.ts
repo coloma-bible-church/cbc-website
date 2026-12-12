@@ -18,10 +18,12 @@ import type { Passage } from '@/sermons/bible'
 import { kebab, sermonSlug } from '@/sermons/services'
 import {
   coversReference,
+  findLatestSermon,
   findSermonBySlug,
   findSermons,
   findSeries,
   findSpeaker,
+  getLatestSermon,
   getSermon,
   getSermonDraft,
   getSermonFacets,
@@ -617,6 +619,11 @@ describe('cached queries', () => {
     for (const { options } of caches) {
       expect(options).toEqual({ tags: [SERMONS_TAG], revalidate: 3600 })
     }
+    // The home page's newest sermon too
+    expect(dataCache.functions.find(({ name }) => name === 'latest-sermon')?.options).toEqual({
+      tags: [SERMONS_TAG],
+      revalidate: 3600,
+    })
   })
 })
 
@@ -1251,6 +1258,68 @@ describe('sermon queries on a database', () => {
           [{ page: 2, series: filler.slug, sort: 'oldest' }, { series: filler.id }],
         ])
       })
+    })
+  })
+
+  // Last: it gives some of the sermons above recordings
+  describe('the newest sermon with a recording', () => {
+    const recording = async (filename: string) => {
+      const now = new Date().toISOString()
+      // Straight into the database: a real upload would store a file and fetch it for its length
+      return (await payload.db.create({
+        collection: 'sermon-audio',
+        data: {
+          filename,
+          publicId: `id-${filename.replace(/\W/g, '')}`,
+          filesize: 1000,
+          mimeType: 'audio/mpeg',
+          duration: 2700,
+          createdAt: now,
+          updatedAt: now,
+        },
+      })) as { id: number }
+    }
+    const giveRecording = async (slug: string, filename: string, draft = false) => {
+      const [sermon] = (
+        await payload.find({
+          collection: 'sermons',
+          where: { slug: { equals: slug } },
+          draft,
+          limit: 1,
+          depth: 0,
+        })
+      ).docs
+      const { id } = await recording(filename)
+      await payload.update({
+        collection: 'sermons',
+        id: sermon.id,
+        data: { audio: id },
+        draft,
+        context,
+      })
+    }
+
+    it('is none while no published sermon has one', async () => {
+      expect(await findLatestSermon(payload)).toBeNull()
+    })
+
+    it('skips newer sermons without one, and drafts', async () => {
+      await giveRecording(slugs.bornAgain, 'born-again.mp3')
+      await giveRecording(slugs.soLoved, 'so-loved.m4a')
+      // Newer than both, but not published
+      await giveRecording(slugs.draft, 'secret.mp3', true)
+
+      // Living Water is newer, but has no recording yet
+      const latest = await findLatestSermon(payload)
+      expect(latest).toMatchObject({
+        title: 'God So Loved the World',
+        slug: slugs.soLoved,
+        date: '2025-01-05T23:00:00.000Z',
+        speaker: { name: 'Beth Brown', slug: slugs.beth },
+        audio: { publicId: 'id-solovedm4a', filename: 'so-loved.m4a', duration: 2700 },
+      })
+      expect(latest).not.toHaveProperty('searchText')
+      expect(await getLatestSermon()).toMatchObject({ title: 'God So Loved the World' })
     })
   })
 })

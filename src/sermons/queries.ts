@@ -351,6 +351,22 @@ export async function findSermons(
 }
 
 /**
+ * The newest published sermon that has a recording, as a list shows it: the home page's "Most
+ * Recent Sermon", which is about listening. Until the newest one's recording is uploaded, the one
+ * before it.
+ */
+export async function findLatestSermon(payload: Payload): Promise<SermonListItem | null> {
+  const found = await payload.find({
+    ...listOptions,
+    limit: 1,
+    pagination: false,
+    sort: '-date',
+    where: { audio: { exists: true } },
+  })
+  return found.docs[0] ?? null
+}
+
+/**
  * A published sermon by its slug or, for a signed-in user previewing, its latest draft as they may
  * see it
  */
@@ -550,6 +566,13 @@ const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
 export const getSermonFacets = unstable_cache(
   async () => loadSermonFacets(await payloadClient()),
   ['sermon-facets'],
+  cacheOptions,
+)
+
+/** The home page's newest sermon with a recording (findLatestSermon) */
+export const getLatestSermon = unstable_cache(
+  async () => findLatestSermon(await payloadClient()),
+  ['latest-sermon'],
   cacheOptions,
 )
 

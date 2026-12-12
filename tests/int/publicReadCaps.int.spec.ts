@@ -47,6 +47,7 @@ describe('anonymous REST reads', () => {
     'redirects',
     'forms',
     'bulletins',
+    'hymns',
   ]
 
   it.each(collections)('are capped on %s', async (collection) => {

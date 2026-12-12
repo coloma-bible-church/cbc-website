@@ -9,6 +9,7 @@ import {
   formatTime,
   mapsUrl,
   parseTime,
+  serviceShortName,
   telHref,
 } from '@/SiteSettings/format'
 import { startTestPayload } from '../helpers/testPayload'
@@ -46,6 +47,17 @@ describe('service times', () => {
     }
     // Shown as typed, should one ever get past the check
     expect(formatTime('evening')).toBe('evening')
+  })
+})
+
+describe('short names', () => {
+  it('are for small spaces, and the name stands in for one left empty', () => {
+    expect(serviceShortName({ name: 'Sunday Morning Worship', shortName: 'Sun. Morning' })).toBe(
+      'Sun. Morning',
+    )
+    expect(serviceShortName({ name: 'Prayer Meeting' })).toBe('Prayer Meeting')
+    expect(serviceShortName({ name: ' Prayer Meeting ', shortName: '  ' })).toBe('Prayer Meeting')
+    expect(serviceShortName({ name: null, shortName: null })).toBe('')
   })
 })
 
@@ -109,6 +121,13 @@ describe('the Site settings global', () => {
     })
     expect(settings.phone).toBe('(269) 468-3411')
     expect(settings.email).toBe('info@colomabible.org')
+    // For the top of the home page
+    expect(settings.serviceTimes?.map(serviceShortName)).toEqual([
+      'Sunday School',
+      'Sun. Morning',
+      'Sun. Evening',
+      'Wed. Evening',
+    ])
   })
 
   it('turns down what the site could not show, saying how to write it', async () => {
@@ -131,6 +150,18 @@ describe('the Site settings global', () => {
     await expect(
       save({ serviceTimes: [{ name: '', day: 'sunday', time: '9:45 am' }] }),
     ).rejects.toThrow(/Name/)
+    await expect(
+      save({
+        serviceTimes: [
+          {
+            name: 'Sunday Morning Worship',
+            shortName: 'Sunday Morning Worship Service',
+            day: 'sunday',
+            time: '11 am',
+          },
+        ],
+      }),
+    ).rejects.toThrow(/Short name/)
   })
 
   it('keeps the state in capitals, however it was typed', async () => {
@@ -159,11 +190,12 @@ describe('the Site settings global', () => {
     })
 
     const settings = await payload.findGlobal({ slug: 'site-settings', overrideAccess: false })
-    // As typed: the site shows it in its own way (formatTime)
+    // As typed: the site shows it in its own way (formatTime). A short name is optional.
     expect(settings.serviceTimes?.map(({ name, time }) => [name, time])).toEqual([
       ['Sunday Morning Worship', '10:30am'],
       ['Prayer Meeting', '7 pm'],
     ])
+    expect(settings.serviceTimes?.map((service) => service.shortName ?? null)).toEqual([null, null])
     expect(settings.phone).toBe('269.468.3411')
     expect(telHref(settings.phone)).toBe('tel:+12694683411')
     // Cleared on purpose, so not filled back in

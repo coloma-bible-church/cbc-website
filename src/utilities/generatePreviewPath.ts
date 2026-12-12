@@ -13,6 +13,19 @@ type Props = {
   req: PayloadRequest
 }
 
+/**
+ * The address that turns on draft mode for a signed-in editor and opens `path` (like / or
+ * /sermons/<slug>), for the admin's Preview button and live preview
+ */
+export const previewPath = (path: string) => {
+  const encodedParams = new URLSearchParams({
+    path,
+    previewSecret: process.env.PREVIEW_SECRET || '',
+  } satisfies PreviewSearchParams)
+
+  return `/next/preview?${encodedParams.toString()}`
+}
+
 export const generatePreviewPath = ({ collection, slug }: Props) => {
   if (slug === undefined || slug === null) {
     return null
@@ -21,12 +34,5 @@ export const generatePreviewPath = ({ collection, slug }: Props) => {
   // Encode to support slugs with special characters
   const encodedSlug = encodeURIComponent(slug)
 
-  const encodedParams = new URLSearchParams({
-    path: `${collectionPrefixMap[collection]}/${encodedSlug}`,
-    previewSecret: process.env.PREVIEW_SECRET || '',
-  } satisfies PreviewSearchParams)
-
-  const url = `/next/preview?${encodedParams.toString()}`
-
-  return url
+  return previewPath(`${collectionPrefixMap[collection]}/${encodedSlug}`)
 }
