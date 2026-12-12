@@ -13,11 +13,11 @@ export const PhotoStrip: React.FC<{ photos: HomePhoto[] }> = ({ photos }) => {
   const shown = photos.slice(0, 4)
   if (shown.length === 0) return null
   return (
-    <div className="band-off-white bg-white py-5">
+    <div className="band-off-white bg-white py-5 lg:py-6">
       <div
         aria-label="Photos"
         className={cn(
-          'flex snap-x snap-mandatory gap-4 overflow-x-auto px-2 [--gap:1rem] md:snap-none md:justify-center md:overflow-visible md:px-4 lg:gap-(--gap) lg:px-[1.8125rem] lg:[--gap:2.375rem]',
+          'flex snap-x snap-mandatory gap-4 overflow-x-auto px-2 [scroll-padding-inline:0.5rem] [--gap:1rem] md:snap-none md:justify-center md:overflow-visible md:px-4 lg:gap-(--gap) lg:px-[1.8125rem] lg:[--gap:2.375rem]',
         )}
         role="region"
         // Only a row that overflows a phone's width needs the keyboard to scroll it

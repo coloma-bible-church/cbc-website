@@ -6,7 +6,7 @@ import { SermonPlayButton } from '@/components/Sermons/SermonPlayButton'
 import { Button } from '@/components/ui/button'
 
 import type { HomeContent } from '../types'
-import { PANEL_CLASS } from './panel'
+import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
 
 /** The newest sermon: a play button, its title, speaker and day, and a button to all of them */
 export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }> = ({
@@ -20,7 +20,7 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
       className={PANEL_CLASS}
       spaced={false}
     >
-      <h2 className="text-h3 font-heading font-semibold text-band-heading" id="panel-sermon">
+      <h2 className={PANEL_HEADING_CLASS} id="panel-sermon">
         {heading}
       </h2>
       {sermon ? (
@@ -33,7 +33,7 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
               title={sermon.title}
             />
           )}
-          <div className="max-w-[18.75rem] text-left">
+          <div className="min-w-0 max-w-[22rem] text-left">
             <h3 className="font-heading text-xl leading-[1.5] font-semibold text-navy">
               <Link className="hover:underline" href={sermon.href}>
                 {sermon.title}

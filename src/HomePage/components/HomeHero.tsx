@@ -28,6 +28,9 @@ export const HomeHero: React.FC<{
     align="center"
     aside={serviceTimes.length > 0 ? <ServiceTimes times={serviceTimes} /> : undefined}
     asidePlacement="corner"
+    // With the service times in the corner, the heading and buttons sit a little above the middle,
+    // as designed: the buttons' top at 386px of 656
+    className="xl:pb-12"
     heading={hero.heading}
     image={hero.photo.media ? undefined : hero.photo.image}
     imageAlt=""

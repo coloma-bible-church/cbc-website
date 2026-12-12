@@ -4,7 +4,7 @@ import React from 'react'
 import { Section } from '@/components/Section'
 
 import type { HomeContent } from '../types'
-import { PANEL_CLASS } from './panel'
+import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
 
 /**
  * The newest hymns, each a link to a recording on YouTube if it has one. 24px, because white on
@@ -12,7 +12,7 @@ import { PANEL_CLASS } from './panel'
  */
 export const HymnsPanel: React.FC<{ content: HomeContent['panels']['hymns'] }> = ({ content }) => (
   <Section aria-labelledby="panel-hymns" band="accent" className={PANEL_CLASS} spaced={false}>
-    <h2 className="text-h3 font-heading font-semibold text-band-heading" id="panel-hymns">
+    <h2 className={PANEL_HEADING_CLASS} id="panel-hymns">
       {content.heading}
     </h2>
     {content.hymns.length > 0 ? (
@@ -41,7 +41,7 @@ export const HymnsPanel: React.FC<{ content: HomeContent['panels']['hymns'] }> =
         ))}
       </ul>
     ) : (
-      <p className="mt-6">New hymns will be listed here.</p>
+      <p className="mt-6 text-[1.5rem] leading-[1.35]">New hymns will be listed here.</p>
     )}
   </Section>
 )

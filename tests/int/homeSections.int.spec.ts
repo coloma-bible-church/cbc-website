@@ -210,6 +210,13 @@ describe('BottomPanels', () => {
       expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
     })
 
+    it('links to the earlier bulletins', () => {
+      renderPanels()
+      const region = screen.getByRole('region', { name: 'This Week’s Bulletin' })
+      const link = within(region).getByRole('link', { name: 'Earlier bulletins' })
+      expect(link.getAttribute('href')).toBe('/bulletins')
+    })
+
     it('says so, with no link, before the first bulletin', () => {
       renderPanels({ bulletin: { heading: 'This Week’s Bulletin', bulletin: null } })
       const region = screen.getByRole('region', { name: 'This Week’s Bulletin' })
