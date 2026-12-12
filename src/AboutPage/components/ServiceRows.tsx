@@ -14,14 +14,12 @@ import type { AboutContent } from '../types'
 const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ service }) => (
   <li className="grid gap-6 lg:grid-cols-[32.8125rem_minmax(0,1fr)] lg:items-center lg:gap-[6.125rem]">
     <div className="relative aspect-[2/1] w-full max-w-[32.8125rem] overflow-hidden">
-      <PhotoImage
-        photo={service.photo}
-        quality={75}
-        sizes="(min-width: 64rem) 525px, (min-width: 48rem) 50vw, 100vw"
-      />
+      <PhotoImage photo={service.photo} quality={75} sizes="(min-width: 48rem) 525px, 100vw" />
     </div>
     <div>
-      <h3 className="text-lead leading-normal font-semibold text-band-heading">{service.name}</h3>
+      <h3 className="font-sans text-lead leading-normal font-semibold text-band-heading">
+        {service.name}
+      </h3>
       <p className="text-lead leading-normal font-semibold text-band-heading">{service.time}</p>
       {service.lines.length === 1 && (
         <p className="mt-4 text-body-sm leading-[1.5] font-medium">{service.lines[0]}</p>

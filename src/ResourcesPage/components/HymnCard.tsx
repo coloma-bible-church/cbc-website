@@ -58,7 +58,9 @@ export const HymnCard: React.FC<{ hymn: ResourcesHymn; className?: string }> = (
       <figure className={cn('text-center', className)}>
         <div className="flex aspect-video flex-col items-center justify-center gap-3 rounded-sm border border-white/20 bg-white/10 px-6">
           <Music aria-hidden="true" className="size-8 text-white/60" />
-          <p className="text-h3 font-heading font-semibold text-balance text-white">{title}</p>
+          <p className="line-clamp-3 text-lead font-heading font-semibold text-balance text-white md:text-lg lg:text-h3">
+            {title}
+          </p>
         </div>
         {link}
       </figure>
@@ -68,12 +70,12 @@ export const HymnCard: React.FC<{ hymn: ResourcesHymn; className?: string }> = (
   const embed = youtubeEmbedUrl(video.id)
   return (
     <figure className={cn('text-center', className)}>
-      <div className="relative aspect-video overflow-hidden rounded-sm bg-black/40">
+      <div className="relative aspect-video rounded-sm bg-black/40">
         {playing && embed ? (
           <iframe
             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
             allowFullScreen
-            className="absolute inset-0 size-full border-0"
+            className="absolute inset-0 size-full rounded-sm border-0"
             loading="lazy"
             ref={frame}
             referrerPolicy="strict-origin-when-cross-origin"
@@ -83,7 +85,7 @@ export const HymnCard: React.FC<{ hymn: ResourcesHymn; className?: string }> = (
         ) : (
           <button
             aria-label={`Play “${title}”`}
-            className="group/play absolute inset-0 block size-full cursor-pointer"
+            className="group/play absolute inset-0 block size-full cursor-pointer overflow-hidden rounded-sm"
             onClick={() => setPlaying(true)}
             type="button"
           >

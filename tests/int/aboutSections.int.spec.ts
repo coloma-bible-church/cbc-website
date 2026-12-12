@@ -222,10 +222,10 @@ describe('the accordion', () => {
     expect(container.querySelector('details')!.open).toBe(true)
   })
 
-  it('hides its plus and minus icons from screen readers', () => {
+  it('hides its plus-and-minus icon from screen readers', () => {
     const { container } = render(createElement(Accordion, { title: 'T' }, 'x'))
     const icons = container.querySelectorAll('summary svg')
-    expect(icons).toHaveLength(2)
+    expect(icons).toHaveLength(1)
     for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true')
   })
 })

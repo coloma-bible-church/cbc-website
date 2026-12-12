@@ -2415,7 +2415,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The church’s address and phone number at the bottom of the page come from Site settings.
+ * What the About page says, with its photos. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -2525,7 +2525,7 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
- * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves.
+ * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "resources-page".

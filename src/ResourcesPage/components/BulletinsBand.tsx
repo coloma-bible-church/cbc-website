@@ -25,9 +25,12 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
       {content.heading}
     </h2>
     {content.bulletins.length > 0 ? (
-      <ul className="mx-auto mt-8 flex flex-col items-center gap-8 sm:flex-row sm:flex-wrap sm:items-start sm:justify-center sm:gap-6">
+      <ul className="mx-auto mt-8 flex flex-col items-center gap-8 sm:flex-row sm:flex-nowrap sm:items-start sm:justify-center sm:gap-6 lg:gap-0">
         {content.bulletins.map((bulletin, index) => (
-          <li className="sm:w-64" key={`${bulletin.href}-${index}`}>
+          <li
+            className="sm:w-[calc((100%-3rem)/3)] sm:max-w-64 lg:w-64"
+            key={`${bulletin.href}-${index}`}
+          >
             <a
               className="group flex min-h-11 flex-col items-center gap-[0.625rem]"
               href={bulletin.href}

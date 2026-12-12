@@ -37,7 +37,9 @@ export const AboutPage: GlobalConfig = {
   admin: {
     description:
       'What the About page says, with its photos. The church’s address and phone number at the ' +
-      'bottom of the page come from Site settings.',
+      'bottom of the page come from Site settings. To go back to an older version, restore one ' +
+      'marked Previously Published. Restoring a Draft or Autosave takes the page off the site ' +
+      'until you publish again.',
     livePreview: { url: preview },
     preview,
   },

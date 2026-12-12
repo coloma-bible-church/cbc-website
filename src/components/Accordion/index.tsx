@@ -1,4 +1,3 @@
-import { Minus, Plus } from 'lucide-react'
 import React from 'react'
 
 import { cn } from '@/utilities/ui'
@@ -26,8 +25,17 @@ export const Accordion: React.FC<AccordionProps> = ({
 }) => (
   <details className={cn('group max-w-[39.5625rem]', className)} open={defaultOpen}>
     <summary className="flex min-h-[4.125rem] cursor-pointer list-none items-center gap-[2.125rem] bg-navy px-[1.125rem] py-3 text-lead font-medium text-white [&::-webkit-details-marker]:hidden">
-      <Plus aria-hidden className="size-7 shrink-0 group-open:hidden" />
-      <Minus aria-hidden className="hidden size-7 shrink-0 group-open:block" />
+      <svg
+        aria-hidden="true"
+        className="size-7 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        viewBox="0 0 28 28"
+      >
+        <path d="M0 14h28" />
+        <path className="group-open:hidden" d="M14 0v28" />
+      </svg>
       <span>{title}</span>
     </summary>
     <div className="space-y-4 bg-white p-6 text-body-sm text-navy [&>p]:leading-[1.6]">

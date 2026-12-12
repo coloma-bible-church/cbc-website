@@ -22,7 +22,9 @@ export const ResourcesPage: GlobalConfig = {
   admin: {
     description:
       'What the Resources page says, and its photo. The new hymns come from Hymns, and the ' +
-      'latest bulletins come from Bulletins. They appear by themselves.',
+      'latest bulletins come from Bulletins. They appear by themselves. To go back to an older ' +
+      'version, restore one marked Previously Published. Restoring a Draft or Autosave takes the ' +
+      'page off the site until you publish again.',
     livePreview: { url: preview },
     preview,
   },

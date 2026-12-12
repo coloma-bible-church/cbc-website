@@ -103,7 +103,7 @@ const deriveFields: CollectionBeforeChangeHook<Bulletin> = ({
 }
 
 const revalidateBulletins: CollectionAfterChangeHook<Bulletin> = ({ doc, req: { context } }) => {
-  if (!context.disableRevalidate) revalidateTag(BULLETINS_TAG, 'max')
+  if (!context.disableRevalidate) revalidateTag(BULLETINS_TAG, { expire: 0 })
   return doc
 }
 
