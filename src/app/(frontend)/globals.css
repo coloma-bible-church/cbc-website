@@ -339,6 +339,13 @@
   --focus-ring: #ffffff;
 }
 
+/* Until the page has loaded (data-animate, set by src/Header), the header changes at once, without
+   fading or shrinking: a page reloaded halfway down starts as the pill (src/Header/scrollState.ts) */
+.site-header:not([data-animate]),
+.site-header:not([data-animate]) * {
+  transition: none !important;
+}
+
 /* Nothing slides or fades for anyone who has asked their device for less motion */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -1,10 +1,11 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { HeaderClient } from '@/Header/Component.client'
 import { Header as HeaderConfig } from '@/Header/config'
 import { isCurrentPage, navLinks } from '@/Header/navLinks'
+import { SCROLLED_KEY, scrollStateScript } from '@/Header/scrollState'
 import type { Header, Page } from '@/payload-types'
 
 // The header asks Next.js' router which page it's on, and the router isn't running here
@@ -154,6 +155,75 @@ describe('the header', () => {
     // A few pixels isn't scrolling away from the top
     scrollTo(4)
     expect(banner.dataset.scrolled).toBe('false')
+  })
+
+  it('fades and shrinks only once the page has loaded, so a reload starts as it ends', async () => {
+    renderHeader()
+    const banner = screen.getByRole('banner')
+    expect(banner.dataset.animate).toBeUndefined()
+    await waitFor(() => expect(banner.dataset.animate).toBe('true'))
+  })
+})
+
+describe('the script that sets the header before the first paint', () => {
+  /** Runs the script as the page loads after the header, for a navigation of this type */
+  const loadPage = (type: NavigationTimingType) => {
+    vi.spyOn(performance, 'getEntriesByType').mockReturnValue([
+      { type } as PerformanceNavigationTiming,
+    ])
+    // One page, one header: the script finds the first
+    document.body.replaceChildren()
+    const header = document.createElement('header')
+    header.className = 'site-header'
+    header.dataset.scrolled = 'false'
+    document.body.append(header)
+    // The browser runs it from the page's HTML, as is
+    new Function(scrollStateScript)()
+    return header
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    sessionStorage.clear()
+    document.body.replaceChildren()
+  })
+
+  it('shows the pill straight away on a page that is already scrolled down', () => {
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 300 })
+    expect(loadPage('navigate').dataset.scrolled).toBe('true')
+  })
+
+  it('starts a reloaded page as the pill, if the visitor left it scrolled down', () => {
+    sessionStorage.setItem(SCROLLED_KEY, location.href)
+    expect(loadPage('reload').dataset.scrolled).toBe('true')
+    expect(loadPage('back_forward').dataset.scrolled).toBe('true')
+  })
+
+  it("doesn't use a saved position on a new visit, or another page's", () => {
+    sessionStorage.setItem(SCROLLED_KEY, location.href)
+    expect(loadPage('navigate').dataset.scrolled).toBe('false')
+    sessionStorage.setItem(SCROLLED_KEY, 'https://example.org/another-page')
+    expect(loadPage('reload').dataset.scrolled).toBe('false')
+  })
+
+  it('follows the browser putting the page back, until the header takes over', () => {
+    const header = loadPage('reload')
+    scrollTo(500)
+    expect(header.dataset.scrolled).toBe('true')
+    // Once the page has loaded, React's header keeps its own look
+    header.dataset.animate = 'true'
+    scrollTo(0)
+    expect(header.dataset.scrolled).toBe('true')
+  })
+
+  it('remembers, as the page is left, whether it was scrolled down', () => {
+    loadPage('navigate')
+    scrollTo(500)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(sessionStorage.getItem(SCROLLED_KEY)).toBe(location.href)
+    scrollTo(0)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(sessionStorage.getItem(SCROLLED_KEY)).toBeNull()
   })
 })
 
