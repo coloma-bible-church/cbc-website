@@ -20,7 +20,7 @@ export type OldSitePage = {
     unlisted?: boolean
   }
   form?: OldSiteField[]
-  /** Labelled text that isn't a form field, e.g. "Uploaded By: Stephen Miller" */
+  /** Labeled text that isn't a form field, e.g. "Uploaded By: Stephen Miller" */
   info?: string[]
 }
 
@@ -46,10 +46,10 @@ export const fieldValue = (page: OldSitePage, name: string) =>
 
 /** A file's name, as its page gives it ("Filename: 5_16_21-a-m.mp3") or its preview links to it */
 export function oldFileName(page: OldSitePage): string | undefined {
-  const labelled = page.info
+  const labeled = page.info
     ?.map((text) => /^Filename:\s*(.+)$/.exec(text)?.[1]?.trim())
     .find(Boolean)
-  if (labelled) return labelled
+  if (labeled) return labeled
   const link = page.list?.links?.find((href) => /^https?:\/\//.test(href))
   try {
     return link

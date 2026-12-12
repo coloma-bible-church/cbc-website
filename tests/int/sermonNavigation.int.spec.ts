@@ -691,7 +691,7 @@ describe('sermon navigation', () => {
   })
 
   describe('the sermons sitemap', () => {
-    it('lists the sermon lists, and the services with sermons', async () => {
+    it('lists the sermon lists, and the services, series and speakers with sermons', async () => {
       const { GET } = await import('@/app/(frontend)/(sitemaps)/sermons-sitemap.xml/route')
       const xml = await (await GET()).text()
       const entries = [...xml.matchAll(/<loc>[^<]*?(\/sermons[^<]*)<\/loc>\s*<lastmod>([^<]*)/g)]
@@ -708,10 +708,24 @@ describe('sermon navigation', () => {
       // Each changed when its latest sermon did
       expect(lastmod['/sermons/services/evening']).toBe(updatedAt['God So Loved the World'])
       expect(lastmod['/sermons']).toBe(updatedAt['Saved by Grace'])
+      // The series and speakers likewise
+      expect(lastmod[`/sermons/series/${slugs['The Gospel of John']}`]).toBe(
+        updatedAt['Living Water'],
+      )
+      expect(lastmod[`/sermons/series/${slugs['Songs of Ascents']}`]).toBe(
+        updatedAt[`Psalm ${120 + SERMONS_PER_PAGE}`],
+      )
+      expect(lastmod[`/sermons/speakers/${slugs['Andrew Adams']}`]).toBe(updatedAt['Living Water'])
+      expect(lastmod[`/sermons/speakers/${slugs['Beth Brown']}`]).toBe(updatedAt['Saved by Grace'])
       // Then each published sermon
       expect(lastmod[`/sermons/${slugs['Born Again']}`]).toBe(updatedAt['Born Again'])
-      expect(entries).toHaveLength(7 + SERMONS_PER_PAGE + 1 + 4)
+      expect(entries).toHaveLength(7 + 2 + 2 + SERMONS_PER_PAGE + 1 + 4)
       expect(xml).not.toContain('/sermons/services/other')
+      // Not a series or speaker that has only a draft, or none at all
+      for (const name of ['Coming Soon', 'Not Started']) {
+        expect(xml).not.toContain(`/sermons/series/${slugs[name]}`)
+      }
+      expect(xml).not.toContain(`/sermons/speakers/${slugs['Carl Draft']}`)
       expect(xml).not.toContain(slugs['Secret Draft'])
     })
   })

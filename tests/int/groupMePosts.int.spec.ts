@@ -361,7 +361,7 @@ describe('double posting', () => {
 describe('when GroupMe doesn’t take it', () => {
   it('records the status code and tells the editor', async () => {
     groupMe.mockResolvedValue(new Response('{"meta":{"code":404}}', { status: 404 }))
-    const res = await post('Bible study is cancelled')
+    const res = await post('Bible study is canceled')
     expect(res.status).toBe(502)
     const { message, post: result } = await res.json()
     expect(message).toMatch(/^It wasn’t posted\. GroupMe turned the message away \(HTTP 404\)/)
