@@ -58,6 +58,8 @@
   --color-band-light-gray-foreground: #1a3049;
   --color-band-off-white: #f8f8f8;
   --color-band-off-white-foreground: #1a3049;
+  --color-band-accent: #ca7015;
+  --color-band-accent-foreground: #ffffff;
 
   /* Manrope for reading, Poppins for headings, the menu and buttons (layout.tsx loads both) */
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
@@ -200,6 +202,14 @@
   --band-fg: var(--color-band-off-white-foreground);
   --band-heading: var(--color-navy);
   --focus-ring: var(--color-navy);
+}
+
+/* The orange band: white on #ca7015 is 3.6:1, enough for large text and for the focus outline (3:1) */
+.band-accent {
+  --band-bg: var(--color-band-accent);
+  --band-fg: var(--color-band-accent-foreground);
+  --band-heading: var(--color-band-accent-foreground);
+  --focus-ring: #ffffff;
 }
 
 @theme inline {

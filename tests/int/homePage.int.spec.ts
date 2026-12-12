@@ -1,0 +1,544 @@
+// @vitest-environment node
+import type { StaticImageData } from 'next/image'
+import { handleEndpoints, type Field, type Payload } from 'payload'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { isSiteLink } from '@/fields/siteLink'
+import { HOME_DEFAULTS } from '@/HomePage/defaults'
+import { HomePage as HomePageConfig } from '@/HomePage/config'
+import type { HomeBuiltInPhotos } from '@/HomePage/data'
+import type { ActivityEntry, HomePage, Media, User } from '@/payload-types'
+import { startTestPayload } from '../helpers/testPayload'
+
+// Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
+// pages, which the tests watch.
+const nextCache = vi.hoisted(() => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }))
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+  revalidatePath: nextCache.revalidatePath,
+  revalidateTag: nextCache.revalidateTag,
+}))
+
+const LINK_ERROR =
+  'Start with / for a page on this website (like /about), or https:// for another website.'
+
+// The built-in photos, as src/HomePage/images gives them
+const image = (src: string) => ({ src, width: 1600, height: 1200 }) as StaticImageData
+const BUILT_IN: HomeBuiltInPhotos = {
+  hero: { image: image('/hero.jpg'), alt: '', position: '50% 50%' },
+  whatToExpect: { image: image('/expect.jpg'), alt: 'A congregation holding a hymnal' },
+  community: [1, 2, 3, 4].map((n) => ({ image: image(`/strip-${n}.jpg`), alt: `Photo ${n}` })),
+}
+
+// A field of the global, by its path ("hero.heading"); a named tab is a group
+function configField(path: string): Field {
+  const flat = (list: Field[]): Field[] =>
+    list.flatMap((field): Field[] => {
+      if (field.type === 'row') return flat(field.fields)
+      if (field.type !== 'tabs') return [field]
+      return field.tabs.flatMap((tab) =>
+        'name' in tab && tab.name
+          ? [{ type: 'group', name: tab.name, fields: tab.fields }]
+          : flat(tab.fields),
+      )
+    })
+  let fields = HomePageConfig.fields
+  let found: Field | undefined
+  for (const name of path.split('.')) {
+    found = flat(fields).find((field) => 'name' in field && field.name === name)
+    if (!found) throw new Error(`No field ${path}`)
+    fields = 'fields' in found ? found.fields : []
+  }
+  return found!
+}
+const defaultOf = (path: string) => {
+  const field = configField(path)
+  return 'defaultValue' in field ? field.defaultValue : undefined
+}
+
+describe('the Home page global', () => {
+  it('starts with the agreed words, in the admin and on the site', () => {
+    expect(defaultOf('hero.heading')).toBe('For the Glory of God')
+    expect(defaultOf('hero.buttons')).toEqual([
+      { label: 'Plan a Visit', url: '/about#services' },
+      { label: 'Learn More', url: '/about' },
+    ])
+    expect(defaultOf('mission')).toBe(
+      'We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a ' +
+        'congregation of men and women who have believed in Jesus Christ and proclaim him to the ' +
+        'world.',
+    )
+    expect(defaultOf('whatToExpect.heading')).toBe('What to Expect')
+    expect(defaultOf('whatToExpect.intro')).toBe(
+      'When we gather, we seek to hear from God and respond to him. You can expect:',
+    )
+    expect(defaultOf('whatToExpect.items')).toEqual([
+      { text: 'Singing together in praise of our Lord' },
+      { text: 'Praying together' },
+      { text: 'Hearing God’s Word read, preached and taught' },
+      { text: 'Expository, Christ-centered preaching' },
+    ])
+    expect(defaultOf('whatToExpect.button.label')).toBe('What We Believe')
+    expect(defaultOf('whatToExpect.button.url')).toBe('/about#beliefs')
+    expect(defaultOf('community.heading')).toBe('Our Community')
+    expect(defaultOf('community.text')).toBe('Join us! We would love to have you.')
+    expect(defaultOf('panels.bulletinHeading')).toBe('This Week’s Bulletin')
+    expect(defaultOf('panels.sermonHeading')).toBe('Most Recent Sermon')
+    expect(defaultOf('panels.hymnsHeading')).toBe('New Hymns')
+  })
+
+  it('lets photo fields pick only images, and says where their alt text comes from', () => {
+    for (const path of ['hero.photo', 'whatToExpect.photo', 'community.photos', 'meta.image']) {
+      const field = configField(path)
+      expect(field).toMatchObject({
+        type: 'upload',
+        relationTo: 'media',
+        filterOptions: { mimeType: { contains: 'image' } },
+      })
+      expect((field.admin as { description?: string }).description).toMatch(/Alt text in Media\.$/)
+    }
+    expect(configField('community.photos')).toMatchObject({ hasMany: true, maxRows: 4 })
+  })
+
+  it('takes a button to a page on the site or another https website, and nothing else', () => {
+    for (const url of [
+      '/about',
+      '/about#services',
+      '/',
+      'https://www.youtube.com/@colomabible',
+      'mailto:info@colomabible.org',
+      'tel:+12694683411',
+    ]) {
+      expect(isSiteLink(url), url).toBe(true)
+    }
+    for (const url of [
+      'about',
+      '/ab out',
+      '//evil.example',
+      'http://example.com',
+      'https://',
+      'javascript:alert(1)',
+      'www.example.com',
+      '',
+    ]) {
+      expect(isSiteLink(url), url).toBe(false)
+    }
+  })
+})
+
+describe('the Home page global on a database', () => {
+  let payload: Payload
+  let stop: () => Promise<void>
+  let editor: User
+  let token = ''
+  let data: typeof import('@/HomePage/data')
+  const password = 'home-page-test-password'
+  const ED = 'Ed Editor (editor@example.test)'
+
+  beforeAll(async () => {
+    ;({ payload, stop } = await startTestPayload('home-page'))
+    // The first account is an admin; the editor is the second
+    await payload.create({
+      collection: 'users',
+      data: { email: 'admin@example.test', password, name: 'Ada Admin' },
+    })
+    editor = await payload.create({
+      collection: 'users',
+      data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+    })
+    token = (
+      await payload.login({
+        collection: 'users',
+        data: { email: 'editor@example.test', password },
+      })
+    ).token!
+    // Loaded once Payload has its database: it reads the config as it loads
+    data = await import('@/HomePage/data')
+  })
+
+  afterAll(async () => {
+    await stop?.()
+  })
+
+  beforeEach(() => {
+    nextCache.revalidateTag.mockClear()
+    nextCache.revalidatePath.mockClear()
+  })
+
+  // The REST API, as the admin calls it (its autosaves included); null is a visitor
+  const api = (path: string, init: RequestInit = {}, signedIn = false) =>
+    handleEndpoints({
+      config: payload.config,
+      request: new Request(`http://localhost/api${path}`, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(signedIn ? { Authorization: `JWT ${token}` } : {}),
+        },
+      }),
+    })
+
+  const asEditor = () => ({ user: editor, overrideAccess: false }) as const
+  // What the admin shows under each field a save was turned down for
+  const errorsOf = async (saving: Promise<unknown>) => {
+    const error = (await saving.then(
+      () => null,
+      (err: unknown) => err,
+    )) as { data?: { errors?: { message: string; path: string }[] } } | null
+    expect(error, 'the save should have been turned down').not.toBeNull()
+    return error?.data?.errors ?? []
+  }
+  const publish = (data: Partial<HomePage>) =>
+    payload.updateGlobal({
+      slug: 'home-page',
+      data: { ...data, _status: 'published' },
+      ...asEditor(),
+    })
+  const saveDraft = (data: Partial<HomePage>) =>
+    payload.updateGlobal({ slug: 'home-page', data, draft: true, ...asEditor() })
+  const read = (draft = false, user: User | null = null) =>
+    payload.findGlobal({ slug: 'home-page', draft, overrideAccess: false, user })
+  const newestEntry = async () =>
+    (
+      await payload.find({
+        collection: 'activity',
+        where: { itemType: { equals: 'home-page' } },
+        sort: '-id',
+        limit: 1,
+        depth: 0,
+      })
+    ).docs[0] as ActivityEntry | undefined
+  const entryCount = async () =>
+    (await payload.count({ collection: 'activity', where: { itemType: { equals: 'home-page' } } }))
+      .totalDocs
+
+  // Run first: nothing is saved yet
+  it('shows visitors the defaults until it is first published', async () => {
+    const visitor = await read()
+    expect(visitor.updatedAt).toBeUndefined()
+    expect(visitor.hero).toBeUndefined()
+    expect(data.withHomeDefaults(visitor)).toEqual(HOME_DEFAULTS)
+    // The site's own read, as the home page makes it
+    expect(data.withHomeDefaults(await data.getHomePage())).toEqual(HOME_DEFAULTS)
+  })
+
+  it('turns down a button that goes nowhere, saying how to write one', async () => {
+    expect(
+      await errorsOf(
+        publish({ hero: { heading: 'Welcome', buttons: [{ label: 'About', url: 'about' }] } }),
+      ),
+    ).toEqual([expect.objectContaining({ message: LINK_ERROR, path: 'hero.buttons.0.url' })])
+    expect(
+      await errorsOf(
+        publish({ hero: { heading: 'Welcome', buttons: [{ label: 'About', url: '/ab out' }] } }),
+      ),
+    ).toEqual([expect.objectContaining({ message: LINK_ERROR })])
+    expect(
+      await errorsOf(
+        publish({
+          whatToExpect: {
+            ...HOME_DEFAULTS.whatToExpect,
+            button: { label: 'Beliefs', url: 'about#beliefs' },
+          },
+        }),
+      ),
+    ).toEqual([expect.objectContaining({ message: LINK_ERROR, path: 'whatToExpect.button.url' })])
+  })
+
+  it('needs every point of the list filled in, and at least one', async () => {
+    expect(
+      await errorsOf(
+        publish({
+          whatToExpect: {
+            ...HOME_DEFAULTS.whatToExpect,
+            items: [{ text: 'Singing' }, { text: '' }],
+          },
+        }),
+      ),
+    ).toEqual([expect.objectContaining({ path: 'whatToExpect.items.1.text' })])
+    expect(
+      await errorsOf(publish({ whatToExpect: { ...HOME_DEFAULTS.whatToExpect, items: [] } })),
+    ).toEqual([expect.objectContaining({ path: 'whatToExpect.items' })])
+    expect(await errorsOf(publish({ mission: '' }))).toEqual([
+      expect.objectContaining({ path: 'mission' }),
+    ])
+  })
+
+  it('publishes for everyone, refreshes the home page at once, and records it', async () => {
+    await publish({
+      hero: {
+        heading: 'Version A',
+        buttons: [
+          { label: 'Plan a Visit', url: '/about#services' },
+          { label: 'Watch', url: 'https://www.youtube.com/@colomabible' },
+        ],
+      },
+    })
+    expect((await read()).hero?.heading).toBe('Version A')
+    // The rest is the defaults, filled in by the admin
+    expect((await read()).whatToExpect?.items?.map(({ text }) => text)).toEqual(
+      HOME_DEFAULTS.whatToExpect.items.map(({ text }) => text),
+    )
+    expect(nextCache.revalidateTag).toHaveBeenCalledWith('global_home-page', { expire: 0 })
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/')
+    expect(await newestEntry()).toMatchObject({
+      action: 'published',
+      itemType: 'home-page',
+      title: 'Home page',
+      who: ED,
+      audience: 'editors',
+      // A first publish puts all of it on the site
+      changedFields: [],
+    })
+  })
+
+  it('keeps a draft to signed-in people, and leaves the site as it was', async () => {
+    const before = await entryCount()
+    await saveDraft({ hero: { heading: 'Version B' } })
+    expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled()
+
+    // Visitors, even asking for drafts, see what's published
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect((await read(true)).hero?.heading).toBe('Version A')
+    expect((await data.findHomePage(payload)).hero?.heading).toBe('Version A')
+    const rest = await api('/globals/home-page?draft=true')
+    expect(((await rest.json()) as HomePage).hero?.heading).toBe('Version A')
+    // A signed-in editor previewing sees the draft
+    expect((await read(true, editor)).hero?.heading).toBe('Version B')
+    expect((await data.findHomePage(payload, editor)).hero?.heading).toBe('Version B')
+
+    expect(await entryCount()).toBe(before + 1)
+    expect(await newestEntry()).toMatchObject({
+      action: 'savedDraft',
+      changedFields: ['hero'],
+    })
+  })
+
+  it("doesn't record the live preview's autosaves, and a publish lists what changed on the site", async () => {
+    const before = await entryCount()
+    const autosave = await api(
+      '/globals/home-page?draft=true&autosave=true',
+      { method: 'POST', body: JSON.stringify({ mission: 'Typing a new mission…' }) },
+      true,
+    )
+    expect(autosave.status).toBe(200)
+    expect(await entryCount()).toBe(before)
+    expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+    expect((await read(true, editor)).mission).toBe('Typing a new mission…')
+    expect((await read()).mission).toBe(HOME_DEFAULTS.mission)
+
+    // Publishing the draft as it stands: compared with what the site showed, not the last draft
+    const draft = await read(true, editor)
+    await payload.updateGlobal({
+      slug: 'home-page',
+      data: { ...draft, _status: 'published' },
+      draft: true,
+      ...asEditor(),
+    })
+    expect(await newestEntry()).toMatchObject({
+      action: 'published',
+      changedFields: ['hero', 'mission'],
+    })
+    expect((await read()).hero?.heading).toBe('Version B')
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/')
+  })
+
+  it('can be changed only by someone signed in', async () => {
+    await expect(
+      payload.updateGlobal({
+        slug: 'home-page',
+        data: { mission: 'Vandalized' },
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow()
+    const rest = await api('/globals/home-page', {
+      method: 'POST',
+      body: JSON.stringify({ mission: 'Vandalized' }),
+    })
+    expect(rest.status).toBe(403)
+  })
+
+  it('keeps what an editor emptied on purpose', async () => {
+    await publish({ hero: { heading: 'No buttons', buttons: [] } })
+    const home = data.withHomeDefaults(await data.getHomePage())
+    expect(home.hero.heading).toBe('No buttons')
+    expect(home.hero.buttons ?? []).toEqual([])
+  })
+
+  it('can be unpublished, which puts the defaults back on the site', async () => {
+    // As the admin's Unpublish does it
+    const unpublish = await api(
+      '/globals/home-page',
+      { method: 'POST', body: JSON.stringify({ _status: 'draft' }) },
+      true,
+    )
+    expect(unpublish.status).toBe(200)
+    expect(await newestEntry()).toMatchObject({ action: 'unpublished', title: 'Home page' })
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/')
+    expect((await read()).updatedAt).toBeUndefined()
+    expect(data.withHomeDefaults(await data.getHomePage())).toEqual(HOME_DEFAULTS)
+    // Editors still see what was there
+    expect((await read(true, editor)).hero?.heading).toBe('No buttons')
+  })
+
+  it('makes the sections’ content, with chosen photos and the built-in ones', async () => {
+    // A photo straight into the database, where an upload leaves it
+    const now = new Date().toISOString()
+    const photo = (await payload.db.create({
+      collection: 'media',
+      data: {
+        alt: '  The church at sunset ',
+        filename: 'church.jpg',
+        mimeType: 'image/jpeg',
+        width: 2400,
+        height: 1100,
+        focalX: 40,
+        focalY: 60,
+        createdAt: now,
+        updatedAt: now,
+      },
+    })) as Media
+    const pdf = (await payload.db.create({
+      collection: 'media',
+      data: { filename: 'notes.pdf', mimeType: 'application/pdf', createdAt: now, updatedAt: now },
+    })) as Media
+    // Only images can be chosen
+    expect(
+      await errorsOf(publish({ community: { ...HOME_DEFAULTS.community, photos: [pdf.id] } })),
+    ).toEqual([expect.objectContaining({ path: 'community.photos' })])
+    expect(data.mediaPhoto({ ...pdf, url: '/media/notes.pdf' })).toBeUndefined()
+    await publish({
+      hero: { heading: 'Welcome', photo: photo.id, buttons: HOME_DEFAULTS.hero.buttons },
+      community: { ...HOME_DEFAULTS.community, photos: [photo.id] },
+    })
+    await payload.updateGlobal({
+      slug: 'site-settings',
+      data: {
+        serviceTimes: [
+          {
+            name: 'Sunday Morning Worship',
+            shortName: 'Sun. Morning',
+            day: 'sunday',
+            time: '11am',
+          },
+          { name: 'Prayer Meeting', day: 'wednesday', time: '18:30' },
+        ],
+      },
+      context: { disableRevalidate: true },
+      ...asEditor(),
+    })
+
+    const content = await data.getHomeContent({ photos: BUILT_IN })
+    expect(content.hero).toMatchObject({
+      heading: 'Welcome',
+      photo: { alt: 'The church at sunset', position: '40% 60%' },
+      buttons: [
+        { label: 'Plan a Visit', href: '/about#services' },
+        { label: 'Learn More', href: '/about' },
+      ],
+    })
+    expect(content.hero.photo.media?.id).toBe(photo.id)
+    expect(content.serviceTimes).toEqual([
+      { name: 'Sun. Morning', time: '11:00 am' },
+      { name: 'Prayer Meeting', time: '6:30 pm' },
+    ])
+    expect(content.mission).toBe('Typing a new mission…')
+    expect(content.whatToExpect).toEqual({
+      heading: 'What to Expect',
+      intro: HOME_DEFAULTS.whatToExpect.intro,
+      items: HOME_DEFAULTS.whatToExpect.items.map(({ text }) => text),
+      button: { label: 'What We Believe', href: '/about#beliefs' },
+      photo: BUILT_IN.whatToExpect,
+    })
+    expect(content.community.photos.map((p) => p.media?.id)).toEqual([photo.id])
+    expect(content.panels).toEqual({
+      bulletin: { heading: 'This Week’s Bulletin', bulletin: null },
+      sermon: { heading: 'Most Recent Sermon', sermon: null },
+      hymns: { heading: 'New Hymns', hymns: [] },
+    })
+  })
+
+  it('uses the built-in photos where none is chosen', () => {
+    const content = data.toHomeContent({
+      home: HOME_DEFAULTS,
+      settings: null,
+      bulletin: null,
+      sermon: null,
+      hymns: null,
+      photos: BUILT_IN,
+    })
+    expect(content.hero.photo).toBe(BUILT_IN.hero)
+    expect(content.whatToExpect.photo).toBe(BUILT_IN.whatToExpect)
+    expect(content.community.photos).toBe(BUILT_IN.community)
+    expect(content.serviceTimes).toEqual([])
+  })
+
+  it('makes the panels from the newest bulletin, sermon and hymns', () => {
+    expect(
+      data.toHomeBulletin({
+        id: 1,
+        sunday: '2026-12-13',
+        title: 'Sunday, December 13, 2026',
+        url: '/api/bulletins/file/2026-12-13-bulletin.pdf',
+        filesize: 120_000,
+      }),
+    ).toEqual({
+      title: 'Sunday, December 13, 2026',
+      sunday: '2026-12-13',
+      href: '/api/bulletins/file/2026-12-13-bulletin.pdf',
+      filesize: 120_000,
+    })
+    // Nothing to link to
+    expect(
+      data.toHomeBulletin({ id: 1, sunday: '2026-12-13', title: '', url: '', filesize: null }),
+    ).toBeNull()
+
+    expect(
+      data.toHomeSermon({
+        id: 1,
+        title: 'Born Again',
+        slug: '2026-12-06-born-again',
+        // 10:30 pm on Sunday in Coloma, Monday in UTC
+        date: '2026-12-07T03:30:00.000Z',
+        speaker: { id: 1, name: 'Andrew Adams', slug: 'andrew-adams' } as never,
+        audio: { id: 1, publicId: 'abc123', filename: 'sermon.m4a' } as never,
+      }),
+    ).toEqual({
+      title: 'Born Again',
+      href: '/sermons/2026-12-06-born-again',
+      speaker: 'Andrew Adams',
+      day: 'Sunday, December 6, 2026',
+      date: '2026-12-07T03:30:00.000Z',
+      audioSrc: '/sermons/audio/abc123.m4a',
+    })
+    // A recording without its public id yet has no address to play
+    expect(
+      data.toHomeSermon({
+        id: 2,
+        title: 'Living Water',
+        slug: 'living-water',
+        date: '2026-12-06T16:00:00.000Z',
+        speaker: 3,
+        audio: { id: 2, publicId: null, filename: 'x.mp3' } as never,
+      }),
+    ).toEqual({
+      title: 'Living Water',
+      href: '/sermons/living-water',
+      day: 'Sunday, December 6, 2026',
+      date: '2026-12-06T16:00:00.000Z',
+    })
+
+    expect(
+      data.toHomeHymns([
+        { id: 1, title: 'Be Thou My Vision', youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' },
+        { id: 2, title: 'In Christ Alone', youtubeUrl: null },
+        { id: 3, title: 'Not a Video', youtubeUrl: 'https://example.com/x' },
+      ]),
+    ).toEqual([
+      { title: 'Be Thou My Vision', youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' },
+      { title: 'In Christ Alone' },
+      { title: 'Not a Video' },
+    ])
+  })
+})

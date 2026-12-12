@@ -81,7 +81,20 @@ export const SiteSettings: GlobalConfig = {
               label: 'Name',
               required: true,
               maxLength: 80,
-              admin: { placeholder: 'Sunday School', width: '50%' },
+              admin: { placeholder: 'Sunday School', width: '35%' },
+            },
+            {
+              name: 'shortName',
+              type: 'text',
+              label: 'Short name',
+              maxLength: 24,
+              admin: {
+                placeholder: 'Sun. Morning',
+                description:
+                  'For small spaces, like the service times at the top of the home page. Leave ' +
+                  'empty to use the name.',
+                width: '25%',
+              },
             },
             {
               name: 'day',
@@ -90,7 +103,7 @@ export const SiteSettings: GlobalConfig = {
               required: true,
               defaultValue: 'sunday',
               options: DAYS.map(({ label, value }) => ({ label, value })),
-              admin: { width: '25%' },
+              admin: { width: '20%' },
             },
             {
               name: 'time',
@@ -101,7 +114,7 @@ export const SiteSettings: GlobalConfig = {
               admin: {
                 placeholder: '9:45 am',
                 description: 'When it starts, like 9:45 am',
-                width: '25%',
+                width: '20%',
               },
             },
           ],

@@ -58,15 +58,33 @@ export function formatTime(value?: string | null): string {
   return `${hour}:${minute} ${time.hour < 12 ? 'am' : 'pm'}`
 }
 
-export type ServiceTime = { name?: string | null; day?: string | null; time?: string | null }
+export type ServiceTime = {
+  name?: string | null
+  shortName?: string | null
+  day?: string | null
+  time?: string | null
+}
 
-/** The church's services on a new site, from https://www.colomabible.org/service-times */
-export const DEFAULT_SERVICE_TIMES: { name: string; day: Day; time: string }[] = [
-  { name: 'Sunday School', day: 'sunday', time: '9:45 am' },
-  { name: 'Sunday Morning Worship', day: 'sunday', time: '11:00 am' },
-  { name: 'Sunday Evening Worship', day: 'sunday', time: '6:00 pm' },
-  { name: 'Wednesday Evening Bible Study and Prayer Meeting', day: 'wednesday', time: '6:30 pm' },
-]
+/**
+ * The church's services on a new site, from https://www.colomabible.org/service-times, with the
+ * short names the top of the home page uses
+ */
+export const DEFAULT_SERVICE_TIMES: { name: string; shortName: string; day: Day; time: string }[] =
+  [
+    { name: 'Sunday School', shortName: 'Sunday School', day: 'sunday', time: '9:45 am' },
+    { name: 'Sunday Morning Worship', shortName: 'Sun. Morning', day: 'sunday', time: '11:00 am' },
+    { name: 'Sunday Evening Worship', shortName: 'Sun. Evening', day: 'sunday', time: '6:00 pm' },
+    {
+      name: 'Wednesday Evening Bible Study and Prayer Meeting',
+      shortName: 'Wed. Evening',
+      day: 'wednesday',
+      time: '6:30 pm',
+    },
+  ]
+
+/** A service's name for small spaces: its short name, or its name if it has none */
+export const serviceShortName = (service: Pick<ServiceTime, 'name' | 'shortName'>): string =>
+  service.shortName?.trim() || (service.name ?? '').trim()
 
 export type Address = {
   street?: string | null

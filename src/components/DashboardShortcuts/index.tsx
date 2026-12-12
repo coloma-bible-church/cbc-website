@@ -11,6 +11,8 @@ export function DashboardShortcuts({ payload }: { payload: Payload }) {
   const adminRoute = payload.config.routes.admin
   const shortcuts: [label: string, path: `/${string}`][] = [
     ['Add a sermon', '/collections/sermons/create'],
+    ['Change the home page', '/globals/home-page'],
+    ['Add a hymn', '/collections/hymns/create'],
     ['Change the service times, address, phone number or email', '/globals/site-settings'],
     ['Change the menu at the top of the website', '/globals/header'],
     ['Change the links at the bottom of the website', '/globals/footer'],

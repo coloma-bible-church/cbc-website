@@ -1,0 +1,94 @@
+import type { CollectionConfig, FieldHook, TextFieldSingleValidation } from 'payload'
+import { text } from 'payload/shared'
+
+import { anyone } from '../../access/anyone'
+import { authenticated } from '../../access/authenticated'
+import { capPublicReads } from '../../hooks/capPublicReads'
+import { YOUTUBE_URL_ERROR, isYouTubeUrl } from '../../hymns/youtube'
+import { fromLocal, localDate } from '../../sermons/services'
+import { revalidateDeletedHymn, revalidateHymns } from './hooks/revalidateHymns'
+
+/**
+ * A day stored as noon in Coloma, so hymns introduced the same day sort by when they were added. A
+ * bare YYYY-MM-DD is that day; the date picker sends noon UTC of the day picked, the same day here.
+ */
+const noonOn = (value: Date | string) => {
+  const day =
+    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : localDate(value)
+  return fromLocal(day, '12:00').toISOString()
+}
+
+const storeAsDay: FieldHook = ({ value }) =>
+  (typeof value === 'string' || value instanceof Date) && !Number.isNaN(new Date(value).getTime())
+    ? noonOn(value)
+    : value
+
+export const validateYouTubeUrl: TextFieldSingleValidation = (value, options) => {
+  if (value && !isYouTubeUrl(value)) return YOUTUBE_URL_ERROR
+  return text(value, options)
+}
+
+/**
+ * Hymns the church has started singing, newest first. The home page shows the three newest, each
+ * linked to its recording on YouTube if it has one. No drafts: a hymn is a title and a link, so
+ * saving one puts it on the site.
+ */
+export const Hymns: CollectionConfig<'hymns'> = {
+  slug: 'hymns',
+  labels: { singular: 'Hymn', plural: 'Hymns' },
+  access: {
+    create: authenticated,
+    delete: authenticated,
+    read: anyone,
+    update: authenticated,
+  },
+  defaultSort: '-introduced',
+  admin: {
+    useAsTitle: 'title',
+    defaultColumns: ['title', 'introduced', 'youtubeUrl'],
+    description: 'Hymns the church has started singing. The three newest appear on the home page.',
+  },
+  fields: [
+    {
+      name: 'title',
+      type: 'text',
+      label: 'Title',
+      required: true,
+      maxLength: 120,
+      admin: { placeholder: 'Be Thou My Vision' },
+    },
+    {
+      name: 'youtubeUrl',
+      type: 'text',
+      label: 'YouTube link (optional)',
+      validate: validateYouTubeUrl,
+      hooks: {
+        beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
+      },
+      admin: {
+        placeholder: 'https://www.youtube.com/watch?v=…',
+        description:
+          'A recording of the hymn on YouTube. Leave empty if there isn’t one: the title then ' +
+          'shows without a link.',
+      },
+    },
+    {
+      name: 'introduced',
+      type: 'date',
+      label: 'Date introduced',
+      required: true,
+      index: true,
+      defaultValue: () => noonOn(new Date()),
+      hooks: { beforeValidate: [storeAsDay] },
+      admin: {
+        date: { pickerAppearance: 'dayOnly', displayFormat: 'MMMM d, yyyy' },
+        description: 'When the church started singing it. The newest ones show first.',
+      },
+    },
+  ],
+  hooks: {
+    beforeOperation: [capPublicReads()],
+    afterChange: [revalidateHymns],
+    afterDelete: [revalidateDeletedHymn],
+  },
+}

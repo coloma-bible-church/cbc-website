@@ -54,7 +54,7 @@ On PostgreSQL, Payload keeps each collection in a set of tables, made by the mig
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, media, categories, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
+- **Editors** manage pages, posts, sermons, hymns, media, categories, the **Home page**, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
 - **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details. In the activity log they also see account changes and who signed in.
 
 To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
@@ -71,7 +71,7 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 
 What it records:
 
-- **Changes** to pages, posts, sermons, speakers, series, sermon audio, media and its folders, categories, the header, footer and site settings, forms (a form's **Emails**, which say who receives its submissions, included), redirects, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, posts and sermons it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
+- **Changes** to pages, posts, sermons, speakers, series, sermon audio, hymns, media and its folders, categories, the home page, the header, footer and site settings, forms (a form's **Emails**, which say who receives its submissions, included), redirects, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, posts, sermons and the home page it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
 - **The speaker check:** an editor saying a recording is by its sermon's speaker (**The speaker is right**), or taking that back. The site taking it back by itself, when the sermon's speaker or the recording's file changes, isn't recorded.
 - **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (one of the site's forms), "scheduled publishing (set up by …)", a script such as "the sermon import", or "the system."
 - **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
@@ -82,7 +82,7 @@ Who sees what: editors see the changes to the site's content. Only admins see ac
 What it never records:
 
 - **What was in a field,** only which fields changed: never the words of a page, a password, or a visitor's answers to a form.
-- **Pages' and posts' automatic draft saves,** which come every few seconds while someone types. The publish that follows says what changed.
+- **Automatic draft saves** of pages, posts and the home page, which come every few seconds while someone types. The publish that follows says what changed.
 - **Saves that change nothing.**
 - **Sign-in attempts the site turns away before checking them:** more than 10 in 15 minutes from one address are told "Too many attempts" (see [`src/proxy.ts`](../src/proxy.ts)).
 - **Changes made around the site's usual saving:** the old-site import's own records, and anything done straight in the database.
@@ -276,6 +276,27 @@ gh workflow run "Deploy to Azure"
 ```
 
 The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing the bot id](#changing-the-bot-id).
+
+## The home page
+
+**Home page** in the admin holds what the home page says, and its photos, in tabs in the order the page shows them: the top of the page, the mission, What to expect, Our community, and the headings of the three colored boxes near the bottom. Editors change the words and choose photos; they can't remove, add or reorder the page's sections, which the design fixes.
+
+What comes from elsewhere, by itself:
+
+- **The service times** at the top: from **Site settings**, in their order, each by its **Short name** ("Sun. Morning"), or its name if it has none, and its time. The migration that added short names gave the saved services the defaults' ("Sun. Morning", "Sun. Evening", "Wed. Evening"); a service without one shows its full name, wrapped onto more lines.
+- **This Week's Bulletin:** the newest Sunday in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), linked to its PDF, with a link to the earlier ones.
+- **Most Recent Sermon:** the newest published sermon that has a recording, with a play button. Until a new sermon's recording is uploaded, the one before it shows.
+- **New Hymns:** the three newest in [Hymns](#hymns).
+
+**Photos:** each photo left empty uses one built into the site, from Pexels (free under the Pexels License; who took each is in `src/HomePage/images/credits.ts`). Choosing a photo from Media replaces it. Its **Alt text** in Media describes it for people who can't see it, and its focal point keeps the important part in view where it's cropped. Only images can be chosen.
+
+**Publishing:** changes are drafts until **Publish**. The live preview beside the form follows the draft as you type, and **Preview** opens it in a tab of its own; only people signed in see drafts. A publish shows on the site at once. Until the Home page is first published, the site shows the words it started with (`src/HomePage/defaults.ts`), which are also what the admin's form starts with. A button's address is a page on the site, starting with `/` (like `/about#services`), or another website, starting with `https://`.
+
+The page is cached. It's refreshed when the Home page is published, a photo in Media changes, Site settings change, or a sermon, bulletin or hymn changes, and at least hourly otherwise.
+
+## Hymns
+
+**Hymns** lists the hymns the church has started singing: each one's title, a YouTube link if there's a recording of it, and the date it was introduced (today, unless changed). The three newest by that date show on the home page; of two introduced the same day, the one added last shows first. A hymn has no drafts: saving one puts it on the site at once, and deleting one takes it off. The link must be a YouTube video's address (`youtube.com/watch?v=…`, `youtu.be/…` or `youtube.com/shorts/…`); without one, the title shows without a link.
 
 ## Sermons
 

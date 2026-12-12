@@ -10,6 +10,7 @@ import {
   type CollectionBeforeOperationHook,
   type CollectionSlug,
   type GlobalAfterChangeHook,
+  type GlobalBeforeOperationHook,
   LockedAuth,
   type PayloadRequest,
   type SanitizedCollectionConfig,
@@ -304,25 +305,93 @@ export const logDelete =
     return doc
   }
 
+// A global's save, noted before it and read after it, as a collection's is (see noteSave)
+const globalKey = (slug: string) => `activity:global:${slug}`
+
+type GlobalSave = Omit<Save, 'passwordChanged'>
+
+/**
+ * Notes what kind of save a global's is and, for one with drafts that isn't an autosave, what the
+ * site showed until now: a global's own row holds what was last published (or unpublished),
+ * and saving a draft leaves it alone, so before the save it's what the site shows.
+ */
+export const noteGlobalSave: GlobalBeforeOperationHook = async ({
+  args,
+  global,
+  operation,
+  req,
+}) => {
+  if (operation !== 'update' || skipped(req)) return args
+  const { autosave, data, draft } = (args ?? {}) as {
+    autosave?: boolean
+    data?: { _status?: string }
+    draft?: boolean
+  }
+  const save: GlobalSave = {
+    draft: Boolean(draft) && data?._status !== 'published',
+    autosave: Boolean(autosave),
+    wasPublished: false,
+    live: null,
+  }
+  if (hasDrafts(global) && !save.autosave) {
+    try {
+      const live = (await req.payload.db.findGlobal({
+        slug: global.slug,
+        req,
+      })) as unknown as Doc | null
+      save.wasPublished = live?._status === 'published'
+      save.live = save.wasPublished ? live : null
+    } catch (err) {
+      warn(req, err, `note a save of ${global.slug}`)
+    }
+  }
+  req.context[globalKey(global.slug)] = save
+  return args
+}
+
+/** What a global's save did, or null for one that changed nothing worth recording */
+function describeGlobalSave(
+  global: SanitizedGlobalConfig,
+  doc: Doc,
+  previousDoc: Doc | undefined,
+  save: GlobalSave | undefined,
+): { action: Action; changedFields: string[] } | null {
+  const fields = changedFields(global.flattenedFields, previousDoc, doc)
+  if (!hasDrafts(global)) return fields.length ? { action: 'updated', changedFields: fields } : null
+  // Autosaves come every few seconds while someone edits it with the live preview. The publish
+  // that follows says what changed on the site.
+  if (save?.autosave) return null
+  if (doc._status === 'published') {
+    // Compared with what the site showed, not the last draft: that's what publishing changed. A
+    // first publish puts all of it on the site, so it lists nothing.
+    if (!save) return fields.length ? { action: 'published', changedFields: fields } : null
+    if (!save.wasPublished) return { action: 'published', changedFields: [] }
+    const published = changedFields(global.flattenedFields, save.live, doc)
+    return published.length ? { action: 'published', changedFields: published } : null
+  }
+  // Saved as a draft without the draft flag: the site no longer shows it
+  if (save && !save.draft && save.wasPublished) {
+    return { action: 'unpublished', changedFields: fields }
+  }
+  return fields.length ? { action: 'savedDraft', changedFields: fields } : null
+}
+
 export const logGlobalChange =
   (item: ItemType): GlobalAfterChangeHook =>
   async ({ doc, global, previousDoc, req }) => {
     if (skipped(req)) return doc
     try {
-      const fields = changedFields(global.flattenedFields, previousDoc, doc)
-      if (!fields.length) return doc
-      const action: Action = !hasDrafts(global)
-        ? 'updated'
-        : doc._status === 'draft'
-          ? 'savedDraft'
-          : 'published'
+      const key = globalKey(global.slug)
+      const save = req.context[key] as GlobalSave | undefined
+      delete req.context[key]
+      const what = describeGlobalSave(global, doc, previousDoc, save)
+      if (!what) return doc
       await recordActivity(req, {
         ...actorOf(req),
-        action,
+        ...what,
         audience: item.audience,
         itemType: item.slug,
         title: typeof global.label === 'string' ? global.label : global.slug,
-        changedFields: fields,
       })
     } catch (err) {
       warn(req, err, `record a change to ${global.slug}`)

@@ -2,11 +2,12 @@ import { cn } from '@/utilities/ui'
 import React from 'react'
 
 /**
- * The design's three bands, each a background with the text that goes on it:
+ * The design's four bands, each a background with the text that goes on it:
  * - navy: white text, orange or white buttons (Button's default and light variants);
- * - light-gray and off-white: navy headings and text, orange buttons.
+ * - light-gray and off-white: navy headings and text, orange buttons;
+ * - accent (the orange): white text and headings, white buttons (the light variant).
  */
-export type Band = 'navy' | 'light-gray' | 'off-white'
+export type Band = 'navy' | 'light-gray' | 'off-white' | 'accent'
 
 /** The class that gives an element a band's colors (globals.css), for parts that aren't a Section */
 export const bandClass = (band: Band) => `band-${band}`

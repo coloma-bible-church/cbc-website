@@ -80,6 +80,7 @@ export interface Config {
     voiceprints: Voiceprint;
     'groupme-posts': GroupMePost;
     bulletins: Bulletin;
+    hymns: Hymn;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -111,6 +112,7 @@ export interface Config {
     voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
     'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
+    hymns: HymnsSelect<false> | HymnsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -128,12 +130,14 @@ export interface Config {
   };
   fallbackLocale: null;
   globals: {
+    'home-page': HomePage;
     header: Header;
     footer: Footer;
     'site-settings': SiteSetting;
     'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
+    'home-page': HomePageSelect<false> | HomePageSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
@@ -1134,6 +1138,26 @@ export interface Bulletin {
   height?: number | null;
 }
 /**
+ * Hymns the church has started singing. The three newest appear on the home page.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "hymns".
+ */
+export interface Hymn {
+  id: number;
+  title: string;
+  /**
+   * A recording of the hymn on YouTube. Leave empty if there isn’t one: the title then shows without a link.
+   */
+  youtubeUrl?: string | null;
+  /**
+   * When the church started singing it. The newest ones show first.
+   */
+  introduced: string;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
@@ -1260,10 +1284,12 @@ export interface ActivityEntry {
         | 'sermon-audio'
         | 'groupme-posts'
         | 'bulletins'
+        | 'hymns'
         | 'redirects'
         | 'forms'
         | 'form-submissions'
         | 'payload-folders'
+        | 'home-page'
         | 'header'
         | 'footer'
         | 'site-settings'
@@ -1458,6 +1484,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'bulletins';
         value: number | Bulletin;
+      } | null)
+    | ({
+        relationTo: 'hymns';
+        value: number | Hymn;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1987,6 +2017,17 @@ export interface BulletinsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "hymns_select".
+ */
+export interface HymnsSelect<T extends boolean = true> {
+  title?: T;
+  youtubeUrl?: T;
+  introduced?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects_select".
  */
 export interface RedirectsSelect<T extends boolean = true> {
@@ -2281,6 +2322,93 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
+ * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "home-page".
+ */
+export interface HomePage {
+  id: number;
+  hero: {
+    /**
+     * A few words in large type over the photo.
+     */
+    heading: string;
+    /**
+     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+    /**
+     * Up to two, under the heading. Drag a button to move it.
+     */
+    buttons?:
+      | {
+          label: string;
+          /**
+           * A page on this website starts with /, like /about. Another website starts with https://.
+           */
+          url: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
+  /**
+   * The words in the navy band under the photo.
+   */
+  mission: string;
+  whatToExpect: {
+    heading: string;
+    intro: string;
+    /**
+     * Short points, one per row. Drag a row to move it.
+     */
+    items: {
+      text: string;
+      id?: string | null;
+    }[];
+    /**
+     * Under the list.
+     */
+    button: {
+      label: string;
+      /**
+       * A page on this website starts with /, like /about. Another website starts with https://.
+       */
+      url: string;
+    };
+    /**
+     * Shown beside the words on a computer, and above them, cropped wide, on a phone. In Media, set the photo’s focal point so the important part stays in view. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+  };
+  community: {
+    heading: string;
+    text: string;
+    /**
+     * Up to four photos in a row under the band. Photos about 4 wide by 3 tall look best. Leave empty to use the built-in photos. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photos?: (number | Media)[] | null;
+  };
+  panels: {
+    bulletinHeading: string;
+    sermonHeading: string;
+    hymnsHeading: string;
+  };
+  meta?: {
+    /**
+     * What search results and shared links show under the church’s name. Leave empty to use one made from the address and service times in Site settings.
+     */
+    description?: string | null;
+    /**
+     * Shown when someone shares the home page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    image?: (number | null) | Media;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * The menu at the top of every page. The church’s logo is always there too, and goes to the home page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2362,6 +2490,10 @@ export interface SiteSetting {
   serviceTimes?:
     | {
         name: string;
+        /**
+         * For small spaces, like the service times at the top of the home page. Leave empty to use the name.
+         */
+        shortName?: string | null;
         day: 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
         /**
          * When it starts, like 9:45 am
@@ -2407,6 +2539,69 @@ export interface PayloadJobsStat {
     | null;
   updatedAt?: string | null;
   createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "home-page_select".
+ */
+export interface HomePageSelect<T extends boolean = true> {
+  hero?:
+    | T
+    | {
+        heading?: T;
+        photo?: T;
+        buttons?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+              id?: T;
+            };
+      };
+  mission?: T;
+  whatToExpect?:
+    | T
+    | {
+        heading?: T;
+        intro?: T;
+        items?:
+          | T
+          | {
+              text?: T;
+              id?: T;
+            };
+        button?:
+          | T
+          | {
+              label?: T;
+              url?: T;
+            };
+        photo?: T;
+      };
+  community?:
+    | T
+    | {
+        heading?: T;
+        text?: T;
+        photos?: T;
+      };
+  panels?:
+    | T
+    | {
+        bulletinHeading?: T;
+        sermonHeading?: T;
+        hymnsHeading?: T;
+      };
+  meta?:
+    | T
+    | {
+        description?: T;
+        image?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2463,6 +2658,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
     | T
     | {
         name?: T;
+        shortName?: T;
         day?: T;
         time?: T;
         id?: T;

@@ -12,6 +12,7 @@ import {
   logGlobalChange,
   logResetRequest,
   logSignIn,
+  noteGlobalSave,
   noteSave,
   notePending,
   noteSignIn,
@@ -55,13 +56,14 @@ const LOGGED: Record<string, Logged> = {
   'groupme-posts': { updates: false },
   // The weekly snapshot adds one each Sunday, as "the Sunday bulletin snapshot"
   bulletins: {},
+  hymns: {},
 }
 
 // Media folders, which Payload adds after the plugins have run, and only edits in a drawer
 const FOLDERS: Logged = { historyLink: false, labels: { singular: 'Folder', plural: 'Folders' } }
 
-/** The header, footer and site settings */
-const LOGGED_GLOBALS = ['header', 'footer', 'site-settings']
+/** The header, footer, site settings and home page */
+const LOGGED_GLOBALS = ['header', 'footer', 'site-settings', 'home-page']
 
 const historyLink = (slug: string): Field[] => [
   {
@@ -149,6 +151,7 @@ function withGlobalActivity(global: GlobalConfig): GlobalConfig {
     fields: [...global.fields, ...historyLink(global.slug)],
     hooks: {
       ...global.hooks,
+      beforeOperation: [...(global.hooks?.beforeOperation ?? []), noteGlobalSave],
       afterChange: [...(global.hooks?.afterChange ?? []), logGlobalChange(item)],
     },
   }

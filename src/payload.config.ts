@@ -18,9 +18,11 @@ import { OldSiteRecords } from './collections/OldSiteRecords'
 import { Voiceprints } from './collections/Voiceprints'
 import { GroupMePosts } from './collections/GroupMePosts'
 import { Bulletins } from './collections/Bulletins'
+import { Hymns } from './collections/Hymns'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
+import { HomePage } from './HomePage/config'
 import { SiteSettings } from './SiteSettings/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
@@ -158,6 +160,7 @@ export default buildConfig({
     Voiceprints,
     GroupMePosts,
     Bulletins,
+    Hymns,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
@@ -177,7 +180,7 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
-  globals: [Header, Footer, SiteSettings],
+  globals: [HomePage, Header, Footer, SiteSettings],
   i18n: {
     translations: {
       en: {

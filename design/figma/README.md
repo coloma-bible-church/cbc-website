@@ -86,3 +86,16 @@ page). After a new export:
 
 Open a frame's PNG beside the page in a browser window of the same width: 1440px for the desktop
 frames. `manifest.json` gives each frame's size.
+
+`compare.mjs` puts a frame and a full-page screenshot of the site side by side, at the frame's
+width, so you can look down both together. Take the screenshot at the frame's width (1440, or 390
+for the 393-wide phone frames) and write the result outside the repository: like the frames, it
+holds the design's stock photos.
+
+```sh
+node design/figma/compare.mjs homepage home-1440.png ../compare.png
+node design/figma/compare.mjs home-mobile home-390.png ../compare.png --from 1200 --to 2700
+```
+
+`--from` and `--to` pick rows, in the frame's pixels, to look at one band closely. The Homepage
+frame was exported at 0.54 (Figma's 16384-pixel limit), and the script scales it back to 1440.

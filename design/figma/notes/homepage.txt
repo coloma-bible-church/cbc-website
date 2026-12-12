@@ -1,0 +1,173 @@
+FRAME "Homepage" [24:2] @(0,0) 1440x30364 fill=#FFFFFF clip
+  RECTANGLE "Rectangle 18" [28:159] @(0,857) 727x634 fill=IMAGE(FILL 1f441f23)
+  RECTANGLE "Rectangle 29" [111:51] @(727,857) 713x634 fill=#F8F8F8
+  RECTANGLE "Rectangle 20" [28:188] @(0,1491) 1440x200 fill=#1A3049
+  RECTANGLE "Rectangle 15" [26:11] @(0,0) 1440x656 fill=IMAGE(STRETCH aa928acb)|#1A3049@0.75
+  TEXT "About Us" [26:2] @(548,61) 84x25 fill=#FFFFFF
+     TEXT: "About Us"
+     font=Poppins 600 17px lh=25.5(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "Sermons" [26:3] @(646,61) 84x25 fill=#FFFFFF
+     TEXT: "Sermons "
+     font=Poppins 600 17px lh=25.5(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "Events" [26:5] @(861,61) 84x25 fill=#FFFFFF
+     TEXT: "Events"
+     font=Poppins 600 17px lh=25.5(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "Contact" [26:61] @(959,61) 84x25 fill=#FFFFFF
+     TEXT: "Contact"
+     font=Poppins 600 17px lh=25.5(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "Resources" [26:9] @(744,61) 103x25 fill=#FFFFFF
+     TEXT: "Resources"
+     font=Poppins 600 17px lh=25.5(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  GROUP "Group 7" [28:187] @(1145,33) 183x77
+    TEXT "Service Times" [28:178] @(1145,33) 132x11 fill=#FFFFFF
+       TEXT: "Service Times"
+       font=Manrope 600 11px lh=15.0(INTRINSIC_%) ls=0 align=LEFT case= deco=
+    TEXT "Sunday School 9:45a Sun. Morning 11a Sun. Evening 6p Wed. Evening 6:30p" [28:180] @(1145,51) 183x59 fill=#FFFFFF
+       TEXT: "Sunday School 9:45a\nSun. Morning 11a\nSun. Evening 6p\nWed. Evening 6:30p\n"
+       font=Manrope 400 10px lh=13.7(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  FRAME "CBC Logo Vector" [26:34] @(404,34) 94x78 clip
+    GROUP "Group 1" [26:35] @(404,34) 94x78
+      VECTOR "Vector" [26:36] @(435,34) 31x49 fill=#FFFFFF
+      VECTOR "Vector" [26:37] @(415,78) 71x9 fill=#FFFFFF
+      VECTOR "Vector" [26:38] @(466,90) 16x12 fill=#FFFFFF
+      VECTOR "Vector" [26:39] @(450,90) 13x13 fill=#FFFFFF
+      VECTOR "Vector" [26:40] @(419,90) 13x13 fill=#FFFFFF
+      VECTOR "Vector" [26:41] @(485,90) 13x12 fill=#FFFFFF
+      VECTOR "Vector" [26:42] @(404,90) 11x13 fill=#FFFFFF
+      VECTOR "Vector" [26:43] @(436,90) 10x12 fill=#FFFFFF
+      VECTOR "Vector" [26:44] @(425,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:45] @(413,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:46] @(471,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:47] @(485,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:48] @(456,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:49] @(438,107) 3x5 fill=#FFFFFF
+      VECTOR "Vector" [26:50] @(464,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:51] @(478,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:52] @(449,107) 4x5 fill=#FFFFFF
+      VECTOR "Vector" [26:53] @(432,107) 3x5 fill=#FFFFFF
+      VECTOR "Vector" [26:54] @(420,107) 1x5 fill=#FFFFFF
+  TEXT "For the Glory of God" [26:63] @(327,291) 722x75 fill=#FFFFFF
+     TEXT: "For the Glory of God"
+     font=Poppins 600 50px lh=75.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "What to Expect" [28:160] @(867,966) 405x74 fill=#1A3049
+     TEXT: "What to Expect"
+     font=Poppins 600 50px lh=75.0(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  TEXT "Our Community" [28:190] @(511,1545) 417x56 fill=#FFFFFF
+     TEXT: "Our Community"
+     font=Poppins 600 50px lh=75.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "When we gather, we seek to hear from God and respond to him. You can expect:" [28:164] @(867,1040) 462x60 fill=#1A3049
+     TEXT: "When we gather, we seek to hear from God and respond to him. You can expect:"
+     font=Manrope 400 20px lh=27.3(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  TEXT "Join us! We would love to have you." [28:198] @(439,1613) 575x30 fill=#FFFFFF
+     TEXT: "Join us! We would love to have you."
+     font=Manrope 400 20px lh=27.3(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  RECTANGLE "Rectangle 24" [28:209] @(0,1982) 480x286 fill=#1A3049
+  FRAME "document-download 1" [39:11] @(192,2123) 80x80 clip
+    VECTOR "Vector" [39:12] @(206,2131) 52x65 fill=#FFFFFF
+    VECTOR "Vector" [39:13] @(244,2131) 14x14 fill=#C1C1C1
+    VECTOR "Vector" [39:14] @(227,2150) 11x22 fill=#1A3049
+    VECTOR "Vector" [39:15] @(216,2172) 33x8 fill=#1A3049
+  RECTANGLE "Rectangle 25" [39:4] @(480,1982) 480x286 fill=#E4E4E4
+  RECTANGLE "Rectangle 26" [39:6] @(960,1982) 480x286 fill=#CA7015
+  TEXT "A hot cup of coffee Fellowship with a close-knit family of believers Worship and praise through Hymns Expository preaching and teaching from God’s word" [28:166] @(867,1121) 360x198 fill=#1A3049
+     TEXT: "A hot cup of coffee\n\nFellowship with a close-knit family of believers\n\nWorship and praise through Hymns\n\nExpository preaching and teaching from God’s word"
+     font=Manrope 700 18px lh=21.8(121%) ls=0 align=LEFT case= deco=
+  GROUP "Group 4" [28:149] @(529,386) 135x31
+    RECTANGLE "Rectangle 11" [28:150] @(529,386) 135x31 fill=#CA7015
+    TEXT "Plan a Visit" [28:151] @(554,391) 85x20 fill=#FFFFFF
+       TEXT: "Plan a Visit"
+       font=Poppins 600 14px lh=21.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  GROUP "Group 5" [28:174] @(711,386) 135x31
+    RECTANGLE "Rectangle 11" [28:175] @(711,386) 135x31 fill=#CA7015
+    TEXT "Learn More" [28:176] @(736,391) 85x20 fill=#FFFFFF
+       TEXT: "Learn More"
+       font=Poppins 600 14px lh=21.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  RECTANGLE "Rectangle 17" [28:153] @(0,656) 1440x201 fill=#1A3049
+  TEXT "We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a congregation of men and women who have believed in Jesus Christ and proclaim him to the world." [28:154] @(161,723) 1174x67 fill=#FFFFFF
+     TEXT: "We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a congregation of men and women who have believed in Jesus Christ and proclaim him to the world."
+     font=Manrope 600 25px lh=34.2(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  RECTANGLE "Rectangle 21" [28:200] @(29,1712) 329x249 fill=IMAGE(FILL 1b962f53)
+  RECTANGLE "Rectangle 27" [39:18] @(1129,1712) 329x249 fill=IMAGE(FILL 1b962f53)
+  RECTANGLE "Rectangle 22" [28:201] @(396,1712) 328x249 fill=IMAGE(FILL 0b9e59e0)
+  RECTANGLE "Rectangle 23" [28:203] @(762,1712) 329x249 fill=IMAGE(FILL aa928acb)
+  GROUP "Group 8" [28:205] @(867,1347) 135x31
+    RECTANGLE "Rectangle 11" [28:206] @(867,1347) 135x31 fill=#CA7015
+    TEXT "What We Believe" [28:207] @(873,1352) 123x20 fill=#FFFFFF
+       TEXT: "What We Believe"
+       font=Poppins 600 14px lh=21.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  GROUP "Group 10" [51:2] @(646,2188) 148x31
+    RECTANGLE "Rectangle 11" [51:3] @(646,2188) 148x31 fill=#CA7015
+    TEXT "View All Sermons" [51:4] @(653,2193) 135x20 fill=#FFFFFF
+       TEXT: "View All Sermons"
+       font=Poppins 600 14px lh=21.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  GROUP "Group 9" [28:216] @(587,2105) 52x52
+    ELLIPSE "Ellipse 1" [28:214] @(587,2105) 52x52 fill=#CA7015
+    REGULAR_POLYGON "Polygon 1" [28:215] @(603,2120) 21x21 fill=#1A3049
+  TEXT "Message Title" [28:217] @(661,2097) 143x26 fill=#000000
+     TEXT: "Message Title"
+     font=Poppins 600 20px lh=30.0(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  TEXT "Be Thou My Vision" [39:26] @(1110,2106) 185x26 fill=#FFFFFF
+     TEXT: "Be Thou My Vision"
+     font=Manrope 500 20px lh=27.3(INTRINSIC_%) ls=0 align=LEFT case= deco=UNDERLINE
+  TEXT "What a Savior" [39:28] @(1110,2138) 185x26 fill=#FFFFFF
+     TEXT: "What a Savior"
+     font=Manrope 500 20px lh=27.3(INTRINSIC_%) ls=0 align=CENTER case= deco=UNDERLINE
+  TEXT "Jesus Lives" [39:36] @(1110,2170) 185x26 fill=#FFFFFF
+     TEXT: "Jesus Lives"
+     font=Manrope 500 20px lh=27.3(INTRINSIC_%) ls=0 align=CENTER case= deco=UNDERLINE
+  TEXT "Most Recent Sermon" [39:2] @(558,2034) 323x37 fill=#1A3049
+     TEXT: "Most Recent Sermon"
+     font=Poppins 600 30px lh=45.0(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  TEXT "New Hymns" [39:24] @(1043,2034) 314x37 fill=#FFFFFF
+     TEXT: "New Hymns"
+     font=Poppins 600 30px lh=45.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "This Month’s Bulletin" [39:8] @(78,2038) 323x37 fill=#FFFFFF
+     TEXT: "This Month’s Bulletin"
+     font=Poppins 600 30px lh=45.0(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "Speaker Name" [28:218] @(661,2123) 143x23 fill=#000000
+     TEXT: "Speaker Name"
+     font=Manrope 400 15px lh=20.5(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  TEXT "Month of October 2026" [39:16] @(142,2083) 179x23 fill=#FFFFFF
+     TEXT: "Month of October 2026"
+     font=Manrope 400 15px lh=20.5(INTRINSIC_%) ls=0 align=CENTER case= deco=
+  TEXT "Sunday, January 15th 2026" [28:220] @(661,2146) 135x14 fill=#000000
+     TEXT: "Sunday, January 15th 2026"
+     font=Manrope 400 10px lh=13.7(INTRINSIC_%) ls=0 align=LEFT case= deco=
+  VECTOR "Arrow 1" [39:38] @(1298,2119) 14x12 stroke=#FFFFFF w1
+  VECTOR "Arrow 3" [39:41] @(1267,2181) 13x13 stroke=#FFFFFF w1
+  VECTOR "Arrow 2" [39:39] @(1280,2149) 13x13 stroke=#FFFFFF w1
+  RECTANGLE "Rectangle 28" [39:43] @(0,2267) 1440x327 fill=#E4E4E4
+  FRAME "CBC Logo Vector" [39:44] @(272,2311) 107x87 clip
+    GROUP "Group 1" [39:45] @(272,2311) 107x87
+      VECTOR "Vector" [39:46] @(307,2311) 36x54 fill=#1A3049
+      VECTOR "Vector" [39:47] @(284,2360) 81x9 fill=#1A3049
+      VECTOR "Vector" [39:48] @(343,2373) 18x14 fill=#1A3049
+      VECTOR "Vector" [39:49] @(324,2373) 15x14 fill=#1A3049
+      VECTOR "Vector" [39:50] @(289,2373) 15x14 fill=#1A3049
+      VECTOR "Vector" [39:51] @(365,2373) 14x14 fill=#1A3049
+      VECTOR "Vector" [39:52] @(272,2373) 13x14 fill=#1A3049
+      VECTOR "Vector" [39:53] @(309,2373) 11x13 fill=#1A3049
+      VECTOR "Vector" [39:54] @(295,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:55] @(282,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:56] @(348,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:57] @(364,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:58] @(332,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:59] @(311,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:60] @(340,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:61] @(356,2393) 5x5 fill=#1A3049
+      VECTOR "Vector" [39:62] @(323,2393) 5x5 fill=#1A3049
+      VECTOR "Vector" [39:63] @(304,2393) 4x5 fill=#1A3049
+      VECTOR "Vector" [39:64] @(290,2393) 1x5 fill=#1A3049
+  TEXT "Home About Us Sermons Resources Events Calendar Contact" [39:67] @(272,2420) 129x127 fill=#1A3049
+     TEXT: "Home\nAbout Us\nSermons\nResources\nEvents Calendar\nContact"
+     font=Manrope 600 15px lh=22.4(150%) ls=0 align=LEFT case= deco=
+  RECTANGLE "Screenshot 2026-10-22 at 10.53.12 AM 1" [39:70] @(1079,2311) 248x236 fill=IMAGE(FILL ddeb7579)
+  TEXT "211 Wilson St, Coloma, MI 49038" [39:71] @(818,2502) 238x14 fill=#1A3049
+     TEXT: "211 Wilson St, Coloma, MI 49038"
+     font=Poppins 600 15px lh=22.4(150%) ls=0 align=RIGHT case= deco=
+  TEXT "(269) 468-3411" [39:72] @(942,2531) 114x15 fill=#1A3049
+     TEXT: "(269) 468-3411"
+     font=Poppins 600 15px lh=22.4(150%) ls=0 align=RIGHT case= deco=
+  TEXT "All Rights Reserved" [39:76] @(558,2559) 249x15 fill=#1A3049
+     TEXT: "All Rights Reserved "
+     font=Manrope 300 15px lh=22.4(150%) ls=0 align=RIGHT case= deco=
