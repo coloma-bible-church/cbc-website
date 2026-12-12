@@ -17,6 +17,18 @@ param cronSecret string
 param groupmeBotId string = ''
 @description('Public site URL without a trailing slash. Leave empty to use the azurewebsites.net hostname.')
 param siteUrl string = ''
+// Google: reading the weekly bulletin Doc and the events calendar (see Google in docs/OPERATIONS.md). None is a
+// secret. Empty, as on a drill copy, leaves Google switched off; Google trusts only the live web app's identity anyway.
+@description('What the web app\'s Azure tokens for Google are issued for: api://<app id> (the GOOGLE_AUDIENCE variable)')
+param googleAudience string = ''
+@description('Google\'s trust for the web app: projects/<number>/locations/global/workloadIdentityPools/azure/providers/church-tenant')
+param googleWorkloadProvider string = ''
+@description('The Google service account the site acts as: site-reader@<project>.iam.gserviceaccount.com')
+param googleServiceAccount string = ''
+@description('The weekly bulletin Google Doc\'s id, which the site saves as a PDF every Sunday')
+param googleBulletinDoc string = ''
+@description('The church\'s events Google Calendar\'s id')
+param googleCalendarId string = ''
 @description('Where alert emails go')
 param alertEmail string
 @secure()
@@ -542,6 +554,11 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
     GROUPME_BOT_ID: groupmeBotId
+    GOOGLE_AUDIENCE: googleAudience
+    GOOGLE_WORKLOAD_PROVIDER: googleWorkloadProvider
+    GOOGLE_SERVICE_ACCOUNT: googleServiceAccount
+    GOOGLE_BULLETIN_DOC: googleBulletinDoc
+    GOOGLE_CALENDAR_ID: googleCalendarId
     NEXT_PUBLIC_SERVER_URL: publicUrl
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
@@ -600,7 +617,7 @@ resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview
   }
 }
 
-// Runs Payload's job queue (scheduled publishing) every 5 minutes
+// Runs Payload's job queue (scheduled publishing, and the bulletin's Sunday snapshot) every 5 minutes
 resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
   name: 'logic-jobs-${unique}'
   location: location

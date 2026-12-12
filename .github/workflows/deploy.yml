@@ -157,6 +157,11 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           GROUPME_BOT_ID: ${{ secrets.GROUPME_BOT_ID }}
           SITE_URL: ${{ vars.SITE_URL }}
+          GOOGLE_AUDIENCE: ${{ vars.GOOGLE_AUDIENCE }}
+          GOOGLE_WORKLOAD_PROVIDER: ${{ vars.GOOGLE_WORKLOAD_PROVIDER }}
+          GOOGLE_SERVICE_ACCOUNT: ${{ vars.GOOGLE_SERVICE_ACCOUNT }}
+          GOOGLE_BULLETIN_DOC: ${{ vars.GOOGLE_BULLETIN_DOC }}
+          GOOGLE_CALENDAR_ID: ${{ vars.GOOGLE_CALENDAR_ID }}
           ALERT_EMAIL: ${{ vars.ALERT_EMAIL }}
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
         run: |
