@@ -14186,7 +14186,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false,
-          "default": "'We’d love to hear from you. Call or write to the church office, or come see us on a Sunday.'"
+          "default": "'We’d love to hear from you. Call or email the church office, or come see us on a Sunday.'"
         },
         "body_note": {
           "name": "body_note",
@@ -14329,7 +14329,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false,
-          "default": "'We’d love to hear from you. Call or write to the church office, or come see us on a Sunday.'"
+          "default": "'We’d love to hear from you. Call or email the church office, or come see us on a Sunday.'"
         },
         "version_body_note": {
           "name": "version_body_note",

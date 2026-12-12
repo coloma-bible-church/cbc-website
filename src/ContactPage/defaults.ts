@@ -8,7 +8,7 @@ export const CONTACT_DEFAULTS = {
   hero: { heading: 'Contact Us' },
   body: {
     intro:
-      'We’d love to hear from you. Call or write to the church office, or come see us on a Sunday.',
+      'We’d love to hear from you. Call or email the church office, or come see us on a Sunday.',
     note: 'Pastor William Brown is glad to meet with you. Call the church office to set up a time.',
   },
 }

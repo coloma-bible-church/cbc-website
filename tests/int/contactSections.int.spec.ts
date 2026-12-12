@@ -60,7 +60,7 @@ describe('ContactDetails', () => {
     expect(map.getAttribute('loading')).toBe('lazy')
     expect(map.getAttribute('title')).toMatch(/Map of Coloma Bible Church/)
     expect(map.getAttribute('src')).toMatch(/^https:\/\/www\.google\.com\/maps\/embed/)
-    expect(screen.getByRole('complementary', { name: 'Note' }).textContent).toBe('Call us.')
+    expect(screen.getByTestId('contact-note').textContent).toBe('Call us.')
   })
 
   it('leaves out what is empty: no note box, no phone, no map without an address', () => {
@@ -75,7 +75,7 @@ describe('ContactDetails', () => {
         services: [],
       },
     })
-    expect(screen.queryByRole('complementary')).toBeNull()
+    expect(screen.queryByTestId('contact-note')).toBeNull()
     expect(container.querySelector('iframe')).toBeNull()
     expect(screen.queryByText('Call us')).toBeNull()
     expect(screen.queryByText('Visit us')).toBeNull()

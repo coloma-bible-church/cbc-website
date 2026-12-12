@@ -43,16 +43,16 @@ export const ContactDetails: React.FC<{
             </p>
           ))}
           {note.length > 0 && (
-            <aside
-              aria-label="Note"
+            <div
               className="mt-6 border-l-4 border-accent bg-white/60 py-4 pr-4 pl-5"
+              data-testid="contact-note"
             >
               {note.map((text, index) => (
                 <p className="mb-3 text-body-sm font-semibold last:mb-0" key={index}>
                   {text}
                 </p>
               ))}
-            </aside>
+            </div>
           )}
         </div>
       )}

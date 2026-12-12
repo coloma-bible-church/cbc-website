@@ -22,8 +22,8 @@ export const ContactPage: GlobalConfig = {
   admin: {
     description:
       'What the Contact page says, and its photo. The address, phone number, email address and ' +
-      'service times come from Site settings (in the left menu), so they’re always the same as ' +
-      'everywhere else. To go back to an older version, restore one marked Previously Published. ' +
+      'service times come from Site settings (in the left menu), so they’re the same as on the ' +
+      'home page. The About page’s Services have their own times: change a time there too. To go back to an older version, restore one marked Previously Published. ' +
       'Restoring a Draft or Autosave takes the page off the site until you publish again.',
     livePreview: { url: preview },
     preview,
@@ -71,8 +71,8 @@ export const ContactPage: GlobalConfig = {
           name: 'body',
           label: 'Words on the page',
           description:
-            'The words above the address, phone number, email address, service times and map. ' +
-            'Those come from Site settings.',
+            'The words above the church’s address, phone number, email address and service times ' +
+            '(those come from Site settings) and the map.',
           fields: [
             {
               name: 'intro',
