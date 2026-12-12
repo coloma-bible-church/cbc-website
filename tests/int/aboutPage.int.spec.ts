@@ -1,0 +1,414 @@
+// @vitest-environment node
+import type { StaticImageData } from 'next/image'
+import { handleEndpoints, type Field, type Payload } from 'payload'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { AboutPage as AboutPageConfig } from '@/AboutPage/config'
+import type { AboutBuiltInPhotos } from '@/AboutPage/data'
+import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
+import type { AboutPage, ActivityEntry, Media, User } from '@/payload-types'
+import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
+import { startTestPayload } from '../helpers/testPayload'
+
+// Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
+// pages, which the tests watch.
+const nextCache = vi.hoisted(() => ({ revalidateTag: vi.fn(), revalidatePath: vi.fn() }))
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+  revalidatePath: nextCache.revalidatePath,
+  revalidateTag: nextCache.revalidateTag,
+}))
+
+const image = (src: string) => ({ src, width: 1600, height: 800 }) as StaticImageData
+const BUILT_IN: AboutBuiltInPhotos = {
+  hero: { image: image('/hero.jpg'), alt: '', position: '50% 50%' },
+  services: [1, 2, 3, 4].map((n) => ({ image: image(`/service-${n}.jpg`), alt: `Service ${n}` })),
+}
+
+// A field of the global, by its path ("hero.heading"); a named tab is a group
+function configField(path: string): Field {
+  const flat = (list: Field[]): Field[] =>
+    list.flatMap((field): Field[] => {
+      if (field.type === 'row') return flat(field.fields)
+      if (field.type !== 'tabs') return [field]
+      return field.tabs.flatMap((tab) =>
+        'name' in tab && tab.name
+          ? [{ type: 'group', name: tab.name, fields: tab.fields }]
+          : flat(tab.fields),
+      )
+    })
+  let fields = AboutPageConfig.fields
+  let found: Field | undefined
+  for (const name of path.split('.')) {
+    found = flat(fields).find((field) => 'name' in field && field.name === name)
+    if (!found) throw new Error(`No field ${path}`)
+    fields = 'fields' in found ? found.fields : []
+  }
+  return found!
+}
+const defaultOf = (path: string) => {
+  const field = configField(path)
+  return 'defaultValue' in field ? field.defaultValue : undefined
+}
+
+const sentences = (text: string) => (text.match(/[.?!](\s|$)/g) ?? []).length
+
+describe('the About page global’s shape and defaults', () => {
+  it('starts with the agreed words, in the admin and on the site', () => {
+    expect(AboutPageConfig.slug).toBe('about-page')
+    expect(defaultOf('hero.heading')).toBe('About Our Church')
+    expect(defaultOf('why.text')).toBe(
+      'We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a ' +
+        'congregation of men and women who have believed in Jesus Christ and proclaim him to the ' +
+        'world.',
+    )
+    expect(defaultOf('who.text')).toBe(
+      'We are a multigenerational community of believers from all walks of life who love to live ' +
+        'in community.',
+    )
+    expect(defaultOf('constitution.label')).toBe('Read Our Constitution')
+    expect(defaultOf('constitution.url')).toBe(ABOUT_DEFAULTS.constitution.url)
+    expect(defaultOf('cta.heading')).toBe('Looking for a church community?')
+    expect(defaultOf('cta.button.label')).toBe('Get In Touch')
+    expect(defaultOf('cta.button.url')).toBe('/contact')
+    expect(defaultOf('services')).toBe(ABOUT_DEFAULTS.services)
+    expect(defaultOf('beliefs.articles')).toBe(ABOUT_DEFAULTS.beliefs.articles)
+  })
+
+  it('has the four services of Site settings, with the same names and times', () => {
+    expect(ABOUT_DEFAULTS.services.map(({ name, time }) => ({ name, time }))).toEqual(
+      DEFAULT_SERVICE_TIMES.map(({ name, time }) => ({ name, time })),
+    )
+    expect(ABOUT_DEFAULTS.services[3]).toMatchObject({ time: '6:30 pm' })
+  })
+
+  it('gives each service one to three lines, and Sunday morning three', () => {
+    for (const { lines } of ABOUT_DEFAULTS.services) {
+      expect(lines.length).toBeGreaterThanOrEqual(1)
+      expect(lines.length).toBeLessThanOrEqual(3)
+    }
+    expect(ABOUT_DEFAULTS.services[1].lines).toHaveLength(3)
+  })
+
+  it('has the church’s eight articles, whole, and a summary of three sentences', () => {
+    expect(ABOUT_DEFAULTS.beliefs.articles.map((a) => a.title)).toEqual([
+      'The One True God',
+      'Scripture, the Word of God',
+      'The Person and Work of the Father',
+      'The Person and Work of Christ',
+      'The Person and Work of the Holy Spirit',
+      'Mankind: The Image of God and the Image of Christ',
+      'The Church, the People of God Now and Forever',
+      'Last Things: The End of the Age and the Age to Come',
+    ])
+    for (const { text } of ABOUT_DEFAULTS.beliefs.articles) {
+      expect(text.length).toBeGreaterThan(1000)
+      expect(text.length).toBeLessThanOrEqual(8000)
+    }
+    expect(sentences(ABOUT_DEFAULTS.beliefs.summary)).toBeLessThanOrEqual(3)
+  })
+
+  it('lets only PDFs be chosen for the constitution and the full statement', () => {
+    for (const path of ['constitution.file', 'beliefs.fullStatement']) {
+      expect(configField(path)).toMatchObject({
+        type: 'upload',
+        relationTo: 'media',
+        filterOptions: { mimeType: { equals: 'application/pdf' } },
+      })
+    }
+  })
+})
+
+describe('the About page global on a database', () => {
+  let payload: Payload
+  let stop: () => Promise<void>
+  let editor: User
+  let token = ''
+  let data: typeof import('@/AboutPage/data')
+  const password = 'about-page-test-password'
+  const ED = 'Ed Editor (editor@example.test)'
+
+  beforeAll(async () => {
+    ;({ payload, stop } = await startTestPayload('about-page'))
+    // The first account is an admin; the editor is the second
+    await payload.create({
+      collection: 'users',
+      data: { email: 'admin@example.test', password, name: 'Ada Admin' },
+    })
+    editor = await payload.create({
+      collection: 'users',
+      data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+    })
+    token = (
+      await payload.login({ collection: 'users', data: { email: 'editor@example.test', password } })
+    ).token!
+    // Loaded once Payload has its database: it reads the config as it loads
+    data = await import('@/AboutPage/data')
+  })
+
+  afterAll(async () => {
+    await stop?.()
+  })
+
+  beforeEach(() => {
+    nextCache.revalidateTag.mockClear()
+    nextCache.revalidatePath.mockClear()
+  })
+
+  const api = (path: string, init: RequestInit = {}, signedIn = false) =>
+    handleEndpoints({
+      config: payload.config,
+      request: new Request(`http://localhost/api${path}`, {
+        ...init,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(signedIn ? { Authorization: `JWT ${token}` } : {}),
+        },
+      }),
+    })
+
+  const asEditor = () => ({ user: editor, overrideAccess: false }) as const
+  const errorsOf = async (saving: Promise<unknown>) => {
+    const error = (await saving.then(
+      () => null,
+      (err: unknown) => err,
+    )) as { data?: { errors?: { message: string; path: string }[] } } | null
+    expect(error, 'the save should have been turned down').not.toBeNull()
+    return error?.data?.errors ?? []
+  }
+  const publish = (doc: Partial<AboutPage>) =>
+    payload.updateGlobal({
+      slug: 'about-page',
+      data: { ...doc, _status: 'published' },
+      ...asEditor(),
+    })
+  const saveDraft = (doc: Partial<AboutPage>) =>
+    payload.updateGlobal({ slug: 'about-page', data: doc, draft: true, ...asEditor() })
+  const read = (draft = false, user: User | null = null) =>
+    payload.findGlobal({ slug: 'about-page', draft, overrideAccess: false, user })
+  const newestEntry = async () =>
+    (
+      await payload.find({
+        collection: 'activity',
+        where: { itemType: { equals: 'about-page' } },
+        sort: '-id',
+        limit: 1,
+        depth: 0,
+      })
+    ).docs[0] as ActivityEntry | undefined
+  const entryCount = async () =>
+    (await payload.count({ collection: 'activity', where: { itemType: { equals: 'about-page' } } }))
+      .totalDocs
+
+  // Run first: nothing is saved yet
+  it('shows visitors the defaults until it is first published', async () => {
+    const visitor = await read()
+    expect(visitor.updatedAt).toBeUndefined()
+    expect(visitor.hero).toBeUndefined()
+    expect(data.withAboutDefaults(visitor)).toEqual(ABOUT_DEFAULTS)
+    expect(data.withAboutDefaults(await data.getAboutPage())).toEqual(ABOUT_DEFAULTS)
+  })
+
+  it('turns down a service with no name, a bad time, or the wrong number of lines', async () => {
+    const service = ABOUT_DEFAULTS.services[0]
+    expect(await errorsOf(publish({ services: [{ ...service, name: '' }] }))).toEqual([
+      expect.objectContaining({ path: 'services.0.name' }),
+    ])
+    expect(await errorsOf(publish({ services: [{ ...service, time: 'soon' }] }))).toEqual([
+      expect.objectContaining({ path: 'services.0.time' }),
+    ])
+    expect(await errorsOf(publish({ services: [{ ...service, lines: [] }] }))).toEqual([
+      expect.objectContaining({ path: 'services.0.lines' }),
+    ])
+    const four = ['a', 'b', 'c', 'd'].map((text) => ({ text }))
+    expect(await errorsOf(publish({ services: [{ ...service, lines: four }] }))).toEqual([
+      expect.objectContaining({ path: 'services.0.lines' }),
+    ])
+  })
+
+  it('takes a constitution address only over https', async () => {
+    for (const url of ['ftp://x', 'javascript:alert(1)', '/constitution', 'http://example.org']) {
+      expect(
+        await errorsOf(publish({ constitution: { label: 'Read Our Constitution', url } })),
+        url,
+      ).toEqual([expect.objectContaining({ path: 'constitution.url' })])
+    }
+  })
+
+  it('takes only a PDF for the constitution', async () => {
+    const now = new Date().toISOString()
+    const jpeg = (await payload.db.create({
+      collection: 'media',
+      data: { filename: 'p.jpg', mimeType: 'image/jpeg', createdAt: now, updatedAt: now },
+    })) as Media
+    expect(
+      await errorsOf(publish({ constitution: { label: 'Read Our Constitution', file: jpeg.id } })),
+    ).toEqual([expect.objectContaining({ path: 'constitution.file' })])
+  })
+
+  it('publishes for everyone, refreshes the About page at once, and records it', async () => {
+    await publish({ hero: { heading: 'Version A' } })
+    expect((await read()).hero?.heading).toBe('Version A')
+    // The rest is the defaults, filled in by the admin
+    expect((await read()).services?.map(({ name }) => name)).toEqual(
+      ABOUT_DEFAULTS.services.map(({ name }) => name),
+    )
+    expect(nextCache.revalidateTag).toHaveBeenCalledWith('global_about-page', { expire: 0 })
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/about')
+    expect(await newestEntry()).toMatchObject({
+      action: 'published',
+      itemType: 'about-page',
+      title: 'About page',
+      who: ED,
+      audience: 'editors',
+    })
+  })
+
+  it('keeps a draft to signed-in people, and leaves the site as it was', async () => {
+    const before = await entryCount()
+    await saveDraft({ hero: { heading: 'Version B' } })
+    expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+    expect(nextCache.revalidatePath).not.toHaveBeenCalled()
+
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect((await read(true)).hero?.heading).toBe('Version A')
+    expect((await data.findAboutPage(payload)).hero?.heading).toBe('Version A')
+    const rest = await api('/globals/about-page?draft=true')
+    expect(((await rest.json()) as AboutPage).hero?.heading).toBe('Version A')
+    expect((await read(true, editor)).hero?.heading).toBe('Version B')
+    expect((await data.findAboutPage(payload, editor)).hero?.heading).toBe('Version B')
+    expect(await entryCount()).toBe(before + 1)
+    expect(await newestEntry()).toMatchObject({ action: 'savedDraft' })
+  })
+
+  it('doesn’t record the live preview’s autosaves', async () => {
+    const before = await entryCount()
+    const autosave = await api(
+      '/globals/about-page?draft=true&autosave=true',
+      { method: 'POST', body: JSON.stringify({ who: { text: 'Typing a new line…' } }) },
+      true,
+    )
+    expect(autosave.status).toBe(200)
+    expect(await entryCount()).toBe(before)
+    expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+    expect((await read(true, editor)).who?.text).toBe('Typing a new line…')
+    expect((await read()).who?.text).toBe(ABOUT_DEFAULTS.who.text)
+  })
+
+  it('can be changed only by someone signed in', async () => {
+    await expect(
+      payload.updateGlobal({
+        slug: 'about-page',
+        data: { who: { text: 'Vandalized' } },
+        overrideAccess: false,
+      }),
+    ).rejects.toThrow()
+    const rest = await api('/globals/about-page', {
+      method: 'POST',
+      body: JSON.stringify({ who: { text: 'Vandalized' } }),
+    })
+    expect(rest.status).toBe(403)
+  })
+
+  it('makes the sections’ content: the PDF wins over the address, and neither means no button', async () => {
+    const now = new Date().toISOString()
+    const pdf = (await payload.db.create({
+      collection: 'media',
+      data: {
+        filename: 'constitution.pdf',
+        mimeType: 'application/pdf',
+        url: '/api/media/file/constitution.pdf',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })) as Media
+    const photo = (await payload.db.create({
+      collection: 'media',
+      data: {
+        alt: ' The sanctuary ',
+        filename: 'room.jpg',
+        mimeType: 'image/jpeg',
+        url: '/api/media/file/room.jpg',
+        focalX: 40,
+        focalY: 60,
+        createdAt: now,
+        updatedAt: now,
+      },
+    })) as Media
+
+    await publish({
+      hero: { heading: 'Welcome', photo: photo.id },
+      constitution: { label: 'Read Our Constitution', file: pdf.id, url: 'https://example.org/c' },
+    })
+    let content = await data.getAboutContent({ photos: BUILT_IN })
+    expect(content.hero.photo).toMatchObject({ alt: 'The sanctuary', position: '40% 60%' })
+    expect(content.constitution).toEqual({
+      label: 'Read Our Constitution',
+      href: '/api/media/file/constitution.pdf',
+      isFile: true,
+    })
+    // Four built-in photos, in order, for the four default services
+    expect(content.services.map((s) => s.photo)).toEqual(BUILT_IN.services)
+    expect(content.services.map((s) => s.time)).toEqual([
+      '9:45 am',
+      '11:00 am',
+      '6:00 pm',
+      '6:30 pm',
+    ])
+    expect(content.beliefs.articles).toHaveLength(8)
+    expect(content.beliefs.articles[0].paragraphs).toHaveLength(3)
+    expect(content.beliefs.fullStatement).toBeNull()
+    expect(content.cta).toEqual({
+      heading: 'Looking for a church community?',
+      button: { label: 'Get In Touch', href: '/contact' },
+    })
+
+    await publish({
+      constitution: { label: 'Read Our Constitution', file: null, url: 'https://example.org/c' },
+    })
+    content = await data.getAboutContent({ photos: BUILT_IN })
+    expect(content.constitution).toEqual({
+      label: 'Read Our Constitution',
+      href: 'https://example.org/c',
+      isFile: false,
+    })
+
+    await publish({ constitution: { label: 'Read Our Constitution', file: null, url: '' } })
+    content = await data.getAboutContent({ photos: BUILT_IN })
+    expect(content.constitution).toBeNull()
+  })
+
+  it('can be unpublished, which puts the defaults back on the site', async () => {
+    const unpublish = await api(
+      '/globals/about-page',
+      { method: 'POST', body: JSON.stringify({ _status: 'draft' }) },
+      true,
+    )
+    expect(unpublish.status).toBe(200)
+    expect(await newestEntry()).toMatchObject({ action: 'unpublished', title: 'About page' })
+    expect(nextCache.revalidatePath).toHaveBeenCalledWith('/about')
+    expect(data.withAboutDefaults(await data.getAboutPage())).toEqual(ABOUT_DEFAULTS)
+  })
+})
+
+describe('the sections’ content from plain data', () => {
+  it('cycles the built-in photos for a fifth service, and breaks paragraphs at blank lines', async () => {
+    const data = await import('@/AboutPage/data')
+    const five = [
+      ...ABOUT_DEFAULTS.services,
+      { name: 'Prayer', time: '7 pm', lines: [{ text: 'Pray.' }] },
+    ]
+    const content = data.toAboutContent({
+      about: { ...ABOUT_DEFAULTS, services: five },
+      photos: BUILT_IN,
+    })
+    expect(content.services).toHaveLength(5)
+    expect(content.services[4].photo).toBe(BUILT_IN.services[0])
+    expect(content.services[4].time).toBe('7:00 pm')
+    expect(data.paragraphsOf('One.\n\nTwo\nlines.\n\n\nThree.')).toEqual([
+      'One.',
+      'Two lines.',
+      'Three.',
+    ])
+  })
+})

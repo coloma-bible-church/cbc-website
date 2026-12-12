@@ -1,0 +1,73 @@
+/**
+ * What the About page says until an editor publishes the About page global: its fields' default
+ * values in the admin, and what visitors see before the first publish. No Payload here, so the
+ * frontend and the tests can use it. Photos aren't here: until an editor chooses one, the page
+ * uses the built-in photos (./images).
+ */
+import { BELIEFS_ARTICLES } from './beliefs'
+
+/** A button: the words on it, and the address it goes to */
+export type SiteLinkValue = { label: string; url: string }
+
+export const ABOUT_DEFAULTS = {
+  hero: { heading: 'About Our Church' },
+  // The first sentence is the church's own, from colomabible.org/about
+  why: {
+    text:
+      'We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a ' +
+      'congregation of men and women who have believed in Jesus Christ and proclaim him to the world.',
+  },
+  who: {
+    text:
+      'We are a multigenerational community of believers from all walks of life who love to live ' +
+      'in community.',
+  },
+  // Names and times as on colomabible.org/service-times (Site settings has the same four)
+  services: [
+    {
+      name: 'Sunday School',
+      time: '9:45 am',
+      lines: [{ text: 'Join us for thought-provoking conversation on the week’s Scripture.' }],
+    },
+    {
+      name: 'Sunday Morning Worship',
+      time: '11:00 am',
+      lines: [
+        { text: 'We sing together in praise of our Lord.' },
+        { text: 'We pray together, depending on him.' },
+        { text: 'We read God’s Word and hear it preached and taught.' },
+      ],
+    },
+    {
+      name: 'Sunday Evening Worship',
+      time: '6:00 pm',
+      lines: [{ text: 'Join us for songs, fellowship and prayer.' }],
+    },
+    {
+      name: 'Wednesday Evening Bible Study and Prayer Meeting',
+      time: '6:30 pm',
+      lines: [{ text: 'Join us for Bible study and prayer.' }],
+    },
+  ],
+  beliefs: {
+    summary:
+      'We believe the Bible is God’s inspired and trustworthy Word. We believe in one God, who is ' +
+      'Father, Son and Holy Spirit, and that Jesus Christ, fully God and fully man, died for our ' +
+      'sins, rose again, and will return. We believe the church is God’s people, who gather in ' +
+      'local congregations to worship, learn and serve.',
+    articles: BELIEFS_ARTICLES,
+  },
+  constitution: {
+    label: 'Read Our Constitution',
+    // The only place the constitution lives today (colomabible.org/constitution): a Google Doc
+    url: 'https://docs.google.com/document/d/1jOdjLPckWhMZzAWKne4Kbw1KmsdU2PlCva28Kt-x8ag/preview',
+  },
+  cta: {
+    heading: 'Looking for a church community?',
+    button: { label: 'Get In Touch', url: '/contact' } as SiteLinkValue,
+  },
+}
+
+/** What search results show for the About page when an editor hasn't written a description */
+export const ABOUT_DESCRIPTION =
+  'About Coloma Bible Church: why we exist, who we are, when we meet, and what we believe.'
