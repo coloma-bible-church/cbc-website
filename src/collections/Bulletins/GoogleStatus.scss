@@ -1,0 +1,56 @@
+@import '@payloadcms/ui/scss';
+
+.google-status {
+  margin-bottom: base(1.5);
+  padding: base(0.75);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-elevation-50);
+
+  // Colored like Payload's warning banners when something needs fixing
+  &--problem {
+    background: var(--theme-warning-150);
+    color: var(--theme-warning-800);
+  }
+
+  &__heading {
+    margin: 0 0 base(0.25);
+  }
+
+  &__missing {
+    margin: 0 0 base(0.5);
+    font-weight: 600;
+  }
+
+  &__help {
+    margin: 0 0 base(0.5);
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__check + &__check {
+    margin-top: base(0.25);
+  }
+
+  &__mark {
+    display: inline-block;
+    width: base(0.75);
+    font-weight: 600;
+  }
+
+  &__check--ok &__mark {
+    color: var(--theme-success-500);
+  }
+
+  &__check--failed &__mark {
+    color: var(--theme-error-500);
+  }
+
+  &__fix {
+    display: block;
+    margin-left: base(0.75);
+  }
+}

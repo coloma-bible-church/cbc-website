@@ -82,7 +82,12 @@ export function attributeJobs(payload: Payload) {
   for (const task of payload.config.jobs?.tasks ?? []) {
     const { handler } = task
     if (typeof handler !== 'function' || wrapped.has(task)) continue
-    const job = task.slug === 'schedulePublish' ? 'scheduled publishing' : `the ${task.slug} job`
+    const job =
+      task.slug === 'schedulePublish'
+        ? 'scheduled publishing'
+        : task.label
+          ? `the ${task.label}`
+          : `the ${task.slug} job`
     task.handler = ((args: Parameters<typeof handler>[0]) =>
       jobRuns.run(job, () => handler(args))) as typeof handler
     wrapped.add(task)

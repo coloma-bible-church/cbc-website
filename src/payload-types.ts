@@ -79,6 +79,7 @@ export interface Config {
     'old-site-records': OldSiteRecord;
     voiceprints: Voiceprint;
     'groupme-posts': GroupMePost;
+    bulletins: Bulletin;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -109,6 +110,7 @@ export interface Config {
     'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
     voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
     'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
+    bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -129,11 +131,13 @@ export interface Config {
     header: Header;
     footer: Footer;
     'site-settings': SiteSetting;
+    'payload-jobs-stats': PayloadJobsStat;
   };
   globalsSelect: {
     header: HeaderSelect<false> | HeaderSelect<true>;
     footer: FooterSelect<false> | FooterSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
+    'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
   locale: null;
   widgets: {
@@ -142,6 +146,7 @@ export interface Config {
   user: User;
   jobs: {
     tasks: {
+      snapshotBulletin: TaskSnapshotBulletin;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -1097,6 +1102,38 @@ export interface GroupMePost {
   createdAt: string;
 }
 /**
+ * The bulletin as a PDF for each Sunday, which the website shows. Every Sunday at 10:30 AM the website saves the bulletin Google Doc here by itself, so there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a wrong one, open it and choose a new file.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bulletins".
+ */
+export interface Bulletin {
+  id: number;
+  /**
+   * The Sunday this bulletin is for. Pick it on the calendar.
+   */
+  sunday: string;
+  /**
+   * Made from the Sunday’s date
+   */
+  title?: string | null;
+  /**
+   * Weekly snapshot: saved from the Google Doc on Sunday morning. Uploaded by an editor: someone uploaded the PDF here. Restored from version history: made later from the Doc’s past versions.
+   */
+  source: 'snapshot' | 'uploaded' | 'history';
+  prefix?: string | null;
+  _objectKey?: string | null;
+  updatedAt: string;
+  createdAt: string;
+  url?: string | null;
+  thumbnailURL?: string | null;
+  filename?: string | null;
+  mimeType?: string | null;
+  filesize?: number | null;
+  width?: number | null;
+  height?: number | null;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
@@ -1222,6 +1259,7 @@ export interface ActivityEntry {
         | 'series'
         | 'sermon-audio'
         | 'groupme-posts'
+        | 'bulletins'
         | 'redirects'
         | 'forms'
         | 'form-submissions'
@@ -1313,7 +1351,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'schedulePublish';
+        taskSlug: 'inline' | 'snapshotBulletin' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1346,10 +1384,19 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'snapshotBulletin' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
+  meta?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -1407,6 +1454,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'groupme-posts';
         value: number | GroupMePost;
+      } | null)
+    | ({
+        relationTo: 'bulletins';
+        value: number | Bulletin;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -1916,6 +1967,26 @@ export interface GroupmePostsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "bulletins_select".
+ */
+export interface BulletinsSelect<T extends boolean = true> {
+  sunday?: T;
+  title?: T;
+  source?: T;
+  prefix?: T;
+  _objectKey?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  url?: T;
+  thumbnailURL?: T;
+  filename?: T;
+  mimeType?: T;
+  filesize?: T;
+  width?: T;
+  height?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects_select".
  */
 export interface RedirectsSelect<T extends boolean = true> {
@@ -2161,6 +2232,7 @@ export interface PayloadJobsSelect<T extends boolean = true> {
   queue?: T;
   waitUntil?: T;
   processing?: T;
+  meta?: T;
   updatedAt?: T;
   createdAt?: T;
 }
@@ -2320,6 +2392,24 @@ export interface SiteSetting {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats".
+ */
+export interface PayloadJobsStat {
+  id: number;
+  stats?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
@@ -2393,6 +2483,16 @@ export interface SiteSettingsSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "payload-jobs-stats_select".
+ */
+export interface PayloadJobsStatsSelect<T extends boolean = true> {
+  stats?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "collections_widget".
  */
 export interface CollectionsWidget {
@@ -2400,6 +2500,16 @@ export interface CollectionsWidget {
     [k: string]: unknown;
   };
   width: 'full';
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskSnapshotBulletin".
+ */
+export interface TaskSnapshotBulletin {
+  input?: unknown;
+  output: {
+    result?: string | null;
+  };
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

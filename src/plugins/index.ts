@@ -265,6 +265,8 @@ export const plugins: Plugin[] = [
     enabled: Boolean(process.env.AZURE_STORAGE_CONNECTION_STRING),
     collections: {
       media: true,
+      // The weekly bulletins' PDFs, in the same private container, which the site serves
+      bulletins: { prefix: 'bulletins' },
     },
     connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING || '',
     containerName: process.env.AZURE_STORAGE_CONTAINER_NAME || 'media',
@@ -284,7 +286,7 @@ export const plugins: Plugin[] = [
     allowContainerCreate: false,
     clientUploads: true,
   }),
-  keepStorageFields(['media', 'sermon-audio']),
+  keepStorageFields(['media', 'sermon-audio', 'bulletins']),
   onlyAudioClientUploads,
   // Last, so it can record changes to the collections the plugins above add
   activityLog(),

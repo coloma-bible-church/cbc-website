@@ -53,6 +53,8 @@ const LOGGED: Record<string, Logged> = {
   redirects: {},
   // Only the posting endpoint updates a post, to record GroupMe's answer
   'groupme-posts': { updates: false },
+  // The weekly snapshot adds one each Sunday, as "the Sunday bulletin snapshot"
+  bulletins: {},
 }
 
 // Media folders, which Payload adds after the plugins have run, and only edits in a drawer

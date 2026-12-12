@@ -17,6 +17,7 @@ import { SermonAudio } from './collections/SermonAudio'
 import { OldSiteRecords } from './collections/OldSiteRecords'
 import { Voiceprints } from './collections/Voiceprints'
 import { GroupMePosts } from './collections/GroupMePosts'
+import { Bulletins } from './collections/Bulletins'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
@@ -29,6 +30,8 @@ import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
 import { SITE_NAME } from './utilities/siteName'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
+import { snapshotBulletinTask } from './bulletins/snapshot'
+import { googleStatusEndpoint } from './google/statusEndpoint'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -154,10 +157,13 @@ export default buildConfig({
     OldSiteRecords,
     Voiceprints,
     GroupMePosts,
+    Bulletins,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
   csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),
+  // GET /api/google-status, for editors (src/google/statusEndpoint.ts)
+  endpoints: [googleStatusEndpoint],
   // On App Service, send through Microsoft 365 with the managed identity. Elsewhere (local
   // development), Payload writes emails, including password-reset links, to the log.
   email: process.env.IDENTITY_ENDPOINT
@@ -212,6 +218,9 @@ export default buildConfig({
         return authHeader === `Bearer ${secret}`
       },
     },
-    tasks: [],
+    // Scheduled publishing adds its own task. The snapshot's schedule makes each call to
+    // /api/payload-jobs/run (every 5 minutes, from the Logic App) queue it; see
+    // src/bulletins/snapshot.ts.
+    tasks: [snapshotBulletinTask],
   },
 })
