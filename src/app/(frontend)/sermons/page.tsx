@@ -13,10 +13,10 @@ import { SermonFilters } from '@/components/Sermons/SermonFilters'
 import { SermonList } from '@/components/Sermons/SermonList'
 import { SermonPagination } from '@/components/Sermons/SermonPagination'
 import { SermonSort } from '@/components/Sermons/SermonSort'
-// Photo: "Audience seated in a church during a service" by Christian Harb on Unsplash
-// https://unsplash.com/photos/audience-seated-in-a-church-during-a-service-e77txgeniiU
-// Unsplash License (free to use, no attribution required): https://unsplash.com/license
-// Downloaded 2026-12-11 at 2400px wide.
+// Photo: "Person standing behind a podium with a Bible" by Pavel Danilyuk on Pexels, a stand-in until
+// the church's own photos are ready: https://www.pexels.com/photo/person-standing-behind-a-podium-with-a-bible-8815042/
+// Pexels License (free to use, no attribution required): https://www.pexels.com/license/
+// Downloaded 2026-12-11, resized to 2400px wide.
 import heroImage from '@/assets/hero-sermons.jpg'
 import { formatPassage } from '@/sermons/bible'
 import {

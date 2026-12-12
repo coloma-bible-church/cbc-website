@@ -5,7 +5,7 @@
 export const SERMONS_COPY = {
   heroHeading: 'Listen Now',
   latestHeading: 'Latest Sermon',
-  // The designer's sentence trails off: the church needs to write the rest
-  latestIntro: 'Listen to our latest sermon here. Our messages consist of…',
+  // The design's sentence went on ("Our messages consist of…"); the church may add to it
+  latestIntro: 'Listen to our latest sermon here.',
   archiveHeading: 'Sermon Archive',
 } as const

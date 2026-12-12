@@ -42,3 +42,6 @@ cms-old-site*.json
 # Figma's frame pictures stay local: they contain watermarked Adobe Stock previews and this repository may
 # become public. Anyone with a FIGMA_TOKEN can export them again (design/figma/README.md).
 design/figma/frames/
+
+# Next.js' dev server writes agent instructions here on every start; the repo doesn't use them
+/AGENTS.md
