@@ -32,6 +32,11 @@ const getPagesSitemap = unstable_cache(
     const dateFallback = new Date().toISOString()
 
     const defaultSitemap = [
+      // The home page is its own route, whatever is in Pages
+      {
+        loc: `${SITE_URL}/`,
+        lastmod: dateFallback,
+      },
       {
         loc: `${SITE_URL}/search`,
         lastmod: dateFallback,
@@ -55,7 +60,7 @@ const getPagesSitemap = unstable_cache(
           .filter((page) => Boolean(page?.slug))
           .map((page) => {
             return {
-              loc: page?.slug === 'home' ? `${SITE_URL}/` : `${SITE_URL}/${page?.slug}`,
+              loc: `${SITE_URL}/${page?.slug}`,
               lastmod: page.updatedAt || dateFallback,
             }
           })
