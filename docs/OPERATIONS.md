@@ -486,7 +486,7 @@ To change an id: run `gh secret set GOOGLE_BULLETIN_DOC` (or `GOOGLE_CALENDAR_ID
 Share from Google, signed in as the account that owns each one, with the service account's address:
 
 - **The bulletin Doc**, as a **Viewer**, with **Notify people** unticked. Share the Doc only, never its folder: the folder holds prayer sheets and other papers that aren't for the website.
-- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out any event marked **Private** (or confidential) and canceled ones itself: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
+- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), canceled or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
 
 To stop the site reading either one, remove the service account from its sharing.
 

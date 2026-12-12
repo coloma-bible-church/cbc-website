@@ -31,13 +31,13 @@ export type GoogleEvent = {
   end?: { date?: string; dateTime?: string }
 }
 
-// People's own entries, which a shared calendar can still hold: never for the website
-const PERSONAL_TYPES = new Set(['outOfOffice', 'focusTime', 'workingLocation', 'birthday'])
-
 /**
  * Turns Google's events into the site's, leaving out what the public mustn't see. The site reads
  * the calendar as a service account allowed to see every event's details, so it drops events
- * marked private or confidential (whose details the public calendar hides) and canceled ones.
+ * marked private or confidential (whose details the public calendar hides) and canceled ones. It
+ * keeps only ordinary events: never people's own entries (out of office, focus time, birthdays,
+ * reservations from Gmail), nor any kind Google adds later. An event with no title is left out
+ * too, in case Google hides a private event's details without saying it's private.
  */
 export function normalizeEvents(items: GoogleEvent[]): CalendarEvent[] {
   return items.flatMap((item) => {
@@ -49,8 +49,9 @@ export function normalizeEvents(items: GoogleEvent[]): CalendarEvent[] {
 export function normalizeEvent(item: GoogleEvent): CalendarEvent | undefined {
   if (item.status === 'cancelled') return undefined
   if (item.visibility === 'private' || item.visibility === 'confidential') return undefined
-  if (item.eventType && PERSONAL_TYPES.has(item.eventType)) return undefined
-  if (!item.id || !item.start || !item.end) return undefined
+  if (item.eventType && item.eventType !== 'default') return undefined
+  const title = item.summary?.trim()
+  if (!title || !item.id || !item.start || !item.end) return undefined
 
   let start: string, end: string, allDay: boolean
   if (item.start.date && item.end.date) {
@@ -73,7 +74,7 @@ export function normalizeEvent(item: GoogleEvent): CalendarEvent | undefined {
   const description = item.description ? toPlainText(item.description) : ''
   return {
     id: item.id,
-    title: item.summary?.trim() || 'Event',
+    title,
     start,
     end,
     allDay,

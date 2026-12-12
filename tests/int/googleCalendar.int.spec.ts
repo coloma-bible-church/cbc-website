@@ -98,18 +98,24 @@ describe('normalizeEvents', () => {
       { id: 'confidential', summary: 'Elders: discipline', visibility: 'confidential', ...when },
       { id: 'canceled', summary: 'Hymn sing', status: 'cancelled', ...when },
       { id: 'away', summary: 'Out of office', eventType: 'outOfOffice', ...when },
+      { id: 'flight', summary: 'Flight to Denver', eventType: 'fromGmail', ...when },
+      { id: 'future', summary: 'A kind Google adds later', eventType: 'somethingNew', ...when },
+      { id: 'ordinary', summary: 'Hymn sing', eventType: 'default', ...when },
     ])
-    expect(events.map((event) => event.id)).toEqual(['public', 'default'])
+    expect(events.map((event) => event.id)).toEqual(['public', 'default', 'ordinary'])
   })
 
-  it('names an untitled event, and skips ones without times', () => {
+  it('skips events without a title or without times', () => {
+    const day = { start: { date: '2026-12-20' }, end: { date: '2026-12-21' } }
     expect(
       normalizeEvents([
-        { id: 'untitled', start: { date: '2026-12-20' }, end: { date: '2026-12-21' } },
+        { id: 'untitled', ...day },
+        { id: 'blank', summary: '  ', ...day },
         { id: 'no-times', summary: 'Broken' },
+        { id: 'titled', summary: 'Work day', ...day },
       ]),
     ).toEqual([
-      { id: 'untitled', title: 'Event', start: '2026-12-20', end: '2026-12-20', allDay: true },
+      { id: 'titled', title: 'Work day', start: '2026-12-20', end: '2026-12-20', allDay: true },
     ])
   })
 })
