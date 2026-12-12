@@ -23,7 +23,8 @@ env:
 jobs:
   backup:
     runs-on: ubuntu-26.04
-    timeout-minutes: 15
+    # Room for the firewall steps to wait out a deploy's rule changes, up to 15 minutes each
+    timeout-minutes: 45
     services:
       # A throwaway database to prove every dump actually restores
       postgres:
@@ -36,7 +37,7 @@ jobs:
         options: >-
           --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
     steps:
-      # For scripts/pg.sh
+      # For scripts/pg.sh and scripts/pg-firewall.sh
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: scripts
@@ -47,6 +48,14 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      # The database's firewall lets in only the web app, and runners that open a rule of their own
+      # (scripts/pg-firewall.sh); the last steps close this one, whatever happens
+      - name: Open the PostgreSQL database to this runner
+        id: open-db
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: bash scripts/pg-firewall.sh open "$RG" runner-backup
 
       # Connecting as main.bicep has the site connect, with the password the deploy gave the server.
       # pg_dump only reads; its custom format is compressed, and restores with pg_restore.
@@ -196,3 +205,17 @@ jobs:
           compare "$(az storage account list -g "$RG" --query "[?starts_with(name,'st') && !starts_with(name,'stbak') && !starts_with(name,'staud')].name | [0]" -o tsv)" media
           compare "$(account staud)" sermons
           echo "Compared $checked copies with their sources, byte for byte: all match" >> "$GITHUB_STEP_SUMMARY"
+
+      # Signed in again, since the steps above can outlast GitHub's token for Azure
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: always() && steps.open-db.outcome != 'skipped'
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Close the PostgreSQL database to this runner
+        if: always() && steps.open-db.outcome != 'skipped'
+        env:
+          RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+        run: bash scripts/pg-firewall.sh close "$RG" runner-backup
