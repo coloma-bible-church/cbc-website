@@ -12,12 +12,13 @@ import { MissionBand } from '@/HomePage/components/MissionBand'
 import { PhotoStrip } from '@/HomePage/components/PhotoStrip'
 import { ServiceTimes } from '@/HomePage/components/ServiceTimes'
 import { WhatToExpect } from '@/HomePage/components/WhatToExpect'
-import type { HomeContent, HomePhoto } from '@/HomePage/types'
+import type { HomeContent } from '@/HomePage/types'
+import type { Photo } from '@/utilities/mediaPhoto'
 
 afterEach(cleanup)
 
 const picture = { src: '/test.jpg', width: 1200, height: 900 }
-const photo = (alt = 'A photo'): HomePhoto => ({ image: picture, alt })
+const photo = (alt = 'A photo'): Photo => ({ image: picture, alt })
 
 const times = [
   { name: 'Sunday School', time: '9:45 am' },

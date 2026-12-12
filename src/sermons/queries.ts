@@ -1,12 +1,12 @@
 import type { Payload, TypedUser, Where } from 'payload'
 
 import { unstable_cache } from 'next/cache'
-import { getPayload } from 'payload'
 
 import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
 import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import type { Sermon, Series, Speaker } from '@/payload-types'
 import { draftOptions } from '@/utilities/drafts'
+import { payloadClient } from '@/utilities/payloadClient'
 import {
   BOOKS,
   bookByCode,
@@ -547,9 +547,6 @@ export async function loadSlugs(payload: Payload, collection: Published): Promis
   })
   return found.docs.map((doc) => doc.slug)
 }
-
-// Imported when first needed, so this module can load (in tests, say) before the database is chosen
-const payloadClient = async () => getPayload({ config: (await import('@payload-config')).default })
 
 // Cached until a sermon, speaker or series changes (see revalidateSermon). The hourly refresh
 // catches changes that don't revalidate, such as the importer's.

@@ -2,28 +2,25 @@
 // newest bulletin, sermon and hymns, made into the sections' view model (./types).
 import type { Payload, TypedUser } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-import { getPayload } from 'payload'
-
 import { getLatestBulletin, type BulletinSummary } from '@/bulletins/queries'
 import { bulletinTitle } from '@/bulletins/sunday'
-import { MEDIA_TAG } from '@/collections/Media'
 import { formatSermonDay } from '@/components/Sermons/format'
 import { getNewestHymns, type NewHymn } from '@/hymns/queries'
 import { isYouTubeUrl } from '@/hymns/youtube'
-import type { HomePage, Media, SiteSetting } from '@/payload-types'
+import type { HomePage, SiteSetting } from '@/payload-types'
 import { getLatestSermon, type SermonListItem } from '@/sermons/queries'
 import { sermonAudioPath, sermonPath } from '@/sermons/urls'
 import { formatTime, serviceShortName } from '@/SiteSettings/format'
 import { getCachedGlobal } from '@/utilities/getGlobals'
+import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
+import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
+import { payloadClient } from '@/utilities/payloadClient'
 import { HOME_DEFAULTS } from './defaults'
-import { HOME_PAGE_TAG } from './hooks/revalidateHomePage'
 import type {
   HomeBulletin,
   HomeContent,
   HomeHymn,
   HomeLink,
-  HomePhoto,
   HomeServiceTime,
   HomeSermon,
 } from './types'
@@ -39,41 +36,24 @@ const DEFAULTS: HomePageFields = HOME_DEFAULTS
 
 /** The photos built into the site, for each photo an editor hasn't chosen (src/HomePage/images) */
 export type HomeBuiltInPhotos = {
-  hero: HomePhoto
-  whatToExpect: HomePhoto
-  community: HomePhoto[]
+  hero: Photo
+  whatToExpect: Photo
+  community: Photo[]
 }
-
-// Imported when first needed, so this module can load (in tests, say) before the database is chosen
-const payloadClient = async () => getPayload({ config: (await import('@payload-config')).default })
 
 /**
  * The Home page global with its photos filled in: what's published or, for a signed-in user
  * previewing, their latest draft. Never published, it's `{}` for visitors: its read access only
  * lets them see a published one.
  */
-export function findHomePage(
-  payload: Payload,
-  user: TypedUser | null = null,
-): Promise<Partial<HomePage>> {
-  return payload.findGlobal({
-    slug: 'home-page',
-    depth: 1,
-    draft: user != null,
-    overrideAccess: false,
-    user,
-  })
-}
+export const findHomePage = (payload: Payload, user: TypedUser | null = null) =>
+  findPageGlobal(payload, 'home-page', user)
 
 /**
  * The published Home page global, cached until it's published again (revalidateHomePage) or a
  * photo in Media changes, or for an hour
  */
-export const getHomePage = unstable_cache(
-  async () => findHomePage(await payloadClient()),
-  ['home-page'],
-  { tags: [HOME_PAGE_TAG, MEDIA_TAG], revalidate: 3600 },
-)
+export const getHomePage = cachedPageGlobal('home-page')
 
 /**
  * The global as saved or, if it was never published (never saved, for a preview), the defaults.
@@ -90,17 +70,6 @@ export function withHomeDefaults(doc: Partial<HomePage> | null | undefined): Hom
     panels: doc.panels ?? DEFAULTS.panels,
     meta: doc.meta,
   }
-}
-
-/** "50% 30%": where a photo's focal point is, for object-position */
-const focalPoint = (media: Media) =>
-  media.focalX != null && media.focalY != null ? `${media.focalX}% ${media.focalY}%` : undefined
-
-/** A photo chosen from Media, if it's still there and is an image */
-export function mediaPhoto(value: number | Media | null | undefined): HomePhoto | undefined {
-  if (!value || typeof value !== 'object' || !value.url) return undefined
-  if (value.mimeType && !value.mimeType.startsWith('image/')) return undefined
-  return { media: value, alt: value.alt?.trim() ?? '', position: focalPoint(value) }
 }
 
 /** The links an editor filled in; a half-written one in a draft is left out */

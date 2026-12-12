@@ -2,18 +2,15 @@
 // bulletins, made into the sections' view model (./types).
 import type { Payload, TypedUser } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-import { getPayload } from 'payload'
-
 import { getBulletins, type BulletinSummary } from '@/bulletins/queries'
-import { MEDIA_TAG } from '@/collections/Media'
 import { getNewestHymns, type NewHymn } from '@/hymns/queries'
-import { youtubeId } from '@/hymns/youtube'
-import type { Media, ResourcesPage } from '@/payload-types'
+import { youtubeId, youtubeThumbnailUrl } from '@/hymns/youtube'
+import type { ResourcesPage } from '@/payload-types'
+import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
+import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
+import { payloadClient } from '@/utilities/payloadClient'
 import { RESOURCES_DEFAULTS } from './defaults'
-import { RESOURCES_PAGE_TAG } from './hooks/revalidateResourcesPage'
-import type { ResourcesBulletin, ResourcesContent, ResourcesHymn, ResourcesPhoto } from './types'
-import { youtubeThumbnailUrl } from './youtube'
+import type { ResourcesBulletin, ResourcesContent, ResourcesHymn } from './types'
 
 /** The Resources page global's own fields, as saved or as on a new site */
 export type ResourcesPageFields = Pick<ResourcesPage, 'hero' | 'hymns' | 'bulletins' | 'meta'>
@@ -21,34 +18,17 @@ export type ResourcesPageFields = Pick<ResourcesPage, 'hero' | 'hymns' | 'bullet
 const DEFAULTS: ResourcesPageFields = RESOURCES_DEFAULTS
 
 /** The photo built into the site, for when an editor hasn't chosen one (src/ResourcesPage/images) */
-export type ResourcesBuiltInPhotos = { hero: ResourcesPhoto }
-
-// Imported when first needed, so this module can load (in tests, say) before the database is chosen
-const payloadClient = async () => getPayload({ config: (await import('@payload-config')).default })
+export type ResourcesBuiltInPhotos = { hero: Photo }
 
 /**
  * The Resources page global: what's published or, for a signed-in user previewing, their latest
  * draft. Never published, it's `{}` for visitors.
  */
-export function findResourcesPage(
-  payload: Payload,
-  user: TypedUser | null = null,
-): Promise<Partial<ResourcesPage>> {
-  return payload.findGlobal({
-    slug: 'resources-page',
-    depth: 1,
-    draft: user != null,
-    overrideAccess: false,
-    user,
-  })
-}
+export const findResourcesPage = (payload: Payload, user: TypedUser | null = null) =>
+  findPageGlobal(payload, 'resources-page', user)
 
 /** The published global, cached until it's published again or a photo in Media changes, or an hour */
-export const getResourcesPage = unstable_cache(
-  async () => findResourcesPage(await payloadClient()),
-  ['resources-page'],
-  { tags: [RESOURCES_PAGE_TAG, MEDIA_TAG], revalidate: 3600 },
-)
+export const getResourcesPage = cachedPageGlobal('resources-page')
 
 /** The global as saved or, if it was never published, the defaults. Never merged field by field. */
 export function withResourcesDefaults(
@@ -61,17 +41,6 @@ export function withResourcesDefaults(
     bulletins: doc.bulletins ?? DEFAULTS.bulletins,
     meta: doc.meta,
   }
-}
-
-/** "50% 30%": where a photo's focal point is, for object-position */
-const focalPoint = (media: Media) =>
-  media.focalX != null && media.focalY != null ? `${media.focalX}% ${media.focalY}%` : undefined
-
-/** A photo chosen from Media, if it's still there and is an image */
-export function mediaPhoto(value: number | Media | null | undefined): ResourcesPhoto | undefined {
-  if (!value || typeof value !== 'object' || !value.url) return undefined
-  if (value.mimeType && !value.mimeType.startsWith('image/')) return undefined
-  return { media: value, alt: value.alt?.trim() ?? '', position: focalPoint(value) }
 }
 
 /** The newest hymns; a video only where the link is a YouTube video's */

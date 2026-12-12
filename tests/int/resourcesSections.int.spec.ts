@@ -7,7 +7,7 @@ import { HymnCard } from '@/ResourcesPage/components/HymnCard'
 import { HymnsBand } from '@/ResourcesPage/components/HymnsBand'
 import { ResourcesHero } from '@/ResourcesPage/components/ResourcesHero'
 import type { ResourcesContent, ResourcesHymn } from '@/ResourcesPage/types'
-import { youtubeThumbnailUrl } from '@/ResourcesPage/youtube'
+import { youtubeThumbnailUrl } from '@/hymns/youtube'
 
 afterEach(cleanup)
 
