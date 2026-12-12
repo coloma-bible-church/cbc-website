@@ -54,3 +54,8 @@ export function sermonMetadata({
     ...(noindex ? { robots: { index: false, follow: true } } : {}),
   }
 }
+
+const longDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: TIME_ZONE })
+
+/** "Sunday, October 26, 2026", on the church's calendar */
+export const formatSermonDay = (date: string | Date) => longDateFormat.format(new Date(date))

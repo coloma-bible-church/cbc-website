@@ -19,6 +19,10 @@ type HeroProps = {
   children?: React.ReactNode
   /** Beside the heading on a wide hero, under it on a narrow one: e.g. the service times */
   aside?: React.ReactNode
+  /** Above the heading: a breadcrumb or a label */
+  eyebrow?: React.ReactNode
+  /** Centers the heading and what's under it, as on the Sermons page */
+  align?: 'start' | 'center'
   className?: string
 }
 
@@ -36,6 +40,8 @@ export const Hero: React.FC<HeroProps> = ({
   imageAlt,
   children,
   aside,
+  eyebrow,
+  align = 'start',
   className,
 }) => (
   <section
@@ -65,9 +71,12 @@ export const Hero: React.FC<HeroProps> = ({
         aside && '@4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center',
       )}
     >
-      <div className="max-w-[40rem]">
+      <div className={cn('max-w-[40rem]', align === 'center' && 'mx-auto text-center')}>
+        {eyebrow && <div className="mb-4 text-sm text-white/85">{eyebrow}</div>}
         <Heading className="text-h1 font-heading font-semibold text-white">{heading}</Heading>
-        {children && <div className="mt-6 grid gap-6 text-lead">{children}</div>}
+        {React.Children.toArray(children).length > 0 && (
+          <div className="mt-6 grid gap-6 text-lead">{children}</div>
+        )}
       </div>
       {aside && <div>{aside}</div>}
     </div>

@@ -17,13 +17,13 @@ export const SermonSort: React.FC<{
   path?: string
   query: SermonQuery
 }> = ({ path, query }) => (
-  <nav aria-label="Sort sermons" className="flex gap-3 text-sm text-muted-foreground">
+  <nav aria-label="Sort sermons" className="flex gap-3 text-sm text-navy">
     {ORDERS.map(({ sort, label }) => {
       const current = query.sort === sort
       return (
         <Link
           aria-current={current ? 'true' : undefined}
-          className={current ? 'font-semibold text-foreground' : 'underline hover:text-foreground'}
+          className={current ? 'font-semibold' : 'underline hover:no-underline'}
           href={sermonListPath({ ...query, sort }, 1, path)}
           key={label}
         >

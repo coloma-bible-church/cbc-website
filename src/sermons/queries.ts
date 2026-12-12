@@ -286,7 +286,7 @@ const listOptions = {
   depth: 1,
   draft: false,
   overrideAccess: false,
-  populate: { 'sermon-audio': { duration: true } },
+  populate: { 'sermon-audio': { duration: true, publicId: true, filename: true } },
   select: listSelect,
 } as const
 
