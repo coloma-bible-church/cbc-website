@@ -60,6 +60,8 @@ jobs:
       # The deploy's preflight on a stand-in release, in its container, on this runner
       - name: Test the preflight
         run: bash scripts/test-preflight.sh
+      - name: Test the zip deploy's retries
+        run: bash scripts/test-zip-deploy.sh
       - name: Tests
         run: pnpm test:int
         env:
@@ -289,12 +291,13 @@ jobs:
           client-id: ${{ secrets.AZURE_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      # --clean empties the app's folder first, so Next.js' data cache (.next/cache) starts afresh
+      # Tries again if Kudu answers with a gateway error or the connection drops, as it has (HTTP 502, once);
+      # any other failure stops at once. The same zip every time, so a repeat is safe. When the tries run
+      # out, or the failure isn't temporary, this step fails and the rollback below takes over
+      # (scripts/zip-deploy.sh)
       - name: Zip deploy
         id: deploy
-        run: |
-          az webapp deploy --resource-group "$RG" --name "$APP" \
-            --src-path release.zip --type zip --clean true --track-status true
+        run: bash scripts/zip-deploy.sh "$RG" "$APP" release.zip
       - name: Smoke test
         id: smoke
         run: |
