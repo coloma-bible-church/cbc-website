@@ -241,6 +241,21 @@ describe('a bulletin', () => {
     expect(doc).toMatchObject({ title: 'Sunday, December 20, 2026', source: 'uploaded' })
     expect(doc.filename).toMatch(/^2026-12-20-bulletin(-\d+)?\.pdf$/)
 
+    // Only an admin may add a Sunday restored from version history (the one-time backfill)
+    const restored = await api(
+      '/bulletins',
+      { method: 'POST', body: upload({ sunday: '2027-01-03T12:00:00.000Z', source: 'history' }) },
+      'admin',
+    )
+    expect(restored.status).toBe(201)
+    expect(((await restored.json()) as { doc: Bulletin }).doc.source).toBe('history')
+    const notAdmin = await api(
+      '/bulletins',
+      { method: 'POST', body: upload({ sunday: '2027-01-10T12:00:00.000Z', source: 'history' }) },
+      'editor',
+    )
+    expect(((await notAdmin.json()) as { doc: Bulletin }).doc.source).toBe('uploaded')
+
     for (const caller of [null, 'noRole'] as const) {
       const turnedAway = await api(
         '/bulletins',
