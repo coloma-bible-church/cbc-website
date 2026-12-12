@@ -51,7 +51,10 @@ export const ImageMedia: React.FC<MediaProps> = (props) => {
     fill,
     pictureClassName,
     imgClassName,
+    position,
+    preload,
     priority,
+    quality = 100,
     resource,
     size: sizeFromProps,
     src: srcFromProps,
@@ -62,20 +65,32 @@ export const ImageMedia: React.FC<MediaProps> = (props) => {
   let height: number | undefined
   let alt = altFromProps
   let src: StaticImageData | string = srcFromProps || ''
+  let focalPosition: string | undefined
 
   if (!src && resource && typeof resource === 'object') {
-    const { alt: altFromResource, height: fullHeight, url, width: fullWidth } = resource
+    const {
+      alt: altFromResource,
+      focalX,
+      focalY,
+      height: fullHeight,
+      url,
+      width: fullWidth,
+    } = resource
 
     width = fullWidth!
     height = fullHeight!
     alt = altFromResource || ''
+    if (typeof focalX === 'number' && typeof focalY === 'number') {
+      focalPosition = `${focalX}% ${focalY}%`
+    }
 
     const cacheTag = resource.updatedAt
 
     src = getMediaUrl(url, cacheTag)
   }
 
-  const loading = loadingFromProps || (!priority ? 'lazy' : undefined)
+  const isPreload = Boolean(preload ?? priority)
+  const loading = loadingFromProps || (!isPreload ? 'lazy' : undefined)
 
   // NOTE: this is used by the browser to determine which image to download at different screen sizes
   const sizes = sizeFromProps
@@ -93,11 +108,16 @@ export const ImageMedia: React.FC<MediaProps> = (props) => {
         height={!fill ? height : undefined}
         placeholder="blur"
         blurDataURL={placeholderBlur}
-        priority={priority}
-        quality={100}
+        preload={isPreload || undefined}
+        quality={quality}
         loading={loading}
         sizes={sizes}
         src={src}
+        style={
+          fill && (position || focalPosition)
+            ? { objectPosition: position || focalPosition }
+            : undefined
+        }
         width={!fill ? width : undefined}
       />
     </picture>

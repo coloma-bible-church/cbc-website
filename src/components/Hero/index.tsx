@@ -19,6 +19,20 @@ type HeroProps = {
   children?: React.ReactNode
   /** Beside the heading on a wide hero, under it on a narrow one: e.g. the service times */
   aside?: React.ReactNode
+  /**
+   * Where the aside goes on a wide hero: beside the heading (the default), or in the top right
+   * corner, level with the header's logo (the Home page's service times, from xl up). Below that
+   * it sits under the buttons either way.
+   */
+  asidePlacement?: 'beside' | 'corner'
+  /** A centered row of buttons, 20px under the heading */
+  actions?: React.ReactNode
+  /** The photo's quality, 1 to 100: a photo under a navy overlay doesn't need 100 */
+  imageQuality?: number
+  /** The photo's focal point, as CSS object-position: "50% 30%" */
+  imagePosition?: string
+  /** How the navy meets the photo: laid over it (the default), or multiplied into it */
+  overlay?: 'multiply' | 'normal'
   /** Above the heading: a breadcrumb or a label */
   eyebrow?: React.ReactNode
   /** Centers the heading and what's under it, as on the Sermons page */
@@ -44,6 +58,11 @@ export const Hero: React.FC<HeroProps> = ({
   imageAlt,
   children,
   aside,
+  asidePlacement = 'beside',
+  actions,
+  imageQuality,
+  imagePosition,
+  overlay = 'normal',
   eyebrow,
   align = 'start',
   compact,
@@ -51,13 +70,15 @@ export const Hero: React.FC<HeroProps> = ({
   className,
 }) => {
   const hasChildren = React.Children.toArray(children).length > 0
+  const hasBelow = hasChildren || Boolean(actions)
+  const corner = Boolean(aside) && asidePlacement === 'corner'
   return (
     <section
       className={cn(
         'band-navy @container relative isolate -mt-header flex items-center overflow-hidden bg-navy pt-header text-white',
         compact ? 'min-h-0' : 'min-h-hero',
         // Centered with nothing under the heading: it sits in the middle of the whole frame, as designed
-        align === 'center' && !hasChildren && !compact && 'pb-header',
+        align === 'center' && !hasBelow && !compact && 'pb-header',
         className,
       )}
       data-header-overlay
@@ -68,19 +89,27 @@ export const Hero: React.FC<HeroProps> = ({
           className="absolute inset-0 -z-20"
           fill
           imgClassName="object-cover"
-          priority
+          position={imagePosition}
+          preload
+          quality={imageQuality}
           resource={media}
           size="100vw"
           src={image}
         />
       )}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-navy/75" />
+      <div
+        aria-hidden
+        className={cn(
+          'absolute inset-0 -z-10 bg-navy/75',
+          overlay === 'multiply' && 'mix-blend-multiply',
+        )}
+      />
 
       <div className={cn('container', compact ? 'py-8 md:py-12' : 'py-section')}>
         <div
           className={cn(
             'grid gap-10',
-            aside && '@4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center',
+            aside && !corner && '@4xl:grid-cols-[minmax(0,1fr)_auto] @4xl:items-center',
             innerClassName,
           )}
         >
@@ -88,10 +117,19 @@ export const Hero: React.FC<HeroProps> = ({
             {eyebrow && <div className="mb-4 text-sm text-white/85">{eyebrow}</div>}
             <Heading className="text-h1 font-heading font-semibold text-white">{heading}</Heading>
             {hasChildren && <div className="mt-6 grid gap-6 text-lead">{children}</div>}
+            {actions && (
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-6 md:gap-12">
+                {actions}
+              </div>
+            )}
+            {corner && <div className="mt-8 xl:hidden">{aside}</div>}
           </div>
-          {aside && <div>{aside}</div>}
+          {aside && !corner && <div>{aside}</div>}
         </div>
       </div>
+      {corner && (
+        <div className="absolute top-[2.0625rem] right-28 z-10 hidden xl:block">{aside}</div>
+      )}
     </section>
   )
 }

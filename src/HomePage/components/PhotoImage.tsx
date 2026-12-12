@@ -1,0 +1,28 @@
+import React from 'react'
+
+import { Media } from '@/components/Media'
+
+import type { HomePhoto } from '../types'
+
+/** A photo that fills its (positioned) parent, cropped to fit, from Media or a built-in picture */
+export const PhotoImage: React.FC<{
+  photo: HomePhoto
+  sizes: string
+  /** Under the navy overlay or small, so 75 is plenty */
+  quality?: number
+  /** Loaded at once: only for the photo at the top of the page */
+  preload?: boolean
+}> = ({ photo, sizes, quality = 75, preload }) => (
+  <Media
+    alt={photo.alt}
+    className="absolute inset-0"
+    fill
+    imgClassName="object-cover"
+    position={photo.position}
+    preload={preload}
+    quality={quality}
+    resource={photo.media}
+    size={sizes}
+    src={photo.media ? undefined : photo.image}
+  />
+)
