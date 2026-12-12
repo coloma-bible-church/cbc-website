@@ -6,16 +6,18 @@ import Link from 'next/link'
 import { getPayload } from 'payload'
 import React, { cache } from 'react'
 
+import { Hero } from '@/components/Hero'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { PayloadRedirects } from '@/components/PayloadRedirects'
 import RichText from '@/components/RichText'
+import { Section } from '@/components/Section'
 import {
   formatSermonDate,
+  formatSermonDay,
   serviceLabel,
   sermonMetadata,
   summarize,
 } from '@/components/Sermons/format'
-import { HeaderTheme } from '@/components/Sermons/HeaderTheme'
 import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
@@ -74,17 +76,16 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
   const passages = sermon.passages ?? []
 
   return (
-    <article className="pt-24 pb-24">
-      <HeaderTheme />
-
+    <article>
       {/* Allows redirects for valid pages too */}
       <PayloadRedirects disableNotFound url={url} />
 
       {draft && <LivePreviewListener />}
 
-      <div className="container">
-        <div className="mx-auto max-w-[48rem]">
-          <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-foreground">
+      <Hero
+        className="min-h-0"
+        eyebrow={
+          <nav aria-label="Breadcrumb">
             <Link className="hover:underline" href="/sermons">
               Sermons
             </Link>
@@ -97,9 +98,17 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
               </>
             )}
           </nav>
+        }
+        heading={sermon.title}
+      >
+        <p className="text-body">
+          {speaker && <>{speaker.name} · </>}
+          <time dateTime={sermon.date}>{formatSermonDay(sermon.date)}</time>
+        </p>
+      </Hero>
 
-          <h1 className="mb-6 text-3xl font-semibold md:text-5xl">{sermon.title}</h1>
-
+      <Section band="off-white" className="pt-12 pb-14" spaced={false}>
+        <div className="mx-auto max-w-[48rem]">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             <dt className="text-muted-foreground">Preached</dt>
             <dd>
@@ -163,7 +172,9 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
             )}
           </dl>
 
-          <SermonPlayer audio={sermon.audio} className="mt-8" title={sermon.title} />
+          <div className="scroll-mt-header" id="listen">
+            <SermonPlayer audio={sermon.audio} className="mt-8" title={sermon.title} />
+          </div>
 
           {sermon.description && <p className="mt-8 whitespace-pre-line">{sermon.description}</p>}
 
@@ -176,7 +187,7 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
             </section>
           )}
         </div>
-      </div>
+      </Section>
     </article>
   )
 }

@@ -1,9 +1,10 @@
 import Link from 'next/link'
 import React from 'react'
 
+import { Hero } from '@/components/Hero'
+import { Section } from '@/components/Section'
 import type { SearchParams } from '@/sermons/queries'
 import { formatSermonDate } from './format'
-import { HeaderTheme } from './HeaderTheme'
 import { dotted } from './SermonList'
 
 export type SermonIndexEntry = {
@@ -48,63 +49,68 @@ export const SermonIndex: React.FC<{
   sort?: { order: IndexOrder; path: string }
   title: string
 }> = ({ empty, entries, sort, title }) => (
-  <div className="pt-24 pb-24">
-    <HeaderTheme />
-    <div className="container">
-      <nav aria-label="Breadcrumb" className="mb-4 text-sm text-muted-foreground">
-        <Link className="hover:underline" href="/sermons">
-          Sermons
-        </Link>
-      </nav>
-
-      <h1 className="mb-8 text-3xl font-semibold md:text-5xl">{title}</h1>
-
-      {sort && entries.length > 1 && (
-        <nav aria-label="Sort" className="mb-4 flex gap-3 text-sm text-muted-foreground">
-          <span>Sort by</span>
-          {ORDERS.map(({ order, label, search }) =>
-            order === sort.order ? (
-              <span aria-current="true" className="font-semibold text-foreground" key={order}>
-                {label}
-              </span>
-            ) : (
-              <Link
-                className="underline hover:text-foreground"
-                href={`${sort.path}${search}`}
-                key={order}
-              >
-                {label}
-              </Link>
-            ),
-          )}
+  <>
+    <Hero
+      className="min-h-0"
+      eyebrow={
+        <nav aria-label="Breadcrumb">
+          <Link className="hover:underline" href="/sermons">
+            Sermons
+          </Link>
         </nav>
-      )}
+      }
+      heading={title}
+    />
 
-      {entries.length > 0 ? (
-        <ul className="divide-y divide-border border-y border-border">
-          {entries.map(({ count, href, latest, name }) => (
-            <li className="py-4" key={href}>
-              <h2 className="text-lg font-semibold leading-snug">
-                <Link className="hover:underline" href={href}>
-                  {name}
+    <Section band="off-white" className="pt-12 pb-14" spaced={false}>
+      <div className="mx-auto max-w-[58rem]">
+        {sort && entries.length > 1 && (
+          <nav aria-label="Sort" className="mb-8 flex gap-3 text-sm">
+            <span>Sort by</span>
+            {ORDERS.map(({ order, label, search }) =>
+              order === sort.order ? (
+                <span aria-current="true" className="font-semibold" key={order}>
+                  {label}
+                </span>
+              ) : (
+                <Link
+                  className="underline hover:no-underline"
+                  href={`${sort.path}${search}`}
+                  key={order}
+                >
+                  {label}
                 </Link>
-              </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {dotted([
-                  `${count} ${count === 1 ? 'sermon' : 'sermons'}`,
-                  latest && (
-                    <>
-                      most recent <time dateTime={latest}>{formatSermonDate(latest)}</time>
-                    </>
-                  ),
-                ])}
-              </p>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>{empty}</p>
-      )}
-    </div>
-  </div>
+              ),
+            )}
+          </nav>
+        )}
+
+        {entries.length > 0 ? (
+          <ul className="grid gap-x-6 gap-y-8 md:grid-cols-2">
+            {entries.map(({ count, href, latest, name }) => (
+              <li key={href}>
+                <h2 className="text-xl font-semibold leading-snug md:text-[1.375rem]">
+                  <Link className="hover:underline" href={href}>
+                    {name}
+                  </Link>
+                </h2>
+                <p className="mt-1 text-sm text-navy/75">
+                  {dotted([
+                    `${count} ${count === 1 ? 'sermon' : 'sermons'}`,
+                    latest && (
+                      <>
+                        most recent <time dateTime={latest}>{formatSermonDate(latest)}</time>
+                      </>
+                    ),
+                  ])}
+                </p>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p>{empty}</p>
+        )}
+      </div>
+    </Section>
+  </>
 )
