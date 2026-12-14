@@ -12,14 +12,7 @@ const onAppServiceHost =
 module.exports = {
   siteUrl: SITE_URL,
   generateRobotsTxt: true,
-  exclude: [
-    '/posts-sitemap.xml',
-    '/pages-sitemap.xml',
-    '/sermons-sitemap.xml',
-    '/*',
-    '/posts/*',
-    '/sermons/*',
-  ],
+  exclude: ['/pages-sitemap.xml', '/sermons-sitemap.xml', '/*', '/sermons/*'],
   robotsTxtOptions: {
     policies: [
       {
@@ -27,11 +20,7 @@ module.exports = {
         disallow: '/admin/*',
       },
     ],
-    additionalSitemaps: [
-      `${SITE_URL}/pages-sitemap.xml`,
-      `${SITE_URL}/posts-sitemap.xml`,
-      `${SITE_URL}/sermons-sitemap.xml`,
-    ],
+    additionalSitemaps: [`${SITE_URL}/pages-sitemap.xml`, `${SITE_URL}/sermons-sitemap.xml`],
     // Replaces the whole file, so it doesn't point crawlers at the sitemaps either
     transformRobotsTxt: async (_config, robotsTxt) =>
       onAppServiceHost ? 'User-agent: *\nDisallow: /\n' : robotsTxt,

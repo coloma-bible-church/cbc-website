@@ -56,7 +56,6 @@ describe('robots.txt', () => {
     expect(config.robotsTxtOptions?.policies).toEqual([{ userAgent: '*', disallow: '/admin/*' }])
     expect(config.robotsTxtOptions?.additionalSitemaps).toEqual([
       `${serverUrl}/pages-sitemap.xml`,
-      `${serverUrl}/posts-sitemap.xml`,
       `${serverUrl}/sermons-sitemap.xml`,
     ])
   })

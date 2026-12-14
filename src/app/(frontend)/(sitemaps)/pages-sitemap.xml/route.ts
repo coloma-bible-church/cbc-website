@@ -56,10 +56,6 @@ const getPagesSitemap = unstable_cache(
         lastmod: dateFallback,
       },
       {
-        loc: `${SITE_URL}/posts`,
-        lastmod: dateFallback,
-      },
-      {
         loc: `${SITE_URL}/bulletins`,
         lastmod: dateFallback,
       },

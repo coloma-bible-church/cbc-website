@@ -7,7 +7,6 @@ import React from 'react'
 import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/Footer/Component'
 import { Header } from '@/Header/Component'
-import { Providers } from '@/providers'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { SITE_NAME } from '@/utilities/siteName'
 import { draftMode } from 'next/headers'
@@ -42,25 +41,23 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link href="/apple-touch-icon.png" rel="apple-touch-icon" />
       </head>
       <body>
-        <Providers>
-          <a
-            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-white focus:px-4 focus:py-3 focus:font-heading focus:font-semibold focus:text-navy"
-            href="#main-content"
-          >
-            Skip to main content
-          </a>
-          <AdminBar
-            adminBarProps={{
-              preview: isEnabled,
-            }}
-          />
+        <a
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:bg-white focus:px-4 focus:py-3 focus:font-heading focus:font-semibold focus:text-navy"
+          href="#main-content"
+        >
+          Skip to main content
+        </a>
+        <AdminBar
+          adminBarProps={{
+            preview: isEnabled,
+          }}
+        />
 
-          <Header />
-          <main className="flex-1 focus:outline-none" id="main-content" tabIndex={-1}>
-            {children}
-          </main>
-          <Footer />
-        </Providers>
+        <Header />
+        <main className="flex-1 focus:outline-none" id="main-content" tabIndex={-1}>
+          {children}
+        </main>
+        <Footer />
       </body>
     </html>
   )

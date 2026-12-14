@@ -11,7 +11,6 @@ export const BUILT_IN_PAGE_SLUGS = [
   'contact',
   'events',
   'next',
-  'posts',
   'resources',
   'search',
   'sermons',

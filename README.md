@@ -6,7 +6,7 @@ Design work is in progress at https://www.figma.com/design/2IT4Lc1iTPImJCnFQwWJW
 
 The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**, hidden from search engines until it moves to colomabible.org.
 
-It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16, starting from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website). See the template's documentation for how pages, posts, the layout builder, drafts, live preview, search, redirects and scheduled publishing work.
+It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16. It started from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website), whose documentation covers the parts still left from it: the Pages collection with its layout builder, the form builder and redirects.
 
 ## Local development
 
@@ -15,7 +15,7 @@ Requirements: Node.js 22 or newer (CI uses 24) and pnpm 12.
 1. Copy the example environment file: `cp .env.example .env`
 2. In `.env`, set `DATABASE_URL`. The simplest option is a local SQLite file: `DATABASE_URL=file:./db.db`. A `postgres://` connection string uses PostgreSQL, as production does: `docker run -d -p 5432:5432 -e POSTGRES_PASSWORD=dev postgres:17`, then `DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/cbc`. Payload creates that database and its tables itself, since it is on your computer; see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables) before changing a collection.
 3. Install and run: `pnpm install && pnpm dev`
-4. Open <http://localhost:3000/admin> to create your first user, who becomes an admin. The dashboard's **Seed** button can fill the database with demo content; it's disabled in production.
+4. Open <http://localhost:3000/admin> to create your first user, who becomes an admin.
 
 Useful scripts:
 

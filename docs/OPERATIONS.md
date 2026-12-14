@@ -315,7 +315,7 @@ The page is cached. It's refreshed when the Home page is published, a photo in M
 
 The photo left empty uses one built into the site, from Pexels (credit in `src/ResourcesPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ResourcesPage/defaults.ts`. The page is refreshed when the Resources page is published, a photo in Media changes, or a hymn or bulletin changes, and at least hourly otherwise.
 
-**Pages and the site's own addresses:** a page in **Pages** can't be published at an address the site already uses for one of its own pages (`/about`, `/contact`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/posts`, `/search`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
+**Pages and the site's own addresses:** a page in **Pages** can't be published at an address the site already uses for one of its own pages (`/about`, `/contact`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/search`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
 
 ## The Contact page
 
