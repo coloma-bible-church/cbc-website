@@ -2676,7 +2676,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and every page that shows them changes too.
+ * The church’s service times, address, phone number and email address. Change them here and the home page, the Contact page and the footer change too. The About page lists the services with their own times: if a time changes, change it there too (About page > Services).
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2684,7 +2684,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it.
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page and the Contact page. The About page has its own times: if a time changes, change it there too (About page > Services).
    */
   serviceTimes?:
     | {

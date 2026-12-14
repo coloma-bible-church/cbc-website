@@ -1,20 +1,14 @@
-import type { Access, GlobalConfig, TextFieldSingleValidation } from 'payload'
+import type { GlobalConfig, TextFieldSingleValidation } from 'payload'
 import { text } from 'payload/shared'
 
+import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
 import { isSiteLink, siteLink } from '@/fields/siteLink'
 import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
 import { validateTime } from '@/SiteSettings/config'
 import { previewPath } from '@/utilities/generatePreviewPath'
+import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
 import { ABOUT_DEFAULTS } from './defaults'
-import { noteDraftSave, revalidateAboutPage } from './hooks/revalidateAboutPage'
-
-/**
- * Signed-in people read drafts too; everyone else only what's published. Without the query,
- * anyone could read an unpublished draft by asking for it (?draft=true).
- */
-const publishedOrSignedIn: Access = ({ req }) =>
-  req.user ? true : { _status: { equals: 'published' } }
 
 const preview = () => previewPath('/about')
 
@@ -44,17 +38,9 @@ export const AboutPage: GlobalConfig = {
     preview,
   },
   access: {
-    read: publishedOrSignedIn,
+    read: authenticatedOrPublished,
   },
-  versions: {
-    drafts: {
-      autosave: {
-        // Often enough for the live preview to follow typing
-        interval: 100,
-      },
-    },
-    max: 50,
-  },
+  versions: PAGE_VERSIONS,
   fields: [
     {
       type: 'tabs',
@@ -343,6 +329,6 @@ export const AboutPage: GlobalConfig = {
   ],
   hooks: {
     beforeOperation: [noteDraftSave],
-    afterChange: [revalidateAboutPage],
+    afterChange: [revalidatePageGlobal('/about')],
   },
 }

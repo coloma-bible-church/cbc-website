@@ -8,6 +8,7 @@ import { HOME_DEFAULTS } from '@/HomePage/defaults'
 import { HomePage as HomePageConfig } from '@/HomePage/config'
 import type { HomeBuiltInPhotos } from '@/HomePage/data'
 import type { ActivityEntry, HomePage, Media, User } from '@/payload-types'
+import { mediaPhoto } from '@/utilities/mediaPhoto'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
@@ -407,7 +408,7 @@ describe('the Home page global on a database', () => {
     expect(
       await errorsOf(publish({ community: { ...HOME_DEFAULTS.community, photos: [pdf.id] } })),
     ).toEqual([expect.objectContaining({ path: 'community.photos' })])
-    expect(data.mediaPhoto({ ...pdf, url: '/media/notes.pdf' })).toBeUndefined()
+    expect(mediaPhoto({ ...pdf, url: '/media/notes.pdf' })).toBeUndefined()
     await publish({
       hero: { heading: 'Welcome', photo: photo.id, buttons: HOME_DEFAULTS.hero.buttons },
       community: { ...HOME_DEFAULTS.community, photos: [photo.id] },
