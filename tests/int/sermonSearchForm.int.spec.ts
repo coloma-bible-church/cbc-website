@@ -61,3 +61,35 @@ describe('the sermon search form', () => {
     expect(search({}, { Speaker: 'pat' })).toBe('/sermons?speaker=pat')
   })
 })
+
+describe('the folding filters on a phone', () => {
+  afterEach(cleanup)
+
+  const toggle = () => screen.getByRole('button', { name: /Filter sermons/ })
+  const show = (params: Record<string, string> = {}) =>
+    render(createElement(SermonFilters, { facets, query: parseSermonQuery(params) }))
+
+  it('starts closed when no filter is on, and says nothing about filters', () => {
+    show({ q: 'grace' })
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(toggle().getAttribute('aria-controls')).toBe('sermon-filter-panel')
+    expect(document.getElementById('sermon-filter-panel')?.className).toContain('max-lg:hidden')
+    expect(screen.queryByText(/filters? on/)).toBeNull()
+  })
+
+  it('starts open when a filter is on', () => {
+    show({ speaker: 'pat', year: '2024' })
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    expect(document.getElementById('sermon-filter-panel')?.className).not.toContain('max-lg:hidden')
+  })
+
+  it('opens and closes, counting the filters that are on when closed', () => {
+    show({ speaker: 'pat', year: '2024' })
+    fireEvent.click(toggle())
+    expect(toggle().getAttribute('aria-expanded')).toBe('false')
+    expect(screen.getByText('2 filters on')).toBeTruthy()
+    fireEvent.click(toggle())
+    expect(toggle().getAttribute('aria-expanded')).toBe('true')
+    expect(screen.queryByText(/filters? on/)).toBeNull()
+  })
+})

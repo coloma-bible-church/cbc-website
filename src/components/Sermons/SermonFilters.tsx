@@ -9,6 +9,7 @@ import { BOOKS, type BookCode } from '@/sermons/bible'
 import { sermonListPath, type SermonFacets, type SermonQuery } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
 import { cn } from '@/utilities/ui'
+import { FilterPanel } from './FilterPanel'
 import { SearchForm } from './SearchForm'
 
 // The design's fields: a thin navy outline, square-ish, 44px tall on a phone and 28–30px on a desktop.
@@ -45,6 +46,16 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
     (a, b) => b - a,
   )
 
+  // The search box doesn't count: it stays in view when the filters are folded
+  const activeCount = [
+    query.series,
+    query.speaker,
+    query.service,
+    query.book,
+    query.chapter,
+    query.year,
+  ].filter(Boolean).length
+
   return (
     <SearchForm
       action="/sermons"
@@ -72,124 +83,126 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         </div>
       </Field>
 
-      <Field htmlFor="sermon-series" label="Series">
-        <select
-          className={selectClass}
-          defaultValue={query.series ?? ''}
-          id="sermon-series"
-          name="series"
-        >
-          <option value="">All series</option>
-          {facets.series.map((series) => (
-            <option key={series.id} value={series.slug}>
-              {series.title}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field htmlFor="sermon-speaker" label="Speaker">
-        <select
-          className={selectClass}
-          defaultValue={query.speaker ?? ''}
-          id="sermon-speaker"
-          name="speaker"
-        >
-          <option value="">All speakers</option>
-          {facets.speakers.map((speaker) => (
-            <option key={speaker.id} value={speaker.slug}>
-              {speaker.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field htmlFor="sermon-service" label="Service">
-        <select
-          className={selectClass}
-          defaultValue={query.service ?? ''}
-          id="sermon-service"
-          name="service"
-        >
-          <option value="">All services</option>
-          {SERVICES.map(({ label, value }) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field htmlFor="sermon-book" label="Book of the Bible">
-        <select
-          className={cn(selectClass, row2Class)}
-          defaultValue={query.book ?? ''}
-          id="sermon-book"
-          name="book"
-        >
-          <option value="">All books</option>
-          {books.map((book) => (
-            <option key={book.code} value={book.code}>
-              {book.name}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <div className="grid grid-cols-2 gap-x-4 lg:grid-cols-[10.125rem_7.125rem] lg:gap-x-5">
-        <Field htmlFor="sermon-chapter" label="Chapter">
-          <Input
-            aria-describedby="sermon-chapter-hint"
-            className={cn(fieldClass, row2Class)}
-            defaultValue={query.chapter}
-            id="sermon-chapter"
-            inputMode="numeric"
-            max={150}
-            min={1}
-            name="chapter"
-            type="number"
-          />
-          <span className="sr-only" id="sermon-chapter-hint">
-            Used with a book
-          </span>
-        </Field>
-
-        <Field htmlFor="sermon-year" label="Year">
+      <FilterPanel activeCount={activeCount} defaultOpen={activeCount > 0}>
+        <Field htmlFor="sermon-series" label="Series">
           <select
-            className={cn(selectClass, row2Class)}
-            defaultValue={query.year ?? ''}
-            id="sermon-year"
-            name="year"
+            className={selectClass}
+            defaultValue={query.series ?? ''}
+            id="sermon-series"
+            name="series"
           >
-            <option value="">All years</option>
-            {years.map((year) => (
-              <option key={year} value={year}>
-                {year}
+            <option value="">All series</option>
+            {facets.series.map((series) => (
+              <option key={series.id} value={series.slug}>
+                {series.title}
               </option>
             ))}
           </select>
         </Field>
-      </div>
 
-      {/* A new search keeps the order; Clear goes back to newest first */}
-      {query.sort && <input name="sort" type="hidden" value={query.sort} />}
+        <Field htmlFor="sermon-speaker" label="Speaker">
+          <select
+            className={selectClass}
+            defaultValue={query.speaker ?? ''}
+            id="sermon-speaker"
+            name="speaker"
+          >
+            <option value="">All speakers</option>
+            {facets.speakers.map((speaker) => (
+              <option key={speaker.id} value={speaker.slug}>
+                {speaker.name}
+              </option>
+            ))}
+          </select>
+        </Field>
 
-      <div className="flex items-end gap-4 md:col-span-2 lg:col-span-1">
-        <Button
-          className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
-          type="submit"
-          variant="navy"
-        >
-          Search
-        </Button>
-        <Button
-          asChild
-          className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
-          variant="light"
-        >
-          <Link href="/sermons">Clear</Link>
-        </Button>
-      </div>
+        <Field htmlFor="sermon-service" label="Service">
+          <select
+            className={selectClass}
+            defaultValue={query.service ?? ''}
+            id="sermon-service"
+            name="service"
+          >
+            <option value="">All services</option>
+            {SERVICES.map(({ label, value }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <Field htmlFor="sermon-book" label="Book of the Bible">
+          <select
+            className={cn(selectClass, row2Class)}
+            defaultValue={query.book ?? ''}
+            id="sermon-book"
+            name="book"
+          >
+            <option value="">All books</option>
+            {books.map((book) => (
+              <option key={book.code} value={book.code}>
+                {book.name}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        <div className="grid grid-cols-2 gap-x-4 lg:grid-cols-[10.125rem_7.125rem] lg:gap-x-5">
+          <Field htmlFor="sermon-chapter" label="Chapter">
+            <Input
+              aria-describedby="sermon-chapter-hint"
+              className={cn(fieldClass, row2Class)}
+              defaultValue={query.chapter}
+              id="sermon-chapter"
+              inputMode="numeric"
+              max={150}
+              min={1}
+              name="chapter"
+              type="number"
+            />
+            <span className="sr-only" id="sermon-chapter-hint">
+              Used with a book
+            </span>
+          </Field>
+
+          <Field htmlFor="sermon-year" label="Year">
+            <select
+              className={cn(selectClass, row2Class)}
+              defaultValue={query.year ?? ''}
+              id="sermon-year"
+              name="year"
+            >
+              <option value="">All years</option>
+              {years.map((year) => (
+                <option key={year} value={year}>
+                  {year}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+
+        {/* A new search keeps the order; Clear goes back to newest first */}
+        {query.sort && <input name="sort" type="hidden" value={query.sort} />}
+
+        <div className="flex items-end gap-4 md:col-span-2 lg:col-span-1">
+          <Button
+            className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
+            type="submit"
+            variant="navy"
+          >
+            Search
+          </Button>
+          <Button
+            asChild
+            className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
+            variant="light"
+          >
+            <Link href="/sermons">Clear</Link>
+          </Button>
+        </div>
+      </FilterPanel>
     </SearchForm>
   )
 }
