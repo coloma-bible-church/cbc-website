@@ -545,7 +545,7 @@ Share from Google, signed in as the account that owns each one, with the service
 - **The bulletin Doc**, as a **Viewer**, with **Notify people** unticked. Share the Doc only, never its folder: the folder holds prayer sheets and other papers that aren't for the website.
 - **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), canceled or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
 
-Changes in Google Calendar reach the site within 15 minutes. It lists the next 120 days, and if Google can't be reached it keeps showing the last list it read, for up to a day.
+Changes in Google Calendar reach the site within 15 minutes: a page reads the calendar again once its copy is that old, so the first visitor after a quiet spell sees it as it is now. It lists the next 120 days, and if Google can't be reached it keeps showing the last list it read, for up to a day.
 
 To stop the site reading either one, remove the service account from its sharing.
 
