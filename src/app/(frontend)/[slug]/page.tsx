@@ -11,7 +11,6 @@ import { RenderHero } from '@/heros/RenderHero'
 import { draftOptions, getPreviewUser } from '@/utilities/drafts'
 import { generateMeta } from '@/utilities/generateMeta'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
-import PageClient from './page.client'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 
 export async function generateStaticParams() {
@@ -55,7 +54,6 @@ export default async function Page({ params: paramsPromise }: Args) {
 
   return (
     <article className="pt-16 pb-24">
-      <PageClient />
       {/* Allows redirects for valid pages too */}
       <PayloadRedirects disableNotFound url={url} />
 

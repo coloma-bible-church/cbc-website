@@ -407,10 +407,16 @@ describe('the Sunday snapshot', () => {
     expect(doc).toMatchObject({ source: 'snapshot' })
     const { docs } = await payload.find({
       collection: 'activity',
-      where: { docId: { equals: String(doc.id) } },
+      // By item type too: a sign-in's entry carries its user's id, which can equal the bulletin's
+      where: { itemType: { equals: 'bulletins' }, docId: { equals: String(doc.id) } },
       depth: 0,
+      limit: 0,
     })
-    expect(docs[0]).toMatchObject({ action: 'created', who: 'the Sunday bulletin snapshot' })
+    // Among them, not first: SQLite reuses a deleted bulletin's id, so an earlier test's entries
+    // can share it, and they're dated today while this one is dated on the faked Sunday
+    expect(docs).toContainEqual(
+      expect.objectContaining({ action: 'created', who: 'the Sunday bulletin snapshot' }),
+    )
   })
 
   it('is queued by each call to the jobs endpoint, by its cron', async () => {
