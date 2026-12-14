@@ -25,7 +25,7 @@ import {
 } from '@/ResourcesPage/data'
 import { RESOURCES_DEFAULTS } from '@/ResourcesPage/defaults'
 import { PHOTO_CREDITS } from '@/ResourcesPage/images/credits'
-import { youtubeEmbedUrl, youtubeThumbnailUrl } from '@/ResourcesPage/youtube'
+import { youtubeEmbedUrl, youtubeThumbnailUrl } from '@/hymns/youtube'
 
 const image = { src: '/hero.jpg', width: 2400, height: 1600 }
 

@@ -1,13 +1,10 @@
-import type { Access, GlobalConfig } from 'payload'
+import type { GlobalConfig } from 'payload'
 
+import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
 import { photo } from '@/fields/photo'
 import { previewPath } from '@/utilities/generatePreviewPath'
+import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
 import { CONTACT_DEFAULTS, CONTACT_DESCRIPTION } from './defaults'
-import { noteDraftSave, revalidateContactPage } from './hooks/revalidateContactPage'
-
-/** Signed-in people read drafts too; everyone else only what's published. */
-const publishedOrSignedIn: Access = ({ req }) =>
-  req.user ? true : { _status: { equals: 'published' } }
 
 const preview = () => previewPath('/contact')
 
@@ -23,23 +20,16 @@ export const ContactPage: GlobalConfig = {
     description:
       'What the Contact page says, and its photo. The address, phone number, email address and ' +
       'service times come from Site settings (in the left menu), so they’re the same as on the ' +
-      'home page. The About page’s Services have their own times: change a time there too. To go back to an older version, restore one marked Previously Published. ' +
+      'home page. The About page’s Services have their own times: change a time there too. ' +
+      'To go back to an older version, restore one marked Previously Published. ' +
       'Restoring a Draft or Autosave takes the page off the site until you publish again.',
     livePreview: { url: preview },
     preview,
   },
   access: {
-    read: publishedOrSignedIn,
+    read: authenticatedOrPublished,
   },
-  versions: {
-    drafts: {
-      autosave: {
-        // Often enough for the live preview to follow typing
-        interval: 100,
-      },
-    },
-    max: 50,
-  },
+  versions: PAGE_VERSIONS,
   fields: [
     {
       type: 'tabs',
@@ -129,6 +119,6 @@ export const ContactPage: GlobalConfig = {
   ],
   hooks: {
     beforeOperation: [noteDraftSave],
-    afterChange: [revalidateContactPage],
+    afterChange: [revalidatePageGlobal('/contact')],
   },
 }

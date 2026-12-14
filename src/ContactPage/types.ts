@@ -1,12 +1,10 @@
 // What the Contact page shows, as its sections take it. getContactContent (./data) makes it from
 // the Contact page global and Site settings; the sections in ./components only ever see this,
 // never Payload.
-import type { HomePhoto } from '@/HomePage/types'
-
-export type { HomePhoto }
+import type { Photo } from '@/utilities/mediaPhoto'
 
 export type ContactContent = {
-  hero: { heading: string; photo: HomePhoto }
+  hero: { heading: string; photo: Photo }
   /** Short paragraphs, from blank lines in the intro; none when it was left empty */
   intro: string[]
   /** An optional extra remark, set apart from the intro; empty when there is none */

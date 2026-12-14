@@ -6,7 +6,8 @@ import { AboutHero } from '@/AboutPage/components/AboutHero'
 import { BeliefsBand } from '@/AboutPage/components/BeliefsBand'
 import { ConstitutionButton } from '@/AboutPage/components/ConstitutionButton'
 import { ServiceRows } from '@/AboutPage/components/ServiceRows'
-import type { AboutContent, HomePhoto } from '@/AboutPage/types'
+import type { AboutContent } from '@/AboutPage/types'
+import type { Photo } from '@/utilities/mediaPhoto'
 import { Accordion } from '@/components/Accordion'
 import { CtaBand } from '@/components/CtaBand'
 import { LabeledBand } from '@/components/LabeledBand'
@@ -14,7 +15,7 @@ import { LabeledBand } from '@/components/LabeledBand'
 afterEach(cleanup)
 
 const picture = { src: '/test.jpg', width: 1200, height: 600 }
-const photo = (alt = ''): HomePhoto => ({ image: picture, alt })
+const photo = (alt = ''): Photo => ({ image: picture, alt })
 
 const constitution: NonNullable<AboutContent['constitution']> = {
   label: 'Read Our Constitution',

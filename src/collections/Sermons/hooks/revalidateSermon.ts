@@ -9,7 +9,8 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 import type { Sermon } from '../../../payload-types'
 import { buildSearchText } from './deriveSermonFields'
 
-// Lists, filters and the podcast feed are cached under this tag
+// Lists, filters, the podcast feed and the home page's latest sermon are cached under this tag.
+// Expired at once, so a sermon just saved shows on the next look, not the one after.
 export const SERMONS_TAG = 'sermons'
 // Who preached which recording, for speaker suggestions and the speaker check (src/sermons/voice).
 // Expired at once rather than refreshed in the background, so a speaker just corrected shows in
@@ -29,17 +30,16 @@ export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({
       payload.logger.info(`Revalidating sermon at path: ${path}`)
 
       revalidatePath(path)
-      revalidateTag(SERMONS_TAG, 'max')
+      revalidateTag(SERMONS_TAG, { expire: 0 })
     }
 
-    // If the sermon was previously published, revalidate the old path too. Expire right away
-    // when it's unpublished, so it doesn't stay visible to the next visitor.
+    // If the sermon was previously published, revalidate the old path too
     if (
       previousDoc?._status === 'published' &&
       (doc._status !== 'published' || previousDoc.slug !== doc.slug)
     ) {
       revalidatePath(`/sermons/${previousDoc.slug}`)
-      revalidateTag(SERMONS_TAG, doc._status === 'published' ? 'max' : { expire: 0 })
+      revalidateTag(SERMONS_TAG, { expire: 0 })
     }
     if (doc._status === 'published' || previousDoc?._status === 'published') expireVoices()
   }
@@ -68,7 +68,7 @@ export const revalidateSermonLists = ({
   req: { context: Record<string, unknown> }
 }) => {
   if (!context.disableRevalidate) {
-    revalidateTag(SERMONS_TAG, 'max')
+    revalidateTag(SERMONS_TAG, { expire: 0 })
     // Speakers' names, and recordings, are part of what the voices cache holds
     expireVoices()
   }

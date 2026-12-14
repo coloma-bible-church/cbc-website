@@ -1,16 +1,13 @@
 // What the About page shows: the About page global, made into the sections' view model (./types).
 import type { Payload, TypedUser } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-import { getPayload } from 'payload'
-
-import { MEDIA_TAG } from '@/collections/Media'
-import { mediaPhoto } from '@/HomePage/data'
 import type { AboutPage, Media } from '@/payload-types'
 import { formatTime } from '@/SiteSettings/format'
+import { mediaPhoto, paragraphsOf, type Photo } from '@/utilities/mediaPhoto'
+import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
+import { payloadClient } from '@/utilities/payloadClient'
 import { ABOUT_DEFAULTS } from './defaults'
-import { ABOUT_PAGE_TAG } from './hooks/revalidateAboutPage'
-import type { AboutContent, HomeLink, HomePhoto } from './types'
+import type { AboutContent, HomeLink } from './types'
 
 /** The About page global's own fields, as saved or as on a new site */
 export type AboutPageFields = Pick<
@@ -23,37 +20,20 @@ const DEFAULTS: AboutPageFields = ABOUT_DEFAULTS
 
 /** The photos built into the site, for each photo an editor hasn't chosen (src/AboutPage/images) */
 export type AboutBuiltInPhotos = {
-  hero: HomePhoto
-  services: HomePhoto[]
+  hero: Photo
+  services: Photo[]
 }
-
-// Imported when first needed, so this module can load (in tests, say) before the database is chosen
-const payloadClient = async () => getPayload({ config: (await import('@payload-config')).default })
 
 /**
  * The About page global with its photos filled in: what's published or, for a signed-in user
  * previewing, their latest draft. Never published, it's `{}` for visitors: its read access only
  * lets them see a published one.
  */
-export function findAboutPage(
-  payload: Payload,
-  user: TypedUser | null = null,
-): Promise<Partial<AboutPage>> {
-  return payload.findGlobal({
-    slug: 'about-page',
-    depth: 1,
-    draft: user != null,
-    overrideAccess: false,
-    user,
-  })
-}
+export const findAboutPage = (payload: Payload, user: TypedUser | null = null) =>
+  findPageGlobal(payload, 'about-page', user)
 
 /** The published About page global, cached until it's published again or Media changes */
-export const getAboutPage = unstable_cache(
-  async () => findAboutPage(await payloadClient()),
-  ['about-page'],
-  { tags: [ABOUT_PAGE_TAG, MEDIA_TAG], revalidate: 3600 },
-)
+export const getAboutPage = cachedPageGlobal('about-page')
 
 /**
  * The global as saved or, if it was never published (never saved, for a preview), the defaults.
@@ -73,13 +53,6 @@ export function withAboutDefaults(doc: Partial<AboutPage> | null | undefined): A
     meta: doc.meta,
   }
 }
-
-/** A blank line starts a new paragraph */
-export const paragraphsOf = (text: string | null | undefined): string[] =>
-  (text ?? '')
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
-    .filter(Boolean)
 
 /** A PDF chosen from Media, if it's still there and is a PDF */
 function pdfHref(value: number | Media | null | undefined): string | undefined {
@@ -106,6 +79,23 @@ const toLink = (link: { label?: string | null; url?: string | null } | null | un
     ? ({ label: link.label.trim(), href: link.url.trim() } satisfies HomeLink)
     : null
 
+/**
+ * Each service's built-in photo: the one made for the service of that name, so moving or deleting
+ * rows keeps each photo with its service. Any other service takes the next built-in photo no
+ * named service uses, in order. Photos repeat (by row place) only once all four are taken.
+ */
+function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null | undefined)[]) {
+  const made = names.map((name) =>
+    ABOUT_DEFAULTS.services.findIndex((service) => service.name === name?.trim()),
+  )
+  const free = photos.services.map((_, place) => place).filter((place) => !made.includes(place))
+  return made.map((place, index) => {
+    if (place >= 0) return photos.services[place % photos.services.length]
+    const next = free.shift()
+    return photos.services[(next ?? index) % photos.services.length]
+  })
+}
+
 /** Everything the About page shows, from what was read */
 export function toAboutContent({
   about,
@@ -116,6 +106,11 @@ export function toAboutContent({
 }): AboutContent {
   const { hero, beliefs, cta } = about
   const fullStatement = pdfHref(beliefs?.fullStatement)
+  const services = about.services ?? []
+  const builtIn = builtInServicePhotos(
+    photos,
+    services.map((service) => service.name),
+  )
   return {
     hero: {
       heading: hero?.heading ?? '',
@@ -124,14 +119,11 @@ export function toAboutContent({
     constitution: toConstitution(about.constitution),
     why: about.why?.text ?? '',
     who: about.who?.text ?? '',
-    services: (about.services ?? []).map((service, index) => ({
+    services: services.map((service, index) => ({
       name: service.name ?? '',
       time: formatTime(service.time),
       lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
-      photo:
-        mediaPhoto(service.photo) ??
-        // A fifth service has no built-in photo of its own: the photos start over
-        photos.services[index % photos.services.length],
+      photo: mediaPhoto(service.photo) ?? builtIn[index],
     })),
     beliefs: {
       summary: beliefs?.summary ?? '',

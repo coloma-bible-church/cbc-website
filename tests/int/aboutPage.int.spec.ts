@@ -8,6 +8,7 @@ import type { AboutBuiltInPhotos } from '@/AboutPage/data'
 import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
 import type { AboutPage, ActivityEntry, Media, User } from '@/payload-types'
 import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
+import { paragraphsOf } from '@/utilities/mediaPhoto'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
@@ -405,7 +406,38 @@ describe('the sections’ content from plain data', () => {
     expect(content.services).toHaveLength(5)
     expect(content.services[4].photo).toBe(BUILT_IN.services[0])
     expect(content.services[4].time).toBe('7:00 pm')
-    expect(data.paragraphsOf('One.\n\nTwo\nlines.\n\n\nThree.')).toEqual([
+    // Reordered or removed rows keep their own photos
+    const moved = data.toAboutContent({
+      about: {
+        ...ABOUT_DEFAULTS,
+        services: [ABOUT_DEFAULTS.services[3], ABOUT_DEFAULTS.services[1]],
+      },
+      photos: BUILT_IN,
+    })
+    expect(moved.services.map((service) => service.photo)).toEqual([
+      BUILT_IN.services[3],
+      BUILT_IN.services[1],
+    ])
+    // Delete one default and add another: all four photos stay different
+    const swapped = data.toAboutContent({
+      about: {
+        ...ABOUT_DEFAULTS,
+        services: [
+          ABOUT_DEFAULTS.services[0],
+          ABOUT_DEFAULTS.services[1],
+          ABOUT_DEFAULTS.services[3],
+          { name: 'Youth Group', time: '7 pm', lines: [] },
+        ],
+      },
+      photos: BUILT_IN,
+    })
+    expect(swapped.services.map((service) => service.photo)).toEqual([
+      BUILT_IN.services[0],
+      BUILT_IN.services[1],
+      BUILT_IN.services[3],
+      BUILT_IN.services[2],
+    ])
+    expect(paragraphsOf('One.\n\nTwo\nlines.\n\n\nThree.')).toEqual([
       'One.',
       'Two lines.',
       'Three.',

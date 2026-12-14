@@ -1,18 +1,7 @@
 // What the home page shows, as its sections take it. getHomeContent (./data) makes it from the
 // Home page global, Site settings, Bulletins, Sermons and Hymns; the sections in ./components only
 // ever see this, never Payload.
-import type { StaticImageData } from 'next/image'
-
-import type { Media } from '@/payload-types'
-
-/** A photo from Media, or a built-in one (src/HomePage/images) */
-export type HomePhoto = {
-  media?: Media | null
-  image?: StaticImageData
-  alt: string
-  /** "50% 30%": Media's focal point, or the built-in photo's */
-  position?: string
-}
+import type { Photo } from '@/utilities/mediaPhoto'
 
 export type HomeLink = { label: string; href: string }
 
@@ -48,7 +37,7 @@ export type HomeSermon = {
 export type HomeHymn = { title: string; youtubeUrl?: string }
 
 export type HomeContent = {
-  hero: { heading: string; photo: HomePhoto; buttons: HomeLink[] }
+  hero: { heading: string; photo: Photo; buttons: HomeLink[] }
   serviceTimes: HomeServiceTime[]
   mission: string
   whatToExpect: {
@@ -56,9 +45,9 @@ export type HomeContent = {
     intro: string
     items: string[]
     button?: HomeLink
-    photo: HomePhoto
+    photo: Photo
   }
-  community: { heading: string; text: string; photos: HomePhoto[] }
+  community: { heading: string; text: string; photos: Photo[] }
   panels: {
     bulletin: { heading: string; bulletin: HomeBulletin }
     sermon: { heading: string; sermon: HomeSermon }

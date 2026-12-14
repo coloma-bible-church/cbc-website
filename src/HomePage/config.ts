@@ -1,18 +1,11 @@
-import type { Access, GlobalConfig } from 'payload'
+import type { GlobalConfig } from 'payload'
 
+import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
 import { photo } from '@/fields/photo'
 import { siteLink, siteLinkFields } from '@/fields/siteLink'
 import { previewPath } from '@/utilities/generatePreviewPath'
+import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
 import { HOME_DEFAULTS } from './defaults'
-import { noteDraftSave, revalidateHomePage } from './hooks/revalidateHomePage'
-
-/**
- * Signed-in people read drafts too; everyone else only what's published. Without the query,
- * anyone could read an unpublished draft by asking for it (?draft=true): Payload hands over the
- * latest draft to whoever its read access lets in.
- */
-const publishedOrSignedIn: Access = ({ req }) =>
-  req.user ? true : { _status: { equals: 'published' } }
 
 const preview = () => previewPath('/')
 
@@ -33,17 +26,9 @@ export const HomePage: GlobalConfig = {
     preview,
   },
   access: {
-    read: publishedOrSignedIn,
+    read: authenticatedOrPublished,
   },
-  versions: {
-    drafts: {
-      autosave: {
-        // Often enough for the live preview to follow typing
-        interval: 100,
-      },
-    },
-    max: 50,
-  },
+  versions: PAGE_VERSIONS,
   fields: [
     {
       type: 'tabs',
@@ -258,6 +243,6 @@ export const HomePage: GlobalConfig = {
   ],
   hooks: {
     beforeOperation: [noteDraftSave],
-    afterChange: [revalidateHomePage],
+    afterChange: [revalidatePageGlobal('/')],
   },
 }

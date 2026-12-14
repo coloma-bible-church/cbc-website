@@ -1,13 +1,10 @@
-import type { Access, GlobalConfig } from 'payload'
+import type { GlobalConfig } from 'payload'
 
+import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
 import { photo } from '@/fields/photo'
 import { previewPath } from '@/utilities/generatePreviewPath'
+import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
 import { RESOURCES_DEFAULTS, RESOURCES_DESCRIPTION } from './defaults'
-import { noteDraftSave, revalidateResourcesPage } from './hooks/revalidateResourcesPage'
-
-/** Signed-in people read drafts too; everyone else only what's published. */
-const publishedOrSignedIn: Access = ({ req }) =>
-  req.user ? true : { _status: { equals: 'published' } }
 
 const preview = () => previewPath('/resources')
 
@@ -29,17 +26,9 @@ export const ResourcesPage: GlobalConfig = {
     preview,
   },
   access: {
-    read: publishedOrSignedIn,
+    read: authenticatedOrPublished,
   },
-  versions: {
-    drafts: {
-      autosave: {
-        // Often enough for the live preview to follow typing
-        interval: 100,
-      },
-    },
-    max: 50,
-  },
+  versions: PAGE_VERSIONS,
   fields: [
     {
       type: 'tabs',
@@ -131,6 +120,6 @@ export const ResourcesPage: GlobalConfig = {
   ],
   hooks: {
     beforeOperation: [noteDraftSave],
-    afterChange: [revalidateResourcesPage],
+    afterChange: [revalidatePageGlobal('/resources')],
   },
 }

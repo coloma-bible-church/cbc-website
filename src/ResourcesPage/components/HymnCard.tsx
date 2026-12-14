@@ -7,7 +7,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { cn } from '@/utilities/ui'
 
 import type { ResourcesHymn } from '../types'
-import { youtubeEmbedUrl } from '../youtube'
+import { youtubeEmbedUrl } from '@/hymns/youtube'
 
 /** YouTube's red play badge, drawn here: 58 x 41 with a white triangle */
 const PlayBadge: React.FC = () => (

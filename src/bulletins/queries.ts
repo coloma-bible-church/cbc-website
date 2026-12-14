@@ -1,8 +1,8 @@
 // Bulletins for the site's pages, cached. The collection and the snapshot use ./find instead.
 import { unstable_cache } from 'next/cache'
-import { getPayload } from 'payload'
 
 import type { Bulletin } from '@/payload-types'
+import { payloadClient } from '@/utilities/payloadClient'
 
 import { BULLETINS_TAG, findBulletinFor } from './find'
 import { sundayDay } from './sunday'
@@ -34,9 +34,6 @@ const summarize = (doc: Bulletin): BulletinSummary => ({
   url: doc.url ?? '',
   filesize: doc.filesize ?? null,
 })
-
-// Imported when first needed, so this module can load before the database is chosen
-const payloadClient = async () => getPayload({ config: (await import('@payload-config')).default })
 
 const PAGE_SIZE = 12
 // Cached until a bulletin changes (see revalidateBulletins); the hourly refresh catches the rest

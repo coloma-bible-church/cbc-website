@@ -2,14 +2,14 @@ import React from 'react'
 
 import { cn } from '@/utilities/ui'
 
-import type { HomePhoto } from '../types'
+import type { Photo } from '@/utilities/mediaPhoto'
 import { PhotoImage } from './PhotoImage'
 
 /**
  * Up to four photos in a row, on white. On a phone the row scrolls sideways, with the next photo
  * peeking in; from md up they share the width, and fewer than four are centered.
  */
-export const PhotoStrip: React.FC<{ photos: HomePhoto[] }> = ({ photos }) => {
+export const PhotoStrip: React.FC<{ photos: Photo[] }> = ({ photos }) => {
   const shown = photos.slice(0, 4)
   if (shown.length === 0) return null
   return (
