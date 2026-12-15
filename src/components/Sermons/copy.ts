@@ -4,6 +4,9 @@
  */
 export const SERMONS_COPY = {
   heroHeading: 'Listen Now',
+  // Read before the hero's heading by screen readers only, so the page's h1 names the page
+  // ("Sermons: Listen Now") while it looks just as designed
+  heroHeadingHidden: 'Sermons: ',
   latestHeading: 'Latest Sermon',
   // The design's sentence went on ("Our messages consist of…"); the church may add to it
   latestIntro: 'Listen to our latest sermon here.',

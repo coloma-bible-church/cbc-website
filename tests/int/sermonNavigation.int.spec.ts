@@ -331,9 +331,12 @@ describe('sermon navigation', () => {
       expect(series.metadata.robots).toBeUndefined()
     })
 
-    it('are linked from the sermon list', async () => {
+    it('are linked from the sermon list, whose heading names the page to screen readers', async () => {
       const { default: SermonsPage } = await import('@/app/(frontend)/sermons/page')
-      expect(links(await html(SermonsPage(searchParams({}))))).toEqual(
+      const markup = await html(SermonsPage(searchParams({})))
+      // Looks as designed ("Listen Now"), and reads as "Sermons: Listen Now"
+      expect(markup).toMatch(/<h1[^>]*><span class="sr-only">Sermons: <\/span>Listen Now<\/h1>/)
+      expect(links(markup)).toEqual(
         expect.arrayContaining([
           ['/sermons/series', 'series'],
           ['/sermons/speakers', 'speaker'],
