@@ -229,6 +229,7 @@ jobs:
           bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
           test -z "$(find "$R" -type l)"                     # fail if any symlink is left
           (cd "$R" && node -e "require('sharp')")
+          node scripts/check-preview-runtime.mjs "$R"        # draws a page with the release's pdf.js
           (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
       # The build holds the app's draft-mode and Server Actions keys, so it isn't kept: the deploy
       # job deletes it, and one the deploy job never reaches expires after a day
