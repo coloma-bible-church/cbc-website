@@ -6,6 +6,7 @@ import React from 'react'
 import { SiteSearchForm } from '@/components/SiteSearch/SiteSearchForm'
 import { SermonMatches } from '@/components/SiteSearch/SermonMatches'
 import { searchSermons } from './searchSermons'
+import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { pageTitle } from '@/utilities/siteName'
 
 type Args = {
@@ -57,7 +58,9 @@ export default async function Page({ searchParams: searchParamsPromise }: Args) 
 }
 
 export function generateMetadata(): Metadata {
+  // The same title when the page is shared, not the site's name alone
   return {
     title: pageTitle('Search'),
+    openGraph: mergeOpenGraph({ title: pageTitle('Search'), url: '/search' }),
   }
 }

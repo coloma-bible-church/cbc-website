@@ -1,6 +1,5 @@
 'use client'
 
-import { MenuIcon, XIcon } from 'lucide-react'
 import Link from 'next/link'
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 
@@ -38,6 +37,20 @@ function keepFocusIn(panel: HTMLElement, event: KeyboardEvent) {
  * or the close button shuts it and puts the keyboard back on the ☰ button; while it's open, Tab
  * stays inside it and the page behind doesn't scroll.
  */
+/** The design's menu icon: three bars, 33 x 23, 3px thick (design/figma/icons/hamburger.svg) */
+const MenuBars = () => (
+  <svg aria-hidden="true" className="h-[23px] w-[33px]" focusable="false" viewBox="0 0 33 23">
+    <path d="M0 1.5h33M0 11.5h33M0 21.5h33" stroke="currentColor" strokeWidth={3} />
+  </svg>
+)
+
+/** Closing the menu: a cross drawn in the same 3px weight as the menu icon */
+const CloseCross = () => (
+  <svg aria-hidden="true" className="size-[26px]" focusable="false" viewBox="0 0 26 26">
+    <path d="M2 2l22 22M24 2L2 24" stroke="currentColor" strokeWidth={3} />
+  </svg>
+)
+
 export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }> = ({
   links,
   pathname,
@@ -101,7 +114,7 @@ export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }>
         ref={openButton}
         type="button"
       >
-        <MenuIcon aria-hidden className="size-7" strokeWidth={2} />
+        <MenuBars />
         <span className="sr-only">Menu</span>
       </button>
 
@@ -125,7 +138,7 @@ export const MobileMenu: React.FC<{ links: NavLink[]; pathname: string | null }>
             onClick={close}
             type="button"
           >
-            <XIcon aria-hidden className="size-7" strokeWidth={2} />
+            <CloseCross />
             <span className="sr-only">Close menu</span>
           </button>
         </div>
