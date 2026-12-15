@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 
 import { draftMode } from 'next/headers'
 import { notFound } from 'next/navigation'
-import React from 'react'
+import React, { cache } from 'react'
 
 import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { findPage, getPage, getPublishedPages } from '@/collections/Pages/queries'
@@ -30,6 +30,14 @@ type Args = {
 // Decoded, for addresses with characters a URL escapes
 const slugOf = async (params: Args['params']) => decodeURIComponent((await params).slug)
 
+// Published pages come from the cache; a signed-in user previewing reads their latest draft. For
+// the page and its metadata, so a draft's preview has its title in the browser's tab too.
+const pageBySlug = cache(async (slug: string) => {
+  const payload = await payloadClient()
+  const previewUser = await getPreviewUser(payload)
+  return previewUser ? findPage(payload, slug, previewUser) : getPage(slug)
+})
+
 /**
  * A page from Pages, at its own address: its sections, top to bottom, as published or, for a
  * signed-in user previewing, their latest draft. The first is its heading, as the header's
@@ -37,10 +45,7 @@ const slugOf = async (params: Args['params']) => decodeURIComponent((await param
  */
 export default async function Page({ params }: Args) {
   const { isEnabled: draft } = await draftMode()
-  const slug = await slugOf(params)
-  const payload = await payloadClient()
-  const previewUser = await getPreviewUser(payload)
-  const page = previewUser ? await findPage(payload, slug, previewUser) : await getPage(slug)
+  const page = await pageBySlug(await slugOf(params))
   if (!page) notFound()
 
   return (
@@ -54,7 +59,7 @@ export default async function Page({ params }: Args) {
 }
 
 export async function generateMetadata({ params }: Args): Promise<Metadata> {
-  const page = await getPage(await slugOf(params))
+  const page = await pageBySlug(await slugOf(params))
   if (!page) return {}
 
   const heading = page.layout?.find((block) => block.blockType === 'pageHeading')
