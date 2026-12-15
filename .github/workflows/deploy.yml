@@ -129,6 +129,12 @@ jobs:
         run: pnpm payload migrate
         env:
           DATABASE_URL: postgres://postgres:test-only@localhost:5432/migrations
+      # The staging site's refresh runs it on a copy of the live database (deploy-staging.yml); here it runs on
+      # the tables the migrations just made, so one it names that isn't there, or one it doesn't know, fails now
+      - name: Check the staging site's sanitizing against the migrations
+        run: bash scripts/pg.sh psql -X -q -v ON_ERROR_STOP=1 < scripts/staging-sanitize.sql
+        env:
+          PG_URL: postgres://postgres:test-only@localhost:5432/migrations
       - name: Tests
         run: pnpm test:int
 

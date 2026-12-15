@@ -1,0 +1,541 @@
+name: Deploy to staging
+
+# Puts any branch, tag or commit on the staging site, a test copy of the website in a resource group of its own
+# (docs/OPERATIONS.md, "Staging"), and on request first gives it the newest production backup's data, with
+# people's details taken out. Run it from main, naming what to deploy:
+#
+#   gh workflow run "Deploy to staging" --ref main -f ref=<branch, tag or commit> [-f refresh_data=true]
+#
+# Only main may use the GitHub environment "staging", so this file, the scripts and main.bicep always come from
+# main; only the site's code comes from the ref. Each job that signs in to Azure has only its own part:
+#   - infra and deploy sign in as id-cbc-website-staging, through the staging environment: it manages the
+#     staging resource group and nothing else. The deploy's preflight runs the ref's build on its runner, but in a
+#     container that can't reach the sign-in (scripts/preflight.sh), as in deploy.yml.
+#   - refresh signs in as the restore drill's identity, which reads the backups and manages only the drill's and
+#     the staging resource groups. It runs none of the ref's code: only main's scripts, and PostgreSQL's and Azure's
+#     tools.
+#   - build, which installs and builds the ref's code, can't sign in to anything.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch, tag or full commit SHA to deploy (a pull request is refs/pull/<number>/head)
+        type: string
+        required: true
+        default: main
+      refresh_data:
+        description: First replace the staging site's data with the newest production backup's, people's details taken out
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # One at a time, and none canceled halfway through replacing the database
+  group: staging
+  cancel-in-progress: false
+
+env:
+  PNPM_VERSION: 12.14.0
+  STAGING_RG: ${{ vars.STAGING_RESOURCE_GROUP }}
+  # Sets git's init.defaultBranch, which silences the "initial branch name" hint in actions/checkout
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  # main.bicep, as the staging site, into its resource group: the web app, database and storage the first time
+  infra:
+    runs-on: ubuntu-26.04
+    # The first run adds a firewall rule for each of the web app's addresses, about 20 minutes
+    timeout-minutes: 60
+    environment: staging
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure, as the staging identity
+    outputs:
+      webAppName: ${{ steps.deploy.outputs.webAppName }}
+      siteUrl: ${{ steps.deploy.outputs.siteUrl }}
+    steps:
+      - name: Check the staging site is set up
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
+          SITE_RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+          DRILL_RG: ${{ vars.AZURE_DRILL_RESOURCE_GROUP }}
+        run: |
+          if [ "$GITHUB_REF" != refs/heads/main ]; then
+            echo "::error::Run this from main, naming what to deploy: gh workflow run \"Deploy to staging\" --ref main -f ref=<branch>"
+            exit 1
+          fi
+          if [ -z "$CLIENT_ID" ] || [ -z "$STAGING_RG" ]; then
+            echo "::error::The staging site isn't set up yet: run scripts/setup-staging.sh (docs/OPERATIONS.md, \"Staging\")"
+            exit 1
+          fi
+          case "$STAGING_RG" in *-staging) ;; *) echo "::error::$STAGING_RG isn't a staging resource group"; exit 1 ;; esac
+          if [ "$STAGING_RG" = "$SITE_RG" ] || [ "$STAGING_RG" = "$DRILL_RG" ]; then
+            echo "::error::$STAGING_RG is the live site's or the drill's own"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # The staging site's own secrets, never the live site's: theirs have other names, so a missing one stops here
+      # rather than falling back to a repository secret
+      - name: Deploy Bicep (main.bicep, as the staging site)
+        id: deploy
+        env:
+          PAYLOAD_SECRET: ${{ secrets.STAGING_PAYLOAD_SECRET }}
+          PREVIEW_SECRET: ${{ secrets.STAGING_PREVIEW_SECRET }}
+          CRON_SECRET: ${{ secrets.STAGING_CRON_SECRET }}
+          PG_PASSWORD: ${{ secrets.STAGING_POSTGRES_ADMIN_PASSWORD }}
+          # Empty until staging.colomabible.org points at it (docs/OPERATIONS.md, "Staging")
+          SITE_URL: ${{ vars.STAGING_SITE_URL }}
+        run: |
+          set -euo pipefail
+          for name in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET PG_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The staging environment has no STAGING_${name/PG_PASSWORD/POSTGRES_ADMIN_PASSWORD} secret: run scripts/setup-staging.sh"
+              exit 1
+            fi
+          done
+          # To az in a file only this runner's user can read, as in the restore drill, not on its command line
+          secrets="$RUNNER_TEMP/staging-secrets.json"
+          trap 'rm -f "$secrets"' EXIT
+          (
+            umask 077
+            jq -n '{
+              "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+              contentVersion: "1.0.0.0",
+              parameters: {
+                payloadSecret: {value: env.PAYLOAD_SECRET},
+                previewSecret: {value: env.PREVIEW_SECRET},
+                cronSecret: {value: env.CRON_SECRET},
+                postgresAdminPassword: {value: env.PG_PASSWORD}
+              }
+            }' >"$secrets"
+          )
+          # No alerts, backups, log archive, identity, GroupMe or Google: main.bicep's siteEnvironment=staging
+          out=$(az deployment group create -g "$STAGING_RG" -n "cbc-website-staging-$GITHUB_RUN_NUMBER" \
+            --template-file main.bicep \
+            --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "@$secrets" \
+            --query properties.outputs -o json)
+          app=$(jq -r .webAppName.value <<<"$out")
+          site=$(jq -r .siteUrl.value <<<"$out")
+          case "$app" in
+            app-staging-*) ;;
+            *) echo "::error::$app isn't the staging site's web app"; exit 1 ;;
+          esac
+          echo "webAppName=$app" >> "$GITHUB_OUTPUT"
+          echo "siteUrl=$site" >> "$GITHUB_OUTPUT"
+          echo "Staging infrastructure deployed: **$app** at $site, on PostgreSQL ($(jq -r .postgresServerName.value <<<"$out"))" >> "$GITHUB_STEP_SUMMARY"
+      # As the live site's (scripts/pg-firewall.sh): a rule for each address the web app may connect from
+      - name: Let the web app into PostgreSQL
+        run: bash scripts/pg-firewall.sh allow-app "$STAGING_RG"
+
+  # As deploy.yml builds the site, from the ref, for the staging site's address. No Azure sign-in, and no secret
+  # but the token that reads the repository.
+  build:
+    needs: infra
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      artifactId: ${{ steps.upload.outputs.artifact-id }}
+      commit: ${{ steps.commit.outputs.sha }}
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # Inlined into the browser bundle at build time
+      NEXT_PUBLIC_SERVER_URL: ${{ needs.infra.outputs.siteUrl }}
+      # What Next.js fixes at build time: X-Robots-Tag on every page, and robots.txt (next.config.ts,
+      # next-sitemap.config.cjs). The site reads its own setting when it runs.
+      SITE_ENVIRONMENT: staging
+      # Compile mode never connects to the database; these only satisfy payload.config.ts
+      DATABASE_URL: postgres://placeholder.invalid/build
+      PAYLOAD_SECRET: build-placeholder
+      # Flat node_modules, as in deploy.yml. Job-wide: pnpm 12 reinstalls before `pnpm exec`/`pnpm run` if the
+      # linker setting differs.
+      PNPM_CONFIG_NODE_LINKER: hoisted
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false # its code runs here, and needs nothing pushed
+      - name: Name the commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build (without a database; pages render on request)
+        run: pnpm build:ci
+      - name: Assemble standalone package
+        run: |
+          set -euo pipefail
+          R="$RUNNER_TEMP/release"
+          mkdir -p "$R/.next" "$R/public" "$R/node_modules/@img"
+          cp -RL .next/standalone/. "$R/"                    # -L dereferences Turbopack's links
+          cp -R .next/static "$R/.next/static"
+          cp -R public/. "$R/public/"
+          cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn't traced
+          bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
+          # Search engines stay away whatever the ref's own configuration says, and whatever the address
+          printf 'User-agent: *\nDisallow: /\n' > "$R/public/robots.txt"
+          rm -f "$R"/public/sitemap*.xml
+          test -z "$(find "$R" -type l)"                     # fail if any symlink is left
+          (cd "$R" && node -e "require('sharp')")
+          (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
+      # The build holds the staging site's draft-mode and Server Actions keys, so it isn't kept: the deploy job
+      # deletes it, and one the deploy job never reaches expires after a day
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        id: upload
+        with:
+          name: staging-webapp
+          path: release.zip
+          retention-days: 1
+
+  # Replaces the staging site's database with the newest nightly dump, with people's details taken out on this
+  # runner first (scripts/staging-sanitize.sql), so the staging site and the ref's code only ever see the result.
+  # Then copies the media, recordings and speaker model from the backups into its own storage. Undoes whatever a
+  # branch's migrations did, too.
+  refresh:
+    needs: infra
+    if: inputs.refresh_data
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure, as the restore drill's identity
+    services:
+      # A throwaway database, where the dump is restored and its people's details taken out
+      postgres:
+        # 17.11, as in scripts/pg.sh and backup.yml
+        image: postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+        env:
+          # A throwaway server that only this job can reach
+          POSTGRES_PASSWORD: test-only
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      APP: ${{ needs.infra.outputs.webAppName }}
+      BACKUP_ACCOUNT: ${{ vars.AZURE_BACKUP_ACCOUNT }}
+      SCRATCH: postgres://postgres:test-only@localhost:5432
+    steps:
+      - name: Check the refresh is set up
+        env:
+          CLIENT_ID: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+        run: |
+          if [ -z "$CLIENT_ID" ] || [ -z "$BACKUP_ACCOUNT" ]; then
+            echo "::error::Refreshing needs the restore drill's identity and the AZURE_BACKUP_ACCOUNT variable: run scripts/setup-azure.sh"
+            exit 1
+          fi
+          case "$STAGING_RG/$APP" in
+            *-staging/app-staging-*) ;;
+            *) echo "::error::$STAGING_RG and $APP aren't the staging site's"; exit 1 ;;
+          esac
+      # Only main's scripts: this job runs none of the ref's code
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Take people's details out of the newest dump, on this runner
+        id: dump
+        run: |
+          set -euo pipefail
+          name=$(az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+            --prefix daily/ --num-results '*' --query "sort_by(@, &properties.creationTime)[-1].name" -o tsv)
+          case "$name" in
+            *.dump) ;;
+            *) echo "::error::There's no database dump in $BACKUP_ACCOUNT/database/daily/"; exit 1 ;;
+          esac
+          dir=$RUNNER_TEMP/pg
+          mkdir -p "$dir"
+          az storage blob download --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+            -n "$name" -f "$dir/production.dump" --only-show-errors -o none
+          sql() { PG_URL=$SCRATCH/cbc bash scripts/pg.sh psql -X -q -t -A -v ON_ERROR_STOP=1 "$@"; }
+          PG_URL=$SCRATCH/postgres bash scripts/pg.sh psql -X -q -v ON_ERROR_STOP=1 -c "create database cbc"
+          # As the backup's test restore. Messages stay off the log, which would quote any data in an error; only
+          # the first error shows, with names and values hidden.
+          if ! PG_URL=$SCRATCH/cbc PG_DIR=$dir bash scripts/pg.sh pg_restore --dbname=cbc --no-owner --no-privileges \
+            --exit-on-error production.dump > "$RUNNER_TEMP/restore.log" 2>&1; then
+            grep -m1 'error' "$RUNNER_TEMP/restore.log" | sed -E 's/"[^"]*"/"…"/g' || echo 'pg_restore failed'
+            exit 1
+          fi
+          rm -f "$dir/production.dump"
+          # One transaction that checks itself, and stops at anything it doesn't expect
+          if ! sql < scripts/staging-sanitize.sql > "$RUNNER_TEMP/sanitize.log" 2>&1; then
+            grep -m1 -iE 'error|exception' "$RUNNER_TEMP/sanitize.log" | sed -E 's/"[^"]*"/"…"/g' || echo 'The sanitizing failed'
+            exit 1
+          fi
+          counts=$(sql -c "select concat_ws(', ',
+            (select count(*) from users) || ' accounts',
+            (select count(*) from activity) || ' activity entries',
+            (select count(*) from form_submissions) || ' form submissions',
+            (select count(*) from voiceprints) || ' voiceprints',
+            (select count(*) from groupme_posts) || ' GroupMe posts')")
+          kept=$(sql -c "select concat_ws(', ',
+            (select count(*) from sermons) || ' sermons',
+            (select count(*) from sermon_audio) || ' recordings',
+            (select count(*) from media) || ' media',
+            (select count(*) from bulletins) || ' bulletins',
+            (select count(*) from pages) || ' pages')")
+          # Its own format, compressed, as the backups are
+          PG_URL=$SCRATCH/cbc PG_DIR=$dir bash scripts/pg.sh pg_dump --format=custom --file=staging.dump
+          {
+            echo "Refreshed from \`$name\`, with people's details taken out (scripts/staging-sanitize.sql):"
+            echo "- Left: $counts"
+            echo "- Kept: $kept"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The deploy can take a while, and so can the restore: a fresh token for each
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # So no build runs against the database while it's replaced, nor afterwards: one whose migrations went into
+      # the old database would make them again as it started. The deploy job puts the ref's build in its place.
+      - name: Take the staging site's build down
+        env:
+          # A web app made minutes ago can turn deploys away for a while (restore-drill.yml)
+          DEPLOY_ATTEMPTS: 6
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/placeholder"
+          cat > "$RUNNER_TEMP/placeholder/server.js" <<'JS'
+          // What the staging site answers while its data is replaced, or if the deploy after that failed
+          require('http')
+            .createServer((req, res) => {
+              const health = req.url === '/api/health'
+              res.writeHead(health ? 200 : 503, {
+                'Content-Type': 'text/plain; charset=utf-8',
+                'Retry-After': '600',
+                'X-Robots-Tag': 'noindex',
+              })
+              res.end('The staging site is being refreshed, or its last deploy failed. Try again in a few minutes.\n')
+            })
+            .listen(Number(process.env.PORT) || 8080, '0.0.0.0')
+          JS
+          (cd "$RUNNER_TEMP/placeholder" && zip -q "$RUNNER_TEMP/placeholder.zip" server.js)
+          bash scripts/zip-deploy.sh "$STAGING_RG" "$APP" "$RUNNER_TEMP/placeholder.zip"
+      - name: Open the staging database to this runner
+        id: open-db
+        run: bash scripts/pg-firewall.sh open "$STAGING_RG" runner-refresh
+      - name: Replace the staging database
+        run: |
+          set -euo pipefail
+          url=$(az webapp config appsettings list -g "$STAGING_RG" -n "$APP" \
+            --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
+          echo "::add-mask::$url"
+          # Never any database but the staging site's: emptying it is what can't be undone
+          if [[ ! $url =~ @pg-staging-[a-z0-9]+\.postgres\.database\.azure\.com:5432/cbc\? ]]; then
+            echo "::error::$APP's database isn't the staging site's, so it wasn't touched"
+            exit 1
+          fi
+          PG_URL=$url bash scripts/pg.sh psql -X -q -v ON_ERROR_STOP=1 < scripts/empty-postgres.sql
+          if ! PG_URL=$url PG_DIR=$RUNNER_TEMP/pg bash scripts/pg.sh pg_restore --dbname=cbc --no-owner \
+            --no-privileges --exit-on-error staging.dump > "$RUNNER_TEMP/staging-restore.log" 2>&1; then
+            grep -m1 'error' "$RUNNER_TEMP/staging-restore.log" | sed -E 's/"[^"]*"/"…"/g' || echo 'pg_restore failed'
+            exit 1
+          fi
+          echo "- The staging database is replaced: its test accounts come next, in the deploy" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      # Media (bulletins' PDFs among them), every recording and the speaker model, server to server: new and
+      # changed files only, so after the first refresh it's quick. Files uploaded on the staging site stay. Read
+      # from the backups with the drill identity's own access; written with the staging accounts' keys.
+      - name: Copy the media, recordings and speaker model
+        run: |
+          set -euo pipefail
+          expiry=$(date -u -d '+3 hours' +%Y-%m-%dT%H:%MZ)
+          # Mask commands go to stderr: stdout is the SAS the caller captures
+          from() {
+            az storage container generate-sas --account-name "$BACKUP_ACCOUNT" --as-user --auth-mode login \
+              --name "$1" --permissions rl --expiry "$expiry" --https-only -o tsv
+          }
+          to() {
+            local key
+            key=$(az storage account keys list -g "$STAGING_RG" -n "$1" --query "[0].value" -o tsv)
+            echo "::add-mask::$key" >&2
+            # In the environment rather than on a command line, where other processes could read it
+            AZURE_STORAGE_KEY=$key az storage container generate-sas --account-name "$1" --name "$2" \
+              --permissions racwl --expiry "$expiry" --https-only -o tsv
+          }
+          account() {
+            az storage account list -g "$STAGING_RG" --query "[?starts_with(name,'$1')].name | [0]" -o tsv
+          }
+          # The media account is "st<unique>"; "staud" and "strel" are the recordings' and the releases'
+          media=$(az storage account list -g "$STAGING_RG" --query "[?starts_with(name,'st') && !starts_with(name,'staud') && !starts_with(name,'strel') && !starts_with(name,'stbak')].name | [0]" -o tsv)
+          audio=$(account staud)
+          if [ -z "$media" ] || [ -z "$audio" ]; then
+            echo "::error::Couldn't find the staging site's storage accounts in $STAGING_RG"
+            exit 1
+          fi
+          copy_container() { # <staging account> <container>
+            local src dst
+            src=$(from "$2"); echo "::add-mask::$src"
+            dst=$(to "$1" "$2"); echo "::add-mask::$dst"
+            azcopy sync "https://$BACKUP_ACCOUNT.blob.core.windows.net/$2?$src" \
+              "https://$1.blob.core.windows.net/$2?$dst" --delete-destination=false --output-level essential
+            echo "- Copied the backups' \`$2\` into the staging site's" >> "$GITHUB_STEP_SUMMARY"
+          }
+          copy_container "$media" media
+          copy_container "$audio" sermons
+          copy_container "$audio" voice-models
+
+      # Signed in again, since the steps above can outlast GitHub's token for Azure. After a cancel it's best
+      # effort; the next refresh closes it if this didn't.
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: always() && steps.open-db.outcome != 'skipped'
+        with:
+          client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Close the staging database to this runner
+        if: always() && steps.open-db.outcome != 'skipped'
+        run: bash scripts/pg-firewall.sh close "$STAGING_RG" runner-refresh
+
+  # As deploy.yml's deploy job: the build starts against the staging database on this runner first (the
+  # preflight), then replaces the site, which must then answer. No rollback: staging keeps whatever failed, for
+  # looking into, until the next deploy.
+  deploy:
+    needs: [infra, build, refresh]
+    if: >-
+      !cancelled() && needs.infra.result == 'success' && needs.build.result == 'success'
+      && (needs.refresh.result == 'success' || needs.refresh.result == 'skipped')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    environment:
+      name: staging
+      url: ${{ needs.infra.outputs.siteUrl }}
+    permissions:
+      actions: write # deletes the build artifact
+      contents: read
+      id-token: write # OIDC login to Azure, as the staging identity
+    env:
+      APP: ${{ needs.infra.outputs.webAppName }}
+      SITE: ${{ needs.infra.outputs.siteUrl }}
+      REFRESHED: ${{ needs.refresh.result == 'success' }}
+    steps:
+      # Main's scripts, not the ref's
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false # nothing here pushes, and the preflight runs the build's code
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: staging-webapp
+      # Gone from GitHub as soon as it's here: the build holds the staging site's keys, and the repository's
+      # artifacts may be public
+      - name: Delete the build artifact
+        id: drop
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Open the staging database to this runner
+        id: open-db
+        run: bash scripts/pg-firewall.sh open "$STAGING_RG" runner-deploy
+      # A refresh leaves no accounts; these go in before the ref's build first starts, against the tables as the
+      # live site has them, which main's scripts know (scripts/staging-accounts.sh)
+      - name: Add the test accounts
+        if: env.REFRESHED == 'true'
+        env:
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+          STAGING_EDITOR_PASSWORD: ${{ secrets.STAGING_EDITOR_PASSWORD }}
+        run: |
+          set -euo pipefail
+          PG_URL=$(az webapp config appsettings list -g "$STAGING_RG" -n "$APP" \
+            --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
+          echo "::add-mask::$PG_URL"
+          PG_URL=$PG_URL bash scripts/staging-accounts.sh
+      # The ref's build starts here, against the staging database, before it can replace the site: in a container
+      # with only its own folder and the app's settings, which can't reach this job's Azure sign-in
+      # (scripts/preflight.sh). Its migrations run here.
+      - name: Preflight
+        run: |
+          set -euo pipefail
+          az webapp config appsettings list --resource-group "$STAGING_RG" --name "$APP" -o json |
+            bash scripts/preflight.sh release.zip
+      # Again: the zip deploy needs a token for App Service, and the first sign-in's GitHub token may have expired
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Zip deploy
+        run: bash scripts/zip-deploy.sh "$STAGING_RG" "$APP" release.zip
+      - name: Smoke test
+        env:
+          REF: ${{ inputs.ref }}
+          COMMIT: ${{ needs.build.outputs.commit }}
+          STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          bash scripts/check-site.sh "$SITE" 360
+          # Search engines are kept away, whatever the ref's own configuration. Read whole, then searched: grep
+          # stopping curl early would fail the pipe.
+          test "$(curl -fsS "$SITE/robots.txt")" = "$(printf 'User-agent: *\nDisallow: /')"
+          headers=$(curl -fsS -o /dev/null -D - "$SITE/")
+          grep -qi '^x-robots-tag: *noindex' <<<"$headers"
+          # Every page says it's the staging site, from a ref that has the banner (src/components/StagingBanner)
+          home=$(curl -fsS "$SITE/")
+          if ! grep -q 'data-staging-banner' <<<"$home"; then
+            echo "::warning::The home page doesn't say it's the staging site: the ref may be older than the banner."
+          fi
+          # Signing in works, as the test admin, after a refresh gave it its password
+          if [ "$REFRESHED" = true ]; then
+            token=$(jq -n '{email: "staging-admin@example.test", password: env.STAGING_ADMIN_PASSWORD}' \
+              | curl -fsS -H 'content-type: application/json' --data @- "$SITE/api/users/login" | jq -r .token)
+            echo "::add-mask::$token"
+            test "$(curl -fsS -H "Authorization: JWT $token" "$SITE/api/users/me" | jq -r .user.email)" = staging-admin@example.test
+          fi
+          {
+            echo "Deployed \`$REF\` ($COMMIT) to the staging site: $SITE (admin: $SITE/admin)"
+            if [ "$REFRESHED" = true ]; then echo "- Signing in as the test admin works"; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+      # Only if the job stopped before deleting it above
+      - name: Delete the build artifact, if still there
+        if: always() && steps.drop.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+      # Signed in again, since the deploy can outlast GitHub's token for Azure
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        if: always() && steps.open-db.outcome != 'skipped'
+        with:
+          client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Close the staging database to this runner
+        if: always() && steps.open-db.outcome != 'skipped'
+        run: bash scripts/pg-firewall.sh close "$STAGING_RG" runner-deploy
