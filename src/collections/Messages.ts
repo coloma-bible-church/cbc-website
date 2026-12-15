@@ -26,7 +26,7 @@ export const Messages: CollectionConfig<'messages'> = {
   disableDuplicate: true,
   admin: {
     useAsTitle: 'name',
-    defaultColumns: ['createdAt', 'name', 'email', 'replied'],
+    defaultColumns: ['createdAt', 'name', 'email', 'replied', 'emailed'],
     listSearchableFields: ['name', 'email', 'message'],
     pagination: { defaultLimit: 25 },
     description:
@@ -66,7 +66,7 @@ export const Messages: CollectionConfig<'messages'> = {
           ...sent,
           admin: {
             width: '50%',
-            description: 'Replying to the email this message came in goes to this address.',
+            description: 'Reply to the visitor at this address.',
           },
         },
       ],
@@ -115,7 +115,7 @@ export const Messages: CollectionConfig<'messages'> = {
       label: 'Sent from',
       type: 'text',
       ...sent,
-      admin: { position: 'sidebar', description: 'The page the message was sent from' },
+      admin: { hidden: true },
     },
   ],
   timestamps: true,

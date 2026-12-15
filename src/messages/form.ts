@@ -15,7 +15,8 @@ export const FORM_SECTION_ID = 'send-a-message'
  * A field people never see or fill in (it's off the screen and skipped by the keyboard). Spam
  * robots fill in every field, so a message with this filled in is dropped, though it looks sent.
  */
-export const HONEYPOT = 'website'
+// (Not a name like website or url, which browsers and password managers fill in)
+export const HONEYPOT = 'contact_hp_note'
 
 /** The signed time the page was made (./token.ts), so a message sent too soon can be told apart */
 export const TOKEN_FIELD = 'token'

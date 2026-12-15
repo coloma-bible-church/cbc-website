@@ -40,6 +40,26 @@ function answer(json: boolean, code: ResultCode, { status, errors, token }: Answ
   )
 }
 
+/**
+ * What's safe to log about an error. A database error's message and parameters hold everything the
+ * visitor wrote, and logs can't be cleared, so only its kind and the database's code are kept.
+ */
+function safeError(err: unknown) {
+  const { name, code, cause } = (err ?? {}) as {
+    name?: string
+    code?: unknown
+    cause?: { code?: unknown }
+  }
+  return { errorName: name, errorCode: String(cause?.code ?? code ?? '') || undefined }
+}
+
+/** Whether the browser says another website sent this (a browser that says nothing is let through) */
+function fromAnotherSite(req: PayloadRequest) {
+  if (req.headers.get('sec-fetch-site') === 'cross-site') return true
+  const origin = req.headers.get('origin')
+  return Boolean(origin && !(req.payload.config.csrf ?? []).includes(origin))
+}
+
 /** The fields as sent, as a form (the page's way) or as JSON; null for anything else */
 function readFields(type: string, body: string): Record<string, unknown> | null {
   if (type.startsWith('application/x-www-form-urlencoded')) {
@@ -74,7 +94,7 @@ async function emailMessage(req: PayloadRequest, id: number, message: MessageFie
     })
   } catch (err) {
     payload.logger.error({
-      err,
+      ...safeError(err),
       msg: `Couldn't email message ${id} from the Contact page. It's saved under Messages.`,
     })
     return
@@ -89,7 +109,7 @@ async function emailMessage(req: PayloadRequest, id: number, message: MessageFie
       context: { [SKIP_ACTIVITY]: true },
     })
   } catch (err) {
-    payload.logger.warn({ err, msg: `Couldn't note that message ${id} was emailed` })
+    payload.logger.warn({ ...safeError(err), msg: `Couldn't note that message ${id} was emailed` })
   }
 }
 
@@ -111,6 +131,8 @@ export const contactEndpoint: Endpoint = {
   handler: async (req) => {
     const { payload } = req
     const json = wantsJson(req.headers)
+    // Only the site's own pages send messages, so one address's limit can't be spread over many
+    if (fromAnotherSite(req)) return answer(json, 'reload', { status: 403 })
     // Turned away unread when the browser says it's too big, and once read when it didn't say
     const tooBig = () => answer(json, 'invalid', { status: 413 })
     if (Number(req.headers.get('content-length')) > MAX_BODY_BYTES) return tooBig()
@@ -149,7 +171,10 @@ export const contactEndpoint: Endpoint = {
         req,
       }))
     } catch (err) {
-      payload.logger.error({ err, msg: "Couldn't save a message from the Contact page" })
+      payload.logger.error({
+        ...safeError(err),
+        msg: "Couldn't save a message from the Contact page",
+      })
       return answer(json, 'failed', { status: 500 })
     }
     payload.logger.info({ msg: `Saved message ${id} from the Contact page` })

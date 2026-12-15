@@ -1176,7 +1176,7 @@ export interface Message {
   createdAt: string;
   name: string;
   /**
-   * Replying to the email this message came in goes to this address.
+   * Reply to the visitor at this address.
    */
   email: string;
   phone?: string | null;
@@ -1189,9 +1189,6 @@ export interface Message {
    * Ticked by the website once the email went out. If it isn’t, the email failed: nobody has seen this message yet except here.
    */
   emailed?: boolean | null;
-  /**
-   * The page the message was sent from
-   */
   page?: string | null;
   updatedAt: string;
 }

@@ -76,7 +76,7 @@ const pageToken = (age = 60_000) => formToken(payload.secret, Date.now() - age)
 const form = (overrides: Record<string, string> = {}) => ({
   ...ANN,
   token: pageToken(),
-  website: '',
+  contact_hp_note: '',
   ...overrides,
 })
 
@@ -239,7 +239,7 @@ describe('spam', () => {
   it('drops a message with the hidden field filled in, answering as if it were sent', async () => {
     const before = await count()
     const info = vi.spyOn(payload.logger, 'info')
-    const filled = form({ website: 'https://spam.test' })
+    const filled = form({ contact_hp_note: 'https://spam.test' })
 
     const plain = await send(filled)
     expect(plain.status).toBe(303)
@@ -334,6 +334,41 @@ describe('when the email can’t be sent', () => {
   })
 })
 
+describe('when the message can’t be saved', () => {
+  it('tells the visitor it failed and logs nothing of what they wrote', async () => {
+    const leaky = Object.assign(
+      new Error(
+        'Failed query: insert into "messages"\nparams: Ann Lee,ann@example.test,Sunday school',
+      ),
+      { params: ['Ann Lee', 'ann@example.test'], cause: { code: '57P01' } },
+    )
+    vi.spyOn(payload, 'create').mockRejectedValue(leaky)
+    const error = vi.spyOn(payload.logger, 'error')
+
+    const res = await send(form(), { json: true })
+    expect(res.status).toBe(500)
+    expect(error).toHaveBeenCalledWith(expect.objectContaining({ errorCode: '57P01' }))
+    expect(JSON.stringify(error.mock.calls)).not.toMatch(/Ann|ann@example|Sunday school/)
+  })
+})
+
+describe('a post from another website', () => {
+  it('is turned away, and the site’s own is not', async () => {
+    const before = await count()
+    const cross = await send(form(), { json: true, headers: { 'Sec-Fetch-Site': 'cross-site' } })
+    expect(cross.status).toBe(403)
+    const other = await send(form(), { json: true, headers: { Origin: 'https://spam.example' } })
+    expect(other.status).toBe(403)
+    expect(await count()).toBe(before)
+
+    const own = await send(form(), {
+      json: true,
+      headers: { Origin: payload.config.csrf[0], 'Sec-Fetch-Site': 'same-origin' },
+    })
+    expect(own.status).toBe(200)
+  })
+})
+
 describe('where messages go', () => {
   it('is the address an admin sets in Site settings, which only admins can see', async () => {
     await payload.updateGlobal({
@@ -422,7 +457,7 @@ describe('who can see messages', () => {
   it('lists them newest first, with when, name, email and replied', () => {
     const { admin, defaultSort } = payload.collections.messages.config
     expect(defaultSort).toBe('-createdAt')
-    expect(admin.defaultColumns).toEqual(['createdAt', 'name', 'email', 'replied'])
+    expect(admin.defaultColumns).toEqual(['createdAt', 'name', 'email', 'replied', 'emailed'])
   })
 })
 

@@ -188,7 +188,6 @@ export const ContactForm: React.FC<{ token: string; result?: ResultCode | null }
 
         <form
           action={CONTACT_ENDPOINT}
-          aria-labelledby={HEADING_ID}
           method="post"
           // The form's own checks, which say what to fix beside each field, once it can make them
           noValidate={enhanced}
@@ -200,6 +199,7 @@ export const ContactForm: React.FC<{ token: string; result?: ResultCode | null }
           onSubmit={onSubmit}
         >
           <div className="scroll-mt-32" ref={statusRef} role="status">
+            {sending && <p className="sr-only">Sending your message…</p>}
             {status && (
               <p
                 className={cn(
@@ -238,6 +238,9 @@ export const ContactForm: React.FC<{ token: string; result?: ResultCode | null }
               <input
                 autoComplete="tel"
                 className={fieldClass}
+                // For a browser without JavaScript: at least 7 digits, as the website checks
+                pattern="(?:\D*\d){7}.*"
+                title="A phone number with its area code"
                 type="tel"
                 {...fieldProps('phone')}
               />
@@ -259,10 +262,10 @@ export const ContactForm: React.FC<{ token: string; result?: ResultCode | null }
 
           {/* For robots only: off the screen, skipped by the keyboard and hidden from screen readers */}
           <div aria-hidden="true" className="absolute -left-[10000px] h-px w-px overflow-hidden">
-            <label htmlFor="contact-website">Leave this empty</label>
+            <label htmlFor="contact-hp-note">Leave this empty</label>
             <input
               autoComplete="off"
-              id="contact-website"
+              id="contact-hp-note"
               name={HONEYPOT}
               tabIndex={-1}
               type="text"

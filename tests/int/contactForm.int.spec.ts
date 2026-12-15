@@ -77,7 +77,7 @@ describe('the contact form without JavaScript', () => {
 
   it('has a hidden field only robots fill in: off the screen, out of the keyboard’s way', () => {
     const page = html()
-    const trap = page.querySelector('[name="website"]')!
+    const trap = page.querySelector('[name="contact_hp_note"]')!
     expect(trap.getAttribute('tabindex')).toBe('-1')
     expect(trap.getAttribute('autocomplete')).toBe('off')
     expect(trap.closest('[aria-hidden="true"]')).not.toBeNull()
@@ -99,7 +99,7 @@ describe('the contact form with JavaScript', () => {
   it('has a heading, labeled fields, the note on privacy, and an empty live region', () => {
     form()
     expect(screen.getByRole('heading', { level: 2, name: 'Send us a message' })).toBeTruthy()
-    expect(screen.getByRole('form', { name: 'Send us a message' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Send us a message' })).toBeTruthy()
     for (const label of ['Your name', 'Your email address', 'Your message']) {
       expect(field(label).required, label).toBe(true)
     }
@@ -111,7 +111,7 @@ describe('the contact form with JavaScript', () => {
   it('checks the fields itself, marking each problem beside its field', async () => {
     const fetch = answer({ ok: true })
     form()
-    expect((screen.getByRole('form') as HTMLFormElement).noValidate).toBe(true)
+    expect(document.querySelector('form')!.noValidate).toBe(true)
     fillIn({ name: '', email: 'not an address', message: ' ' })
     send()
 
@@ -152,7 +152,7 @@ describe('the contact form with JavaScript', () => {
       email: 'ann@example.test',
       phone: '(269) 555-0100',
       message: 'Line one\nLine two',
-      website: '',
+      contact_hp_note: '',
       token: TOKEN,
     })
     expect(field('Your name').value).toBe('')
@@ -322,7 +322,8 @@ describe('the email', () => {
     expect(html).not.toMatch(/<img|<Lee>/)
     expect(html).toContain('&#60;img src=x onerror=alert(1)&#62;<br>Second line &#38; more')
     expect(html).toContain('Ann &#34;&#60;Lee&#62;&#34;')
-    expect(html).toContain('<a href="mailto:ann@example.test">ann@example.test</a>')
+    expect(html).not.toContain('mailto:')
+    expect(html).toContain('ann@example.test')
     expect(html).not.toContain('Phone')
   })
 

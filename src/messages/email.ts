@@ -62,11 +62,9 @@ export function messageEmail(message: MessageFields, adminLink: string) {
     '<table role="presentation" cellpadding="0" cellspacing="0">',
     ...details.map(
       ([label, value]) =>
-        `<tr><td style="${cell};font-weight:bold">${label}</td><td style="${cell}">${
-          label === 'Email'
-            ? `<a href="mailto:${escapeHTML(value)}">${escapeHTML(value)}</a>`
-            : escapeHTML(value)
-        }</td></tr>`,
+        `<tr><td style="${cell};font-weight:bold">${label}</td><td style="${cell}">${escapeHTML(
+          value,
+        )}</td></tr>`,
     ),
     '</table>',
     `<p style="margin:16px 0;padding:12px 16px;border-left:4px solid #ca7015">${escapeHTML(
