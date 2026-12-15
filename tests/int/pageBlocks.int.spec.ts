@@ -174,13 +174,13 @@ describe('photo rows', () => {
     expect(size('Services')).toBe('')
   })
 
-  it('need no big word', () => {
+  it('need no big word, and then have h2 headings, so none is skipped', () => {
     draw([
       heading,
       { id: 'r', blockType: 'photoRows', rows: [{ heading: 'The Smiths', photo: photo(3) }] },
     ])
-    expect(screen.queryAllByRole('heading', { level: 2 })).toEqual([])
-    expect(screen.getByRole('heading', { level: 3, name: 'The Smiths' })).toBeTruthy()
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([])
+    expect(screen.getByRole('heading', { level: 2, name: 'The Smiths' })).toBeTruthy()
   })
 })
 

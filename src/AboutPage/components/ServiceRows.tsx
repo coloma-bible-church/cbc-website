@@ -10,9 +10,13 @@ import type { AboutContent } from '../types'
 /**
  * One service: its photo, then its name, time and what to say about it. One line is a paragraph;
  * two or three are a list. A page's own photo rows may have no time, and, until an editor
- * chooses another, no photo (it was taken out of Media): each is left out.
+ * chooses another, no photo (it was taken out of Media): each is left out. Its name is a heading
+ * under the big word, or, with no big word, a heading of its own.
  */
-const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ service }) => (
+const ServiceRow: React.FC<{
+  service: AboutContent['services'][number]
+  Heading: 'h2' | 'h3'
+}> = ({ service, Heading }) => (
   <li className="grid gap-6 lg:grid-cols-[32.8125rem_minmax(0,1fr)] lg:items-center lg:gap-[6.125rem]">
     <div className="relative aspect-[2/1] w-full max-w-[32.8125rem] overflow-hidden">
       {(service.photo.media || service.photo.image) && (
@@ -20,9 +24,9 @@ const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ s
       )}
     </div>
     <div>
-      <h3 className="font-sans text-lead leading-normal font-semibold text-band-heading">
+      <Heading className="font-sans text-lead leading-normal font-semibold text-band-heading">
         {service.name}
-      </h3>
+      </Heading>
       {service.time && (
         <p className="text-lead leading-normal font-semibold text-band-heading">{service.time}</p>
       )}
@@ -71,7 +75,11 @@ export const ServiceRows: React.FC<{
       )}
       <ul className={cn('grid gap-16 lg:gap-20')}>
         {services.map((service, index) => (
-          <ServiceRow key={`${service.name}-${index}`} service={service} />
+          <ServiceRow
+            Heading={heading ? 'h3' : 'h2'}
+            key={`${service.name}-${index}`}
+            service={service}
+          />
         ))}
       </ul>
     </div>
