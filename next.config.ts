@@ -39,11 +39,16 @@ const nextConfig: NextConfig = {
   // canvas it draws on, with its native binary. The deploy copies the voice runtime's Linux
   // binaries in, and checks that previews can be drawn (scripts/check-preview-runtime.mjs).
   serverExternalPackages: ['onnxruntime-node', 'mpg123-decoder', 'pdfjs-dist', '@napi-rs/canvas'],
-  // pdf.js reads these from node_modules as a PDF needs them (src/bulletins/preview/render.ts), so
-  // tracing can't find them: its standard fonts, character maps, WebAssembly decoders and color
-  // profile. Every route that saves or runs jobs may draw a preview: Payload's API, and the check.
+  // Previews are drawn by a script run in a process of its own (src/bulletins/preview/render.ts),
+  // which tracing can't see: the script itself, and pdf.js's files that it reads as a PDF needs
+  // them (its standard fonts, character maps, WebAssembly decoders and color profile). The
+  // packages it loads are named in render.ts, which tracing follows. Every route that saves or
+  // runs jobs may draw a preview: Payload's API, and the check.
   outputFileTracingIncludes: {
-    '/api/**': ['./node_modules/pdfjs-dist/{standard_fonts,cmaps,wasm,iccs}/**/*'],
+    '/api/**': [
+      './src/bulletins/preview/drawFirstPage.mjs',
+      './node_modules/pdfjs-dist/{standard_fonts,cmaps,wasm,iccs}/**/*',
+    ],
   },
   async headers() {
     return [

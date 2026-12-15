@@ -15,7 +15,8 @@ export const PREVIEWS_CRON = '*/5 * * * *'
 export const PREVIEWS_PER_RUN = 5
 
 // The Logic App waits up to 2 minutes for the jobs endpoint, and counts a longer call as a
-// failure (and two as the site being down): no new preview is started after this long
+// failure (and two as the site being down): no new preview is started after this long, and
+// drawing one is stopped after 30 seconds (DRAW_LIMITS), so a run ends well within that
 const RUN_BUDGET_MS = 45_000
 
 /** What one run did: how many previews it made, and how many failed (tried again later) */

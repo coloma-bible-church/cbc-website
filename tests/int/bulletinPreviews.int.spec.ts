@@ -2,13 +2,14 @@
 import { mkdtempSync, rmSync } from 'fs'
 import os from 'os'
 import path from 'path'
+import { deflateSync } from 'zlib'
 import { handleEndpoints, type Payload } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { backfillPreviews, PREVIEWS_CRON, PREVIEWS_PER_RUN } from '@/bulletins/preview/backfill'
 import { makeBulletinPreview, PREVIEW_FOLDER, retryDelay } from '@/bulletins/preview/make'
-import { PREVIEW_WIDTH, renderFirstPage } from '@/bulletins/preview/render'
+import { DRAW_LIMITS, PREVIEW_WIDTH, renderFirstPage } from '@/bulletins/preview/render'
 import { samplePdf } from '@/bulletins/preview/samplePdf'
 import { checkPreviews } from '@/bulletins/preview/selfTest'
 import { previewOf } from '@/bulletins/queries'
@@ -59,6 +60,61 @@ const BROKEN = Buffer.from(
     '',
   ].join('\n'),
 )
+
+/**
+ * A one-page PDF of `width` by `height` points whose page is `content` (PDF drawing operators),
+ * compressed as PDFs usually are
+ */
+function pagePdf(content: string, { width = 612, height = 792 } = {}): Uint8Array {
+  const stream = deflateSync(content)
+  const head = (n: number, body: string) => `${n} 0 obj\n${body}\nendobj\n`
+  const parts = [
+    Buffer.from('%PDF-1.7\n'),
+    Buffer.from(head(1, '<< /Type /Catalog /Pages 2 0 R >>')),
+    Buffer.from(head(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>')),
+    Buffer.from(
+      head(
+        3,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Contents 4 0 R ` +
+          '/Resources << >> >>',
+      ),
+    ),
+    Buffer.from(`4 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n`),
+    stream,
+    Buffer.from('\nendstream\nendobj\n'),
+  ]
+  const offsets: number[] = []
+  let length = 0
+  parts.forEach((part, i) => {
+    if (i >= 1 && i <= 4) offsets.push(length)
+    length += part.length
+  })
+  const xref = [
+    'xref',
+    '0 5',
+    '0000000000 65535 f ',
+    ...offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n `),
+    'trailer',
+    '<< /Size 5 /Root 1 0 R >>',
+    'startxref',
+    String(length),
+    '%%EOF',
+    '',
+  ].join('\n')
+  return new Uint8Array(Buffer.concat([...parts, Buffer.from(xref)]))
+}
+
+/**
+ * A page of `count` small squares: far more than a bulletin has, so slow to draw (a second or two)
+ * and needing a lot of memory
+ */
+const busyPdf = (count: number) =>
+  pagePdf(
+    Array.from({ length: count }, (_, i) => `${(i * 7) % 600} ${(i * 13) % 780} 3 3 re f`).join(
+      '\n',
+    ),
+  )
+
 const pdfFile = (data: Uint8Array = pdf, name = 'bulletin.pdf') => ({
   data: Buffer.from(data),
   mimetype: 'application/pdf',
@@ -162,6 +218,86 @@ describe('drawing a PDF’s first page', () => {
   it('fails on a file that isn’t a PDF, or has no pages', async () => {
     await expect(renderFirstPage(new TextEncoder().encode('not a PDF'))).rejects.toThrow()
     await expect(renderFirstPage(BROKEN)).rejects.toThrow()
+  })
+
+  it('draws a long page’s top, at most twice as tall as it’s wide', async () => {
+    const page = await renderFirstPage(
+      pagePdf('0 0 0 rg 0 9900 100 100 re f', { width: 100, height: 10_000 }),
+    )
+    expect(page).toMatchObject({ width: 800, height: 1600 })
+    // The black square at the top of the page
+    const { data } = await sharp(page.data).raw().toBuffer({ resolveWithObject: true })
+    expect([...data.subarray(0, 3)]).toEqual([0, 0, 0])
+  })
+
+  it('leaves out a picture bigger than the limit, rather than decoding it', async () => {
+    const page = await renderFirstPage(pdf, { limits: { imagePixels: 1000 } })
+    expect(near(await colorAt(page.data, 20, 20), NAVY)).toBe(true)
+    expect(await colorAt(page.data, 444, 330)).toEqual([255, 255, 255])
+  })
+
+  it('won’t draw a PDF bigger than the limit', async () => {
+    await expect(renderFirstPage(pdf, { limits: { pdfBytes: 1000 } })).rejects.toThrow(
+      /^The PDF is \d+ MB, over the 0 MB a preview is drawn from$/,
+    )
+    expect(DRAW_LIMITS.pdfBytes).toBe(50 * 1024 * 1024)
+  })
+
+  it('draws in a process of its own, so the site goes on answering meanwhile', async () => {
+    let last = performance.now()
+    let longest = 0
+    const ticks = setInterval(() => {
+      const now = performance.now()
+      longest = Math.max(longest, now - last)
+      last = now
+    }, 10)
+    try {
+      const started = performance.now()
+      await renderFirstPage(busyPdf(100_000))
+      // Long enough that drawing on the site's own thread would have held it up throughout
+      expect(performance.now() - started).toBeGreaterThan(500)
+    } finally {
+      clearInterval(ticks)
+    }
+    expect(longest).toBeLessThan(400)
+  })
+
+  it('stops drawing that takes too long, and draws the next PDF as usual', async () => {
+    const started = Date.now()
+    await expect(renderFirstPage(busyPdf(100_000), { limits: { timeoutMs: 300 } })).rejects.toThrow(
+      'Drawing the page took over 0.3 seconds',
+    )
+    expect(Date.now() - started).toBeLessThan(5000)
+    expect(await renderFirstPage(pdf, { width: 200 })).toMatchObject({ width: 200 })
+  })
+
+  it('stops drawing that needs too much memory for JavaScript', async () => {
+    await expect(renderFirstPage(busyPdf(100_000), { limits: { heapMb: 64 } })).rejects.toThrow(
+      'Drawing the page needed over 64 MB for JavaScript',
+    )
+    expect(await renderFirstPage(pdf, { width: 200, limits: { heapMb: 64 } })).toMatchObject({
+      width: 200,
+    })
+  })
+
+  // The server's Linux, where the process's memory in all can be seen
+  it.runIf(process.platform === 'linux')(
+    'stops drawing that needs too much memory in all',
+    async () => {
+      await expect(
+        renderFirstPage(busyPdf(100_000), { limits: { memoryMb: 200 } }),
+      ).rejects.toThrow('Drawing the page needed over 200 MB of memory')
+    },
+  )
+
+  it('draws one page at a time', async () => {
+    const finished: string[] = []
+    await Promise.all([
+      renderFirstPage(busyPdf(100_000)).then(() => finished.push('busy')),
+      renderFirstPage(pdf, { width: 100 }).then(() => finished.push('quick')),
+    ])
+    // The quick one waited for the busy one, asked for first
+    expect(finished).toEqual(['busy', 'quick'])
   })
 
   it('passes the check the deploy asks for, which needs the fonts', async () => {

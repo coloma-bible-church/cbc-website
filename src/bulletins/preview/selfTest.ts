@@ -1,6 +1,7 @@
-// Whether this build of the site can draw a bulletin's preview where it runs: pdf.js, its worker
-// and standard fonts, the canvas's native binary and sharp, all found and working. The deploy's
-// preflight asks before the build goes live (scripts/preflight.sh).
+// Whether this build of the site can draw a bulletin's preview where it runs: the script that draws
+// in a process of its own, pdf.js, its worker and standard fonts, the canvas's native binary and
+// sharp, all found and working. The deploy's preflight asks before the build goes live
+// (scripts/preflight.sh).
 import sharp from 'sharp'
 
 import { renderFirstPage } from './render'
