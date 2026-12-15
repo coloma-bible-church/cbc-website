@@ -3,7 +3,8 @@
 # be: an admin, staging-admin@example.test, and an editor, staging-editor@example.test, with the passwords in
 # STAGING_ADMIN_PASSWORD and STAGING_EDITOR_PASSWORD (the staging environment's secrets of those names, which
 # scripts/setup-staging.sh sets). Each is signed out, unlocked and given its one role. The "Deploy to staging"
-# workflow runs it after each data refresh, which leaves the site with no accounts at all.
+# workflow runs it on every deploy, before the branch's build starts: a data refresh leaves the site with no
+# accounts at all, and new passwords from setup-staging.sh --new-passwords take effect at the next deploy.
 #
 #   PG_URL=<the staging site's DATABASE_URL> STAGING_ADMIN_PASSWORD=... STAGING_EDITOR_PASSWORD=... \
 #     bash scripts/staging-accounts.sh

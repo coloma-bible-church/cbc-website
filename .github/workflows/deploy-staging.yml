@@ -214,10 +214,11 @@ jobs:
 
   # Replaces the staging site's database with the newest nightly dump, with people's details taken out on this
   # runner first (scripts/staging-sanitize.sql), so the staging site and the ref's code only ever see the result.
-  # Then copies the media, recordings and speaker model from the backups into its own storage. Undoes whatever a
-  # branch's migrations did, too.
+  # Then makes its own storage hold just the files that data names, copied from the backups, and the speaker
+  # model. Undoes whatever a branch's migrations did, too. Only once the ref has built, so a ref that can't
+  # build never takes the staging site down.
   refresh:
-    needs: infra
+    needs: [infra, build]
     if: inputs.refresh_data
     runs-on: ubuntu-26.04
     timeout-minutes: 90
@@ -296,6 +297,7 @@ jobs:
             (select count(*) from users) || ' accounts',
             (select count(*) from activity) || ' activity entries',
             (select count(*) from form_submissions) || ' form submissions',
+            (select count(*) from messages) || ' messages',
             (select count(*) from voiceprints) || ' voiceprints',
             (select count(*) from groupme_posts) || ' GroupMe posts')")
           kept=$(sql -c "select concat_ws(', ',
@@ -304,6 +306,19 @@ jobs:
             (select count(*) from media) || ' media',
             (select count(*) from bulletins) || ' bulletins',
             (select count(*) from pages) || ' pages')")
+          # The files this data names, which are all the staging site gets (the step that copies them, below):
+          # the backups also keep every file the live site has deleted. Each upload's file and its resized
+          # images', in its folder (prefix and _objectKey, whose column is _objectkey), as the restore drill
+          # lists them. Bulletins' PDFs are in the media container, under their prefix.
+          export LC_ALL=C
+          folder='([.prefix, ._objectKey, ._objectkey] | map(select(. != null and . != "")) | join("/")) as $p'
+          in_folder='.[] | select(. != null and . != "") | if $p == "" then . else "\($p)/\(.)" end'
+          files() { # <table>
+            sql -c "select to_jsonb(t) from public.$1 t" | jq -r "$folder
+              | ([.filename] + [to_entries[] | select(.key | test(\"^sizes_.+_filename$\")) | .value]) | $in_folder"
+          }
+          { files media; files bulletins; } | sort -u > "$RUNNER_TEMP/named-media.txt"
+          files sermon_audio | sort -u > "$RUNNER_TEMP/named-sermons.txt"
           # Its own format, compressed, as the backups are
           PG_URL=$SCRATCH/cbc PG_DIR=$dir bash scripts/pg.sh pg_dump --format=custom --file=staging.dump
           {
@@ -370,12 +385,16 @@ jobs:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-      # Media (bulletins' PDFs among them), every recording and the speaker model, server to server: new and
-      # changed files only, so after the first refresh it's quick. Files uploaded on the staging site stay. Read
-      # from the backups with the drill identity's own access; written with the staging accounts' keys.
-      - name: Copy the media, recordings and speaker model
+      # The media (bulletins' PDFs among them) and recordings the data names, and nothing else: never a file the
+      # live site has deleted, though the backups keep those, nor one from before this refresh that the data no
+      # longer names (deleted on the live site since, or uploaded on the staging site). Server to server, and only
+      # what's missing or has changed, so after the first refresh it's quick. Then the speaker model. Read from
+      # the backups with the drill identity's own access; written with the staging accounts' keys. Names stay
+      # out of the summary; only counts are reported.
+      - name: Copy the files the data names, and the speaker model
         run: |
           set -euo pipefail
+          export LC_ALL=C
           expiry=$(date -u -d '+3 hours' +%Y-%m-%dT%H:%MZ)
           # Mask commands go to stderr: stdout is the SAS the caller captures
           from() {
@@ -388,10 +407,15 @@ jobs:
             echo "::add-mask::$key" >&2
             # In the environment rather than on a command line, where other processes could read it
             AZURE_STORAGE_KEY=$key az storage container generate-sas --account-name "$1" --name "$2" \
-              --permissions racwl --expiry "$expiry" --https-only -o tsv
+              --permissions racwdl --expiry "$expiry" --https-only -o tsv
           }
           account() {
             az storage account list -g "$STAGING_RG" --query "[?starts_with(name,'$1')].name | [0]" -o tsv
+          }
+          # Each file's name, size and last change, a line each
+          listing() { # <account> <container> <az storage's sign-in options...>
+            az storage blob list --account-name "$1" -c "$2" "${@:3}" --num-results '*' \
+              --query "[].[name, properties.contentLength, properties.lastModified]" -o tsv
           }
           # The media account is "st<unique>"; "staud" and "strel" are the recordings' and the releases'
           media=$(az storage account list -g "$STAGING_RG" --query "[?starts_with(name,'st') && !starts_with(name,'staud') && !starts_with(name,'strel') && !starts_with(name,'stbak')].name | [0]" -o tsv)
@@ -400,17 +424,59 @@ jobs:
             echo "::error::Couldn't find the staging site's storage accounts in $STAGING_RG"
             exit 1
           fi
-          copy_container() { # <staging account> <container>
-            local src dst
+          # Makes the staging site's container hold just the files the data names (named-<container>.txt)
+          match_data() { # <staging account> <container>
+            local named=$RUNNER_TEMP/named-$2.txt copy=$RUNNER_TEMP/copy-$2.txt remove=$RUNNER_TEMP/remove-$2.txt
+            local src dst missing
             src=$(from "$2"); echo "::add-mask::$src"
             dst=$(to "$1" "$2"); echo "::add-mask::$dst"
-            azcopy sync "https://$BACKUP_ACCOUNT.blob.core.windows.net/$2?$src" \
-              "https://$1.blob.core.windows.net/$2?$dst" --delete-destination=false --output-level essential
-            echo "- Copied the backups' \`$2\` into the staging site's" >> "$GITHUB_STEP_SUMMARY"
+            listing "$BACKUP_ACCOUNT" "$2" --auth-mode login > "$RUNNER_TEMP/backup-$2.tsv"
+            listing "$1" "$2" --sas-token "$dst" > "$RUNNER_TEMP/staging-$2.tsv"
+            : > "$copy"
+            : > "$remove"
+            # To copy: named, in the backups, and missing here, or here at another size or older than the
+            # backups' copy. To remove: here, and not named.
+            missing=$(awk -F '\t' -v copy="$copy" -v remove="$remove" '
+              FILENAME == ARGV[1] { named[$0] = 1; next }
+              FILENAME == ARGV[2] { if ($1 in named) { size[$1] = $2; changed[$1] = $3 }; next }
+              { here_size[$1] = $2; here_changed[$1] = $3; if (!($1 in named)) print $1 > remove }
+              END {
+                for (name in size) {
+                  if (!(name in here_size) || here_size[name] != size[name] || here_changed[name] < changed[name]) {
+                    print name > copy
+                  }
+                }
+                for (name in named) if (!(name in size)) missing++
+                print missing + 0
+              }' "$named" "$RUNNER_TEMP/backup-$2.tsv" "$RUNNER_TEMP/staging-$2.tsv")
+            if [ -s "$remove" ]; then
+              # Quiet: a removed file's name stays out of the log
+              if ! azcopy remove "https://$1.blob.core.windows.net/$2?$dst" --list-of-files="$remove" \
+                --output-level quiet; then
+                echo "::error::Couldn't remove from the staging site's \`$2\` the files the data doesn't name"
+                exit 1
+              fi
+            fi
+            if [ -s "$copy" ]; then
+              azcopy copy "https://$BACKUP_ACCOUNT.blob.core.windows.net/$2?$src" \
+                "https://$1.blob.core.windows.net/$2?$dst" --list-of-files="$copy" --overwrite=true \
+                --output-level essential
+            fi
+            echo "- \`$2\`: $(wc -l < "$named") files named, $(wc -l < "$copy") copied, $(wc -l < "$remove") removed, $missing not in the backups" >> "$GITHUB_STEP_SUMMARY"
+            if [ "$missing" != 0 ]; then
+              echo "::warning::$missing of the files the data names aren't in the backups' \`$2\`, so the staging site doesn't have them either"
+            fi
           }
-          copy_container "$media" media
-          copy_container "$audio" sermons
-          copy_container "$audio" voice-models
+          match_data "$media" media
+          match_data "$audio" sermons
+          # The speaker model, which the site names by its SHA-256 (src/sermons/voice/model.ts): only the models,
+          # not the files they were built from
+          src=$(from voice-models); echo "::add-mask::$src"
+          dst=$(to "$audio" voice-models); echo "::add-mask::$dst"
+          azcopy sync "https://$BACKUP_ACCOUNT.blob.core.windows.net/voice-models?$src" \
+            "https://$audio.blob.core.windows.net/voice-models?$dst" --include-pattern 'ecapa-*.onnx' \
+            --delete-destination=false --output-level essential
+          echo "- \`voice-models\`: the speaker models copied" >> "$GITHUB_STEP_SUMMARY"
 
       # Signed in again, since the steps above can outlast GitHub's token for Azure. After a cancel it's best
       # effort; the next refresh closes it if this didn't.
@@ -425,8 +491,8 @@ jobs:
         run: bash scripts/pg-firewall.sh close "$STAGING_RG" runner-refresh
 
   # As deploy.yml's deploy job: the build starts against the staging database on this runner first (the
-  # preflight), then replaces the site, which must then answer. No rollback: staging keeps whatever failed, for
-  # looking into, until the next deploy.
+  # preflight), then replaces the site, which must then answer. No rollback: a build that fails its preflight is
+  # never deployed, and one that fails after the zip deploy stays, for looking into, until the next deploy.
   deploy:
     needs: [infra, build, refresh]
     if: >-
@@ -488,10 +554,13 @@ jobs:
       - name: Open the staging database to this runner
         id: open-db
         run: bash scripts/pg-firewall.sh open "$STAGING_RG" runner-deploy
-      # A refresh leaves no accounts; these go in before the ref's build first starts, against the tables as the
-      # live site has them, which main's scripts know (scripts/staging-accounts.sh)
-      - name: Add the test accounts
-        if: env.REFRESHED == 'true'
+      # The test accounts as the staging environment's secrets say (scripts/staging-accounts.sh), on every
+      # deploy: so a refresh, which leaves none, gets them even if its deploy failed, and new passwords
+      # (scripts/setup-staging.sh --new-passwords) work from the next deploy. Before the ref's build first starts,
+      # against the tables as the live site has them, which main's scripts know. If a branch has changed the
+      # accounts' table so they can't be set, the accounts are left as they are, and the deploy goes on.
+      - name: Give the test accounts their passwords
+        id: accounts
         env:
           STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
           STAGING_EDITOR_PASSWORD: ${{ secrets.STAGING_EDITOR_PASSWORD }}
@@ -500,7 +569,19 @@ jobs:
           PG_URL=$(az webapp config appsettings list -g "$STAGING_RG" -n "$APP" \
             --query "[?name=='DATABASE_URL'].value | [0]" -o tsv)
           echo "::add-mask::$PG_URL"
-          PG_URL=$PG_URL bash scripts/staging-accounts.sh
+          export PG_URL
+          tables=$(bash scripts/pg.sh psql -X -q -t -A -v ON_ERROR_STOP=1 \
+            -c "select to_regclass('public.users') is not null")
+          if [ "$tables" != t ]; then
+            echo "::warning::The staging database has no accounts yet: deploy with -f refresh_data=true to give it the live site's content and the test accounts"
+            exit 0
+          fi
+          if bash scripts/staging-accounts.sh; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "$REFRESHED" = true ]; then exit 1; fi
+          echo "::warning::The test accounts couldn't be given their passwords; a branch may have changed the accounts' table. Deploy with -f refresh_data=true to start again from the live site's data."
       # The ref's build starts here, against the staging database, before it can replace the site: in a container
       # with only its own folder and the app's settings, which can't reach this job's Azure sign-in
       # (scripts/preflight.sh). Its migrations run here.
@@ -521,6 +602,7 @@ jobs:
         env:
           REF: ${{ inputs.ref }}
           COMMIT: ${{ needs.build.outputs.commit }}
+          ACCOUNTS_READY: ${{ steps.accounts.outputs.ready }}
           STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
@@ -530,17 +612,22 @@ jobs:
           # Search engines are kept away, whatever the ref's own configuration. Read whole, then searched: grep
           # stopping curl early would fail the pipe.
           test "$(curl -fsS "$SITE/robots.txt")" = "$(printf 'User-agent: *\nDisallow: /')"
-          headers=$(curl -fsS -o /dev/null -D - "$SITE/")
-          grep -qi '^x-robots-tag: *noindex' <<<"$headers"
-          # Every page says it's the staging site, from a ref that has the banner (src/components/StagingBanner)
-          home=$(curl -fsS "$SITE/")
-          if ! grep -q 'data-staging-banner' <<<"$home"; then
-            echo "::warning::The home page doesn't say it's the staging site: the ref may be older than the banner."
+          home=$(curl -fsS -D "$RUNNER_TEMP/home-headers.txt" "$SITE/")
+          # A ref with the staging site's code says on every page that it's the staging site
+          # (src/components/StagingBanner), and sends X-Robots-Tag: noindex whatever the address. An older one
+          # sends it only from its azurewebsites.net address (next.config.ts).
+          if grep -q 'data-staging-banner' <<<"$home"; then
+            if ! grep -qi '^x-robots-tag: *noindex' "$RUNNER_TEMP/home-headers.txt"; then
+              echo "::error::The home page doesn't send X-Robots-Tag: noindex"
+              exit 1
+            fi
+          else
+            echo "::warning::The home page doesn't say it's the staging site: the ref is older than the staging site's code, so only robots.txt keeps search engines away from a domain of its own. Merge main into it."
           fi
-          # Signing in works, as the test admin, after a refresh gave it its password: on main's code only, since
-          # no other ref is handed the admin's password (the test accounts' passwords outlast every refresh)
+          # Signing in works, as the test admin, on main's code only: no other ref is handed the admin's password
+          # (the test accounts' passwords outlast every deploy and refresh)
           signed_in=
-          if [ "$REF" = main ] && [ "$REFRESHED" = true ]; then
+          if [ "$REF" = main ] && [ "$ACCOUNTS_READY" = true ]; then
             token=$(jq -n '{email: "staging-admin@example.test", password: env.STAGING_ADMIN_PASSWORD}' \
               | curl -fsS -H 'content-type: application/json' --data @- "$SITE/api/users/login" | jq -r .token)
             echo "::add-mask::$token"
