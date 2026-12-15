@@ -8,7 +8,7 @@ import type { Bulletin } from '@/payload-types'
 
 import { bulletinFileResponse } from '../file'
 import { bulletinTitle, sundayDay } from '../sunday'
-import { renderFirstPage, type RenderedPage } from './render'
+import { DRAW_LIMITS, renderFirstPage, type RenderedPage } from './render'
 
 /** What one try at a bulletin's preview did */
 export type PreviewResult = 'made' | 'not-needed' | 'failed' | 'gone'
@@ -38,7 +38,7 @@ export const needsPreview = (doc: Pick<Bulletin, 'filename' | 'preview' | 'previ
 export const retryDelay = (tries: number) =>
   Math.min(10 * 60_000 * 2 ** Math.max(tries - 1, 0), 24 * 60 * 60_000)
 
-// Drawing a page takes a second or two and up to about 100 MB, on a small server: one at a time
+// One bulletin at a time, so two tries at the same one never overlap
 let queue: Promise<unknown> = Promise.resolve()
 function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
   const run = queue.then(task, task)
@@ -49,14 +49,44 @@ function oneAtATime<T>(task: () => Promise<T>): Promise<T> {
 const idOf = (value: Bulletin['preview']) =>
   value && typeof value === 'object' ? value.id : (value ?? undefined)
 
-/** The PDF's bytes, read as the site serves them */
+const tooBig = (bytes: number) =>
+  new Error(
+    `The PDF is ${Math.round(bytes / 2 ** 20)} MB, over the ` +
+      `${Math.round(DRAW_LIMITS.pdfBytes / 2 ** 20)} MB a preview is drawn from`,
+  )
+
+/** The PDF's bytes, read as the site serves them, stopping at the most a preview is drawn from */
 async function readPdf(payload: Payload, filename: string): Promise<Uint8Array> {
   const response = await bulletinFileResponse({ config: payload.config, filename })
-  if (!response.ok) {
+  if (!response.ok || !response.body) {
     await response.body?.cancel()
     throw new Error(`Reading the PDF ${filename} failed (HTTP ${response.status})`)
   }
-  return new Uint8Array(await response.arrayBuffer())
+  const length = Number(response.headers.get('content-length'))
+  if (length > DRAW_LIMITS.pdfBytes) {
+    await response.body.cancel()
+    throw tooBig(length)
+  }
+  const reader = response.body.getReader()
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > DRAW_LIMITS.pdfBytes) {
+      await reader.cancel()
+      throw tooBig(size)
+    }
+    chunks.push(value)
+  }
+  const pdf = new Uint8Array(size)
+  let at = 0
+  for (const chunk of chunks) {
+    pdf.set(chunk, at)
+    at += chunk.length
+  }
+  return pdf
 }
 
 /** The Media folder for previews, made the first time; none if folders can't be used */
@@ -123,9 +153,9 @@ async function storePreview(
 
 /**
  * Makes the preview of bulletin `id`'s PDF, if it needs one, one at a time. Never throws: a
- * failure is logged and noted on the bulletin, which the backfill job tries again later
- * (retryDelay). A PDF replaced while its page was drawn keeps needing a preview. `context` is
- * added to its saves': a script run outside the site passes `{ disableRevalidate: true }`.
+ * failure is logged, and the backfill job tries again later (retryDelay). A PDF replaced while its
+ * page was drawn keeps needing a preview. `context` is added to its saves': a script run outside
+ * the site passes `{ disableRevalidate: true }`.
  */
 export function makeBulletinPreview(
   payload: Payload,
@@ -134,7 +164,10 @@ export function makeBulletinPreview(
 ): Promise<PreviewResult> {
   const save = { ...context, ...siteSave }
   return oneAtATime(async () => {
-    let doc: Bulletin | undefined
+    let doc: Bulletin
+    let title: string
+    let tries: number
+    let retryAt: Date
     try {
       const found = await payload.findByID({
         collection: 'bulletins',
@@ -145,8 +178,35 @@ export function makeBulletinPreview(
       if (!found) return 'gone'
       doc = found
       if (!needsPreview(doc) || !doc.filename) return 'not-needed'
+      title = doc.title || bulletinTitle(sundayDay(doc.sunday))
 
-      const title = doc.title || bulletinTitle(sundayDay(doc.sunday))
+      // The try is noted before the page is drawn, as if it would fail: should the site stop
+      // meanwhile (restarted, or out of memory), this bulletin waits its turn like any failure,
+      // rather than being tried again, and again, as soon as the site is back
+      tries = (doc.previewTries ?? 0) + 1
+      retryAt = new Date(Date.now() + retryDelay(tries))
+      await payload.update({
+        collection: 'bulletins',
+        id,
+        data: { previewTries: tries, previewRetryAt: retryAt.toISOString() },
+        // Nothing the pages show has changed
+        context: { ...save, disableRevalidate: true },
+        depth: 0,
+      })
+    } catch (err) {
+      payload.logger.error({
+        err,
+        msg: `Couldn’t make the preview of the bulletin with id ${id}: reading or updating it failed`,
+      })
+      return 'failed'
+    }
+
+    try {
+      payload.logger.info({
+        msg: `Making the preview of the bulletin for ${title} (try ${tries})`,
+        bulletin: id,
+      })
+      if (doc.filesize && doc.filesize > DRAW_LIMITS.pdfBytes) throw tooBig(doc.filesize)
       const page = await renderFirstPage(await readPdf(payload, doc.filename))
       const preview = await storePreview(payload, doc, title, page, save)
 
@@ -178,31 +238,13 @@ export function makeBulletinPreview(
       payload.logger.info({ msg: `Made the preview of the bulletin for ${title}`, bulletin: id })
       return 'made'
     } catch (err) {
-      if (!doc) {
-        payload.logger.error({ err, msg: `Couldn’t read bulletin ${id} to make its preview` })
-        return 'failed'
-      }
-      const tries = (doc.previewTries ?? 0) + 1
-      const retryAt = new Date(Date.now() + retryDelay(tries))
       payload.logger.error({
         err,
         msg:
-          `Couldn’t make the preview of the bulletin for ${doc.title || doc.sunday} ` +
-          `(try ${tries}). The site shows the PDF icon instead, and tries again after ` +
-          `${retryAt.toISOString()}.`,
+          `Couldn’t make the preview of the bulletin for ${title} (try ${tries}). The site ` +
+          `shows the PDF icon instead, and tries again after ${retryAt.toISOString()}.`,
         bulletin: id,
       })
-      await payload
-        .update({
-          collection: 'bulletins',
-          id,
-          data: { previewTries: tries, previewRetryAt: retryAt.toISOString() },
-          context: save,
-          depth: 0,
-        })
-        .catch((noteErr) =>
-          payload.logger.error({ err: noteErr, msg: 'Couldn’t note the failed preview' }),
-        )
       return 'failed'
     }
   })

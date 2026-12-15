@@ -375,6 +375,50 @@ describe('a bulletin’s preview', () => {
     expect(previewOf(saved)).toBeNull()
   })
 
+  it('notes each try before drawing, so a site stopped meanwhile doesn’t try again at once', async () => {
+    const doc = await addBulletin('2026-12-13')
+    // What the bulletin says while its page is drawn
+    let during: Promise<Bulletin> | undefined
+    const info = payload.logger.info.bind(payload.logger)
+    vi.spyOn(payload.logger, 'info').mockImplementation(((entry: { msg?: string }) => {
+      if (entry?.msg?.startsWith('Making the preview')) during = read(doc.id)
+      return info(entry as never)
+    }) as never)
+    const before = Date.now()
+    await runAfterResponse()
+
+    const drawing = await during!
+    expect(drawing).toMatchObject({ previewDue: true, previewTries: 1 })
+    expect(Date.parse(drawing.previewRetryAt!)).toBeGreaterThanOrEqual(before + retryDelay(1))
+    // Once made, nothing's left to try
+    expect(await read(doc.id)).toMatchObject({
+      previewDue: false,
+      previewTries: 0,
+      previewRetryAt: null,
+    })
+  })
+
+  it('isn’t drawn from a PDF bigger than the limit', async () => {
+    const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+    const doc = await addBulletin('2026-12-13')
+    waiting.length = 0
+    await payload.db.updateOne({
+      collection: 'bulletins',
+      id: doc.id,
+      data: { filesize: 60 * 1024 * 1024 },
+    })
+    expect(await makeBulletinPreview(payload, doc.id)).toBe('failed')
+    expect(logged).toHaveBeenCalledWith(
+      expect.objectContaining({
+        msg: expect.stringContaining('(try 1)'),
+        err: expect.objectContaining({
+          message: 'The PDF is 60 MB, over the 50 MB a preview is drawn from',
+        }),
+      }),
+    )
+    expect(await read(doc.id)).toMatchObject({ previewDue: true, previewTries: 1 })
+  })
+
   it('waits longer after each failure, up to a day', () => {
     expect([1, 2, 3, 4, 8, 9, 20].map((tries) => retryDelay(tries) / 60_000)).toEqual([
       10, 20, 40, 80, 1280, 1440, 1440,
