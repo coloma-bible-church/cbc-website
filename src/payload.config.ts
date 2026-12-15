@@ -19,6 +19,7 @@ import { Voiceprints } from './collections/Voiceprints'
 import { GroupMePosts } from './collections/GroupMePosts'
 import { Bulletins } from './collections/Bulletins'
 import { Hymns } from './collections/Hymns'
+import { Messages } from './collections/Messages'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
@@ -37,6 +38,7 @@ import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
 import { googleStatusEndpoint } from './google/statusEndpoint'
+import { contactEndpoint } from './messages/endpoint'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -164,12 +166,14 @@ export default buildConfig({
     GroupMePosts,
     Bulletins,
     Hymns,
+    Messages,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
   csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),
-  // GET /api/google-status, for editors (src/google/statusEndpoint.ts)
-  endpoints: [googleStatusEndpoint],
+  // GET /api/google-status, for editors (src/google/statusEndpoint.ts), and POST /api/contact, the
+  // Contact page's message form (src/messages/endpoint.ts)
+  endpoints: [googleStatusEndpoint, contactEndpoint],
   // On App Service, send through Microsoft 365 with the managed identity. Elsewhere (local
   // development), Payload writes emails, including password-reset links, to the log.
   email: process.env.IDENTITY_ENDPOINT

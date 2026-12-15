@@ -8,6 +8,7 @@ import { sermonMetadata } from '@/components/Sermons/format'
 import { Hero } from '@/components/Hero'
 import { Section } from '@/components/Section'
 import { SERMONS_COPY } from '@/components/Sermons/copy'
+import { LiveResults, LiveSearchProvider } from '@/components/Sermons/LiveResults'
 import { SermonCard } from '@/components/Sermons/SermonCard'
 import { SermonFilters } from '@/components/Sermons/SermonFilters'
 import { SermonList } from '@/components/Sermons/SermonList'
@@ -131,38 +132,42 @@ export default async function SermonsPage({ searchParams }: Args) {
             </nav>
           </div>
 
-          <SermonFilters facets={facets} query={query} />
-
-          <div className="mt-8 mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-            <p className="text-sm" role="status">
-              {summary(query, results)}
-            </p>
-            {results.totalDocs > 1 && <SermonSort query={query} />}
-          </div>
-
-          {results.docs.length > 0 ? (
-            <SermonList headingLevel="h3" sermons={results.docs} />
-          ) : (
-            results.totalDocs > 0 && (
-              <p>
-                There are no more sermons after page {results.totalPages}.{' '}
-                <Link className="underline" href={sermonListPath(query)}>
-                  Back to the first page
-                </Link>
+          <LiveSearchProvider>
+            <SermonFilters facets={facets} query={query} />
+            {/* The count is announced, so it stays outside the busy part */}
+            <div className="mt-8 mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              <p className="text-sm" role="status">
+                {summary(query, results)}
               </p>
-            )
-          )}
-          {!results.totalDocs && isFiltered(query) && (
-            <p>
-              Try fewer filters, or{' '}
-              <Link className="underline" href="/sermons">
-                see all sermons
-              </Link>
-              .
-            </p>
-          )}
+              {results.totalDocs > 1 && <SermonSort query={query} />}
+            </div>
 
-          <SermonPagination page={results.page} query={query} totalPages={results.totalPages} />
+            <LiveResults>
+              {results.docs.length > 0 ? (
+                <SermonList headingLevel="h3" sermons={results.docs} />
+              ) : (
+                results.totalDocs > 0 && (
+                  <p>
+                    There are no more sermons after page {results.totalPages}.{' '}
+                    <Link className="underline" href={sermonListPath(query)}>
+                      Back to the first page
+                    </Link>
+                  </p>
+                )
+              )}
+              {!results.totalDocs && isFiltered(query) && (
+                <p>
+                  Try fewer filters, or{' '}
+                  <Link className="underline" href="/sermons">
+                    see all sermons
+                  </Link>
+                  .
+                </p>
+              )}
+
+              <SermonPagination page={results.page} query={query} totalPages={results.totalPages} />
+            </LiveResults>
+          </LiveSearchProvider>
         </div>
       </Section>
     </>

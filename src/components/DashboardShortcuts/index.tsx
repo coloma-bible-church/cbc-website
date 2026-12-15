@@ -16,6 +16,7 @@ export function DashboardShortcuts({ payload }: { payload: Payload }) {
     ['Change the About page', '/globals/about-page'],
     ['Change the Resources page', '/globals/resources-page'],
     ['Change the Contact page', '/globals/contact-page'],
+    ['Read the messages sent from the Contact page', '/collections/messages'],
     ['Add a hymn', '/collections/hymns/create'],
     [
       'Change the service times, address, phone number or email (the About page has its own copy of the times)',
