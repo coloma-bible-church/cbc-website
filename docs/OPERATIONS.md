@@ -20,7 +20,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 | Google Cloud project `coloma-bible-church-website` | Owned by `webmaster@colomabible.org`. Holds the keyless service account `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`, which the site acts as to read the bulletin Doc and the events calendar (see [Google](#google)). Free: no billing account. |
 
-The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
+The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)). The staging site, a test copy of the website for trying out branches, is in `rg-cbc-website-staging`, which its own identity, `id-cbc-website-staging`, deploys to (see [Staging](#staging)).
 
 The PostgreSQL server and the media, recordings and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose. The PostgreSQL server's lock covers its firewall rules and its database too: they can be changed, but not deleted. The releases account has none: losing it loses only the build a failed deploy would go back to, and the next good deploy keeps a new one.
 
@@ -107,6 +107,122 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 - **Redeploy without code changes** (for example after changing a GitHub secret or variable): `gh workflow run "Deploy to Azure"`
 - **Roll back by hand:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code. The automatic rollback doesn't change `main`, so after it, revert too, or the next deploy brings the bad code back (its preflight stops a build that can't start). If the rollback said the old build failed too, check the database and Azure before reverting anything: the code may be fine.
 - **Never** use "Re-run all jobs" on an older workflow run. It re-applies that commit's `main.bicep`, including its app settings.
+
+## Staging
+
+The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at `https://app-staging-<unique>.azurewebsites.net` (the address is in each "Deploy to staging" run's summary), every page says it's the staging site, and search engines are kept away.
+
+- **What it is.** Everything in the `rg-cbc-website-staging` resource group, made by the same [`main.bicep`](../main.bicep) as the live site, with `siteEnvironment=staging`: a B1 web app (`app-staging-<unique>`), a Burstable B1ms PostgreSQL server (`pg-staging-<unique>`) of its own, its own media and recordings storage accounts, its own secrets, and a jobs timer, so scheduled publishing works there too. It has none of the live site's alerts, backup account, backup check or log archive: it's refreshed from the live site's backups instead.
+- **Cost:** about $30 a month: about $13 for the web app and $16 for the PostgreSQL server with its storage, plus the storage accounts, which cost about 2 cents a month for each GB of media and recordings copied into them.
+- **It runs whatever was last deployed to it,** with no rollback: a failed deploy stays for looking into until the next one. Nothing done on it reaches the live site, and it can't reach the live site's resources.
+
+### Deploying a branch
+
+```bash
+gh workflow run "Deploy to staging" --ref main -f ref=<branch>
+gh workflow run "Deploy to staging" --ref main -f ref=refs/pull/<number>/head   # a pull request
+gh workflow run "Deploy to staging" --ref main -f ref=<branch> -f refresh_data=true   # with fresh data first
+```
+
+Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/deploy-staging.yml)), the scripts and `main.bicep` always come from `main`, and only `main` may use the GitHub environment `staging` and its secrets. `-f ref=` names the code to deploy: a branch, a tag, a full commit SHA, or `refs/pull/<number>/head` for a pull request. It takes about 10 minutes; the first run, which builds the site and adds the database's firewall rules, about 45. Runs queue behind each other.
+
+It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s.
+
+Deploy only code you've read, a fork's pull request above all: it runs with the staging site's secrets and database.
+
+### Refreshing its data
+
+`-f refresh_data=true` replaces everything in the staging database with the live site's newest nightly dump, with people's details taken out, before deploying. Do it before trying out a migration, and to undo what a branch's migrations did to the staging database. The live site and its database aren't touched: the refresh reads only the backups.
+
+1. It downloads the newest dump from the backup account and restores it into a throwaway PostgreSQL on GitHub's runner, never the staging site's.
+2. There, [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql) takes people's details out, in one transaction that checks itself and stops at anything unexpected (below).
+3. It replaces the staging site's build with a placeholder that answers "being refreshed", so no branch's code runs against the database while it's replaced, nor makes its migrations again afterwards, then empties the staging database ([`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql)) and restores the result into it. It refuses any database but a `pg-staging-…` server's.
+4. It copies the media (the bulletins' PDFs among them), every recording and the speaker model from the backups into the staging site's own storage accounts: new and changed files only, so after the first refresh it's quick. Files uploaded on the staging site stay. The live site's storage is never written to; the staging site has no key to it.
+5. The deploy then adds the [test accounts](#test-accounts) before the ref's build first starts.
+
+What the sanitizing takes out, and what it keeps:
+
+- **Emptied:** every account, with its roles, sessions and saved preferences; the [activity log](#activity-log); form submissions; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
+- **Changed:** forms' email recipients become `forms@staging.example.test`, or nothing, so no staff address is in the copy.
+- **Kept:** everything the site shows, with drafts and earlier versions (pages, posts, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Resources and Contact pages, header, footer and site settings), forms, redirects, search, the old site's records and the migrations that have run. A recording whose speaker someone confirmed keeps it, confirmed by "An editor".
+
+The script lists every table the migrations make as emptied or kept, and stops if the database has one it doesn't know. So a pull request that adds a collection must add its tables to one list or the other: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
+
+### Test accounts
+
+A refresh leaves two accounts, and no others:
+
+| Account                       | Role   |
+| ----------------------------- | ------ |
+| `staging-admin@example.test`  | Admin  |
+| `staging-editor@example.test` | Editor |
+
+Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each refresh gives the accounts those passwords, signs them out and unlocks them. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request.
+
+- **New passwords** (if they've been shared too widely, or the file is lost): `scripts/setup-staging.sh --new-passwords`, then refresh. The old ones work until then.
+- **Forgot password** sends nothing on the staging site: use the passwords above.
+- Accounts made on the staging site last until the next refresh.
+
+### What's switched off
+
+The web app's `SITE_ENVIRONMENT` setting is `staging` ([`src/utilities/siteEnvironment.ts`](../src/utilities/siteEnvironment.ts)), which switches these off in the code, and `main.bicep` withholds what they'd need anyway:
+
+- **Email.** It never sends any: a stand-in logs "Email not sent: the staging site sends no email", with the number of addresses and the subject. The web app has no managed identity, so it couldn't sign in to Microsoft 365 anyway.
+- **GroupMe.** It has no bot id, and the admin's form says posting is switched off.
+- **Google.** It has no Google settings or identity: no Sunday snapshot (upload bulletins by hand to try them out), and the Events page shows its fallback. The admin says Google is switched off.
+- **Search engines.** `robots.txt` disallows everything, every response has `X-Robots-Tag: noindex`, and every page a `noindex` meta tag. The workflow writes the `robots.txt` itself, so even a branch from before the staging site can't change it.
+- **Saying so.** A yellow band at the top of every page, above the admin, and on the admin's sign-in page says it's the staging site.
+
+### Who can do what
+
+- **`id-cbc-website-staging`** (in `rg-cbc-website-identity`) applies `main.bicep` and deploys. It's a Contributor on `rg-cbc-website-staging` only, and GitHub can sign in as it only from a job in the `staging` environment, which only `main` may deploy to. The deploy's preflight runs the ref's build on a runner signed in as it, but in a container that can't reach the sign-in, as in the live site's deploy.
+- **`id-cbc-website-drill`**, the restore drill's identity, refreshes the data: it reads the backups' `database`, `media`, `sermons` and `voice-models` containers, and is a Contributor on `rg-cbc-website-staging` and `rg-cbc-website-drill`. The refresh job runs only `main`'s scripts and pinned tools, none of the ref's code.
+- **The staging web app** has no identity and holds only its own storage accounts' keys and database password: no key to the live site's storage or the backups.
+- **Its secrets** are the staging environment's, all starting `STAGING_` (`STAGING_PAYLOAD_SECRET`, `STAGING_PREVIEW_SECRET`, `STAGING_CRON_SECRET`, `STAGING_POSTGRES_ADMIN_PASSWORD`, `STAGING_ADMIN_PASSWORD`, `STAGING_EDITOR_PASSWORD`), with the identity's client id as `AZURE_STAGING_CLIENT_ID`. Their names differ from the live site's, so a missing one stops the workflow rather than falling back to the live site's secret. The resource group is the `STAGING_RESOURCE_GROUP` repository variable.
+
+### Setting it up
+
+Once, by an Owner of the Azure subscription and admin of the repository, after [`scripts/setup-azure.sh`](../scripts/setup-azure.sh):
+
+```bash
+scripts/setup-staging.sh --dry-run   # what it would do
+scripts/setup-staging.sh
+gh workflow run "Deploy to staging" --ref main -f ref=main -f refresh_data=true
+```
+
+The script makes no resources that cost money: the resource group, the identity and its access, the `staging` environment with its secrets (made on your computer, handed to `gh` on its standard input, never shown), and the test accounts' passwords. It's safe to run again. The workflow's first run builds the site.
+
+### A domain of its own (optional)
+
+To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
+
+1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), so Azure can check it and issue its certificate, and a `TXT` record `asuid.staging` with the web app's verification id: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`.
+2. Add the name and a free certificate managed by App Service:
+   ```bash
+   az webapp config hostname add -g rg-cbc-website-staging --webapp-name app-staging-<unique> --hostname staging.colomabible.org
+   az webapp config ssl create -g rg-cbc-website-staging -n app-staging-<unique> --hostname staging.colomabible.org
+   az webapp config ssl bind -g rg-cbc-website-staging -n app-staging-<unique> --ssl-type SNI --certificate-thumbprint <thumbprint from the last command>
+   ```
+3. `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the build has its new address.
+
+Search engines stay away whatever its address.
+
+### Taking it down
+
+There's no cheaper pause: the web app's plan costs the same stopped or running. To stop paying for it, delete it, and `scripts/setup-staging.sh` can bring it back later:
+
+```bash
+az group delete -n rg-cbc-website-staging
+az identity delete -g rg-cbc-website-identity -n id-cbc-website-staging
+gh api -X DELETE "repos/{owner}/{repo}/environments/staging"
+gh variable delete STAGING_RESOURCE_GROUP
+```
+
+Then remove the drill identity's read access to the backups' `voice-models` container (`az role assignment list --all --assignee <the drill identity's principal id> -o table` lists it), the `staging` DNS records if there are any, and the accounts file.
+
+### Approving production deploys (optional, later)
+
+The live site's deploy could also wait for someone's approval in GitHub before it changes anything: a GitHub environment `production` with required reviewers, and `environment: production` on `deploy.yml`'s `infra` and `deploy` jobs. A job in an environment signs in to Azure with a different subject (`...:environment:production`), so `id-cbc-website-github` would need a second federated credential for it, keeping `github-main` for the nightly backup, which runs outside any environment. Not set up.
 
 ## Alerts
 
@@ -240,7 +356,7 @@ On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](.
 
 It takes about an hour, and the copy's database, billed by the hour, costs a few cents for it. The run's summary says which dump it restored and what it checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
-It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
+It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. It also refreshes the [staging site](#staging)'s data, for which [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) lets it manage `rg-cbc-website-staging` and read the backups' `voice-models` container too. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
 If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): a copy's PostgreSQL server costs about 60 cents a day.
 
@@ -276,6 +392,8 @@ gh workflow run "Deploy to Azure"
 ```
 
 The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing the bot id](#changing-the-bot-id).
+
+The [staging site](#staging)'s secrets are its own: to renew one, delete it (`gh secret delete STAGING_PAYLOAD_SECRET --env staging`, say) and run `scripts/setup-staging.sh`, which makes any that's missing, then deploy to staging. Its storage keys renew as above, in `rg-cbc-website-staging`.
 
 ## The home page
 
@@ -443,7 +561,9 @@ When a change adds, removes or changes a field or a collection (a plugin's or an
 1. Make the change, then write its migration: `pnpm payload migrate:create <short-name>` with a `postgres://` `DATABASE_URL` set (any will do: it compares the code with the latest snapshot, `src/migrations/*.json`, and doesn't connect), then `pnpm exec prettier --write src/migrations`. It writes the migration, its snapshot and a new `src/migrations/index.ts`, which `src/payload.config.ts` hands to Payload.
 2. Read the SQL in the new file's `up`. It's what will run against the live database.
 3. **Add before you remove.** Since the build before is still live when the migration runs, a migration may only add: tables, columns, indexes. To rename or remove a field, first deploy code that no longer uses it, and drop the column in a later pull request. Changing a field's type is a removal too. A new field that's required needs a `defaultValue`, or the migration fails on a table that has rows; so does a new unique field when existing rows share a value.
-4. Commit all of it. The **Tests on PostgreSQL** check fails while the code and `src/migrations` disagree, runs every migration on an empty database, and runs the tests on PostgreSQL. Never edit a migration that has been deployed; write a new one.
+4. A new table must also go in one of the two lists in [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql): emptied, if it holds anything a visitor or an account typed about a person, or kept (see [Refreshing its data](#refreshing-its-data)).
+5. Commit all of it. The **Tests on PostgreSQL** check fails while the code and `src/migrations` disagree, runs every migration on an empty database, and runs the tests on PostgreSQL. Never edit a migration that has been deployed; write a new one.
+6. Try it on real data before merging: deploy the branch to the [staging site](#staging) with fresh data (`gh workflow run "Deploy to staging" --ref main -f ref=<branch> -f refresh_data=true`), where its migration runs on a copy of the live database. Refresh again to undo it.
 
 The code must have the same fields wherever it runs, or a migration made on your computer lacks columns that production writes. The Azure storage plugins add fields only when they're switched on, which is only in production, so `keepStorageFields` in [`src/plugins/index.ts`](../src/plugins/index.ts) adds the same ones when they're off: `prefix` and `_objectKey`, the folder a recording uploaded from the browser is kept in. The check compares the code with `src/migrations` both ways, with the storage plugins off and on.
 
@@ -465,6 +585,8 @@ The site sends password-reset and form emails as the Microsoft 365 shared mailbo
 pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
 ```
 
+The [staging site](#staging) never sends email: it has no identity, and its code logs "Email not sent" instead.
+
 If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
 
 ## GroupMe announcements
@@ -475,7 +597,7 @@ Editors and admins post announcements to the church's GroupMe group from **Group
 - **One message, up to 1,000 characters.** Each announcement goes out as one GroupMe message. GroupMe's [API documentation](https://dev.groupme.com/docs/v3) limits a message to 1,000 characters (it gives no separate limit for bots, so the website assumes the same). The form counts the characters as you type, the line with your name included: most emoji count as two, and some (flags, skin tones, families) as more. It won't post more than 1,000, and neither will the website: shorten a longer announcement, or post it in two parts. Members read every message in the GroupMe app or on groupme.com, since GroupMe [stopped sending group messages by text](https://groupme.com/blog/goodbye-sms-mode) from August 2026.
 - **Double posts.** The same text can't be posted again until 10 minutes after the first time, so a double click or a second editor doesn't send it twice. That goes for a post GroupMe gave no clear answer to as well (it didn't answer within 10 seconds, the connection broke, or GroupMe had a problem of its own, a 5xx): the message may have reached the group anyway. The editor is told to check the group, and the list shows the post as **Maybe posted: check the group**. If it isn't there, post it again once the 10 minutes are up. A post GroupMe clearly turned away (with a 4xx), or that never left because the website couldn't reach GroupMe at all, can be tried again straight away.
 - **When GroupMe doesn't take it,** the editor sees why, and the record keeps GroupMe's HTTP status. A 400 means GroupMe didn't accept the message's text: try shortening it, and if a short test message fails too, an admin can check the bot (see [Changing the bot id](#changing-the-bot-id)). A 429 means wait a few minutes. A 5xx is GroupMe's own problem, and the message may have arrived anyway (see **Double posts**). Any other 4xx, such as 401, 403 or 404, usually means the bot was deleted or `GROUPME_BOT_ID` is wrong (see [Changing the bot id](#changing-the-bot-id)). The app's logs say "GroupMe didn't take an announcement", or "GroupMe didn't say whether it took an announcement", with the status.
-- **Until it's set up,** or when `GROUPME_BOT_ID` is empty, the form says GroupMe isn't set up and won't post. That's normal for local development. Don't put the real bot id in a local `.env`: anything posted goes to the whole group. Copies made by [the restore drill](#the-restore-drill) never get it either, so they can't post.
+- **Until it's set up,** or when `GROUPME_BOT_ID` is empty, the form says GroupMe isn't set up and won't post. That's normal for local development. Don't put the real bot id in a local `.env`: anything posted goes to the whole group. Copies made by [the restore drill](#the-restore-drill) and the [staging site](#staging) never get it either, so they can't post; the staging site refuses to post even with one.
 
 ### Setting it up
 
@@ -520,7 +642,7 @@ There's no key, password or secret anywhere. The web app already has an Azure id
 
 [`scripts/setup-google.sh`](../scripts/setup-google.sh) set all of this up on 2026-12-11: the Google project `coloma-bible-church-website`, the service account, the trust (a workload identity pool, `azure`, with a provider, `church-tenant`), and a Microsoft app registration, "Coloma Bible Church website: Google access", which only names the tokens the web app gets for Google. It has no permissions and no secret. Run the script again after the web app is made again (that gives it a new identity), or to check that everything is still there: it changes only what's missing. `--dry-run` shows what it would do.
 
-The trust accepts only the live web app's identity. So on your own computer and in copies made by [the restore drill](#the-restore-drill), Google is switched off: the admin says so, no snapshot is taken, and pages show their fallback instead of events. That's expected.
+The trust accepts only the live web app's identity. So on your own computer, in copies made by [the restore drill](#the-restore-drill) and on the [staging site](#staging), which switches it off in its code too, Google is switched off: the admin says so, no snapshot is taken, and pages show their fallback instead of events. That's expected.
 
 ### The settings
 
