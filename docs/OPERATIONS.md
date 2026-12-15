@@ -14,7 +14,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
-| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing and the bulletin's Sunday snapshot (see [Google](#google)) |
+| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing, the bulletin's Sunday snapshot (see [Google](#google)) and any [bulletin previews](#bulletin-previews) still to make |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
@@ -94,7 +94,7 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
-- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database (which lets the runner in only while the job runs: see [PostgreSQL](#postgresql)), and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
+- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database (which lets the runner in only while the job runs: see [PostgreSQL](#postgresql)), and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)), then `/api/health/previews`, which has the build draw a small made-up bulletin page (see [Bulletin previews](#bulletin-previews)). A build that can't start, or can't draw previews, is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked. Before that, the build job checks the assembled package has what drawing previews needs and draws a page with it ([`scripts/check-preview-runtime.mjs`](../scripts/check-preview-runtime.mjs)).
   - **Time:** a minute or two when the build is good; up to about 5 minutes before it gives up on one that isn't.
   - **In a container.** The build runs in a Docker container (a pinned Node 24 image) that sees only its own folder and the app's settings: not the runner's files, processes or environment. So its code, every npm package in it, can't reach the job's Azure sign-in, its GitHub tokens or the tools later steps run: it gets what it gets on App Service. (A separate Linux user isn't enough, since the runner image leaves the Azure CLI's and Node's folders writable by everyone.) CI tests this on a stand-in release ([`scripts/test-preflight.sh`](../scripts/test-preflight.sh)).
   - **What it does to the database** is what the deploy would have done: Payload runs any new migrations and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
@@ -284,7 +284,7 @@ The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing 
 What comes from elsewhere, by itself:
 
 - **The service times** at the top: from **Site settings**, in their order, each by its **Short name** ("Sun. Morning"), or its name if it has none, and its time. The migration that added short names gave the saved services the defaults' ("Sun. Morning", "Sun. Evening", "Wed. Evening"); a service without one shows its full name, wrapped onto more lines.
-- **This Week's Bulletin:** the newest Sunday in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), linked to its PDF, with a link to the earlier ones.
+- **This Week's Bulletin:** the newest Sunday in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), a picture of its first page (see [Bulletin previews](#bulletin-previews)) linked to its PDF, with a link to the earlier ones.
 - **Most Recent Sermon:** the newest published sermon that has a recording, with a play button. Until a new sermon's recording is uploaded, the one before it shows.
 - **New Hymns:** the three newest in [Hymns](#hymns).
 
@@ -311,7 +311,7 @@ The page is cached. It's refreshed when the Home page is published, a photo in M
 **Resources page** in the admin holds only the words and photo of `/resources`: the heading and photo at the top, the headings of the **New Hymns** and **Latest Bulletins** bands, and what search engines and shared links show. The rest fills itself in:
 
 - **New Hymns:** the three newest in [Hymns](#hymns). A hymn with a YouTube link shows its video's picture with a play button; one without shows its title in a plain box. Nothing from YouTube loads until a visitor clicks play: the site's server fetches the pictures from YouTube (`i.ytimg.com`, allowed in `next.config.ts`), and the player is YouTube's privacy-enhanced one (`youtube-nocookie.com`), with a **Watch on YouTube** link beside it. If a Content-Security-Policy `frame-src` is ever added, it must allow `https://www.youtube-nocookie.com`.
-- **Latest Bulletins:** the three newest Sundays in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), newest first, each linked to its PDF, and a **See All Bulletins** button to `/bulletins`.
+- **Latest Bulletins:** the three newest Sundays in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), newest first, each a picture of its first page (see [Bulletin previews](#bulletin-previews)) linked to its PDF, and a **See All Bulletins** button to `/bulletins`.
 
 The photo left empty uses one built into the site, from Pexels (credit in `src/ResourcesPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ResourcesPage/defaults.ts`. The page is refreshed when the Resources page is published, a photo in Media changes, or a hymn or bulletin changes, and at least hourly otherwise.
 
@@ -566,6 +566,29 @@ Any editor can fix it, from **Bulletins** in the admin:
 2. **A missing Sunday:** choose **Create New**, pick the Sunday, upload the PDF and save. **A wrong one:** open that Sunday's bulletin, choose a new file and save.
 
 The site uses the PDF as uploaded, and marks it **Uploaded by an editor**. A Sunday can have only one bulletin, and only a Sunday can have one: the admin says so if you pick another day.
+
+### The bulletins' addresses
+
+Each Sunday's PDF is at `/bulletins/<date>.pdf`, such as `/bulletins/2026-12-13.pdf`, and every page links there. The address stays the same when an editor replaces the PDF. It's served by [`src/app/(frontend)/bulletins/[file]/route.ts`](<../src/app/(frontend)/bulletins/[file]/route.ts>), which finds that Sunday's bulletin and passes the file on from Payload's own file route, with the same access rules (anyone may read bulletins), the file's ETag and ranges (which PDF viewers ask for), opening in the browser and saved as "Coloma Bible Church bulletin 2026-12-13.pdf". Browsers keep it for 5 minutes.
+
+Payload's own addresses, `/api/bulletins/file/2026-12-13-bulletin.pdf?prefix=bulletins`, keep working, so links shared before still open. The `?prefix=bulletins` was only Payload's way of naming the folder in the `media` container that bulletins are kept in: the Azure storage plugin adds it to the address of every file stored in a folder, and the file route finds the file without it.
+
+### Bulletin previews
+
+The website shows each bulletin as a small picture of its PDF's first page: on the home page, under **Latest Bulletins** on Resources, and on `/bulletins`, where this week's is larger and the earlier ones are a grid. Until a bulletin's picture is made, it shows a PDF icon instead.
+
+- **Made by the site.** A minute or so after a PDF is saved (the Sunday snapshot, an editor's upload, or a new file chosen), the site draws the first page, 800 pixels wide, with [pdf.js](https://mozilla.github.io/pdf.js/) and a canvas ([`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas), which brings its own prebuilt binary, so the server needs nothing installed), and saves it as a WebP in **Media**, in a folder called **Bulletin previews** ([`src/bulletins/preview`](../src/bulletins/preview)). The bulletin's **Preview** field, in the admin's sidebar, shows it. Nobody edits these: a new PDF gets a new picture in place of the old one, and deleting a bulletin deletes its picture.
+- **Never part of the save.** It's drawn after the save has answered, so a PDF that can't be drawn never stops one: the page shows the icon, the log says "Couldn't make the preview of the bulletin for …", and the site tries again later.
+- **The job that catches up.** Each call to the jobs endpoint (every 5 minutes) runs the **Bulletin previews** job ([`src/bulletins/preview/backfill.ts`](../src/bulletins/preview/backfill.ts)): it makes up to 5 missing previews, newest Sunday first, so after the deploy that brought previews, the bulletins already saved get pictures within about 40 minutes, with nothing for anyone to do. With none missing, it costs one small query. After a failure it waits 10 minutes before trying that bulletin again, then twice as long each time, up to a day.
+- **Checked before each deploy.** The build job checks its package can draw a page, and the preflight asks the build to draw one in App Service's own Node image (`/api/health/previews`, which draws once per server and is otherwise instant). A build that can't is never deployed.
+
+**If previews stop appearing** (new bulletins keep the icon):
+
+1. Check the logs for "Couldn't make the preview" ([Logs](#logs)). One bulletin failing again and again is usually its PDF: open it, and if it's broken, upload it again from Google Docs (**File → Download → PDF Document**); a new file is tried at once. Every bulletin failing is the site: `GET /api/health/previews` answers with `"status": "ok"` when the site can draw pages, and HTTP 503 when it can't, with the reason in the log.
+2. Check the jobs still run: the **Site down** alert would say if the Logic App's calls fail.
+3. A preview deleted from Media by mistake is made again by the next run of the job. To make one again for any other reason, choose the bulletin's PDF again and save.
+
+Drawing a page takes a second or two and up to about 100 MB, one at a time. The pictures are about 20–100 KB each, kept with the rest of Media (with the smaller copies Media makes of every picture), so the nightly backup copies them.
 
 ### Checking the connection
 
