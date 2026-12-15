@@ -88,12 +88,13 @@ describe('what the page shows', () => {
 
   it('links bulletins to their PDFs, leaving out one without', () => {
     const base = { id: 1, sunday: '2026-12-13', filesize: null }
+    const preview = { url: '/api/media/file/page.webp', width: 800, height: 1035 }
     expect(
       toResourcesBulletins([
-        { ...base, title: 'Sunday, December 13, 2026', url: '/api/bulletins/file/a.pdf' },
+        { ...base, title: 'Sunday, December 13, 2026', url: '/bulletins/2026-12-13.pdf', preview },
         { ...base, id: 2, title: 'Sunday, December 6, 2026', url: '' },
       ]),
-    ).toEqual([{ title: 'Sunday, December 13, 2026', href: '/api/bulletins/file/a.pdf' }])
+    ).toEqual([{ title: 'Sunday, December 13, 2026', href: '/bulletins/2026-12-13.pdf', preview }])
   })
 
   it('uses the built-in photo unless one was chosen', () => {
@@ -272,9 +273,9 @@ describe('the Resources page global on a database', () => {
     expect(content.hymns.hymns.map(({ title }) => title)).toEqual(['Hymn 4', 'Hymn 3', 'Hymn 2'])
     expect(content.hymns.hymns.map(({ video }) => Boolean(video))).toEqual([true, false, true])
     expect(content.bulletins.bulletins).toEqual([
-      { title: 'Bulletin 2026-12-13', href: expect.stringContaining('bulletin-2026-12-13.pdf') },
-      { title: 'Bulletin 2026-12-06', href: expect.stringContaining('bulletin-2026-12-06.pdf') },
-      { title: 'Bulletin 2026-11-29', href: expect.stringContaining('bulletin-2026-11-29.pdf') },
+      { title: 'Bulletin 2026-12-13', href: '/bulletins/2026-12-13.pdf', preview: null },
+      { title: 'Bulletin 2026-12-06', href: '/bulletins/2026-12-06.pdf', preview: null },
+      { title: 'Bulletin 2026-11-29', href: '/bulletins/2026-11-29.pdf', preview: null },
     ])
   })
 

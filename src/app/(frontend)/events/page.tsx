@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 
 import React from 'react'
 
-import { UpcomingEvents } from '@/components/Events/EventList'
+import { BrowseByMonth, UpcomingEvents } from '@/components/Events/EventList'
 import { SubscribeLinks } from '@/components/Events/SubscribeLinks'
 import { Hero } from '@/components/Hero'
 import { Section } from '@/components/Section'
@@ -20,7 +20,8 @@ export default function EventsPage() {
 
       <Section band="off-white" className="pt-12 pb-14" spaced={false}>
         <div className="mx-auto max-w-[48rem]">
-          <SubscribeLinks className="mb-10" />
+          <SubscribeLinks />
+          <BrowseByMonth className="mt-4 mb-10" />
           <UpcomingEvents />
         </div>
       </Section>

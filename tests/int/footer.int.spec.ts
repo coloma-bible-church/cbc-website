@@ -31,13 +31,14 @@ const DIRECTIONS =
 afterEach(cleanup)
 
 describe('the footer', () => {
-  it("starts with the design's links on a new site", () => {
+  // The design's links, but Events as in the header's menu (the design's footer says Events Calendar)
+  it('starts with the site’s own links on a new site', () => {
     expect(defaultLinks().map(({ label, href }) => [label, href])).toEqual([
       ['Home', '/'],
       ['About Us', '/about'],
       ['Sermons', '/sermons'],
       ['Resources', '/resources'],
-      ['Events Calendar', '/events'],
+      ['Events', '/events'],
       ['Contact', '/contact'],
     ])
   })
@@ -54,7 +55,7 @@ describe('the footer', () => {
       ['About Us', '/about'],
       ['Sermons', '/sermons'],
       ['Resources', '/resources'],
-      ['Events Calendar', '/events'],
+      ['Events', '/events'],
       ['Contact', '/contact'],
     ])
   })

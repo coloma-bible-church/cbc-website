@@ -16,3 +16,5 @@ cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn'
 bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
 test -z "$(find "$R" -type l)"                     # fail if any symlink is left
 (cd "$R" && node -e "require('sharp')")
+# Draws a page with the release's own pdf.js, for the bulletin previews (skipped for an older branch without it)
+if [ -f scripts/check-preview-runtime.mjs ]; then node scripts/check-preview-runtime.mjs "$R"; fi

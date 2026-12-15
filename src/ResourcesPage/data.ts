@@ -58,7 +58,9 @@ export const toResourcesBulletins = (
   bulletins: BulletinSummary[] | null | undefined,
 ): ResourcesBulletin[] =>
   (bulletins ?? []).flatMap((bulletin) =>
-    bulletin.url ? [{ title: bulletin.title, href: bulletin.url }] : [],
+    bulletin.url
+      ? [{ title: bulletin.title, href: bulletin.url, preview: bulletin.preview ?? null }]
+      : [],
   )
 
 /** Everything the Resources page shows, from what was read */

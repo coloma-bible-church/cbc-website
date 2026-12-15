@@ -72,7 +72,17 @@ export default async function SermonsPage({ searchParams }: Args) {
 
   return (
     <>
-      <Hero align="center" heading={SERMONS_COPY.heroHeading} image={heroImage} imageAlt="" />
+      <Hero
+        align="center"
+        heading={
+          <>
+            <span className="sr-only">{SERMONS_COPY.heroHeadingHidden}</span>
+            {SERMONS_COPY.heroHeading}
+          </>
+        }
+        image={heroImage}
+        imageAlt=""
+      />
 
       {latest && (
         <Section
