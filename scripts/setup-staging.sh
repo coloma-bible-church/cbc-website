@@ -22,7 +22,7 @@
 #      (staging-editor@example.test). Made the first time, or with --new-passwords, into the accounts file
 #      (~/.cbc-website/staging-accounts.txt unless --accounts-file says otherwise: outside the repository, so it
 #      can't be committed), never printed, and set as the environment's STAGING_ADMIN_PASSWORD and
-#      STAGING_EDITOR_PASSWORD secrets, which each data refresh gives the accounts. Keep the file, or copy the
+#      STAGING_EDITOR_PASSWORD secrets, which each deploy to staging gives the accounts. Keep the file, or copy the
 #      passwords into a password manager and delete it: GitHub never shows a secret again.
 #
 # --dry-run prints what it would do and changes nothing. Every value made here reaches gh on its standard input,
@@ -90,8 +90,11 @@ else
 {"deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}}
 JSON
 fi
-branches=$(gh api "repos/$repo/environments/$environment/deployment-branch-policies" \
-  -q '.branch_policies[] | select(.type == "branch") | .name' 2>/dev/null || true)
+# On an HTTP error, as before the environment exists, gh prints GitHub's answer instead: only a success counts
+if ! branches=$(gh api "repos/$repo/environments/$environment/deployment-branch-policies" \
+  -q '.branch_policies[] | select(.type == "branch") | .name' 2>/dev/null); then
+  branches=
+fi
 if ! grep -qx main <<<"$branches"; then
   run gh api -X POST "repos/$repo/environments/$environment/deployment-branch-policies" \
     -f name=main -f type=branch --silent
@@ -115,7 +118,9 @@ random_hex() { node -e "process.stdout.write(require('crypto').randomBytes(32).t
 printf %s "$client_id" | set_secret AZURE_STAGING_CLIENT_ID
 # Made once and kept: a new PAYLOAD_SECRET signs everyone out of the staging site, and the deploy gives the
 # PostgreSQL server and the site a new password together
-secrets=$(gh secret list --env "$environment" --repo "$repo" --json name -q '.[].name' 2>/dev/null || true)
+if ! secrets=$(gh secret list --env "$environment" --repo "$repo" --json name -q '.[].name' 2>/dev/null); then
+  secrets=
+fi
 for name in STAGING_PAYLOAD_SECRET STAGING_PREVIEW_SECRET STAGING_CRON_SECRET; do
   if ! grep -qx "$name" <<<"$secrets"; then random_hex | set_secret "$name"; fi
 done
