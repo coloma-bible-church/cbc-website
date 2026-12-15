@@ -161,6 +161,14 @@ jobs:
       # linker setting differs.
       PNPM_CONFIG_NODE_LINKER: hoisted
     steps:
+      # Main's scripts first, for a ref from before scripts/assemble-release.sh. The ref's checkout replaces them.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          path: main
+          persist-credentials: false
+      - name: Keep main's assembly script
+        run: cp main/scripts/assemble-release.sh "$RUNNER_TEMP/assemble-release.sh" && rm -rf main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.ref }}
@@ -178,21 +186,21 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build (without a database; pages render on request)
         run: pnpm build:ci
+      # As the live site's deploy assembles it, with the ref's own scripts/assemble-release.sh, so a change to it
+      # can be tried out here too; main's for a ref that hasn't one yet
       - name: Assemble standalone package
         run: |
           set -euo pipefail
           R="$RUNNER_TEMP/release"
-          mkdir -p "$R/.next" "$R/public" "$R/node_modules/@img"
-          cp -RL .next/standalone/. "$R/"                    # -L dereferences Turbopack's links
-          cp -R .next/static "$R/.next/static"
-          cp -R public/. "$R/public/"
-          cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn't traced
-          bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
+          assemble=scripts/assemble-release.sh
+          if [ ! -f "$assemble" ]; then
+            echo "::notice::The ref has no scripts/assemble-release.sh, so it's assembled with main's"
+            assemble=$RUNNER_TEMP/assemble-release.sh
+          fi
+          bash "$assemble" "$R"
           # Search engines stay away whatever the ref's own configuration says, and whatever the address
           printf 'User-agent: *\nDisallow: /\n' > "$R/public/robots.txt"
           rm -f "$R"/public/sitemap*.xml
-          test -z "$(find "$R" -type l)"                     # fail if any symlink is left
-          (cd "$R" && node -e "require('sharp')")
           (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
       # The build holds the staging site's draft-mode and Server Actions keys, so it isn't kept: the deploy job
       # deletes it, and one the deploy job never reaches expires after a day
