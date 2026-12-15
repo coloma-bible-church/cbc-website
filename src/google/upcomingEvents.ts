@@ -35,11 +35,13 @@ async function readEvents(): Promise<CalendarEvent[] | null> {
   }
 }
 
-// Never throws, so a refresh that fails can't stop a page; null is kept for 15 minutes too
-const cachedEvents = unstable_cache(readEvents, ['google-calendar-events'], {
-  tags: [CALENDAR_TAG],
-  revalidate: REFRESH_SECONDS,
-})
+// Never throws, so a refresh that fails can't stop a page; null is kept for 15 minutes too. Notes
+// when it read, since the cache hands back an old read as it refreshes (see getUpcomingEvents)
+const cachedEvents = unstable_cache(
+  async () => ({ events: await readEvents(), at: Date.now() }),
+  ['google-calendar-events-read'],
+  { tags: [CALENDAR_TAG], revalidate: REFRESH_SECONDS },
+)
 
 /**
  * The church calendar's upcoming events for pages, soonest first, read from Google at most every
@@ -50,7 +52,11 @@ const cachedEvents = unstable_cache(readEvents, ['google-calendar-events'], {
  */
 export async function getUpcomingEvents(): Promise<CalendarEvent[] | null> {
   if (!calendarConfigured()) return null
-  const events = await cachedEvents()
+  const cached = await cachedEvents()
+  let events = cached.events
+  // Past its 15 minutes, the cache hands back what it read last, however old, and refreshes behind
+  // the scenes for the next visitor. On a quiet site that can be days old, so read afresh now
+  if (Date.now() - cached.at > REFRESH_SECONDS * 1000) events = (await readEvents()) ?? events
   if (!events) return null
   const now = Date.now()
   return events.filter((event) => eventEndsAt(event) > now)

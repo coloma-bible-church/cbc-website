@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import React from 'react'
 
 import { Search } from 'lucide-react'
@@ -33,7 +32,10 @@ const Field: React.FC<{
   </div>
 )
 
-/** The sermon search. A GET form: each search has its own address, without the empty fields. */
+/**
+ * The sermon search. A GET form: each search has its own address, without the empty fields. With
+ * JavaScript the results update as it's filled in; the Search button still sends it.
+ */
 export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery }> = ({
   facets,
   query,
@@ -61,8 +63,8 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
       action="/sermons"
       aria-label="Search sermons"
       className="grid gap-x-6 gap-y-4 md:grid-cols-2 lg:grid-cols-3"
-      // Starts afresh after each search, so the fields show what's searched (and Clear empties them)
-      key={sermonListPath(query)}
+      // The results update as the fields change, and the fields follow the address (Back, Clear)
+      live={{ current: sermonListPath(query, query.page) }}
       role="search"
     >
       <Field className="md:col-span-2 lg:col-span-3" htmlFor="sermon-q" label="Search">
@@ -199,7 +201,11 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
             className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
             variant="light"
           >
-            <Link href="/sermons">Clear</Link>
+            {/* A plain link, as Next.js' Link would navigate too: SearchForm clears the form and updates the list itself */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a data-search-clear href="/sermons">
+              Clear
+            </a>
           </Button>
         </div>
       </FilterPanel>
