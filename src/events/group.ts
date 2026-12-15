@@ -1,4 +1,4 @@
-// How the events page arranges the calendar's events. No server code.
+// How the events pages group the calendar's events. No server code.
 import { type CalendarEvent, eventStartDay } from '@/google/events'
 import { localDate } from '@/sermons/services'
 
@@ -37,4 +37,30 @@ export function groupEventsByMonth(events: CalendarEvent[], now: Date = new Date
     month.events.push(event)
   }
   return months.sort((a, b) => a.key.localeCompare(b.key))
+}
+
+export type EventDay = {
+  /** YYYY-MM-DD */
+  day: string
+  events: CalendarEvent[]
+}
+
+/**
+ * Groups a month's events (YYYY-MM, soonest first) by the day they start in Coloma. One that
+ * started in the month before belongs to the month's first day.
+ */
+export function groupEventsByDay(events: CalendarEvent[], month: string): EventDay[] {
+  const first = `${month}-01`
+  const days: EventDay[] = []
+  for (const event of events) {
+    const start = eventStartDay(event)
+    const day = start < first ? first : start
+    let group = days.find((d) => d.day === day)
+    if (!group) {
+      group = { day, events: [] }
+      days.push(group)
+    }
+    group.events.push(event)
+  }
+  return days.sort((a, b) => a.day.localeCompare(b.day))
 }

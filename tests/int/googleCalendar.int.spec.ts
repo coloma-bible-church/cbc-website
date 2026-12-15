@@ -294,13 +294,92 @@ describe('reading the calendar', () => {
     expect(Object.fromEntries(address.searchParams)).toEqual({
       singleEvents: 'true',
       orderBy: 'startTime',
+      // The dates deleted from weekly services, to show them canceled
+      showDeleted: 'true',
       timeMin: '2026-12-11T17:00:00.000Z',
       timeMax: '2027-04-10T17:00:00.000Z',
       maxResults: '250',
       fields:
-        'summary,items(id,status,visibility,eventType,summary,description,location,start,end)',
+        'summary,items(id,status,visibility,eventType,summary,description,location,start,end,' +
+        'recurringEventId,originalStartTime)',
     })
     expect(init?.headers).toEqual({ Authorization: 'Bearer ya29.google' })
+  })
+
+  it('asks for a month from midnight to midnight in Coloma, with the dates deleted from series', async () => {
+    signIn()
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        summary: 'Church events',
+        items: [
+          {
+            id: 'wed_20270317T223000Z',
+            status: 'cancelled',
+            recurringEventId: 'wed',
+            originalStartTime: { dateTime: '2027-03-17T18:30:00-04:00' },
+          },
+          {
+            id: 'wed_20270324T223000Z',
+            status: 'confirmed',
+            summary: 'Prayer meeting',
+            recurringEventId: 'wed',
+            originalStartTime: { dateTime: '2027-03-24T18:30:00-04:00' },
+            start: { dateTime: '2027-03-24T18:30:00-04:00' },
+            end: { dateTime: '2027-03-24T19:30:00-04:00' },
+          },
+        ],
+      }),
+    )
+    // March 2027: Eastern standard time when it starts, daylight time when it ends
+    const read = await calendar.fetchMonthEvents('2027-03')
+    expect(read.from).toBe('2027-03-01T05:00:00.000Z')
+    expect(read.to).toBe('2027-04-01T04:00:00.000Z')
+    expect(read.cancellations).toEqual([
+      {
+        id: 'wed_20270317T223000Z',
+        seriesId: 'wed',
+        originalStart: '2027-03-17T22:30:00.000Z',
+        allDay: false,
+      },
+    ])
+    expect(read.events[0].occurrence).toEqual({
+      seriesId: 'wed',
+      originalStart: '2027-03-24T22:30:00.000Z',
+    })
+
+    const params = new URL(String(fetchMock.mock.calls[3][0])).searchParams
+    expect(params.get('timeMin')).toBe('2027-03-01T05:00:00.000Z')
+    expect(params.get('timeMax')).toBe('2027-04-01T04:00:00.000Z')
+    expect(params.get('showDeleted')).toBe('true')
+    expect(params.get('singleEvents')).toBe('true')
+  })
+
+  it('finds the year of the first event the site could show, from the very beginning', async () => {
+    signIn()
+    fetchMock.mockResolvedValueOnce(
+      Response.json({
+        items: [
+          {
+            id: 'old',
+            summary: 'Counseling',
+            visibility: 'private',
+            start: { date: '2019-05-01' },
+            end: { date: '2019-05-02' },
+          },
+          // 8 PM on New Year's Eve in Coloma, already 2025 in UTC
+          {
+            id: 'first',
+            summary: 'Watch night service',
+            start: { dateTime: '2025-01-01T01:00:00Z' },
+            end: { dateTime: '2025-01-01T02:00:00Z' },
+          },
+        ],
+      }),
+    )
+    await expect(calendar.fetchFirstEventYear()).resolves.toBe(2024)
+    const params = new URL(String(fetchMock.mock.calls[3][0])).searchParams
+    expect(params.get('timeMin')).toBeNull()
+    expect(params.get('orderBy')).toBe('startTime')
   })
 
   it('gives pages null where Google isn’t set up, without calling it', async () => {
@@ -352,10 +431,10 @@ describe('reading the calendar', () => {
         ],
       }),
     )
-    expect((await calendar.getUpcomingEvents())?.map((event) => event.id)).toEqual(['soon'])
+    expect((await calendar.getUpcomingEvents())?.events.map((event) => event.id)).toEqual(['soon'])
 
     fetchMock.mockResolvedValueOnce(new Response('Backend Error', { status: 503 }))
-    expect((await calendar.getUpcomingEvents())?.map((event) => event.id)).toEqual(['soon'])
+    expect((await calendar.getUpcomingEvents())?.events.map((event) => event.id)).toEqual(['soon'])
     expect(logError).toHaveBeenCalledTimes(1)
 
     // Once it has ended, it's left out, even from what was read before
@@ -363,7 +442,7 @@ describe('reading the calendar', () => {
     try {
       vi.setSystemTime(soon.getTime() + 60_000)
       fetchMock.mockResolvedValueOnce(new Response('Backend Error', { status: 503 }))
-      await expect(calendar.getUpcomingEvents()).resolves.toEqual([])
+      expect((await calendar.getUpcomingEvents())?.events).toEqual([])
     } finally {
       vi.useRealTimers()
     }

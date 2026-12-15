@@ -3,6 +3,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
+import { eventsSitemapPaths } from '@/events/month'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
 
 const getPagesSitemap = unstable_cache(
@@ -87,6 +88,17 @@ const getPagesSitemap = unstable_cache(
 
 export async function GET() {
   const sitemap = await getPagesSitemap()
+  // This month's and the next few, and this year's and next year's: worked out on each request,
+  // since the list above is kept until a page changes
+  const SITE_URL =
+    process.env.NEXT_PUBLIC_SERVER_URL ||
+    process.env.VERCEL_PROJECT_PRODUCTION_URL ||
+    'https://example.com'
+  const now = new Date()
+  const events = eventsSitemapPaths(now).map((path) => ({
+    loc: `${SITE_URL}${path}`,
+    lastmod: now.toISOString(),
+  }))
 
-  return getServerSideSitemap(sitemap)
+  return getServerSideSitemap([...sitemap, ...events])
 }
