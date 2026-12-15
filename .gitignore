@@ -32,6 +32,7 @@ node_modules/
 *.db-*
 *.sqlite*
 *.archive.gz
+*.dump
 *.bson
 cms-export*.json
 cms-new-audio*.json
@@ -47,3 +48,6 @@ design/figma/frames/
 
 # Next.js' dev server writes agent instructions here on every start; the repo doesn't use them
 /AGENTS.md
+
+# Claude Code's local session files and worktrees
+.claude/
