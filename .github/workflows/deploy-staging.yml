@@ -14,7 +14,10 @@ name: Deploy to staging
 #   - refresh signs in as the restore drill's identity, which reads the backups and manages only the drill's and
 #     the staging resource groups. It runs none of the ref's code: only main's scripts, and PostgreSQL's and Azure's
 #     tools.
-#   - build, which installs and builds the ref's code, can't sign in to anything.
+#   - build, which installs and builds the ref's code, can't sign in to anything. That code could make the build's
+#     artifact hold whatever it likes, so the deploy takes only the one zip from it, kept apart from main's scripts.
+#   - drop-build deletes the artifact afterwards, with the run's only token that can change workflow runs. It
+#     signs in to nothing and runs nothing of the ref's.
 on:
   workflow_dispatch:
     inputs:
@@ -145,7 +148,6 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     outputs:
-      artifactId: ${{ steps.upload.outputs.artifact-id }}
       commit: ${{ steps.commit.outputs.sha }}
     env:
       NEXT_TELEMETRY_DISABLED: '1'
@@ -202,10 +204,9 @@ jobs:
           printf 'User-agent: *\nDisallow: /\n' > "$R/public/robots.txt"
           rm -f "$R"/public/sitemap*.xml
           (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
-      # The build holds the staging site's draft-mode and Server Actions keys, so it isn't kept: the deploy job
-      # deletes it, and one the deploy job never reaches expires after a day
+      # The build holds the staging site's draft-mode and Server Actions keys, so it isn't kept: drop-build deletes
+      # it once the deploy is done, and one it misses expires after a day
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        id: upload
         with:
           name: staging-webapp
           path: release.zip
@@ -436,8 +437,8 @@ jobs:
     environment:
       name: staging
       url: ${{ needs.infra.outputs.siteUrl }}
+    # No token that can change workflow runs: drop-build deletes the build's artifact
     permissions:
-      actions: write # deletes the build artifact
       contents: read
       id-token: write # OIDC login to Azure, as the staging identity
     env:
@@ -450,17 +451,32 @@ jobs:
         with:
           sparse-checkout: scripts
           persist-credentials: false # nothing here pushes, and the preflight runs the build's code
+      # Outside the workspace, so nothing in it can land among main's scripts, which this job runs signed in
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: staging-webapp
-      # Gone from GitHub as soon as it's here: the build holds the staging site's keys, and the repository's
-      # artifacts may be public
-      - name: Delete the build artifact
-        id: drop
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
+          path: ${{ runner.temp }}/build
+      # The build job ran the ref's code, which could have put anything in the artifact. Only release.zip is
+      # used, and only if nothing in it could land outside the folder the preflight unzips it into.
+      - name: Check the build is just the release
+        run: |
+          set -euo pipefail
+          build=$RUNNER_TEMP/build
+          if [ "$(find "$build" -mindepth 1 -printf '%y %P\n')" != 'f release.zip' ]; then
+            echo "::error::The build's artifact holds more than release.zip, so it isn't deployed"
+            exit 1
+          fi
+          # Read whole first: grep stopping unzip early would fail the pipe
+          unzip -Z1 "$build/release.zip" > "$RUNNER_TEMP/release-names.txt"
+          unzip -Z "$build/release.zip" > "$RUNNER_TEMP/release-entries.txt"
+          if grep -qE '(^/|(^|/)\.\.(/|$))' "$RUNNER_TEMP/release-names.txt"; then
+            echo "::error::release.zip has a file outside its own folder, so it isn't deployed"
+            exit 1
+          fi
+          if grep -q '^l' "$RUNNER_TEMP/release-entries.txt"; then
+            echo "::error::release.zip has a symbolic link, so it isn't deployed"
+            exit 1
+          fi
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
@@ -492,7 +508,7 @@ jobs:
         run: |
           set -euo pipefail
           az webapp config appsettings list --resource-group "$STAGING_RG" --name "$APP" -o json |
-            bash scripts/preflight.sh release.zip
+            bash scripts/preflight.sh "$RUNNER_TEMP/build/release.zip"
       # Again: the zip deploy needs a token for App Service, and the first sign-in's GitHub token may have expired
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         with:
@@ -500,7 +516,7 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
       - name: Zip deploy
-        run: bash scripts/zip-deploy.sh "$STAGING_RG" "$APP" release.zip
+        run: bash scripts/zip-deploy.sh "$STAGING_RG" "$APP" "$RUNNER_TEMP/build/release.zip"
       - name: Smoke test
         env:
           REF: ${{ inputs.ref }}
@@ -508,6 +524,8 @@ jobs:
           STAGING_ADMIN_PASSWORD: ${{ secrets.STAGING_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
+          # From the build job, which ran the ref's code
+          if [[ ! $COMMIT =~ ^[0-9a-f]{40}$ ]]; then COMMIT='commit unknown'; fi
           bash scripts/check-site.sh "$SITE" 360
           # Search engines are kept away, whatever the ref's own configuration. Read whole, then searched: grep
           # stopping curl early would fail the pipe.
@@ -519,24 +537,20 @@ jobs:
           if ! grep -q 'data-staging-banner' <<<"$home"; then
             echo "::warning::The home page doesn't say it's the staging site: the ref may be older than the banner."
           fi
-          # Signing in works, as the test admin, after a refresh gave it its password
-          if [ "$REFRESHED" = true ]; then
+          # Signing in works, as the test admin, after a refresh gave it its password: on main's code only, since
+          # no other ref is handed the admin's password (the test accounts' passwords outlast every refresh)
+          signed_in=
+          if [ "$REF" = main ] && [ "$REFRESHED" = true ]; then
             token=$(jq -n '{email: "staging-admin@example.test", password: env.STAGING_ADMIN_PASSWORD}' \
               | curl -fsS -H 'content-type: application/json' --data @- "$SITE/api/users/login" | jq -r .token)
             echo "::add-mask::$token"
             test "$(curl -fsS -H "Authorization: JWT $token" "$SITE/api/users/me" | jq -r .user.email)" = staging-admin@example.test
+            signed_in=yes
           fi
           {
             echo "Deployed \`$REF\` ($COMMIT) to the staging site: $SITE (admin: $SITE/admin)"
-            if [ "$REFRESHED" = true ]; then echo "- Signing in as the test admin works"; fi
+            if [ -n "$signed_in" ]; then echo "- Signing in as the test admin works"; fi
           } >> "$GITHUB_STEP_SUMMARY"
-      # Only if the job stopped before deleting it above
-      - name: Delete the build artifact, if still there
-        if: always() && steps.drop.outcome != 'success'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ARTIFACT_ID: ${{ needs.build.outputs.artifactId }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID"
       # Signed in again, since the deploy can outlast GitHub's token for Azure
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         if: always() && steps.open-db.outcome != 'skipped'
@@ -547,3 +561,28 @@ jobs:
       - name: Close the staging database to this runner
         if: always() && steps.open-db.outcome != 'skipped'
         run: bash scripts/pg-firewall.sh close "$STAGING_RG" runner-deploy
+
+  # Deletes the build's artifact once the deploy is done with it, however the run ends: the build holds the
+  # staging site's draft-mode and Server Actions keys, and the repository's artifacts may be public. A job of its
+  # own, so that no job that runs the ref's code, or signs in to Azure, holds a token that can delete, cancel or
+  # re-run workflow runs. It finds the artifacts itself, rather than trusting the build job's word, and deletes any
+  # other the ref's build uploaded too.
+  drop-build:
+    needs: [build, deploy]
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      actions: write # deletes this run's artifacts
+    steps:
+      - name: Delete this run's artifacts
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate \
+            -q '.artifacts[].id')
+          for id in $ids; do
+            gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"
+          done
+          echo "Deleted $(wc -w <<<"$ids") artifact(s)"
