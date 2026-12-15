@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { bulletinsPath, parseBulletinPage } from '@/bulletins/paths'
 import { EventList } from '@/components/Events/EventList'
+import { calendarSubscribeLinks } from '@/components/Events/SubscribeLinks'
 import { groupEventsByMonth } from '@/events/group'
 import { linkifyText } from '@/events/linkify'
 import type { CalendarEvent } from '@/google/events'
@@ -108,8 +109,7 @@ describe('the bulletins list address', () => {
 })
 
 describe('the links to follow the calendar', () => {
-  it('add it to Google Calendar by its id in base64, and subscribe others to its iCal feed', async () => {
-    const { calendarSubscribeLinks } = await import('@/components/Events/SubscribeLinks')
+  it('add it to Google Calendar by its id in base64, and subscribe others to its iCal feed', () => {
     const links = calendarSubscribeLinks('abc123@group.calendar.google.com')
     expect(links.google).toBe(
       `https://calendar.google.com/calendar/r?cid=${Buffer.from('abc123@group.calendar.google.com')
