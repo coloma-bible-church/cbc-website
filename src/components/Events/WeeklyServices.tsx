@@ -9,6 +9,7 @@ import {
   formatDay,
   formatShortDay,
   formatTimeOfDay,
+  localTime,
 } from '@/google/events'
 import { cn } from '@/utilities/ui'
 
@@ -33,25 +34,30 @@ const serviceText = (service: WeeklyService, now: Date | undefined, shared: bool
 
 type NotMeeting = { day: string; titles: string[] }
 
+// A canceled date's place in its day, to tell it from a service of the same title at another time
+const timeOf = (event: CalendarEvent) => (event.allDay ? null : localTime(event.start))
+
 // A day's canceled dates, by date: naming the services only when some of that day's still meet
 function notMeetingDays(
   weekday: number,
   services: WeeklyService[],
   notMeeting: CalendarEvent[],
 ): NotMeeting[] {
-  const days: NotMeeting[] = []
+  const days: { day: string; events: CalendarEvent[] }[] = []
   for (const event of notMeeting) {
     const day = eventStartDay(event)
     if (weekdayOf(day) !== weekday) continue
     const entry = days.find((d) => d.day === day)
-    if (entry) entry.titles.push(event.title)
-    else days.push({ day, titles: [event.title] })
+    if (entry) entry.events.push(event)
+    else days.push({ day, events: [event] })
   }
-  return days.map(({ day, titles }) =>
-    services.every((service) => titles.includes(service.title))
-      ? { day, titles: [] }
-      : { day, titles },
-  )
+  return days.map(({ day, events }) => {
+    // Every service that day is called off when each (title, time) has a canceled date
+    const all = services.every((service) =>
+      events.some((event) => event.title === service.title && timeOf(event) === service.time),
+    )
+    return { day, titles: all ? [] : events.map((event) => event.title) }
+  })
 }
 
 /**

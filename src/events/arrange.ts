@@ -13,6 +13,7 @@ import {
   type CalendarCancellation,
   type CalendarEvent,
   type CalendarItems,
+  type Occurrence,
   eventEndsAt,
   eventStartsAt,
   localTime,
@@ -52,15 +53,17 @@ export type Span = { from: string; to: string }
 
 // One weekly slot of one series: its dates, and the dates deleted from it
 type Slot = {
-  allDay: boolean
   time: string | null
   events: CalendarEvent[]
   cancellations: CalendarCancellation[]
+  // Dates hidden from the public: a week of the run, and nothing more
+  hidden: string[]
 }
 
-// When a date of a series was due, in Coloma: its day and time of day
-function due(originalStart: string, allDay: boolean) {
-  return allDay
+// When a date of a series was due, in Coloma: its day and time of day. A date written as a day
+// (YYYY-MM-DD) was due all day, whatever the date is now: an editor may have made it all-day since.
+function due(originalStart: string) {
+  return originalStart.length === 10
     ? { day: originalStart, time: null }
     : { day: localDate(originalStart), time: localTime(originalStart) }
 }
@@ -82,7 +85,7 @@ const moved = (event: CalendarEvent) =>
 
 /** The weekly services in what was read, and everything else to list by date */
 export function arrangeEvents(
-  { events, cancellations }: CalendarItems,
+  { events, cancellations, hidden = [] }: CalendarItems,
   span: Span,
 ): ArrangedEvents {
   // Each series' title, from the dates it meets: a deleted date has none of its own
@@ -96,27 +99,27 @@ export function arrangeEvents(
 
   const listed: CalendarEvent[] = []
   const slots = new Map<string, Slot>()
-  const slotFor = (seriesId: string, originalStart: string, allDay: boolean) => {
-    const { day, time } = due(originalStart, allDay)
+  const slotFor = (seriesId: string, originalStart: string) => {
+    const { day, time } = due(originalStart)
     const title = seriesTitle.get(seriesId)
     const key = JSON.stringify([title ?? { seriesId }, weekdayOf(day), time])
     let slot = slots.get(key)
-    if (!slot) slots.set(key, (slot = { allDay, time, events: [], cancellations: [] }))
+    if (!slot) slots.set(key, (slot = { time, events: [], cancellations: [], hidden: [] }))
     return slot
   }
   for (const event of events) {
     if (event.occurrence) {
-      slotFor(event.occurrence.seriesId, event.occurrence.originalStart, event.allDay).events.push(
-        event,
-      )
+      slotFor(event.occurrence.seriesId, event.occurrence.originalStart).events.push(event)
     } else {
       listed.push(event)
     }
   }
   for (const cancellation of cancellations) {
-    const { seriesId, originalStart, allDay } = cancellation
-    slotFor(seriesId, originalStart, allDay).cancellations.push(cancellation)
+    slotFor(cancellation.seriesId, cancellation.originalStart).cancellations.push(cancellation)
   }
+
+  for (const { seriesId, originalStart } of hidden)
+    slotFor(seriesId, originalStart).hidden.push(originalStart)
 
   const weekly: WeeklyService[] = []
   const notMeeting: CalendarEvent[] = []
@@ -160,8 +163,9 @@ function weeklyService(slot: Slot, span: Span): Service | undefined {
   const starts = [
     ...slot.events.map((event) => event.occurrence!.originalStart),
     ...slot.cancellations.map(({ originalStart }) => originalStart),
+    ...slot.hidden,
   ]
-  const days = [...new Set(starts.map((start) => due(start, slot.allDay).day))].sort()
+  const days = [...new Set(starts.map((start) => due(start).day))].sort()
   if (days.length < MIN_WEEKS) return undefined
   if (days.some((day, i) => i > 0 && addDays(days[i - 1], 7) !== day)) return undefined
   const meeting = slot.events.filter((event) => !event.canceled)
@@ -188,7 +192,8 @@ function weeklyService(slot: Slot, span: Span): Service | undefined {
 
 // A deleted date of a weekly service, to list: the service's title and times on that day
 function canceledDate(cancellation: CalendarCancellation, { summary, usual }: Service) {
-  const { originalStart, allDay } = cancellation
+  const { originalStart } = cancellation
+  const allDay = originalStart.length === 10
   let end = originalStart
   if (!allDay) {
     end = new Date(
@@ -218,5 +223,29 @@ export function withoutEnded(arranged: ArrangedEvents, now: number = Date.now())
     ...arranged,
     events: arranged.events.filter(upcoming),
     notMeeting: arranged.notMeeting.filter(upcoming),
+  }
+}
+
+/**
+ * What's left of what was arranged over a wider read than the page shows (a week more either side,
+ * so a weekly service's run doesn't seem to start or stop at the edge): the dates within the span,
+ * and the services' starts and stops only when they fall within it too
+ */
+export function withinSpan(arranged: ArrangedEvents, { from, to }: Span): ArrangedEvents {
+  const [start, end] = [Date.parse(from), Date.parse(to)]
+  const inside = (event: CalendarEvent) => eventStartsAt(event) < end && eventEndsAt(event) > start
+  const day = (ms: number) => localDate(new Date(ms).toISOString())
+  const [firstDay, lastDay] = [day(start), day(end - 1)]
+  return {
+    weekly: arranged.weekly
+      .filter((service) => !service.from || service.from <= lastDay)
+      .filter((service) => !service.through || service.through >= firstDay)
+      .map(({ from: began, through: ended, ...service }) => ({
+        ...service,
+        ...(began && began >= firstDay ? { from: began } : {}),
+        ...(ended && ended <= lastDay ? { through: ended } : {}),
+      })),
+    events: arranged.events.filter(inside),
+    notMeeting: arranged.notMeeting.filter(inside),
   }
 }

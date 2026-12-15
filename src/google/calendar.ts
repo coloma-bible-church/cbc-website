@@ -60,10 +60,17 @@ export async function fetchEvents(from: Date, to: Date): Promise<CalendarRead> {
 export const fetchUpcomingEvents = (now: Date = new Date()): Promise<CalendarRead> =>
   fetchEvents(now, new Date(now.getTime() + DAYS_AHEAD * 86_400_000))
 
-/** A month's events (YYYY-MM), in Coloma's time; pages use getMonthEvents (./monthEvents) */
+/** How much more than the month is read, so a weekly service's run doesn't seem to stop at its edge */
+export const MONTH_MARGIN_DAYS = 7
+
+/**
+ * A month's events (YYYY-MM), in Coloma's time, with a week more either side (the read's from and
+ * to say so); pages use getMonthEvents (./monthEvents), which shows only the month
+ */
 export function fetchMonthEvents(key: string): Promise<CalendarRead> {
   const { from, to } = monthSpan(key)
-  return fetchEvents(from, to)
+  const margin = MONTH_MARGIN_DAYS * 86_400_000
+  return fetchEvents(new Date(from.getTime() - margin), new Date(to.getTime() + margin))
 }
 
 /**

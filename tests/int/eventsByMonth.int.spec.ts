@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { MonthCalendar } from '@/components/Events/MonthCalendar'
 import { WeeklyServices } from '@/components/Events/WeeklyServices'
-import { arrangeEvents, withoutEnded } from '@/events/arrange'
+import { arrangeEvents, withinSpan, withoutEnded } from '@/events/arrange'
 import { groupEventsByDay } from '@/events/group'
 import {
   addMonths,
@@ -24,7 +24,7 @@ import { fromLocal } from '@/sermons/services'
 afterEach(cleanup)
 
 // The British spelling an editor may type, built from parts so this file passes the spelling check
-const cancelled = ['Cancel', 'led'].join('')
+const twoLs = ['Cancel', 'led'].join('')
 
 // Intl writes thin and narrow spaces around times; compare with plain ones
 const plain = (text: string | null | undefined) => text?.replace(/\s/g, ' ')
@@ -54,7 +54,7 @@ function date(
 // A date deleted from a repeating event: Google gives no more than this (showDeleted)
 const deleted = (series: string, day: string, time: string): GoogleEvent => ({
   id: `${series}_${day}_deleted`,
-  status: 'cancelled',
+  status: ['cancel', 'led'].join(''),
   recurringEventId: series,
   originalStartTime: { dateTime: fromLocal(day, time).toISOString() },
 })
@@ -77,7 +77,7 @@ const january: GoogleEvent[] = [
   ...SUNDAYS.map((day) =>
     date(
       'evening',
-      day === '2027-01-24' ? `${cancelled}: Sunday Evening Worship` : 'Sunday Evening Worship',
+      day === '2027-01-24' ? `${twoLs}: Sunday Evening Worship` : 'Sunday Evening Worship',
       day,
       '18:00',
       60,
@@ -118,7 +118,7 @@ const january: GoogleEvent[] = [
     start: { date: '2027-01-23' },
     end: { date: '2027-01-24' },
   },
-  { id: 'gone', status: 'cancelled' },
+  { id: 'gone', status: ['cancel', 'led'].join('') },
 ]
 
 const { from, to } = monthSpan('2027-01')
@@ -226,8 +226,8 @@ describe('reading what Google gives, deleted dates included', () => {
     const day = { start: { date: '2027-01-09' }, end: { date: '2027-01-10' } }
     const { events } = normalizeItems([
       { id: 'a', summary: 'Canceled: Hymn sing', ...day },
-      { id: 'b', summary: `${cancelled.toUpperCase()} - Choir practice`, ...day },
-      { id: 'c', summary: `(${cancelled}) Bible quiz`, ...day },
+      { id: 'b', summary: `${twoLs.toUpperCase()} - Choir practice`, ...day },
+      { id: 'c', summary: `(${twoLs}) Bible quiz`, ...day },
       { id: 'd', summary: 'Canceled', ...day },
       { id: 'e', summary: 'Cancellation policy talk', ...day },
     ])
@@ -329,6 +329,71 @@ describe('arranging a month', () => {
     expect(weekly).toEqual([
       { title: 'Sunday Morning Worship', weekday: 0, time: '11:00', through: '2027-03-21' },
     ])
+  })
+
+  it('keeps a weekly run whole when one date is made all-day and renamed Canceled', () => {
+    const items = SUNDAYS.map((day) =>
+      day === '2027-01-17'
+        ? {
+            ...date('morning', 'CANCELED - snow', day, '11:00'),
+            start: { date: day },
+            end: { date: '2027-01-18' },
+          }
+        : date('morning', 'Sunday Morning Worship', day, '11:00'),
+    )
+    const { weekly, events, notMeeting } = arrangeEvents(normalizeItems(items), span)
+    expect(weekly).toEqual([{ title: 'Sunday Morning Worship', weekday: 0, time: '11:00' }])
+    expect(events.map((event) => [event.title, event.canceled])).toEqual([
+      ['Sunday Morning Worship', true],
+    ])
+    expect(notMeeting).toHaveLength(1)
+  })
+
+  it('counts a private date of a weekly service as a week, without showing it', () => {
+    const items = ['2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23', '2026-12-30'].map(
+      (day) =>
+        date(
+          'wed',
+          WEDNESDAY,
+          day,
+          '18:30',
+          60,
+          day === '2026-12-16' ? { visibility: 'private' } : {},
+        ),
+    )
+    const { from: f, to: t } = monthSpan('2026-12')
+    const { weekly, events } = arrangeEvents(normalizeItems(items), {
+      from: f.toISOString(),
+      to: t.toISOString(),
+    })
+    expect(weekly).toHaveLength(1)
+    expect(events).toEqual([])
+  })
+
+  it('reads a week either side, so a date moved across the month’s edge doesn’t end the run', () => {
+    // Wednesday December 30 moved to Tuesday January 5; January's read has it, December's too
+    const moved = {
+      ...date('wed', WEDNESDAY, '2027-01-05', '18:30'),
+      originalStartTime: { dateTime: fromLocal('2026-12-30', '18:30').toISOString() },
+    }
+    const wide = {
+      from: new Date(monthSpan('2026-12').from.getTime() - 7 * 86_400_000).toISOString(),
+      to: new Date(monthSpan('2026-12').to.getTime() + 7 * 86_400_000).toISOString(),
+    }
+    const items = [
+      ...['2026-11-25', '2026-12-02', '2026-12-09', '2026-12-16', '2026-12-23'].map((day) =>
+        date('wed', WEDNESDAY, day, '18:30'),
+      ),
+      moved,
+      date('wed', WEDNESDAY, '2027-01-06', '18:30'),
+    ]
+    const december = withinSpan(arrangeEvents(normalizeItems(items), wide), {
+      from: monthSpan('2026-12').from.toISOString(),
+      to: monthSpan('2026-12').to.toISOString(),
+    })
+    expect(december.weekly).toEqual([{ title: WEDNESDAY, weekday: 3, time: '18:30' }])
+    // The moved date is January's
+    expect(december.events).toEqual([])
   })
 
   it('lists a series of fewer than MIN_WEEKS (three) weeks running date by date', () => {
@@ -473,5 +538,20 @@ describe('the weekly services', () => {
       'Every Friday from January 15: Youth group 7:00 PM',
     ])
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Every week')
+  })
+})
+
+describe('a weekday’s services that share a title', () => {
+  it('names the service not meeting when only one of the day’s is', () => {
+    const items = [
+      ...SUNDAYS.map((day) => date('am', 'Worship', day, '11:00')),
+      ...SUNDAYS.map((day) => date('pm', 'Worship', day, '18:00')),
+    ]
+    items.push(deleted('am', '2027-01-10', '11:00'))
+    items.splice(1, 1)
+    const { weekly, notMeeting } = arrangeEvents(normalizeItems(items), span)
+    render(createElement(WeeklyServices, { notMeeting, now: from, services: weekly }))
+    const text = plain(screen.getAllByRole('listitem')[0].textContent)
+    expect(text).toContain('Not meeting Sunday, January 10: Worship')
   })
 })

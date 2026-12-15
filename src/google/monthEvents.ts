@@ -1,6 +1,6 @@
 // The church calendar's months and years for the events pages, cached
-import { type ArrangedEvents, arrangeEvents } from '@/events/arrange'
-import { eventYears, thisMonth, type YearRange } from '@/events/month'
+import { type ArrangedEvents, arrangeEvents, withinSpan } from '@/events/arrange'
+import { eventYears, monthSpan, thisMonth, type YearRange } from '@/events/month'
 import { fetchFirstEventYear, fetchMonthEvents } from './calendar'
 import { cachedCalendarRead, REFRESH_SECONDS } from './calendarCache'
 import { calendarConfigured } from './config'
@@ -19,7 +19,10 @@ const firstYear = cachedCalendarRead('google-calendar-first-year', fetchFirstEve
 export async function getMonthEvents(key: string): Promise<ArrangedEvents | null> {
   if (!calendarConfigured()) return null
   const read = await (key < thisMonth() ? pastMonth : month)(key)
-  return read && arrangeEvents(read, read)
+  if (!read) return null
+  // Arranged over the wider read, then cut to the month
+  const { from, to } = monthSpan(key)
+  return withinSpan(arrangeEvents(read, read), { from: from.toISOString(), to: to.toISOString() })
 }
 
 /** The years the events pages cover: from the calendar's first through next year */

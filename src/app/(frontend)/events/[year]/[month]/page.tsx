@@ -135,7 +135,11 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
   const found = await findMonth(year, month)
   if (!found) return {}
   const label = monthLabel(found.key)
+  // A month with nothing on the calendar is a thin page: left out of search results (its read is
+  // cached, so asking again costs nothing). When the calendar can't be read, that proves nothing.
+  const arranged = await getMonthEvents(found.key)
   return sermonMetadata({
+    noindex: Boolean(arranged && !arranged.weekly.length && !arranged.events.length),
     title: `Events, ${label}`,
     description: `The weekly services and events at Coloma Bible Church in ${label}.`,
     path: eventsMonthPath(found.key),

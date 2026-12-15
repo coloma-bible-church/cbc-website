@@ -42,7 +42,15 @@ export type Occurrence = {
 export type CalendarCancellation = Occurrence & { id: string; allDay: boolean }
 
 /** The calendar's events and deleted dates, as one read from Google gives them */
-export type CalendarItems = { events: CalendarEvent[]; cancellations: CalendarCancellation[] }
+export type CalendarItems = {
+  events: CalendarEvent[]
+  cancellations: CalendarCancellation[]
+  /**
+   * Dates of repeating events that are private, so never shown: only which series and when, never
+   * a detail. They count as a week of a weekly service, so one private date doesn't break its run.
+   */
+  hidden?: Occurrence[]
+}
 
 /** An event as Google Calendar's events.list gives it (the fields the site asks for) */
 export type GoogleEvent = {
@@ -76,16 +84,21 @@ export type GoogleEvent = {
 export function normalizeItems(items: GoogleEvent[]): CalendarItems {
   const events: CalendarEvent[] = []
   const cancellations: CalendarCancellation[] = []
+  const hidden: Occurrence[] = []
   for (const item of items) {
     if (item.status === 'cancelled') {
       const cancellation = normalizeCancellation(item)
       if (cancellation) cancellations.push(cancellation)
     } else {
       const event = normalizeEvent(item)
+      const due = item.recurringEventId ? originalStart(item) : undefined
       if (event) events.push(event)
+      else if (due && (item.visibility === 'private' || item.visibility === 'confidential')) {
+        hidden.push({ seriesId: item.recurringEventId!, originalStart: due.start })
+      }
     }
   }
-  return { events, cancellations }
+  return { events, cancellations, hidden }
 }
 
 /** The events of normalizeItems, without the cancellations */

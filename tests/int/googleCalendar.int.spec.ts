@@ -330,10 +330,10 @@ describe('reading the calendar', () => {
         ],
       }),
     )
-    // March 2027: Eastern standard time when it starts, daylight time when it ends
+    // March 2027, a week more either side
     const read = await calendar.fetchMonthEvents('2027-03')
-    expect(read.from).toBe('2027-03-01T05:00:00.000Z')
-    expect(read.to).toBe('2027-04-01T04:00:00.000Z')
+    expect(read.from).toBe('2027-02-22T05:00:00.000Z')
+    expect(read.to).toBe('2027-04-08T04:00:00.000Z')
     expect(read.cancellations).toEqual([
       {
         id: 'wed_20270317T223000Z',
@@ -348,8 +348,8 @@ describe('reading the calendar', () => {
     })
 
     const params = new URL(String(fetchMock.mock.calls[3][0])).searchParams
-    expect(params.get('timeMin')).toBe('2027-03-01T05:00:00.000Z')
-    expect(params.get('timeMax')).toBe('2027-04-01T04:00:00.000Z')
+    expect(params.get('timeMin')).toBe('2027-02-22T05:00:00.000Z')
+    expect(params.get('timeMax')).toBe('2027-04-08T04:00:00.000Z')
     expect(params.get('showDeleted')).toBe('true')
     expect(params.get('singleEvents')).toBe('true')
   })
