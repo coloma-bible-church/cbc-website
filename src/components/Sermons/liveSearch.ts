@@ -1,3 +1,19 @@
+/**
+ * What an address searches for: its fields without the empty ones, in a fixed order, the search
+ * text's spaces collapsed, and without the page (an update always goes back to the first page).
+ * Two addresses with the same key give the same results, whatever order the fields are in.
+ */
+export function searchKey(address: string): string {
+  const params = new URL(address, 'http://localhost').searchParams
+  const entries: [string, string][] = []
+  for (const [name, value] of params) {
+    const text = (name === 'q' ? value.replace(/\s+/g, ' ') : value).trim()
+    if (text && name !== 'page') entries.push([name, text])
+  }
+  entries.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+  return entries.map(([name, value]) => `${name}=${value}`).join('&')
+}
+
 /** How long the search box waits after the last keystroke before the results update */
 export const LIVE_SEARCH_DELAY = 350
 
@@ -19,6 +35,8 @@ export type LiveSearch = {
    * mustn't overwrite what's in the form.
    */
   shown(current: string): boolean
+  /** The visitor went Back or Forward: drops a wait and anything on its way, so the fields follow */
+  reset(): void
   /** Nothing is on its way any more, whether or not it arrived (a failed update) */
   settled(): void
   dispose(): void
@@ -39,14 +57,15 @@ export function createLiveSearch({
   navigate: (address: string) => void
 }): LiveSearch {
   let timer: ReturnType<typeof setTimeout> | undefined
-  // The address last asked for, so the same one isn't asked for twice
-  let sent = current
+  // The search last asked for, so the same one isn't asked for twice
+  let sent = searchKey(current)
   // An address asked for that hasn't been shown yet
   let waiting: string | undefined
 
   const send = (address: string) => {
-    if (address === sent) return
-    sent = address
+    const key = searchKey(address)
+    if (key === sent) return
+    sent = key
     waiting = address
     navigate(address)
   }
@@ -71,7 +90,7 @@ export function createLiveSearch({
     },
     adopt(address) {
       stop()
-      sent = address
+      sent = searchKey(address)
       waiting = address
     },
     shown(shownNow) {
@@ -80,8 +99,12 @@ export function createLiveSearch({
         return false
       }
       if (timer) return false
-      sent = shownNow
+      sent = searchKey(shownNow)
       return true
+    },
+    reset() {
+      stop()
+      waiting = undefined
     },
     settled() {
       waiting = undefined

@@ -1,7 +1,7 @@
 'use client'
 import Form, { type FormProps } from 'next/form'
 import { useRouter } from 'next/navigation'
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useLayoutEffect, useRef } from 'react'
 
 import { useLiveSearch } from './LiveResults'
 import { createLiveSearch, type LiveSearch } from './liveSearch'
@@ -32,7 +32,13 @@ export function fillFromAddress(form: HTMLFormElement, address: string) {
       element.type === 'submit'
     )
       continue
-    const value = params.get(element.name) ?? ''
+    let value = params.get(element.name) ?? ''
+    // A value the select has no option for (a speaker who's gone) shows its "All" option
+    if (
+      element instanceof HTMLSelectElement &&
+      ![...element.options].some((o) => o.value === value)
+    )
+      value = ''
     if (element.value !== value) element.value = value
   }
 }
@@ -61,11 +67,21 @@ export const SearchForm: React.FC<
   const pending = loading?.pending ?? false
   const current = live?.current
   const controller = useRef<LiveSearch | null>(null)
+  // Where the form was in the window (from its top) when an update was asked for
+  const formTop = useRef<number | undefined>(undefined)
+  // The address the fields were last set from (the page's own, to start with)
+  const filled = useRef(current)
+
+  const rememberPlace = () => {
+    const form = formRef.current
+    if (form) formTop.current = form.getBoundingClientRect().top
+  }
 
   const getController = () => {
     controller.current ??= createLiveSearch({
       current: current ?? action,
       navigate: (address) => {
+        rememberPlace()
         const go = () => router.replace(address, { scroll: false })
         if (start) start(go)
         else go()
@@ -74,15 +90,39 @@ export const SearchForm: React.FC<
     return controller.current
   }
 
+  // The Latest sermon band above the form comes and goes with the search: keep the form where it
+  // was on the screen, so the page doesn't jump under the visitor's caret. Measured in the window,
+  // so a browser that already kept its place (scroll anchoring) leaves nothing more to do.
+  useLayoutEffect(() => {
+    const form = formRef.current
+    const before = formTop.current
+    formTop.current = undefined
+    if (!form || before === undefined) return
+    const moved = form.getBoundingClientRect().top - before
+    if (moved) window.scrollBy(0, moved)
+  }, [current])
+
   useEffect(() => {
-    if (current === undefined) return
+    // Back and Forward: stop what's waiting or on its way, so the fields follow the address
+    const back = () => controller.current?.reset()
+    window.addEventListener('popstate', back)
+    return () => window.removeEventListener('popstate', back)
+  }, [])
+
+  useEffect(() => {
+    // The page's first address is already in the fields (which may have been typed in since)
+    if (current === undefined || current === filled.current) return
+    filled.current = current
     const form = formRef.current
     if (form && getController().shown(current)) fillFromAddress(form, current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current])
 
   useEffect(() => {
-    if (!pending) controller.current?.settled()
+    if (!pending) {
+      controller.current?.settled()
+      formTop.current = undefined
+    }
   }, [pending])
 
   useEffect(() => () => controller.current?.dispose(), [])
@@ -116,8 +156,9 @@ export const SearchForm: React.FC<
         event.preventDefault()
         const { submitter } = event.nativeEvent as SubmitEvent
         const address = searchAddress(event.currentTarget, action, submitter)
-        const go = () => router.push(address)
+        const go = () => router.push(address, { scroll: !live })
         if (live) {
+          rememberPlace()
           getController().adopt(address)
           if (start) start(go)
           else go()

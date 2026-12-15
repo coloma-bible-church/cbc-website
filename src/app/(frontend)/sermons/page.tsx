@@ -124,14 +124,15 @@ export default async function SermonsPage({ searchParams }: Args) {
 
           <LiveSearchProvider>
             <SermonFilters facets={facets} query={query} />
-            <LiveResults>
-              <div className="mt-8 mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-                <p className="text-sm" role="status">
-                  {summary(query, results)}
-                </p>
-                {results.totalDocs > 1 && <SermonSort query={query} />}
-              </div>
+            {/* The count is announced, so it stays outside the busy part */}
+            <div className="mt-8 mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+              <p className="text-sm" role="status">
+                {summary(query, results)}
+              </p>
+              {results.totalDocs > 1 && <SermonSort query={query} />}
+            </div>
 
+            <LiveResults>
               {results.docs.length > 0 ? (
                 <SermonList headingLevel="h3" sermons={results.docs} />
               ) : (

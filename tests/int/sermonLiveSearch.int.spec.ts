@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { createLiveSearch, LIVE_SEARCH_DELAY } from '@/components/Sermons/liveSearch'
+import { createLiveSearch, LIVE_SEARCH_DELAY, searchKey } from '@/components/Sermons/liveSearch'
 import { LiveResults, LiveSearchProvider } from '@/components/Sermons/LiveResults'
 import { SermonFilters } from '@/components/Sermons/SermonFilters'
 import { parseSermonQuery, sermonListPath, type SermonFacets } from '@/sermons/queries'
@@ -55,6 +55,34 @@ describe('the timing of a live search', () => {
     search.change(() => '/sermons?q=grace+x', true)
     search.change(() => '/sermons?q=grace+x', true)
     expect(navigate).toHaveBeenCalledTimes(1)
+  })
+
+  it('compares searches, not addresses: field order, spaces and the page do not count', () => {
+    expect(searchKey('/sermons?q=a++b&book=John')).toBe(
+      searchKey('/sermons?book=John&q=a b&page=2'),
+    )
+    expect(searchKey('/sermons?q=&speaker=pat')).toBe(searchKey('/sermons?speaker=pat'))
+    expect(searchKey('/sermons?q=a')).not.toBe(searchKey('/sermons?q=b'))
+    const { navigate, search } = make('/sermons?book=John&speaker=pat&page=2')
+    search.change(() => '/sermons?speaker=pat&book=John', false)
+    vi.advanceTimersByTime(LIVE_SEARCH_DELAY)
+    search.change(() => '/sermons?speaker=pat&book=John', true)
+    expect(navigate).not.toHaveBeenCalled()
+    search.change(() => '/sermons?speaker=pat&book=John&year=2024', true)
+    expect(navigate).toHaveBeenCalledTimes(1)
+  })
+
+  it('lets the fields follow Back during a pause in typing or an update on its way', () => {
+    const { navigate, search } = make('/sermons?q=a')
+    search.change(() => '/sermons?q=ab', false)
+    expect(search.shown('/sermons')).toBe(false)
+    search.reset()
+    vi.advanceTimersByTime(LIVE_SEARCH_DELAY)
+    expect(navigate).not.toHaveBeenCalled()
+    expect(search.shown('/sermons')).toBe(true)
+    search.change(() => '/sermons?q=x', true)
+    search.reset()
+    expect(search.shown('/sermons?q=a')).toBe(true)
   })
 
   it('flushes for Clear, dropping a wait', () => {
@@ -157,6 +185,29 @@ describe('the sermon search form, live', () => {
     expect(router.replace).toHaveBeenCalledTimes(3)
   })
 
+  it('does not send a typed space on a page reached by a shared link', () => {
+    show({ book: 'John', speaker: 'pat', page: '2' })
+    fireEvent.change(box(), { target: { value: ' ' } })
+    act(() => vi.advanceTimersByTime(LIVE_SEARCH_DELAY))
+    expect(router.replace).not.toHaveBeenCalled()
+  })
+
+  it('leaves the fields as they are when the page first loads', () => {
+    show({ speaker: 'nobody-here', q: 'grace' })
+    expect((screen.getByLabelText('Speaker') as HTMLSelectElement).value).toBe('')
+    expect(box().value).toBe('grace')
+    fireEvent.change(box(), { target: { value: 'graces' } })
+    // A re-render with the same address does not reset what was typed
+    act(() => vi.advanceTimersByTime(10))
+    expect(box().value).toBe('graces')
+  })
+
+  it('shows "All" for a select whose value the address has no option for', () => {
+    const view = show({ speaker: 'pat' })
+    view.rerender({ speaker: 'nobody-here' })
+    expect((screen.getByLabelText('Speaker') as HTMLSelectElement).value).toBe('')
+  })
+
   it('keeps the order when the fields change', () => {
     show({ sort: 'oldest' })
     fireEvent.change(screen.getByLabelText('Year'), { target: { value: '2024' } })
@@ -197,14 +248,17 @@ describe('the sermon search form, live', () => {
   it('marks the results busy while an update loads, and the address is what the page shows', () => {
     expect(sermonListPath(parseSermonQuery({ q: 'a', page: '2' }), 2)).toBe('/sermons?q=a&page=2')
     show({}, true)
-    expect(screen.getByText('results').parentElement?.getAttribute('aria-busy')).toBe('false')
+    const busy = screen.getByText('results').parentElement
+    expect(busy?.getAttribute('aria-busy')).toBe('false')
+    // The count's live region would sit outside it, on the page
+    expect(busy?.querySelector('[role="status"]')).toBeNull()
   })
 
   it('still sends the Search button as a navigation', () => {
     show()
     fireEvent.change(box(), { target: { value: 'grace' } })
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    expect(router.push).toHaveBeenCalledWith('/sermons?q=grace')
+    expect(router.push).toHaveBeenCalledWith('/sermons?q=grace', { scroll: false })
     act(() => vi.advanceTimersByTime(LIVE_SEARCH_DELAY))
     expect(router.replace).not.toHaveBeenCalled()
   })

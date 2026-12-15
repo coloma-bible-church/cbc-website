@@ -18,8 +18,9 @@ export const LiveSearchProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 export const useLiveSearch = () => useContext(Context)
 
 /**
- * The results, dimmed a little and marked busy while a search is loading. The old results stay in
- * place until the new ones arrive, so the page doesn't jump.
+ * The list and its pages, dimmed a little and marked busy while a search is loading. The old results stay in
+ * place until the new ones arrive, so the page doesn't jump. The count (a live region) is outside,
+ * as a screen reader may hold back an announcement made inside a busy area.
  */
 export const LiveResults: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const pending = useContext(Context)?.pending ?? false
