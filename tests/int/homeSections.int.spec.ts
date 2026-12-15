@@ -20,6 +20,9 @@ afterEach(cleanup)
 const picture = { src: '/test.jpg', width: 1200, height: 900 }
 const photo = (alt = 'A photo'): Photo => ({ image: picture, alt })
 
+// A bulletin's first page, as Media serves it
+const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 1035 }
+
 const times = [
   { name: 'Sunday School', time: '9:45 am' },
   { name: 'Sun. Morning', time: '11:00 am' },
@@ -40,8 +43,9 @@ const panels: HomeContent['panels'] = {
     bulletin: {
       title: 'Sunday, December 13, 2026',
       sunday: '2026-12-13',
-      href: '/media/bulletin.pdf',
+      href: '/bulletins/2026-12-13.pdf',
       filesize: 120000,
+      preview: null,
     },
   },
   sermon: {
@@ -204,11 +208,28 @@ describe('BottomPanels', () => {
   })
 
   describe('bulletin', () => {
-    it('is one link to the PDF, named by its Sunday', () => {
+    it('is one link to the PDF, named by its Sunday, with the icon until there’s a preview', () => {
       renderPanels()
       const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
-      expect(link.getAttribute('href')).toBe('/media/bulletin.pdf')
+      expect(link.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
       expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+      expect(link.querySelector('img')).toBeNull()
+    })
+
+    it('shows a picture of the first page once there is one, which adds nothing to the link’s name', () => {
+      renderPanels({
+        bulletin: {
+          ...panels.bulletin,
+          bulletin: { ...panels.bulletin.bulletin!, preview: PREVIEW },
+        },
+      })
+      const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
+      const img = link.querySelector('img')!
+      expect(img.getAttribute('alt')).toBe('')
+      expect(img.getAttribute('src')).toContain(encodeURIComponent('/api/media/file/page.webp'))
+      expect(img.getAttribute('width')).toBe('800')
+      expect(img.getAttribute('height')).toBe('1035')
+      expect(link.querySelector('svg')).toBeNull()
     })
 
     it('links to the earlier bulletins', () => {

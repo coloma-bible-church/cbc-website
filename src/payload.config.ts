@@ -37,6 +37,7 @@ import { SITE_NAME } from './utilities/siteName'
 import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
 import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
+import { bulletinPreviewsTask } from './bulletins/preview/backfill'
 import { googleStatusEndpoint } from './google/statusEndpoint'
 import { contactEndpoint } from './messages/endpoint'
 import { migrations } from './migrations'
@@ -228,9 +229,9 @@ export default buildConfig({
         return authHeader === `Bearer ${secret}`
       },
     },
-    // Scheduled publishing adds its own task. The snapshot's schedule makes each call to
-    // /api/payload-jobs/run (every 5 minutes, from the Logic App) queue it; see
-    // src/bulletins/snapshot.ts.
-    tasks: [snapshotBulletinTask],
+    // Scheduled publishing adds its own task. The snapshot's and the previews' schedules make each
+    // call to /api/payload-jobs/run (every 5 minutes, from the Logic App) queue them; see
+    // src/bulletins/snapshot.ts and src/bulletins/preview/backfill.ts.
+    tasks: [snapshotBulletinTask, bulletinPreviewsTask],
   },
 })

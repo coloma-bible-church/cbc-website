@@ -5,6 +5,8 @@ import type {
   CollectionBeforeOperationHook,
   CollectionConfig,
   DateFieldValidation,
+  Field,
+  FieldAccess,
   FieldHook,
 } from 'payload'
 
@@ -17,6 +19,7 @@ import { isAdmin } from '../../access/admins'
 import { anyone } from '../../access/anyone'
 import { editorsAndAdmins } from '../../access/editors'
 import { BULLETINS_TAG, findBulletinFor } from '../../bulletins/find'
+import { deletePreview, markPreviewDue, schedulePreview } from '../../bulletins/preview/hooks'
 import {
   bulletinFilename,
   bulletinTitle,
@@ -101,6 +104,40 @@ const deriveFields: CollectionBeforeChangeHook<Bulletin> = ({
   }
   return data
 }
+
+// Fields only the website sets, through the Local API; from the admin or the REST API, a value
+// sent is ignored
+const siteOnly: FieldAccess = () => false
+
+const hidden = { hidden: true, disableBulkEdit: true, disableListColumn: true } as const
+
+/**
+ * Where the preview's making is up to, for src/bulletins/preview: whether the PDF still needs one
+ * (a new bulletin, or a new file chosen), and after a failed try, how many there have been and
+ * when to try again
+ */
+const PREVIEW_STATE_FIELDS: Field[] = [
+  {
+    name: 'previewDue',
+    type: 'checkbox',
+    defaultValue: true,
+    access: { create: siteOnly, update: siteOnly },
+    admin: hidden,
+  },
+  {
+    name: 'previewTries',
+    type: 'number',
+    defaultValue: 0,
+    access: { create: siteOnly, update: siteOnly },
+    admin: hidden,
+  },
+  {
+    name: 'previewRetryAt',
+    type: 'date',
+    access: { create: siteOnly, update: siteOnly },
+    admin: hidden,
+  },
+]
 
 const revalidateBulletins: CollectionAfterChangeHook<Bulletin> = ({ doc, req: { context } }) => {
   if (!context.disableRevalidate) revalidateTag(BULLETINS_TAG, { expire: 0 })
@@ -188,12 +225,30 @@ export const Bulletins: CollectionConfig<'bulletins'> = {
           'Doc’s past versions.',
       },
     },
+    {
+      // Made by the website from the PDF (src/bulletins/preview), never by hand
+      name: 'preview',
+      label: 'Preview',
+      type: 'upload',
+      relationTo: 'media',
+      access: { create: siteOnly, update: siteOnly },
+      admin: {
+        readOnly: true,
+        position: 'sidebar',
+        condition: (data) => Boolean(data?.preview),
+        description:
+          'A picture of the PDF’s first page, which the website shows with this bulletin. The ' +
+          'website makes it by itself a minute or so after a PDF is saved, so there’s nothing to ' +
+          'do here. Until it’s ready, the website shows a PDF icon instead.',
+      },
+    },
+    ...PREVIEW_STATE_FIELDS,
   ],
   hooks: {
     beforeOperation: [capPublicReads(), nameTheFile],
-    beforeChange: [deriveFields],
-    afterChange: [revalidateBulletins],
-    afterDelete: [revalidateDeletedBulletin],
+    beforeChange: [deriveFields, markPreviewDue],
+    afterChange: [revalidateBulletins, schedulePreview],
+    afterDelete: [revalidateDeletedBulletin, deletePreview],
   },
   upload: {
     mimeTypes: ['application/pdf'],

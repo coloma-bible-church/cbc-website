@@ -56,6 +56,16 @@ export const weekdayOf = (day: string): string => weekdayFormat.format(asUTC(day
 /** What a bulletin is called: "Sunday, December 13, 2026" */
 export const bulletinTitle = (day: string): string => titleFormat.format(asUTC(day))
 
+const dateFormat = new Intl.DateTimeFormat('en-US', {
+  month: 'long',
+  day: 'numeric',
+  year: 'numeric',
+  timeZone: 'UTC',
+})
+
+/** A bulletin's Sunday without the weekday, where every one is a Sunday: "December 13, 2026" */
+export const bulletinDate = (day: string): string => dateFormat.format(asUTC(day))
+
 /**
  * The name a bulletin's PDF is saved under: 2026-12-13-bulletin.pdf. Not ending in the date:
  * Payload makes a name that's taken unique by counting up a number at its end, which would turn

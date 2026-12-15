@@ -94,6 +94,7 @@ export function toHomeBulletin(bulletin: BulletinSummary | null | undefined): Ho
     sunday: bulletin.sunday,
     href: bulletin.url,
     filesize: bulletin.filesize,
+    preview: bulletin.preview ?? null,
   }
 }
 

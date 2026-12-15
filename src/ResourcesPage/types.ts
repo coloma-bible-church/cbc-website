@@ -1,6 +1,7 @@
 // What the Resources page shows, as its sections take it. getResourcesContent (./data) makes it
 // from the Resources page global, Hymns and Bulletins; the sections in ./components only ever see
 // this, never Payload.
+import type { BulletinPreview } from '@/bulletins/queries'
 import type { Photo } from '@/utilities/mediaPhoto'
 
 export type ResourcesHymn = {
@@ -14,6 +15,8 @@ export type ResourcesBulletin = {
   title: string
   /** The PDF: the site's own address for it */
   href: string
+  /** Its first page, once the site has made the picture; the PDF icon until then */
+  preview: BulletinPreview | null
 }
 
 export type ResourcesContent = {
