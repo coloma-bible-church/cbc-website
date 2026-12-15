@@ -9,13 +9,13 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | Resource                                         | What it is                                                                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `app-heedy36tgrl2q`                              | App Service web app running the site and the Payload admin                                                                       |
-| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: all pages, posts, users and form submissions, in the `cbc` database (see [PostgreSQL](#postgresql)). |
+| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: all pages, posts, users, form submissions and messages from the Contact page, in the `cbc` database (see [PostgreSQL](#postgresql)). |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing and the bulletin's Sunday snapshot (see [Google](#google)) |
-| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and form emails from, through the web app's managed identity                        |
+| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset, form and Contact page message emails from, through the web app's managed identity |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 | Google Cloud project `coloma-bible-church-website` | Owned by `webmaster@colomabible.org`. Holds the keyless service account `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`, which the site acts as to read the bulletin Doc and the events calendar (see [Google](#google)). Free: no billing account. |
@@ -54,8 +54,8 @@ On PostgreSQL, Payload keeps each collection in a set of tables, made by the mig
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, hymns, media, categories, the **Home page**, **About page**, **Resources page** and **Contact page**, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
-- **Admins** can also add and remove accounts, change roles, manage forms and redirects, and read form submissions, which hold visitors' personal details. In the activity log they also see account changes and who signed in.
+- **Editors** manage pages, posts, sermons, hymns, media, categories, the **Home page**, **About page**, **Resources page** and **Contact page**, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), post announcements to GroupMe, and read and answer the **Messages** sent from the Contact page. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
+- **Admins** can also add and remove accounts, change roles, manage forms and redirects, read form submissions, which hold visitors' personal details, and choose where Contact page messages are emailed (**Site settings → Contact form messages go to**). In the activity log they also see account changes and who signed in.
 
 To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
 
@@ -76,12 +76,13 @@ What it records:
 - **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (one of the site's forms), "scheduled publishing (set up by …)", a script such as "the sermon import", the weekly snapshot ("the Sunday bulletin snapshot"), or "the system."
 - **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
 - **Form submissions,** only as "A visitor submitted the form “Contact”".
+- **Messages from the Contact page,** only as "A visitor sent a message from the Contact page", and staff ticking **Replied** or deleting one, by the field's name only.
 
-Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in, and form submissions.
+Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in, form submissions and messages.
 
 What it never records:
 
-- **What was in a field,** only which fields changed: never the words of a page, a password, or a visitor's answers to a form.
+- **What was in a field,** only which fields changed: never the words of a page, a password, a visitor's answers to a form, or who sent a message and what it said.
 - **Automatic draft saves** of pages, posts and the home, About, Resources and Contact pages, which come every few seconds while someone types. The publish that follows says what changed.
 - **Saves that change nothing.**
 - **Sign-in attempts the site turns away before checking them:** more than 10 in 15 minutes from one address are told "Too many attempts" (see [`src/proxy.ts`](../src/proxy.ts)).
@@ -147,7 +148,7 @@ PostgreSQL also keeps its own backups, for 35 days, from which Azure can make a 
 
 Azure watches too, in case GitHub stops running the workflow: every 6 hours the `logic-backup-check-heedy36tgrl2q` Logic App lists the daily dumps, and the "Backup late" alert emails when the newest is over 2 days old. It lists them with a link that can only list that container and lasts a year from the latest deploy, so if nothing has been deployed for a year, the alert fires until the next deploy renews it.
 
-The dumps contain password hashes and form submissions, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
+The dumps contain password hashes, form submissions and messages, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
 
 Everything in `stbakheedy36tgrl2q` is immutable for 120 days, and the policy is **locked** (since 2026-10-29): deleting or overwriting anything in it fails for its first 120 days, whoever tries, a subscription Owner or someone with the account's key included. So neither a mistake, the website, nor someone who takes over the Azure subscription or GitHub can destroy a recent backup. Files that were there before the lock had their own policies locked the same day. Locking can't be undone: the 120 days can only be lengthened, and Azure won't delete the account while it holds protected files, so retiring it means stopping the backups and waiting 121 days. The delete lock stops the account from being deleted by mistake meanwhile.
 
@@ -191,7 +192,7 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
    ```
    The first and last lines let your computer reach the server, and then stop it (see [PostgreSQL](#postgresql)). `$url` says `sslmode=verify-full`, so `PGSSLROOTCERT` must be set, as in [PostgreSQL](#postgresql). `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
 4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
-5. Delete `~/cbc-restore`: the dump holds password hashes and form submissions.
+5. Delete `~/cbc-restore`: the dump holds password hashes, form submissions and messages.
 
 **From PostgreSQL's own backups**, for a moment in the last 35 days that no dump has: `az postgres flexible-server restore -g rg-cbc-website -n pg-restore-<date> --source-server pg-heedy36tgrl2q --restore-time <UTC time, like 2026-12-01T09:00:00Z>` makes a new server, with the database as it was then and the same password. Dump it (with `PGSSLROOTCERT` set as in step 3, `pg_dump --format=custom --file=cbc.dump "<the site's $url, with pg-restore-<date> as the server>"`; if it can't connect, add a firewall rule for your address with `az postgres flexible-server firewall-rule create`), restore that dump as in steps 3 to 5, then delete the new server (`az postgres flexible-server delete -g rg-cbc-website -n pg-restore-<date>`), which costs money while it exists.
 
@@ -319,11 +320,25 @@ The photo left empty uses one built into the site, from Pexels (credit in `src/R
 
 ## The Contact page
 
-**Contact page** in the admin holds the words and photo of `/contact`, in three tabs: **Top of the page** (the heading and photo), **Words on the page** (a short introduction and an optional note, shown in a highlighted box, such as how to reach the pastor; empty the note to show no box) and **Search engines and sharing**. The page is information only: there's no contact form, and the layout leaves room to add one later.
+**Contact page** in the admin holds the words and photo of `/contact`, in three tabs: **Top of the page** (the heading and photo), **Words on the page** (a short introduction and an optional note, shown in a highlighted box, such as how to reach the pastor; empty the note to show no box) and **Search engines and sharing**. Under the facts and the map is a form for sending the church a message (see [Messages from the Contact page](#messages-from-the-contact-page)); its words are fixed.
 
 The facts on the page aren't in the Contact page: the **address** (with a **Get directions** link to Google Maps), **phone number** (tapping it calls), **email address** (tapping it writes) and **service times** come from **Site settings**, so they're changed in one place, and the map is Google's keyless embed, the same as the footer's (`MAP_EMBED_URL` in `src/Footer/FooterContent.tsx`). A fact left empty in Site settings is left out of the page.
 
-The photo left empty uses one built into the site: the chapel picture from the About page (credit in `src/AboutPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ContactPage/defaults.ts`. The page is refreshed when the Contact page is published, when Site settings or a photo in Media changes, and at least hourly otherwise.
+The photo left empty uses one built into the site: the chapel picture from the About page (credit in `src/AboutPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ContactPage/defaults.ts`. The page is made afresh for each visit, since its form carries the time it was made; what it shows is cached, and refreshed when the Contact page is published, when Site settings or a photo in Media changes, and at least hourly otherwise.
+
+### Messages from the Contact page
+
+Anyone can send the church a message with the form on `/contact`: their name, email address, phone number (optional) and the message, up to 5,000 characters. The form says their details are used only to reply. It works without JavaScript too: the page reloads and says the message was sent, or why it wasn't (in that case, a message that's turned away has to be typed again).
+
+- **Where messages go.** Each message is saved under **Messages** in the admin, then emailed to `info@colomabible.org` from `no-reply@colomabible.org`, with the subject "Website message from" and the visitor's name. Replying to the email goes to the visitor, not to the website. An admin can send them to another address with **Site settings → Contact form messages go to** (one address; empty means `info@colomabible.org`); only admins see that setting. The code's default is `DEFAULT_MESSAGE_RECIPIENT` in [`src/messages/email.ts`](../src/messages/email.ts).
+- **The Messages list** shows when each came, the name, the email address and whether it's been answered, newest first; **Search** finds a name, address or words in a message. Editors and admins can read them; Nobody who isn't signed in as an editor or admin can read or list one, and nobody can add one except through the form. Open one and tick **Replied** once someone has answered, so nobody answers twice. What the visitor sent can't be changed. The dashboard links to the list under **Common tasks**.
+- **Spam protection,** which real people never notice ([`src/messages/endpoint.ts`](../src/messages/endpoint.ts)):
+  - a hidden field that only robots fill in: such a message is dropped, though the robot is told it was sent;
+  - the page signs the time it was made (with `PAYLOAD_SECRET`), and a message sent within 3 seconds of that, or from a page open over a day, or without the page's signature, is turned away with a request to send it again (with JavaScript, pressing **Send message** again works);
+  - a name can't contain a link, and a message can have at most 3;
+  - one address can send at most 5 messages in 15 minutes ([`src/proxy.ts`](../src/proxy.ts)).
+- **Keeping messages.** A message is kept until someone deletes it, and after that in the database's backups for as long as they're kept: 121 days for the daily dumps, 3 years for the monthly ones (see [Backups](#backups)). Delete old ones you no longer need: open one, or tick several in the list, and **Delete**. The [activity log](#activity-log) records only that a visitor sent a message, never who or what, and the app's logs only its number.
+- **If the emails stop arriving,** nothing is lost: every message is still saved. A message whose email failed has **Emailed to the church** unticked (in the message, or in the list once that column is added with **Columns**), and the app's logs say "Couldn't email message …" with the reason. Answer those from the admin, then fix the email as in [Email](#email): usually the web app's identity lost its permission to send (`ErrorAccessDenied`), which `scripts/setup-email.ps1` restores. A message whose email went out but never arrived can be traced in Exchange's **Message trace**.
 
 ## Hymns
 
@@ -456,7 +471,7 @@ The site sends password-reset and form emails as the Microsoft 365 shared mailbo
 - The web app signs in with its managed identity, so there's no password, secret or API key to store, rotate or leak.
 - Exchange Online's "RBAC for Applications" lets that identity send only as `no-reply@colomabible.org`. It can't read mail or send as anyone else.
 - Nobody reads the mailbox. An inbox rule on it deletes everything that arrives, including bounces, without telling the sender.
-- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)), except form notifications, whose reply-to is the visitor who filled in the form.
+- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)), except form notifications and [messages from the Contact page](#messages-from-the-contact-page), whose reply-to is the visitor who filled in the form.
 - Emails aren't kept in Sent Items. To check whether one was delivered or bounced, use **Exchange admin center → Mail flow → Message trace** (last 90 days).
 
 [`scripts/setup-email.ps1`](../scripts/setup-email.ps1) sets all of this up. Re-run it if the web app is ever recreated (that gives it a new identity), or to finish DKIM:

@@ -16,6 +16,7 @@ export const ACTIONS = {
   restoredUnpublished: 'Restored an earlier draft, taking it off the site',
   deleted: 'Deleted',
   submitted: 'Submitted a form',
+  messageSent: 'Sent a message',
   // The speaker check: an editor's word that a recording is by its sermon's speaker
   speakerConfirmed: 'Confirmed the speaker',
   speakerUnconfirmed: 'Took back a speaker confirmation',
@@ -72,6 +73,8 @@ export function summarize({
     restoredUnpublished: `${who} restored an earlier draft of ${what}, taking it off the site`,
     deleted: `${who} deleted ${what}`,
     submitted: `${who} submitted the form ${item}`,
+    // Only that it was sent: a message's sender and words are a visitor's details
+    messageSent: `${who} sent a message from the Contact page`,
     speakerConfirmed: `${who} confirmed the speaker of ${what}`,
     speakerUnconfirmed: `${who} took back the speaker confirmation of ${what}`,
     signedIn: `${who} signed in`,
