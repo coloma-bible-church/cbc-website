@@ -23,6 +23,15 @@ const event = (id: string): CalendarEvent => {
   }
 }
 
+// What Google gave for the coming weeks
+const read = (...events: CalendarEvent[]) => ({
+  calendarName: 'Church events',
+  from: new Date().toISOString(),
+  to: new Date(Date.now() + 120 * 86_400_000).toISOString(),
+  events,
+  cancellations: [],
+})
+
 const MINUTE = 60_000
 
 describe('the upcoming events pages show', () => {
@@ -33,24 +42,24 @@ describe('the upcoming events pages show', () => {
   })
 
   it('are the cached ones while the cache is under 15 minutes old', async () => {
-    cache.read.mockResolvedValue({ events: [event('cached')], at: Date.now() - 5 * MINUTE })
+    cache.read.mockResolvedValue({ value: read(event('cached')), at: Date.now() - 5 * MINUTE })
     const { getUpcomingEvents } = await import('@/google/upcomingEvents')
-    expect((await getUpcomingEvents())?.map(({ id }) => id)).toEqual(['cached'])
+    expect((await getUpcomingEvents())?.events.map(({ id }) => id)).toEqual(['cached'])
     expect(google.fetchUpcomingEvents).not.toHaveBeenCalled()
   })
 
   it('are read afresh when the cache hands back an older read, as after a quiet spell', async () => {
-    cache.read.mockResolvedValue({ events: [], at: Date.now() - 2 * 24 * 60 * MINUTE })
-    google.fetchUpcomingEvents.mockResolvedValue({ events: [event('fresh')] })
+    cache.read.mockResolvedValue({ value: read(), at: Date.now() - 2 * 24 * 60 * MINUTE })
+    google.fetchUpcomingEvents.mockResolvedValue(read(event('fresh')))
     const { getUpcomingEvents } = await import('@/google/upcomingEvents')
-    expect((await getUpcomingEvents())?.map(({ id }) => id)).toEqual(['fresh'])
+    expect((await getUpcomingEvents())?.events.map(({ id }) => id)).toEqual(['fresh'])
     expect(google.fetchUpcomingEvents).toHaveBeenCalledTimes(1)
   })
 
   it('stay the cached ones when that fresh read fails', async () => {
-    cache.read.mockResolvedValue({ events: [event('cached')], at: Date.now() - 20 * MINUTE })
+    cache.read.mockResolvedValue({ value: read(event('cached')), at: Date.now() - 20 * MINUTE })
     google.fetchUpcomingEvents.mockRejectedValue(new Error('Google is down'))
     const { getUpcomingEvents } = await import('@/google/upcomingEvents')
-    expect((await getUpcomingEvents())?.map(({ id }) => id)).toEqual(['cached'])
+    expect((await getUpcomingEvents())?.events.map(({ id }) => id)).toEqual(['cached'])
   })
 })

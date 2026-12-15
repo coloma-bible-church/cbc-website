@@ -3,7 +3,7 @@
 
 import { TIME_ZONE, addDays, fromLocal, localDate } from '@/sermons/services'
 
-/** One upcoming event from the church's Google Calendar */
+/** One event from the church's Google Calendar */
 export type CalendarEvent = {
   /** Google's id for the event (each date of a repeating event has its own) */
   id: string
@@ -16,6 +16,40 @@ export type CalendarEvent = {
   location?: string
   /** Plain text: line breaks kept, links written out as addresses. Show it with white-space: pre-line. */
   description?: string
+  /** One date of a repeating event: the series it belongs to, and when it was due (see Occurrence) */
+  occurrence?: Occurrence
+  /**
+   * Called off: its title started with "Canceled" (an editor's way of canceling one date; the word
+   * is taken off the title), or it's a date deleted from a weekly service (src/events/arrange.ts)
+   */
+  canceled?: boolean
+  /** A weekly service's date moved to another day or time: when it was due, as `start` is written */
+  movedFrom?: string
+}
+
+/** Which repeating event a date belongs to, and when it was due, even if it has been moved */
+export type Occurrence = {
+  /** Google's id for the whole series */
+  seriesId: string
+  /** When the series had it start: an ISO time in UTC, or YYYY-MM-DD for an all-day event */
+  originalStart: string
+}
+
+/**
+ * One date deleted from a repeating event. Google gives only which series, and when it was due:
+ * no title, so the site shows it only for a weekly service, under that service's title.
+ */
+export type CalendarCancellation = Occurrence & { id: string; allDay: boolean }
+
+/** The calendar's events and deleted dates, as one read from Google gives them */
+export type CalendarItems = {
+  events: CalendarEvent[]
+  cancellations: CalendarCancellation[]
+  /**
+   * Dates of repeating events that are private, so never shown: only which series and when, never
+   * a detail. They count as a week of a weekly service, so one private date doesn't break its run.
+   */
+  hidden?: Occurrence[]
 }
 
 /** An event as Google Calendar's events.list gives it (the fields the site asks for) */
@@ -29,29 +63,84 @@ export type GoogleEvent = {
   location?: string
   start?: { date?: string; dateTime?: string }
   end?: { date?: string; dateTime?: string }
+  /** One date of a repeating event: the series' id */
+  recurringEventId?: string
+  /** One date of a repeating event: when the series has it start, even if it was moved */
+  originalStartTime?: { date?: string; dateTime?: string }
 }
 
 /**
  * Turns Google's events into the site's, leaving out what the public mustn't see. The site reads
  * the calendar as a service account allowed to see every event's details, so it drops events
- * marked private or confidential (whose details the public calendar hides) and canceled ones. It
+ * marked private or confidential (whose details the public calendar hides) and deleted ones. It
  * keeps only ordinary events: never people's own entries (out of office, focus time, birthdays,
  * reservations from Gmail), nor any kind Google adds later. An event with no title is left out
  * too, in case Google hides a private event's details without saying it's private.
+ *
+ * Google gives deleted events only when asked (showDeleted). A date deleted from a repeating event
+ * becomes a cancellation, which names no more than its series and when it was due; any other
+ * deleted event is left out.
  */
-export function normalizeEvents(items: GoogleEvent[]): CalendarEvent[] {
-  return items.flatMap((item) => {
-    const event = normalizeEvent(item)
-    return event ? [event] : []
-  })
+export function normalizeItems(items: GoogleEvent[]): CalendarItems {
+  const events: CalendarEvent[] = []
+  const cancellations: CalendarCancellation[] = []
+  const hidden: Occurrence[] = []
+  for (const item of items) {
+    if (item.status === 'cancelled') {
+      const cancellation = normalizeCancellation(item)
+      if (cancellation) cancellations.push(cancellation)
+    } else {
+      const event = normalizeEvent(item)
+      const due = item.recurringEventId ? originalStart(item) : undefined
+      if (event) events.push(event)
+      else if (due && (item.visibility === 'private' || item.visibility === 'confidential')) {
+        hidden.push({ seriesId: item.recurringEventId!, originalStart: due.start })
+      }
+    }
+  }
+  return { events, cancellations, hidden }
+}
+
+/** The events of normalizeItems, without the cancellations */
+export const normalizeEvents = (items: GoogleEvent[]): CalendarEvent[] =>
+  normalizeItems(items).events
+
+// A title an editor marked to call off one date: "Canceled: Prayer meeting", "CANCELED - …",
+// "(Canceled) …", spelled with one l or (as the British do) two
+const CANCELED_TITLE = /^[\s([*]*cancel{1,2}ed\b[\s:;,.)\]*–—-]*/i
+
+// When a date of a repeating event was due, written as the site writes start: undefined if Google
+// didn't say, or said something that isn't a time
+function originalStart(item: GoogleEvent): { start: string; allDay: boolean } | undefined {
+  const { date, dateTime } = item.originalStartTime ?? {}
+  if (date) return { start: date, allDay: true }
+  const time = dateTime ? new Date(dateTime) : undefined
+  return time && !Number.isNaN(time.getTime())
+    ? { start: time.toISOString(), allDay: false }
+    : undefined
+}
+
+function normalizeCancellation(item: GoogleEvent): CalendarCancellation | undefined {
+  if (item.visibility === 'private' || item.visibility === 'confidential') return undefined
+  if (item.eventType && item.eventType !== 'default') return undefined
+  const due = originalStart(item)
+  if (!item.id || !item.recurringEventId || !due) return undefined
+  return {
+    id: item.id,
+    seriesId: item.recurringEventId,
+    originalStart: due.start,
+    allDay: due.allDay,
+  }
 }
 
 export function normalizeEvent(item: GoogleEvent): CalendarEvent | undefined {
   if (item.status === 'cancelled') return undefined
   if (item.visibility === 'private' || item.visibility === 'confidential') return undefined
   if (item.eventType && item.eventType !== 'default') return undefined
-  const title = item.summary?.trim()
+  let title = item.summary?.trim()
   if (!title || !item.id || !item.start || !item.end) return undefined
+  const canceled = CANCELED_TITLE.test(title)
+  if (canceled) title = title.replace(CANCELED_TITLE, '').trim() || title
 
   let start: string, end: string, allDay: boolean
   if (item.start.date && item.end.date) {
@@ -72,6 +161,7 @@ export function normalizeEvent(item: GoogleEvent): CalendarEvent | undefined {
 
   const location = item.location?.trim()
   const description = item.description ? toPlainText(item.description) : ''
+  const due = item.recurringEventId ? originalStart(item) : undefined
   return {
     id: item.id,
     title,
@@ -80,7 +170,14 @@ export function normalizeEvent(item: GoogleEvent): CalendarEvent | undefined {
     allDay,
     ...(location ? { location } : {}),
     ...(description ? { description } : {}),
+    ...(due ? { occurrence: { seriesId: item.recurringEventId!, originalStart: due.start } } : {}),
+    ...(canceled ? { canceled } : {}),
   }
+}
+
+/** When an event starts, as a time in milliseconds: an all-day event, at midnight in Coloma */
+export function eventStartsAt(event: Pick<CalendarEvent, 'start' | 'allDay'>): number {
+  return event.allDay ? fromLocal(event.start, '00:00').getTime() : Date.parse(event.start)
 }
 
 /** When an event is over, as a time in milliseconds */
@@ -204,6 +301,28 @@ export function eventEndDay(event: CalendarEvent): string {
 }
 
 const yearOf = (day: string) => day.slice(0, 4)
+
+/** "Sunday, January 17": a day written YYYY-MM-DD, with its year when it isn't this year */
+export function formatDay(day: string, now: Date = new Date()): string {
+  const options: Intl.DateTimeFormatOptions =
+    yearOf(day) === yearOf(localDate(now)) ? DAY : { ...DAY, year: 'numeric' }
+  return format(options, 'UTC').format(calendarDay(day))
+}
+
+/** "January 17": a day written YYYY-MM-DD, without its weekday, with its year when it isn't this year */
+export function formatShortDay(day: string, now: Date = new Date()): string {
+  const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' }
+  if (yearOf(day) !== yearOf(localDate(now))) options.year = 'numeric'
+  return format(options, 'UTC').format(calendarDay(day))
+}
+
+/** The time of day in Coloma, 24-hour: "09:45" */
+export const localTime = (date: string | Date): string =>
+  format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(date))
+
+/** "9:45 AM", from a time of day written "09:45" */
+export const formatTimeOfDay = (time: string): string =>
+  format(TIME, 'UTC').format(new Date(`1970-01-01T${time}:00Z`))
 
 // The year is written only when the event isn't all this year
 function withYear(event: CalendarEvent, now: Date): Intl.DateTimeFormatOptions {

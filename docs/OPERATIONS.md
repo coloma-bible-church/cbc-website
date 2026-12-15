@@ -558,9 +558,22 @@ To change the Doc's id: run `gh secret set GOOGLE_BULLETIN_DOC` and paste it whe
 Share from Google, signed in as the account that owns each one, with the service account's address:
 
 - **The bulletin Doc**, as a **Viewer**, with **Notify people** unticked. Share the Doc only, never its folder: the folder holds prayer sheets and other papers that aren't for the website.
-- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), canceled or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
+- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), deleted or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
 
-Changes in Google Calendar reach the site within 15 minutes: a page reads the calendar again once its copy is that old, so the first visitor after a quiet spell sees it as it is now. It lists the next 120 days, and if Google can't be reached it keeps showing the last list it read, for up to a day.
+Changes in Google Calendar reach the site within 15 minutes: a page reads the calendar again once its copy is that old, so the first visitor after a quiet spell sees it as it is now. `/events` lists the next 120 days. Each month has its own page, `/events/2027/01`, and each year one listing its months, `/events/2027`, from the calendar's first year with events through next year. This month and the months to come are read again within 15 minutes too; a past month, at most once a day. If Google can't be reached, a page keeps showing the last list it read, for up to a day, and otherwise says it can't show the calendar right now.
+
+### Weekly services and cancellations
+
+The site finds the weekly services itself, with nothing for editors to mark: a repeating event that falls on the same day of the week at the same time at least three weeks running is a weekly service. Each events page says them once, a day at a time ("Every Sunday: Sunday School 9:45 AM, Sunday Morning Worship 11:00 AM, …", using the events' own titles and times), with "from" or "through" a date when one starts or stops within the month. Everything else is listed by date, and only those dates get a dot on a month's calendar. So a class that meets every other week, or once a month, is listed date by date.
+
+**To cancel one week of a weekly service**, in Google Calendar either:
+
+- delete that one date (open it, **Delete**, then **This event**), or
+- rename that one date so it starts with "Canceled", such as "Canceled: Wednesday Evening Bible Study" (**This event** when asked). Anything written in its description shows too, such as why.
+
+Either way the site shows it plainly: under the weekly services ("Not meeting Wednesday, December 23"), in that day's list with a **Canceled** label and the title struck through, with a cross on the month's calendar, and at the top of `/events` for the next three weeks. Only a weekly service's deleted date is shown: any other deleted event simply disappears, so to keep a one-off event on the site marked canceled, rename it "Canceled: …" instead of deleting it. Delete dates in Google Calendar itself (on the web or in its app); another calendar app may leave no trace of a deleted date for the site to find.
+
+Other changes to one date of a weekly service are listed on that day: a date moved to another day or time says "Moved from …", and a date given its own title (say "Sunday Morning Worship: Missions Sunday") is listed under that title. Changing "this and following events" is fine: the site still sees one service.
 
 To stop the site reading either one, remove the service account from its sharing.
 
