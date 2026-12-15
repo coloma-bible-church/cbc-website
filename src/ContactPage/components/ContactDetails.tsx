@@ -23,7 +23,7 @@ const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 
 /**
  * The words, then the facts beside the map (under it on a phone). The facts are Site settings'.
- * A contact form, if the church wants one, would be another Section after this one.
+ * The form for sending a message is the next Section (./ContactForm).
  */
 export const ContactDetails: React.FC<{
   intro: ContactContent['intro']

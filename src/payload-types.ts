@@ -81,6 +81,7 @@ export interface Config {
     'groupme-posts': GroupMePost;
     bulletins: Bulletin;
     hymns: Hymn;
+    messages: Message;
     redirects: Redirect;
     forms: Form;
     'form-submissions': FormSubmission;
@@ -113,6 +114,7 @@ export interface Config {
     'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
     hymns: HymnsSelect<false> | HymnsSelect<true>;
+    messages: MessagesSelect<false> | MessagesSelect<true>;
     redirects: RedirectsSelect<false> | RedirectsSelect<true>;
     forms: FormsSelect<false> | FormsSelect<true>;
     'form-submissions': FormSubmissionsSelect<false> | FormSubmissionsSelect<true>;
@@ -1164,6 +1166,33 @@ export interface Hymn {
   createdAt: string;
 }
 /**
+ * Messages sent from the Contact page. Each is also emailed to info@colomabible.org (or the address an admin chose in Site settings). Tick Replied once someone has answered. Messages are kept until someone deletes them: delete old ones you no longer need.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages".
+ */
+export interface Message {
+  id: number;
+  createdAt: string;
+  name: string;
+  /**
+   * Reply to the visitor at this address.
+   */
+  email: string;
+  phone?: string | null;
+  message: string;
+  /**
+   * Tick this once someone has answered, so nobody answers twice.
+   */
+  replied?: boolean | null;
+  /**
+   * Ticked by the website once the email went out. If it isn’t, the email failed: nobody has seen this message yet except here.
+   */
+  emailed?: boolean | null;
+  page?: string | null;
+  updatedAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "redirects".
  */
@@ -1265,6 +1294,7 @@ export interface ActivityEntry {
     | 'restoredUnpublished'
     | 'deleted'
     | 'submitted'
+    | 'messageSent'
     | 'speakerConfirmed'
     | 'speakerUnconfirmed'
     | 'signedIn'
@@ -1291,6 +1321,7 @@ export interface ActivityEntry {
         | 'groupme-posts'
         | 'bulletins'
         | 'hymns'
+        | 'messages'
         | 'redirects'
         | 'forms'
         | 'form-submissions'
@@ -1497,6 +1528,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'hymns';
         value: number | Hymn;
+      } | null)
+    | ({
+        relationTo: 'messages';
+        value: number | Message;
       } | null)
     | ({
         relationTo: 'redirects';
@@ -2034,6 +2069,21 @@ export interface HymnsSelect<T extends boolean = true> {
   introduced?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages_select".
+ */
+export interface MessagesSelect<T extends boolean = true> {
+  createdAt?: T;
+  name?: T;
+  email?: T;
+  phone?: T;
+  message?: T;
+  replied?: T;
+  emailed?: T;
+  page?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2718,6 +2768,10 @@ export interface SiteSetting {
    * Where visitors can write to the church.
    */
   email?: string | null;
+  /**
+   * The one email address that each message sent from the Contact page’s form is emailed to. Leave empty to use info@colomabible.org. Every message is also kept under Messages. Only admins see this.
+   */
+  contactFormRecipient?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -3009,6 +3063,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
       };
   phone?: T;
   email?: T;
+  contactFormRecipient?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
