@@ -1035,5 +1035,7 @@ output webAppName string = appService.name
 output siteUrl string = publicUrl
 output postgresServerName string = postgresServer.name
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
-output webAppPrincipalId string = appService.identity.?principalId ?? ''
+// The staging site's web app has no identity, and Azure then leaves `identity` out of the web app
+// altogether, so reading it at all would fail the deploy. ARM's if() reads only the branch it takes.
+output webAppPrincipalId string = staging ? '' : appService.identity.principalId
 output releasesAccount string = releaseStorage.name
