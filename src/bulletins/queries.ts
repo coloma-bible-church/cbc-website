@@ -8,7 +8,7 @@ import { payloadClient } from '@/utilities/payloadClient'
 
 import { BULLETINS_TAG, findBulletinFor } from './find'
 import { bulletinPdfPath } from './paths'
-import { sundayDay } from './sunday'
+import { sundayDay, sundayValue } from './sunday'
 
 /** A picture of a bulletin's first page, as pages show it in place of the PDF icon */
 export type BulletinPreview = {
@@ -68,7 +68,9 @@ const summarize = (doc: Bulletin): BulletinSummary => {
   }
 }
 
-const PAGE_SIZE = 12
+// A multiple of every column count the bulletin grids use (2, 3 and 4), so only a last page has a gap
+export const BULLETINS_PER_PAGE = 12
+const PAGE_SIZE = BULLETINS_PER_PAGE
 // Cached until a bulletin changes (see revalidateBulletins) or something in Media does (a preview
 // deleted there, say); the hourly refresh catches the rest
 const cacheOptions = { tags: [BULLETINS_TAG, MEDIA_TAG], revalidate: 3600 }
@@ -115,4 +117,44 @@ export async function getBulletinForSunday(day: string): Promise<BulletinSummary
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return null
   const doc = await findBulletinFor(await payloadClient(), day)
   return doc ? summarize(doc) : null
+}
+
+async function loadEarlierBulletins(before: string, page: number): Promise<BulletinPage> {
+  const payload = await payloadClient()
+  const result = await payload.find({
+    collection: 'bulletins',
+    sort: '-sunday',
+    where: { sunday: { less_than: sundayValue(before) } },
+    depth: 1,
+    limit: PAGE_SIZE,
+    page,
+  })
+  return {
+    docs: result.docs.map(summarize),
+    page: result.page ?? page,
+    totalDocs: result.totalDocs,
+    totalPages: result.totalPages,
+  }
+}
+
+const cachedEarlierBulletins = unstable_cache(
+  loadEarlierBulletins,
+  ['bulletin-list-earlier'],
+  cacheOptions,
+)
+
+/**
+ * The bulletins before the newest one, 12 to a page, for the Bulletins page: it shows the newest on
+ * its own above them, so page 1's grid is still full. Pages past the last are empty.
+ */
+export async function getEarlierBulletins(
+  page = 1,
+): Promise<{ latest: BulletinSummary | null } & BulletinPage> {
+  const wanted = Number.isInteger(page) && page > 0 ? page : 1
+  const latest = await getLatestBulletin()
+  if (!latest) return { latest, docs: [], page: wanted, totalDocs: 0, totalPages: 0 }
+  const first = await cachedEarlierBulletins(latest.sunday, 1)
+  if (wanted === 1) return { latest, ...first }
+  if (wanted > first.totalPages) return { latest, ...first, docs: [], page: wanted }
+  return { latest, ...(await cachedEarlierBulletins(latest.sunday, wanted)) }
 }

@@ -511,3 +511,31 @@ describe('above the list of bulletins', () => {
     expect(await panel(noRole)).toBeNull()
   })
 })
+
+describe('the Bulletins page', () => {
+  it('shows the newest on its own, then the earlier ones 12 to a page, so every full page fills its grid', async () => {
+    // 14 Sundays, the newest first
+    const sundays = Array.from({ length: 14 }, (_, i) =>
+      new Date(Date.UTC(2026, 11, 13) - i * 7 * 86_400_000).toISOString().slice(0, 10),
+    )
+    for (const day of sundays) {
+      await payload.create({
+        collection: 'bulletins',
+        data: { sunday: sundayValue(day) } as Pick<Bulletin, 'sunday' | 'source'>,
+        file: pdfFile(`${day}.pdf`),
+      })
+    }
+    const { getEarlierBulletins, BULLETINS_PER_PAGE } = await import('@/bulletins/queries')
+    // Every column count the grid uses divides a page evenly
+    for (const columns of [2, 3, 4]) expect(BULLETINS_PER_PAGE % columns).toBe(0)
+
+    const first = await getEarlierBulletins(1)
+    expect(first.latest?.sunday).toBe(sundays[0])
+    expect(first.docs.map((doc) => doc.sunday)).toEqual(sundays.slice(1, 13))
+    expect(first.totalPages).toBe(2)
+
+    const second = await getEarlierBulletins(2)
+    expect(second.docs.map((doc) => doc.sunday)).toEqual(sundays.slice(13))
+    expect((await getEarlierBulletins(3)).docs).toEqual([])
+  })
+})
