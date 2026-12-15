@@ -44,11 +44,15 @@ export const LabeledBand: React.FC<LabeledBandProps> = ({
     <div
       className={cn(
         LABELED_COLUMN,
-        'grid gap-3 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-0',
+        // The word's column is 20rem, or wider for a word that needs it (a page's own band)
+        'grid gap-3 lg:grid-cols-[minmax(20rem,max-content)_minmax(0,1fr)] lg:gap-0',
         align === 'center' ? 'lg:items-center' : 'lg:items-start',
       )}
     >
-      <h2 className="text-display font-heading text-band-heading uppercase" id={`${id}-heading`}>
+      <h2
+        className="text-display font-heading text-band-heading uppercase lg:pr-8"
+        id={`${id}-heading`}
+      >
         {label}
         {srLabel && (
           <>

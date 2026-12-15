@@ -2,8 +2,15 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 
 import { revalidatePath, revalidateTag } from 'next/cache'
 
-import type { Page } from '../../../payload-types'
+import type { Page } from '@/payload-types'
 
+/** The published pages, their addresses and the sitemap are cached under this tag */
+export const PAGES_TAG = 'pages'
+
+// Expired at once, so a page just published shows on the next look, not the one after
+const expirePages = () => revalidateTag(PAGES_TAG, { expire: 0 })
+
+/** Shows a publish, an unpublish or a new address at once */
 export const revalidatePage: CollectionAfterChangeHook<Page> = ({
   doc,
   previousDoc,
@@ -11,22 +18,18 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = ({
 }) => {
   if (!context.disableRevalidate) {
     if (doc._status === 'published') {
-      const path = doc.slug === 'home' ? '/' : `/${doc.slug}`
-
-      payload.logger.info(`Revalidating page at path: ${path}`)
-
-      revalidatePath(path)
-      revalidateTag('pages-sitemap', 'max')
+      payload.logger.info(`Revalidating page at path: /${doc.slug}`)
+      revalidatePath(`/${doc.slug}`)
+      expirePages()
     }
 
-    // If the page was previously published, we need to revalidate the old path
-    if (previousDoc?._status === 'published' && doc._status !== 'published') {
-      const oldPath = previousDoc.slug === 'home' ? '/' : `/${previousDoc.slug}`
-
-      payload.logger.info(`Revalidating old page at path: ${oldPath}`)
-
-      revalidatePath(oldPath)
-      revalidateTag('pages-sitemap', 'max')
+    // If the page was published, its old address too
+    if (
+      previousDoc?._status === 'published' &&
+      (doc._status !== 'published' || previousDoc.slug !== doc.slug)
+    ) {
+      revalidatePath(`/${previousDoc.slug}`)
+      expirePages()
     }
   }
   return doc
@@ -34,9 +37,8 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = ({
 
 export const revalidateDelete: CollectionAfterDeleteHook<Page> = ({ doc, req: { context } }) => {
   if (!context.disableRevalidate) {
-    const path = doc?.slug === 'home' ? '/' : `/${doc?.slug}`
-    revalidatePath(path)
-    revalidateTag('pages-sitemap', 'max')
+    revalidatePath(`/${doc?.slug}`)
+    expirePages()
   }
 
   return doc

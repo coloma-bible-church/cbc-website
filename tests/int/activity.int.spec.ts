@@ -165,7 +165,7 @@ describe('the activity log', () => {
             children: [
               {
                 type: 'link',
-                fields: { linkType: 'internal', doc: { relationTo: 'posts', value } },
+                fields: { linkType: 'internal', doc: { relationTo: 'pages', value } },
                 children: [{ type: 'text', text: 'Read more' }],
               },
             ],
@@ -173,35 +173,30 @@ describe('the activity log', () => {
         ],
       },
     })
-    const page = (related: (id: number) => unknown, category = 3) => ({
-      title: 'Home',
-      hero: {
-        type: 'lowImpact',
-        media: related(4),
-        links: [
-          {
-            id: 'l1',
-            link: { type: 'reference', reference: { relationTo: 'pages', value: related(2) } },
-          },
-        ],
-      },
+    const page = (related: (id: number) => unknown, rowPhoto = 3) => ({
+      title: 'Missions',
       layout: [
+        { id: 'b1', blockType: 'pageHeading', size: 'tall', photo: related(4) },
         {
-          id: 'b1',
-          blockType: 'archive',
-          relationTo: 'posts',
-          categories: [related(1), related(category)],
-          selectedDocs: [{ relationTo: 'posts', value: related(5) }],
+          id: 'b2',
+          blockType: 'photoRows',
+          rows: [
+            { id: 'r1', heading: 'Kenya', photo: related(1) },
+            { id: 'r2', heading: 'Peru', photo: related(rowPhoto) },
+          ],
         },
-        { id: 'b2', blockType: 'content', columns: [{ id: 'c1', richText: linkTo(related(5)) }] },
+        { id: 'b3', blockType: 'text', text: linkTo(related(5)) },
       ],
-      meta: { title: 'Home', image: related(4) },
+      meta: { description: 'Where we serve', image: related(4) },
     })
     const bare = page((id) => id)
     expect(changedFields(fields, bare, page(filled))).toEqual([])
     expect(changedFields(fields, bare, page(filled, 6))).toEqual(['layout'])
     expect(
-      changedFields(fields, bare, { ...page(filled), meta: { title: 'Home', image: filled(7) } }),
+      changedFields(fields, bare, {
+        ...page(filled),
+        meta: { description: 'Where we serve', image: filled(7) },
+      }),
     ).toEqual(['meta'])
   })
 

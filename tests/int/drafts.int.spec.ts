@@ -1,9 +1,9 @@
 // @vitest-environment node
 import type { Payload, TypedUser } from 'payload'
-import React from 'react'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Post } from '@/payload-types'
+import { findPage, getPage } from '@/collections/Pages/queries'
 import { findSermonBySlug, getSermon, getSermonDraft } from '@/sermons/queries'
 import { draftOptions, getPreviewUser } from '@/utilities/drafts'
 import { startTestPayload } from '../helpers/testPayload'
@@ -55,10 +55,7 @@ const content = (text: string): Post['content'] => ({
 
 // The fields each collection needs before it can be published
 const required = {
-  pages: {
-    hero: { type: 'lowImpact' },
-    layout: [{ blockType: 'archive', populateBy: 'collection', relationTo: 'posts' }],
-  },
+  pages: { layout: [{ blockType: 'pageHeading', size: 'short' }] },
   posts: { content: content('Text') },
   sermons: { date: '2026-01-04T16:00:00.000Z' },
 } as const
@@ -113,8 +110,8 @@ beforeEach(() => {
 
 const signedIn = () => new Headers({ Authorization: `JWT ${token}` })
 
-// What the page and post routes look up
-const queryBySlug = async (collection: 'pages' | 'posts', slug: string) => {
+// What the post route looks up
+const queryBySlug = async (collection: 'posts', slug: string) => {
   const user = await getPreviewUser(payload)
   const result = await payload.find({
     collection,
@@ -126,6 +123,13 @@ const queryBySlug = async (collection: 'pages' | 'posts', slug: string) => {
   return result.docs[0]?.title ?? null
 }
 
+// What the page route looks up
+const queryPageBySlug = async (slug: string) => {
+  const user = await getPreviewUser(payload)
+  const page = await (user ? findPage(payload, slug, user) : getPage(slug))
+  return page?.title ?? null
+}
+
 // What the sermon route looks up
 const querySermonBySlug = async (slug: string) => {
   const user = await getPreviewUser(payload)
@@ -134,7 +138,7 @@ const querySermonBySlug = async (slug: string) => {
 }
 
 const titles = async (key: 'live' | 'unpublished') => ({
-  pages: await queryBySlug('pages', `pages-${key}`),
+  pages: await queryPageBySlug(`pages-${key}`),
   posts: await queryBySlug('posts', `posts-${key}`),
   sermons: await querySermonBySlug(`sermons-${key}`),
 })
@@ -226,20 +230,9 @@ describe('draft pages, posts and sermons', () => {
 })
 
 describe('content every visitor sees', () => {
-  it('lists only published posts in an archive block', async () => {
-    const { ArchiveBlock } = await import('@/blocks/ArchiveBlock/Component')
-    const { CollectionArchive } = await import('@/components/CollectionArchive')
-    const block = (await ArchiveBlock({
-      blockType: 'archive',
-      populateBy: 'collection',
-      relationTo: 'posts',
-      limit: 10,
-    })) as React.ReactElement<{ children: React.ReactNode }>
-    const archive = React.Children.toArray(block.props.children).find(
-      (child): child is React.ReactElement<{ posts: Post[] }> =>
-        React.isValidElement(child) && child.type === CollectionArchive,
-    )
-    expect(archive?.props.posts.map((post) => post.title)).toEqual(['Published'])
+  it('lists only published pages in the sitemap', async () => {
+    const { getPublishedPages } = await import('@/collections/Pages/queries')
+    expect((await getPublishedPages()).map(({ slug }) => slug)).toEqual(['pages-live'])
   })
 
   it("fills in the header's links only with published pages", async () => {

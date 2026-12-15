@@ -9,18 +9,23 @@ import type { AboutContent } from '../types'
 
 /**
  * One service: its photo, then its name, time and what to say about it. One line is a paragraph;
- * two or three are a list.
+ * two or three are a list. A page's own photo rows may have no time, and, until an editor
+ * chooses another, no photo (it was taken out of Media): each is left out.
  */
 const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ service }) => (
   <li className="grid gap-6 lg:grid-cols-[32.8125rem_minmax(0,1fr)] lg:items-center lg:gap-[6.125rem]">
     <div className="relative aspect-[2/1] w-full max-w-[32.8125rem] overflow-hidden">
-      <PhotoImage photo={service.photo} quality={75} sizes="(min-width: 48rem) 525px, 100vw" />
+      {(service.photo.media || service.photo.image) && (
+        <PhotoImage photo={service.photo} quality={75} sizes="(min-width: 48rem) 525px, 100vw" />
+      )}
     </div>
     <div>
       <h3 className="font-sans text-lead leading-normal font-semibold text-band-heading">
         {service.name}
       </h3>
-      <p className="text-lead leading-normal font-semibold text-band-heading">{service.time}</p>
+      {service.time && (
+        <p className="text-lead leading-normal font-semibold text-band-heading">{service.time}</p>
+      )}
       {service.lines.length === 1 && (
         <p className="mt-4 text-body-sm leading-[1.5] font-medium">{service.lines[0]}</p>
       )}
@@ -35,23 +40,35 @@ const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ s
   </li>
 )
 
-/** SERVICES: a row for each regular service, with its photo. /about#services comes here. */
-export const ServiceRows: React.FC<{ services: AboutContent['services'] }> = ({ services }) => (
+/**
+ * SERVICES: a row for each regular service, with its photo. /about#services comes here. A page in
+ * Pages uses it for its own rows, with its own big word (or none) and id.
+ */
+export const ServiceRows: React.FC<{
+  services: AboutContent['services']
+  /** The big thin word above the rows; none leaves it out */
+  heading?: string | null
+  /** The section's id, an anchor; the heading's is `${id}-heading` */
+  id?: string
+}> = ({ services, heading = 'Services', id = 'services' }) => (
   <Section
-    aria-labelledby="services-heading"
+    aria-labelledby={heading ? `${id}-heading` : undefined}
     band="off-white"
     className="scroll-mt-20"
     contained={false}
-    id="services"
+    id={id}
   >
     <div className={LABELED_COLUMN}>
-      <h2
-        // Up by the room above the capitals, so they start a section's space below the band's top
-        className="-mt-[0.15em] mb-14 text-display font-heading text-band-heading uppercase lg:mb-24"
-        id="services-heading"
-      >
-        Services
-      </h2>
+      {heading && (
+        <h2
+          // Up by the room above the capitals, so they start a section's space below the band's
+          // top. A long word wraps rather than running off a phone.
+          className="-mt-[0.15em] mb-14 text-display font-heading break-words text-band-heading uppercase lg:mb-24"
+          id={`${id}-heading`}
+        >
+          {heading}
+        </h2>
+      )}
       <ul className={cn('grid gap-16 lg:gap-20')}>
         {services.map((service, index) => (
           <ServiceRow key={`${service.name}-${index}`} service={service} />

@@ -1,33 +1,24 @@
 import type { Metadata } from 'next'
 
-import { PayloadRedirects } from '@/components/PayloadRedirects'
-import configPromise from '@payload-config'
-import { getPayload } from 'payload'
 import { draftMode } from 'next/headers'
-import React, { cache } from 'react'
+import { notFound } from 'next/navigation'
+import React from 'react'
 
 import { RenderBlocks } from '@/blocks/RenderBlocks'
-import { RenderHero } from '@/heros/RenderHero'
-import { draftOptions, getPreviewUser } from '@/utilities/drafts'
-import { generateMeta } from '@/utilities/generateMeta'
-import { isBuiltInPageSlug } from '@/utilities/builtInPages'
+import { findPage, getPage, getPublishedPages } from '@/collections/Pages/queries'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
+import { getPreviewUser } from '@/utilities/drafts'
+import { getServerSideURL } from '@/utilities/getURL'
+import { DEFAULT_OG_IMAGE, mergeOpenGraph } from '@/utilities/mergeOpenGraph'
+import { payloadClient } from '@/utilities/payloadClient'
+import { pageTitle } from '@/utilities/siteName'
+
+// A page is cached and refreshed when it's published or a photo in Media changes
+// (src/collections/Pages/queries.ts); this is only the safety net
+export const revalidate = 3600
 
 export async function generateStaticParams() {
-  const payload = await getPayload({ config: configPromise })
-  const pages = await payload.find({
-    collection: 'pages',
-    draft: false,
-    limit: 1000,
-    overrideAccess: false,
-    pagination: false,
-    select: {
-      slug: true,
-    },
-  })
-
-  // The site's own pages (/about, /resources…) win over a page saved with the same address
-  return pages.docs.filter(({ slug }) => !isBuiltInPageSlug(slug)).map(({ slug }) => ({ slug }))
+  return (await getPublishedPages()).map(({ slug }) => ({ slug }))
 }
 
 type Args = {
@@ -36,62 +27,52 @@ type Args = {
   }>
 }
 
-export default async function Page({ params: paramsPromise }: Args) {
+// Decoded, for addresses with characters a URL escapes
+const slugOf = async (params: Args['params']) => decodeURIComponent((await params).slug)
+
+/**
+ * A page from Pages, at its own address: its sections, top to bottom, as published or, for a
+ * signed-in user previewing, their latest draft. The first is its heading, as the header's
+ * see-through bar needs.
+ */
+export default async function Page({ params }: Args) {
   const { isEnabled: draft } = await draftMode()
-  const { slug } = await paramsPromise
-  // Decode to support slugs with special characters
-  const decodedSlug = decodeURIComponent(slug)
-  const url = '/' + decodedSlug
-  const page = await queryPageBySlug({
-    slug: decodedSlug,
-  })
-
-  if (!page) {
-    return <PayloadRedirects url={url} />
-  }
-
-  const { hero, layout } = page
+  const slug = await slugOf(params)
+  const payload = await payloadClient()
+  const previewUser = await getPreviewUser(payload)
+  const page = previewUser ? await findPage(payload, slug, previewUser) : await getPage(slug)
+  if (!page) notFound()
 
   return (
-    <article className="pt-16 pb-24">
-      {/* Allows redirects for valid pages too */}
-      <PayloadRedirects disableNotFound url={url} />
-
+    <article>
+      {/* A draft may not start with its heading yet; the page still has its title */}
+      {page.layout?.[0]?.blockType !== 'pageHeading' && <h1 className="sr-only">{page.title}</h1>}
+      <RenderBlocks blocks={page.layout} title={page.title} />
       {draft && <LivePreviewListener />}
-
-      <RenderHero {...hero} />
-      <RenderBlocks blocks={layout} />
     </article>
   )
 }
 
-export async function generateMetadata({ params: paramsPromise }: Args): Promise<Metadata> {
-  const { slug } = await paramsPromise
-  // Decode to support slugs with special characters
-  const decodedSlug = decodeURIComponent(slug)
-  const page = await queryPageBySlug({
-    slug: decodedSlug,
-  })
+export async function generateMetadata({ params }: Args): Promise<Metadata> {
+  const page = await getPage(await slugOf(params))
+  if (!page) return {}
 
-  return generateMeta({ doc: page })
+  const heading = page.layout?.find((block) => block.blockType === 'pageHeading')
+  const description = page.meta?.description?.trim() || heading?.intro?.trim() || undefined
+  const picture = typeof page.meta?.image === 'object' ? page.meta.image : undefined
+  const imagePath = picture?.sizes?.og?.url || picture?.url || DEFAULT_OG_IMAGE
+  const imageUrl = /^https?:\/\//.test(imagePath) ? imagePath : `${getServerSideURL()}${imagePath}`
+  const path = `/${page.slug}`
+
+  return {
+    title: pageTitle(page.title),
+    description,
+    alternates: { canonical: path },
+    openGraph: mergeOpenGraph({
+      title: pageTitle(page.title),
+      description,
+      url: path,
+      images: [{ url: imageUrl }],
+    }),
+  }
 }
-
-const queryPageBySlug = cache(async ({ slug }: { slug: string }) => {
-  const payload = await getPayload({ config: configPromise })
-  // Drafts only for a signed-in user; draft mode on its own shows what's published
-  const user = await getPreviewUser(payload)
-
-  const result = await payload.find({
-    collection: 'pages',
-    ...draftOptions(user),
-    limit: 1,
-    pagination: false,
-    where: {
-      slug: {
-        equals: slug,
-      },
-    },
-  })
-
-  return result.docs?.[0] || null
-})

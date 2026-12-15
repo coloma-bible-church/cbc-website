@@ -1,35 +1,27 @@
-import type { CollectionConfig, Field, TextFieldSingleValidation } from 'payload'
-import { text } from 'payload/shared'
-
-import { authenticated } from '../../access/authenticated'
-import { authenticatedOrPublished } from '../../access/authenticatedOrPublished'
-import { Archive } from '../../blocks/ArchiveBlock/config'
-import { CallToAction } from '../../blocks/CallToAction/config'
-import { Content } from '../../blocks/Content/config'
-import { FormBlock } from '../../blocks/Form/config'
-import { MediaBlock } from '../../blocks/MediaBlock/config'
-import { hero } from '@/heros/config'
+import type {
+  BlocksFieldValidation,
+  CollectionConfig,
+  Field,
+  TextFieldSingleValidation,
+} from 'payload'
 import { slugField } from 'payload'
-import { capPublicReads } from '../../hooks/capPublicReads'
-import { populatePublishedAt } from '../../hooks/populatePublishedAt'
-import { isBuiltInPageSlug } from '../../utilities/builtInPages'
-import { generatePreviewPath } from '../../utilities/generatePreviewPath'
-import { revalidateDelete, revalidatePage } from './hooks/revalidatePage'
+import { blocks, text } from 'payload/shared'
 
-import {
-  MetaDescriptionField,
-  MetaImageField,
-  MetaTitleField,
-  OverviewField,
-  PreviewField,
-} from '@payloadcms/plugin-seo/fields'
+import { authenticated } from '@/access/authenticated'
+import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { PAGE_BLOCKS } from '@/blocks'
+import { photo } from '@/fields/photo'
+import { capPublicReads } from '@/hooks/capPublicReads'
+import { isBuiltInPageSlug } from '@/utilities/builtInPages'
+import { generatePreviewPath } from '@/utilities/generatePreviewPath'
+import { revalidateDelete, revalidatePage } from './hooks/revalidatePage'
 
 /** Turns down an address the site already uses for one of its own pages, like /about */
 const validatePageSlug: TextFieldSingleValidation = (value, options) => {
   if (isBuiltInPageSlug(value)) {
     return (
       `/${value?.trim().toLowerCase()} is already one of the site’s own pages, so this page ` +
-      'would never show. Give it another Slug (its address), in the sidebar.'
+      'would never show. Give it another Address, in the sidebar.'
     )
   }
   return text(value, options)
@@ -37,119 +29,135 @@ const validatePageSlug: TextFieldSingleValidation = (value, options) => {
 
 const withSlugCheck = (field: Field): Field =>
   field.type === 'text' && field.name === 'slug' && !field.hasMany
-    ? { ...field, validate: validatePageSlug }
+    ? {
+        ...field,
+        label: 'Address',
+        validate: validatePageSlug,
+        admin: {
+          ...field.admin,
+          description:
+            'The end of the page’s web address: “missions” puts it at /missions. Made from the ' +
+            'title until you change it.',
+        },
+      }
     : field
 
+const HEADING_FIRST =
+  'Start the page with a Page heading (drag it to the top), and use only one: the site’s ' +
+  'pages each have one heading, at the top.'
+
+/** The page starts with its heading, which the header lies over, and has only one */
+export const validateLayout: BlocksFieldValidation = (value, options) => {
+  const types = (Array.isArray(value) ? value : []).map(
+    (block) => (block as { blockType?: string } | null)?.blockType,
+  )
+  if (types.length > 0 && (types[0] !== 'pageHeading' || types.lastIndexOf('pageHeading') > 0)) {
+    return HEADING_FIRST
+  }
+  return blocks(value, options)
+}
+
+/**
+ * Extra pages, like About the Pastor or Missions, at their own address (/missions). Each is made
+ * of the same sections the site's fixed pages are built from, in any order, after its heading.
+ * The home, About, Resources and Contact pages aren't here: each has its own place in the admin.
+ */
 export const Pages: CollectionConfig<'pages'> = {
   slug: 'pages',
+  labels: { singular: 'Page', plural: 'Pages' },
   access: {
     create: authenticated,
     delete: authenticated,
     read: authenticatedOrPublished,
     update: authenticated,
   },
-  // This config controls what's populated by default when a page is referenced
-  // https://payloadcms.com/docs/queries/select#defaultpopulate-collection-config-property
-  // Type safe if the collection slug generic is passed to `CollectionConfig` - `CollectionConfig<'pages'>
-  defaultPopulate: {
-    title: true,
-    slug: true,
-  },
   admin: {
-    defaultColumns: ['title', 'slug', 'updatedAt'],
+    defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
+    description:
+      'Extra pages, like About the Pastor or Missions, built from sections in any order. The ' +
+      'home, About, Resources and Contact pages have their own places in the menu on the left.',
     livePreview: {
-      url: ({ data, req }) =>
-        generatePreviewPath({
-          slug: data?.slug,
-          collection: 'pages',
-          req,
-        }),
+      url: ({ data, req }) => generatePreviewPath({ slug: data?.slug, collection: 'pages', req }),
     },
     preview: (data, { req }) =>
-      generatePreviewPath({
-        slug: data?.slug as string,
-        collection: 'pages',
-        req,
-      }),
+      generatePreviewPath({ slug: data?.slug as string, collection: 'pages', req }),
     useAsTitle: 'title',
   },
   fields: [
     {
       name: 'title',
       type: 'text',
+      label: 'Title',
       required: true,
+      maxLength: 60,
+      admin: {
+        description:
+          'The page’s name, in browser tabs and search results. It’s also its heading, unless ' +
+          'the Page heading has one of its own.',
+      },
     },
     {
       type: 'tabs',
       tabs: [
         {
-          fields: [hero],
-          label: 'Hero',
-        },
-        {
+          label: 'Content',
           fields: [
             {
               name: 'layout',
               type: 'blocks',
-              blocks: [CallToAction, Content, MediaBlock, Archive, FormBlock],
+              label: 'Sections',
+              labels: { singular: 'Section', plural: 'Sections' },
+              blocks: PAGE_BLOCKS,
               required: true,
+              defaultValue: [{ blockType: 'pageHeading', size: 'short' }],
+              validate: validateLayout,
               admin: {
-                initCollapsed: true,
+                description:
+                  'The page from top to bottom: its heading first, then any other sections, in ' +
+                  'any order. Drag a section to move it.',
               },
             },
           ],
-          label: 'Content',
         },
         {
           name: 'meta',
-          label: 'SEO',
+          label: 'Search engines and sharing',
+          description: 'What search results and shared links show for this page.',
           fields: [
-            OverviewField({
-              titlePath: 'meta.title',
-              descriptionPath: 'meta.description',
-              imagePath: 'meta.image',
-            }),
-            MetaTitleField({
-              hasGenerateFn: true,
-            }),
-            MetaImageField({
-              relationTo: 'media',
-            }),
-
-            MetaDescriptionField({}),
-            PreviewField({
-              // if the `generateUrl` function is configured
-              hasGenerateFn: true,
-
-              // field paths to match the target field for data
-              titlePath: 'meta.title',
-              descriptionPath: 'meta.description',
+            {
+              name: 'description',
+              type: 'textarea',
+              label: 'Description',
+              maxLength: 160,
+              admin: {
+                description:
+                  'What search results show under the page title. Leave empty to use the ' +
+                  'introduction under the heading.',
+              },
+            },
+            photo({
+              name: 'image',
+              label: 'Picture for shared links',
+              description:
+                'Shown when someone shares this page. Leave empty to use the site’s usual picture.',
             }),
           ],
         },
       ],
-    },
-    {
-      name: 'publishedAt',
-      type: 'date',
-      admin: {
-        position: 'sidebar',
-      },
     },
     slugField({ overrides: (row) => ({ ...row, fields: row.fields.map(withSlugCheck) }) }),
   ],
   hooks: {
     beforeOperation: [capPublicReads()],
     afterChange: [revalidatePage],
-    beforeChange: [populatePublishedAt],
     afterDelete: [revalidateDelete],
   },
   versions: {
     drafts: {
       autosave: {
-        interval: 100, // We set this interval for optimal live preview
+        // Often enough for the live preview to follow typing
+        interval: 100,
       },
-      schedulePublish: true,
     },
     maxPerDoc: 50,
   },
