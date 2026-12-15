@@ -6,6 +6,7 @@ import * as migration_20261212_050601_bulletins from './20261212_050601_bulletin
 import * as migration_20261212_053826_home_page_and_hymns from './20261212_053826_home_page_and_hymns'
 import * as migration_20261212_063954_about_and_resources_pages from './20261212_063954_about_and_resources_pages'
 import * as migration_20261212_073049_contact_page from './20261212_073049_contact_page'
+import * as migration_20261215_002847_pages_blocks_and_template_cleanup from './20261215_002847_pages_blocks_and_template_cleanup'
 
 export const migrations = [
   {
@@ -47,5 +48,10 @@ export const migrations = [
     up: migration_20261212_073049_contact_page.up,
     down: migration_20261212_073049_contact_page.down,
     name: '20261212_073049_contact_page',
+  },
+  {
+    up: migration_20261215_002847_pages_blocks_and_template_cleanup.up,
+    down: migration_20261215_002847_pages_blocks_and_template_cleanup.down,
+    name: '20261215_002847_pages_blocks_and_template_cleanup',
   },
 ]
