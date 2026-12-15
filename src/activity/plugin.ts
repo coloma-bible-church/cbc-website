@@ -57,6 +57,9 @@ const LOGGED: Record<string, Logged> = {
   // The weekly snapshot adds one each Sunday, as "the Sunday bulletin snapshot"
   bulletins: {},
   hymns: {},
+  // Messages from the Contact page hold visitors' details too: only "a visitor sent a message" is
+  // recorded, and which fields staff changed (Replied)
+  messages: { audience: 'admins' },
 }
 
 // Media folders, which Payload adds after the plugins have run, and only edits in a drawer

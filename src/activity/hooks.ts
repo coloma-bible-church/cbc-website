@@ -178,7 +178,19 @@ async function formTitle(req: PayloadRequest, form: unknown): Promise<string | n
   return found?.title ?? null
 }
 
-/** What an item was called at the time: its title field, or for a form submission, its form's */
+/**
+ * What a visitor adding one of these is recorded as. Their fields are the visitor's details and
+ * words, which the log never keeps: it says only that one was sent.
+ */
+const FROM_VISITORS: Record<string, Action> = {
+  'form-submissions': 'submitted',
+  messages: 'messageSent',
+}
+
+/**
+ * What an item was called at the time: its title field, or for a form submission, its form's.
+ * None for a message.
+ */
 async function titleOf(
   req: PayloadRequest,
   collection: SanitizedCollectionConfig,
@@ -186,6 +198,8 @@ async function titleOf(
 ): Promise<string | null> {
   // A submission's own fields are the visitor's answers, which the log never keeps
   if (collection.slug === 'form-submissions') return formTitle(req, doc.form)
+  // A message's title is its sender's name
+  if (collection.slug === 'messages') return null
   const field = collection.admin?.useAsTitle
   const value = field && field !== 'id' ? doc[field] : undefined
   if ((typeof value === 'string' && value.trim()) || typeof value === 'number') return String(value)
@@ -213,7 +227,7 @@ function describeSave({
 }): { action: Action; changedFields?: string[] } | null {
   const drafts = hasDrafts(collection)
   if (operation === 'create') {
-    if (collection.slug === 'form-submissions') return { action: 'submitted' }
+    if (FROM_VISITORS[collection.slug]) return { action: FROM_VISITORS[collection.slug] }
     if (!drafts) return { action: 'created' }
     return { action: doc._status === 'published' ? 'createdPublished' : 'createdDraft' }
   }
@@ -271,7 +285,7 @@ export const logChange =
       const what = describeSave({ collection, doc, operation, previousDoc, save, restoring })
       if (!what) return doc
       await recordActivity(req, {
-        ...actorOf(req, { visitor: collection.slug === 'form-submissions' }),
+        ...actorOf(req, { visitor: Boolean(FROM_VISITORS[collection.slug]) }),
         ...what,
         audience: item.audience,
         itemType: item.slug,

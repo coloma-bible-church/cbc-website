@@ -7151,32 +7151,6 @@
           "notNull": true,
           "default": "'uploaded'"
         },
-        "preview_id": {
-          "name": "preview_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "preview_due": {
-          "name": "preview_due",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false,
-          "default": true
-        },
-        "preview_tries": {
-          "name": "preview_tries",
-          "type": "numeric",
-          "primaryKey": false,
-          "notNull": false,
-          "default": 0
-        },
-        "preview_retry_at": {
-          "name": "preview_retry_at",
-          "type": "timestamp(3) with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "prefix": {
           "name": "prefix",
           "type": "varchar",
@@ -7263,21 +7237,6 @@
           "method": "btree",
           "with": {}
         },
-        "bulletins_preview_idx": {
-          "name": "bulletins_preview_idx",
-          "columns": [
-            {
-              "expression": "preview_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
         "bulletins_updated_at_idx": {
           "name": "bulletins_updated_at_idx",
           "columns": [
@@ -7324,17 +7283,7 @@
           "with": {}
         }
       },
-      "foreignKeys": {
-        "bulletins_preview_id_media_id_fk": {
-          "name": "bulletins_preview_id_media_id_fk",
-          "tableFrom": "bulletins",
-          "tableTo": "media",
-          "columnsFrom": ["preview_id"],
-          "columnsTo": ["id"],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -7420,6 +7369,114 @@
           "columns": [
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.messages": {
+      "name": "messages",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "phone": {
+          "name": "phone",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "message": {
+          "name": "message",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "replied": {
+          "name": "replied",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "emailed": {
+          "name": "emailed",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false,
+          "default": false
+        },
+        "page": {
+          "name": "page",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "messages_created_at_idx": {
+          "name": "messages_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "messages_updated_at_idx": {
+          "name": "messages_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -10724,6 +10781,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "messages_id": {
+          "name": "messages_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
         "redirects_id": {
           "name": "redirects_id",
           "type": "integer",
@@ -11011,6 +11074,21 @@
           "method": "btree",
           "with": {}
         },
+        "payload_locked_documents_rels_messages_id_idx": {
+          "name": "payload_locked_documents_rels_messages_id_idx",
+          "columns": [
+            {
+              "expression": "messages_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "payload_locked_documents_rels_redirects_id_idx": {
           "name": "payload_locked_documents_rels_redirects_id_idx",
           "columns": [
@@ -11219,6 +11297,15 @@
           "tableFrom": "payload_locked_documents_rels",
           "tableTo": "hymns",
           "columnsFrom": ["hymns_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "payload_locked_documents_rels_messages_fk": {
+          "name": "payload_locked_documents_rels_messages_fk",
+          "tableFrom": "payload_locked_documents_rels",
+          "tableTo": "messages",
+          "columnsFrom": ["messages_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -15295,6 +15382,13 @@
           "notNull": false,
           "default": "'info@colomabible.org'"
         },
+        "contact_form_recipient": {
+          "name": "contact_form_recipient",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'info@colomabible.org'"
+        },
         "updated_at": {
           "name": "updated_at",
           "type": "timestamp(3) with time zone",
@@ -15685,6 +15779,7 @@
         "restoredUnpublished",
         "deleted",
         "submitted",
+        "messageSent",
         "speakerConfirmed",
         "speakerUnconfirmed",
         "signedIn",
@@ -15711,6 +15806,7 @@
         "groupme-posts",
         "bulletins",
         "hymns",
+        "messages",
         "redirects",
         "forms",
         "form-submissions",
@@ -15732,7 +15828,7 @@
     "public.enum_payload_jobs_log_task_slug": {
       "name": "enum_payload_jobs_log_task_slug",
       "schema": "public",
-      "values": ["inline", "snapshotBulletin", "bulletinPreviews", "schedulePublish"]
+      "values": ["inline", "snapshotBulletin", "schedulePublish"]
     },
     "public.enum_payload_jobs_log_state": {
       "name": "enum_payload_jobs_log_state",
@@ -15742,7 +15838,7 @@
     "public.enum_payload_jobs_task_slug": {
       "name": "enum_payload_jobs_task_slug",
       "schema": "public",
-      "values": ["inline", "snapshotBulletin", "bulletinPreviews", "schedulePublish"]
+      "values": ["inline", "snapshotBulletin", "schedulePublish"]
     },
     "public.enum_payload_folders_folder_type": {
       "name": "enum_payload_folders_folder_type",
@@ -15815,6 +15911,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "12f22e2a-0824-4c43-8464-6de3fba98460",
+  "id": "509a7678-db7f-4155-9a5a-12292aa21260",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

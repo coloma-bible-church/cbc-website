@@ -6,7 +6,7 @@ import { SermonFilters } from '@/components/Sermons/SermonFilters'
 import { parseSermonQuery, type SermonFacets } from '@/sermons/queries'
 
 // The form navigates with Next.js' router, which isn't running here
-const router = vi.hoisted(() => ({ push: vi.fn() }))
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => router }))
 
 const tally = { count: 1, latest: '2025-01-05T16:00:00.000Z' }

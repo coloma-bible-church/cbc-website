@@ -4,6 +4,7 @@
  * per account every 15 minutes. The site runs on one App Service instance, so counting in memory
  * is enough.
  */
+import { CONTACT_ENDPOINT, resultPath, wantsJson } from '@/messages/form'
 
 const WINDOW_MS = 15 * 60 * 1000
 // POST requests a client may make to each path in a window
@@ -13,6 +14,8 @@ const LIMITS: Record<string, number> = {
   '/api/users/reset-password': 10,
   '/api/users/unlock': 10,
   '/api/form-submissions': 10,
+  // The Contact page's messages: each is emailed to the church
+  [CONTACT_ENDPOINT]: 5,
 }
 // Far more clients than post here in any 15 minutes; past it the oldest are forgotten
 const MAX_KEYS = 10_000
@@ -91,6 +94,10 @@ export function proxy(request: Request) {
 
   const retryAfter = limiter.hit(`${path} ${clientAddress(request.headers)}`, limit)
   if (!retryAfter) return
+  if (path === CONTACT_ENDPOINT && !wantsJson(request.headers)) {
+    // The Contact page's form, sent without JavaScript: back to the page, which says to wait
+    return Response.redirect(new URL(resultPath('busy'), request.url), 303)
+  }
   const minutes = Math.ceil(retryAfter / 60)
   // In Payload's error format, which the admin panel and the site's forms show
   return Response.json(
