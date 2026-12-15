@@ -1,3 +1,4 @@
+import { SectionRowLabel as SectionRowLabel_6f3378bf066ba9e33baa7808486dc0a4 } from '@/blocks/RowLabel'
 import { ButtonRowLabel as ButtonRowLabel_bf804aaa5ed48b08182ce9ec1841442d } from '@/HomePage/RowLabel'
 import { LineRowLabel as LineRowLabel_16f768dc3d033a1e6de1d452ac5dafe2 } from '@/AboutPage/RowLabel'
 import { HeadingRowLabel as HeadingRowLabel_6f3378bf066ba9e33baa7808486dc0a4 } from '@/blocks/RowLabel'
@@ -44,6 +45,7 @@ import { AzureClientUploadHandler as AzureClientUploadHandler_635fb302eaf52f6bac
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  '@/blocks/RowLabel#SectionRowLabel': SectionRowLabel_6f3378bf066ba9e33baa7808486dc0a4,
   '@/HomePage/RowLabel#ButtonRowLabel': ButtonRowLabel_bf804aaa5ed48b08182ce9ec1841442d,
   '@/AboutPage/RowLabel#LineRowLabel': LineRowLabel_16f768dc3d033a1e6de1d452ac5dafe2,
   '@/blocks/RowLabel#HeadingRowLabel': HeadingRowLabel_6f3378bf066ba9e33baa7808486dc0a4,
