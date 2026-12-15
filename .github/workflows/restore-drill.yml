@@ -406,7 +406,9 @@ jobs:
           test "$(curl -fsS -H "Authorization: JWT $token" "$URL/api/users/me" | jq -r .user.email)" = "$DRILL_EMAIL"
           test "$(status -H "Authorization: JWT $token" "$URL/api/users?limit=1")" = 200
           test "$(status "$URL/api/users?limit=1")" = 403
-          check "Signing in works, and an admin can read what visitors can't"
+          # Only an admin may add accounts: so the role the drill gave its account came back
+          curl -fsS -H "Authorization: JWT $token" "$URL/api/access" | jq -e '.collections.users.create == true' >/dev/null
+          check "Signing in works, an admin can read what visitors can't, and has an admin's rights"
 
   # Its own job, so it runs even when the drill times out, with a fresh login
   cleanup:
