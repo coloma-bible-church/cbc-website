@@ -85,3 +85,50 @@ export function siteLink({
     fields: siteLinkFields(defaultValue),
   }
 }
+
+/**
+ * A link in the header's menu or the footer: its words, where it goes, and whether it opens in a
+ * new tab. Named link, as the template's link field was, so its columns stay as they were.
+ */
+export function navLink(): GroupField {
+  return {
+    name: 'link',
+    type: 'group',
+    label: false,
+    admin: { hideGutter: true },
+    fields: [
+      {
+        type: 'row',
+        fields: [
+          {
+            name: 'label',
+            type: 'text',
+            label: 'Words on the link',
+            required: true,
+            admin: { width: '40%' },
+          },
+          {
+            name: 'url',
+            type: 'text',
+            label: 'Goes to',
+            required: true,
+            validate: validateSiteLink,
+            hooks: {
+              beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
+            },
+            admin: {
+              width: '60%',
+              description:
+                'A page on this website starts with /, like /about. Another website starts with https://.',
+            },
+          },
+        ],
+      },
+      {
+        name: 'newTab',
+        type: 'checkbox',
+        label: 'Open in a new tab',
+      },
+    ],
+  }
+}

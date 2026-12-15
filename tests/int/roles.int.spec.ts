@@ -70,59 +70,14 @@ describe('user roles', () => {
     ).rejects.toThrow(DENIED)
   })
 
-  it('keeps forms, submissions and redirects for admins, and hides form emails from the public', async () => {
-    const data = {
-      title: 'Contact',
-      confirmationType: 'redirect' as const,
-      redirect: { url: '/thanks' },
-      emails: [{ emailTo: 'staff@example.test', subject: 'New message' }],
-    }
-    await expect(payload.create({ collection: 'forms', data, ...asUser(editor) })).rejects.toThrow(
-      DENIED,
-    )
-    const form = await payload.create({ collection: 'forms', data, ...asUser(admin) })
-
-    const publicForm = await payload.findByID({ collection: 'forms', id: form.id, ...asUser(null) })
-    expect(publicForm.title).toBe('Contact')
-    expect(publicForm.emails ?? []).toHaveLength(0)
-    const editorsForm = await payload.findByID({
-      collection: 'forms',
-      id: form.id,
-      ...asUser(editor),
-    })
-    expect(editorsForm.emails?.[0]?.emailTo).toBe('staff@example.test')
-
-    await payload.create({
-      collection: 'form-submissions',
-      data: { form: form.id, submissionData: [{ field: 'message', value: 'Hello' }] },
-      ...asUser(null),
-    })
-    await expect(
-      payload.find({ collection: 'form-submissions', ...asUser(editor) }),
-    ).rejects.toThrow(DENIED)
-    expect(
-      (await payload.find({ collection: 'form-submissions', ...asUser(admin) })).totalDocs,
-    ).toBe(1)
-
-    const redirect = { from: '/old', to: { type: 'custom' as const, url: 'https://example.org' } }
-    await expect(
-      payload.create({ collection: 'redirects', data: redirect, ...asUser(editor) }),
-    ).rejects.toThrow(DENIED)
-    await payload.create({
-      collection: 'redirects',
-      data: redirect,
-      context: { disableRevalidate: true },
-      ...asUser(admin),
-    })
-  })
-
   it('still lets editors manage content', async () => {
-    const category = await payload.create({
-      collection: 'categories',
-      data: { title: 'News', slug: 'news' },
+    const hymn = await payload.create({
+      collection: 'hymns',
+      data: { title: 'Be Thou My Vision', introduced: '2026-12-06T12:00:00.000Z' },
+      context: { disableRevalidate: true },
       ...asUser(editor),
     })
-    expect(category.title).toBe('News')
+    expect(hymn.title).toBe('Be Thou My Vision')
   })
 
   it('never leaves the site without an admin', async () => {

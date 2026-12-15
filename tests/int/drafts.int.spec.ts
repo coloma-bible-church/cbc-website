@@ -2,10 +2,9 @@
 import type { Payload, TypedUser } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { Post } from '@/payload-types'
 import { findPage, getPage } from '@/collections/Pages/queries'
 import { findSermonBySlug, getSermon, getSermonDraft } from '@/sermons/queries'
-import { draftOptions, getPreviewUser } from '@/utilities/drafts'
+import { getPreviewUser } from '@/utilities/drafts'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Stands in for the request Next.js is rendering: whether draft mode is on, and its headers
@@ -36,27 +35,9 @@ const context = { disableRevalidate: true }
 // was never published ("<collection>-unpublished"); these are their ids, by slug
 const ids: Record<string, number> = {}
 
-const content = (text: string): Post['content'] => ({
-  root: {
-    type: 'root',
-    children: [
-      {
-        type: 'paragraph',
-        children: [{ type: 'text', text, version: 1 }],
-        version: 1,
-      },
-    ],
-    direction: 'ltr',
-    format: '',
-    indent: 0,
-    version: 1,
-  },
-})
-
 // The fields each collection needs before it can be published
 const required = {
   pages: { layout: [{ blockType: 'pageHeading', size: 'short' }] },
-  posts: { content: content('Text') },
   sermons: { date: '2026-01-04T16:00:00.000Z' },
 } as const
 
@@ -110,19 +91,6 @@ beforeEach(() => {
 
 const signedIn = () => new Headers({ Authorization: `JWT ${token}` })
 
-// What the post route looks up
-const queryBySlug = async (collection: 'posts', slug: string) => {
-  const user = await getPreviewUser(payload)
-  const result = await payload.find({
-    collection,
-    ...draftOptions(user),
-    limit: 1,
-    pagination: false,
-    where: { slug: { equals: slug } },
-  })
-  return result.docs[0]?.title ?? null
-}
-
 // What the page route looks up
 const queryPageBySlug = async (slug: string) => {
   const user = await getPreviewUser(payload)
@@ -139,7 +107,6 @@ const querySermonBySlug = async (slug: string) => {
 
 const titles = async (key: 'live' | 'unpublished') => ({
   pages: await queryPageBySlug(`pages-${key}`),
-  posts: await queryBySlug('posts', `posts-${key}`),
   sermons: await querySermonBySlug(`sermons-${key}`),
 })
 
@@ -173,14 +140,13 @@ describe('getPreviewUser', () => {
   })
 })
 
-describe('draft pages, posts and sermons', () => {
+describe('draft pages and sermons', () => {
   it('are hidden from visitors', async () => {
     expect(await titles('live')).toEqual({
       pages: 'Published',
-      posts: 'Published',
       sermons: 'Published',
     })
-    expect(await titles('unpublished')).toEqual({ pages: null, posts: null, sermons: null })
+    expect(await titles('unpublished')).toEqual({ pages: null, sermons: null })
   })
 
   it('stay hidden when draft mode is on without a signed-in user, as with a leaked build', async () => {
@@ -188,10 +154,9 @@ describe('draft pages, posts and sermons', () => {
     request.headers = new Headers({ Authorization: 'JWT not-a-token' })
     expect(await titles('live')).toEqual({
       pages: 'Published',
-      posts: 'Published',
       sermons: 'Published',
     })
-    expect(await titles('unpublished')).toEqual({ pages: null, posts: null, sermons: null })
+    expect(await titles('unpublished')).toEqual({ pages: null, sermons: null })
   })
 
   it('are shown to a signed-in user previewing', async () => {
@@ -199,12 +164,10 @@ describe('draft pages, posts and sermons', () => {
     request.headers = signedIn()
     expect(await titles('live')).toEqual({
       pages: 'Edited draft',
-      posts: 'Edited draft',
       sermons: 'Edited draft',
     })
     expect(await titles('unpublished')).toEqual({
       pages: 'Never published',
-      posts: 'Never published',
       sermons: 'Never published',
     })
   })
@@ -213,7 +176,6 @@ describe('draft pages, posts and sermons', () => {
     request.headers = signedIn()
     expect(await titles('live')).toEqual({
       pages: 'Published',
-      posts: 'Published',
       sermons: 'Published',
     })
   })
@@ -233,35 +195,5 @@ describe('content every visitor sees', () => {
   it('lists only published pages in the sitemap', async () => {
     const { getPublishedPages } = await import('@/collections/Pages/queries')
     expect((await getPublishedPages()).map(({ slug }) => slug)).toEqual(['pages-live'])
-  })
-
-  it("fills in the header's links only with published pages", async () => {
-    const link = (label: string, id: number) => ({
-      link: {
-        type: 'reference' as const,
-        label,
-        reference: { relationTo: 'pages' as const, value: id },
-      },
-    })
-    await payload.updateGlobal({
-      slug: 'header',
-      data: {
-        navItems: [link('Live', ids['pages-live']), link('Unpublished', ids['pages-unpublished'])],
-      },
-      context,
-    })
-    const { getCachedGlobal } = await import('@/utilities/getGlobals')
-    const header = await getCachedGlobal('header', 1)()
-    const [live, unpublished] = (header.navItems ?? []).map(({ link }) => link.reference?.value)
-    expect(live).toMatchObject({ slug: 'pages-live', title: 'Published' })
-    // Left as an id, which CMSLink doesn't render
-    expect(unpublished).toBe(ids['pages-unpublished'])
-  })
-
-  it('finds only published documents for redirects', async () => {
-    const { getCachedDocument } = await import('@/utilities/getDocument')
-    expect(await getCachedDocument('pages', 'pages-live')()).toMatchObject({ title: 'Published' })
-    expect(await getCachedDocument('pages', 'pages-unpublished')()).toBeUndefined()
-    expect(await getCachedDocument('posts', 'posts-unpublished')()).toBeUndefined()
   })
 })

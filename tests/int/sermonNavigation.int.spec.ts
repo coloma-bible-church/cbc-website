@@ -555,14 +555,13 @@ describe('sermon navigation', () => {
       expect(carl).toContain('No sermons yet</h2>')
     })
 
-    it('are not found for any other slug, without looking for redirects', async () => {
+    it('are not found for any other slug', async () => {
       const { series, speaker } = await pages()
       const notFound = { digest: 'NEXT_HTTP_ERROR_FALLBACK;404' }
       expect(await thrown(series.default(pageArgs({ slug: 'no-such-series' })))).toEqual(notFound)
       expect(await thrown(speaker.default(pageArgs({ slug: 'nobody' })))).toEqual(notFound)
       expect(await series.generateMetadata(pageArgs({ slug: 'no-such-series' }))).toEqual({})
       expect(await speaker.generateMetadata(pageArgs({ slug: 'nobody' }))).toEqual({})
-      expect(find.mock.calls.map(([args]) => args.collection)).not.toContain('redirects')
     })
 
     it('drop empty parameters and the first page from their addresses, like the services’', async () => {

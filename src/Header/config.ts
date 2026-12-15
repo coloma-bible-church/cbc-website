@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { link } from '@/fields/link'
+import { navLink } from '@/fields/siteLink'
 import { DEFAULT_HEADER_LINKS, defaultNavItems } from './navLinks'
 import { revalidateHeader } from './hooks/revalidateHeader'
 
@@ -20,11 +20,7 @@ export const Header: GlobalConfig = {
       label: 'Menu links',
       labels: { singular: 'Link', plural: 'Links' },
       type: 'array',
-      fields: [
-        link({
-          appearances: false,
-        }),
-      ],
+      fields: [navLink()],
       defaultValue: defaultNavItems(DEFAULT_HEADER_LINKS),
       maxRows: 6,
       admin: {

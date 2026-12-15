@@ -8,8 +8,8 @@ const FILE_FIELDS = ['filename', 'mimeType', 'filesize', 'width', 'height']
 
 /**
  * Whether a field's changes are worth naming: not one Payload or a hook keeps up to date by itself
- * (hidden fields, like a sermon's search text, or ones the admin never shows, like a post's
- * populated authors).
+ * (hidden fields, like a sermon's search text, or ones the admin never shows, like the folder an
+ * upload's file is stored in).
  */
 function isNamed(field: FlattenedField): field is FlattenedField & { name: string } {
   if (!('name' in field) || ALWAYS_SKIPPED.has(field.name)) return false
@@ -111,8 +111,8 @@ const differs = (field: FlattenedField, before: unknown, after: unknown) =>
  *
  * The document before a save is read in full, with its relationships as ids. The one after is
  * read as the person saving sees it: it may have related documents filled in, which count as
- * their ids, and it lacks the fields they may not read (a form's emails, to anyone not signed
- * in) or didn't ask for. A field missing from it isn't known to have changed, so isn't named.
+ * their ids, and it lacks the fields they may not read (a field's read access can hide it) or
+ * didn't ask for. A field missing from it isn't known to have changed, so isn't named.
  */
 export function changedFields(
   fields: FlattenedField[],

@@ -163,29 +163,8 @@ export const noteSave: CollectionBeforeChangeHook = async ({
   return data
 }
 
-async function formTitle(req: PayloadRequest, form: unknown): Promise<string | null> {
-  if (form && typeof form === 'object') return String((form as { title?: unknown }).title ?? '')
-  if (typeof form !== 'number' && typeof form !== 'string') return null
-  const found = await req.payload.findByID({
-    collection: 'forms',
-    id: form,
-    depth: 0,
-    select: { title: true },
-    overrideAccess: true,
-    disableErrors: true,
-    req,
-  })
-  return found?.title ?? null
-}
-
-/** What an item was called at the time: its title field, or for a form submission, its form's */
-async function titleOf(
-  req: PayloadRequest,
-  collection: SanitizedCollectionConfig,
-  doc: Doc,
-): Promise<string | null> {
-  // A submission's own fields are the visitor's answers, which the log never keeps
-  if (collection.slug === 'form-submissions') return formTitle(req, doc.form)
+/** What an item was called at the time: its title field, or its email, title, name or file */
+function titleOf(collection: SanitizedCollectionConfig, doc: Doc): string | null {
   const field = collection.admin?.useAsTitle
   const value = field && field !== 'id' ? doc[field] : undefined
   if ((typeof value === 'string' && value.trim()) || typeof value === 'number') return String(value)
@@ -213,7 +192,6 @@ function describeSave({
 }): { action: Action; changedFields?: string[] } | null {
   const drafts = hasDrafts(collection)
   if (operation === 'create') {
-    if (collection.slug === 'form-submissions') return { action: 'submitted' }
     if (!drafts) return { action: 'created' }
     return { action: doc._status === 'published' ? 'createdPublished' : 'createdDraft' }
   }
@@ -233,7 +211,7 @@ function describeSave({
     return { action, changedFields: fields }
   }
   if (!drafts) return fields.length ? { action: 'updated', changedFields: fields } : null
-  // Autosaves come every few seconds while someone edits a page or post. The publish that
+  // Autosaves come every few seconds while someone edits a page in Pages. The publish that
   // follows says what changed on the site.
   if (save.autosave) return null
 
@@ -271,13 +249,13 @@ export const logChange =
       const what = describeSave({ collection, doc, operation, previousDoc, save, restoring })
       if (!what) return doc
       await recordActivity(req, {
-        ...actorOf(req, { visitor: collection.slug === 'form-submissions' }),
+        ...actorOf(req),
         ...what,
         audience: item.audience,
         itemType: item.slug,
         kind: item.kind,
         docId: doc.id,
-        title: await titleOf(req, collection, doc),
+        title: titleOf(collection, doc),
       })
     } catch (err) {
       warn(req, err, `record a change in ${collection.slug}`)
@@ -297,7 +275,7 @@ export const logDelete =
         itemType: item.slug,
         kind: item.kind,
         docId: id,
-        title: await titleOf(req, collection, doc),
+        title: titleOf(collection, doc),
       })
     } catch (err) {
       warn(req, err, `record a delete in ${collection.slug}`)
@@ -468,7 +446,7 @@ export async function logDirectChange(
       itemType: slug,
       kind: typeof singular === 'string' ? singular : slug,
       docId: doc.id,
-      title: await titleOf(req, collection, doc as unknown as Doc),
+      title: titleOf(collection, doc as unknown as Doc),
       changedFields: fields,
     })
   } catch (err) {

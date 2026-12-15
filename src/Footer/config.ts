@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { link } from '@/fields/link'
+import { navLink } from '@/fields/siteLink'
 import { DEFAULT_FOOTER_LINKS, defaultNavItems } from '@/Header/navLinks'
 import { revalidateFooter } from './hooks/revalidateFooter'
 
@@ -20,11 +20,7 @@ export const Footer: GlobalConfig = {
       label: 'Footer links',
       labels: { singular: 'Link', plural: 'Links' },
       type: 'array',
-      fields: [
-        link({
-          appearances: false,
-        }),
-      ],
+      fields: [navLink()],
       defaultValue: defaultNavItems(DEFAULT_FOOTER_LINKS),
       maxRows: 6,
       admin: {

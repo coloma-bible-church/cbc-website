@@ -41,22 +41,18 @@ describe('proxy rate limiting', () => {
     for (const encoded of ['/api/users/%6Cogin', '/api/users/%4C%4FGIN/', '/api%2Fusers/login']) {
       expect(proxy(post(encoded, other))?.status, encoded).toBe(429)
     }
-    const forms = { 'x-forwarded-for': '203.0.113.22:1' }
+    const resets = { 'x-forwarded-for': '203.0.113.22:1' }
     for (let i = 0; i < 10; i++) {
-      expect(proxy(post('/api/form%2Dsubmissions', forms))).toBeUndefined()
+      expect(proxy(post('/api/users/reset%2Dpassword', resets))).toBeUndefined()
     }
-    expect(proxy(post('/api/form-submissions', forms))?.status).toBe(429)
+    expect(proxy(post('/api/users/reset-password', resets))?.status).toBe(429)
     // A malformed escape is left for Payload to reject
     expect(proxy(post('/api/users/%E0%A4%A', other))).toBeUndefined()
   })
 
-  it('limits form submissions, unlock and reset-password too', () => {
+  it('limits unlock and reset-password too', () => {
     const from = { 'x-forwarded-for': '198.51.100.1:1' }
-    for (const path of [
-      '/api/form-submissions',
-      '/api/users/unlock',
-      '/api/users/reset-password',
-    ]) {
+    for (const path of ['/api/users/unlock', '/api/users/reset-password']) {
       for (let i = 0; i < 10; i++) expect(proxy(post(path, from))).toBeUndefined()
       expect(proxy(post(path, from))?.status).toBe(429)
     }
@@ -83,7 +79,6 @@ describe('proxy rate limiting', () => {
     for (const url of [
       '/api/users/login',
       '/api/users/LOGIN',
-      '/api/form-submissions',
       '/api/pages',
       '/api/payload-jobs/run',
       '/admin',

@@ -15,7 +15,6 @@ export const ACTIONS = {
   restoredDraft: 'Restored an earlier version as a draft',
   restoredUnpublished: 'Restored an earlier draft, taking it off the site',
   deleted: 'Deleted',
-  submitted: 'Submitted a form',
   // The speaker check: an editor's word that a recording is by its sermon's speaker
   speakerConfirmed: 'Confirmed the speaker',
   speakerUnconfirmed: 'Took back a speaker confirmation',
@@ -71,7 +70,6 @@ export function summarize({
     restoredDraft: `${who} restored an earlier version of ${what} as a draft`,
     restoredUnpublished: `${who} restored an earlier draft of ${what}, taking it off the site`,
     deleted: `${who} deleted ${what}`,
-    submitted: `${who} submitted the form ${item}`,
     speakerConfirmed: `${who} confirmed the speaker of ${what}`,
     speakerUnconfirmed: `${who} took back the speaker confirmation of ${what}`,
     signedIn: `${who} signed in`,

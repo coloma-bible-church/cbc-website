@@ -12,7 +12,7 @@ async function getGlobal<T extends Global>(slug: T, depth = 0): Promise<DataFrom
   const global = await payload.findGlobal({
     slug,
     depth,
-    // Cached for every visitor, so links only fill in published pages and posts
+    // Cached for every visitor, so never a draft
     draft: false,
     overrideAccess: false,
   })

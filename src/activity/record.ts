@@ -96,13 +96,9 @@ export function attributeJobs(payload: Payload) {
 
 /**
  * Who made a change, for the log: a background job (and whoever set it up), else the signed-in
- * person, a script that named itself (ACTIVITY_ACTOR), a visitor using one of the site's forms, or
- * the site itself.
+ * person, a script that named itself (ACTIVITY_ACTOR), or the site itself.
  */
-export function actorOf(
-  req: PayloadRequest,
-  { visitor = false }: { visitor?: boolean } = {},
-): { who: string; user: ID | null } {
+export function actorOf(req: PayloadRequest): { who: string; user: ID | null } {
   const job = jobRuns.getStore()
   const user = req.user ? req.user.id : null
   if (job) {
@@ -111,7 +107,6 @@ export function actorOf(
   if (req.user) return { who: personOf(req.user), user }
   const script = req.context[ACTIVITY_ACTOR]
   if (typeof script === 'string' && script.trim()) return { who: clip(script)!, user: null }
-  if (visitor) return { who: 'a visitor', user: null }
   // Through the API without signing in, e.g. making the site's first account
   return { who: req.payloadAPI === 'local' ? 'the system' : 'someone not signed in', user: null }
 }

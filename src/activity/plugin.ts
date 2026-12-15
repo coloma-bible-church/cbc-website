@@ -20,7 +20,7 @@ import {
 import { attributeJobs } from './record'
 
 type Logged = {
-  /** Who may read its entries; editors unless it's about accounts or visitors' details */
+  /** Who may read its entries; editors unless it's about accounts */
   audience?: Audience
   /** Whether updates are recorded, not only creates and deletes */
   updates?: boolean
@@ -32,26 +32,19 @@ type Logged = {
 
 /**
  * The collections whose changes the activity log records: everything people edit. Left out are
- * the log itself, ones the site keeps up to date by itself (voiceprints, the search plugin's
- * results), Payload's own (preferences, document locks, jobs, migrations, key-value store), and
- * the old site's records, which only the import writes.
+ * the log itself, ones the site keeps up to date by itself (voiceprints), Payload's own
+ * (preferences, document locks, jobs, migrations, key-value store), and the old site's records,
+ * which only the import writes.
  */
 const LOGGED: Record<string, Logged> = {
   pages: {},
-  posts: {},
   media: {},
-  categories: {},
   // Account changes and sign-ins are for admins only
   users: { audience: 'admins' },
   sermons: {},
   speakers: {},
   series: {},
   'sermon-audio': {},
-  // Only admins change forms, but editors can read every form, its emails included
-  forms: {},
-  // Submissions hold visitors' details: only "a visitor submitted <form>" is recorded
-  'form-submissions': { audience: 'admins' },
-  redirects: {},
   // Only the posting endpoint updates a post, to record GroupMe's answer
   'groupme-posts': { updates: false },
   // The weekly snapshot adds one each Sunday, as "the Sunday bulletin snapshot"
@@ -98,7 +91,7 @@ const historyLink = (slug: string): Field[] => [
     : []),
 ]
 
-// Payload's own labels for a slug, in sentence case ("Form submissions")
+// Payload's own labels for a slug, in sentence case ("Speakers")
 const sentence = (label: string) => label.charAt(0) + label.slice(1).toLowerCase()
 
 function labelsOf(collection: CollectionConfig, options: Logged = {}) {

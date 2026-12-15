@@ -17,7 +17,7 @@ export const Users: CollectionConfig = {
     admin: authenticated,
     create: admins,
     delete: admins,
-    // Editors can see who else edits the site, for example to pick a post's author
+    // Editors can see who else edits the site
     read: authenticated,
     unlock: admins,
     update: adminsOrSelf,
@@ -86,7 +86,7 @@ export const Users: CollectionConfig = {
       },
       admin: {
         description:
-          'Editors manage pages, posts, media and categories. Admins can also manage users, forms, form submissions and redirects.',
+          'Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, and post to GroupMe. Admins can also manage accounts.',
       },
     },
   ],

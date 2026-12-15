@@ -1,5 +1,5 @@
 /**
- * Slows down password guessing, reset-email and form spam from any one client. Payload has no rate
+ * Slows down password guessing and reset-email spam from any one client. Payload has no rate
  * limiting of its own: it only locks an account after 5 wrong passwords and sends one reset email
  * per account every 15 minutes. The site runs on one App Service instance, so counting in memory
  * is enough.
@@ -12,7 +12,6 @@ const LIMITS: Record<string, number> = {
   '/api/users/forgot-password': 5,
   '/api/users/reset-password': 10,
   '/api/users/unlock': 10,
-  '/api/form-submissions': 10,
 }
 // Far more clients than post here in any 15 minutes; past it the oldest are forgotten
 const MAX_KEYS = 10_000
@@ -92,7 +91,7 @@ export function proxy(request: Request) {
   const retryAfter = limiter.hit(`${path} ${clientAddress(request.headers)}`, limit)
   if (!retryAfter) return
   const minutes = Math.ceil(retryAfter / 60)
-  // In Payload's error format, which the admin panel and the site's forms show
+  // In Payload's error format, which the admin panel shows
   return Response.json(
     {
       errors: [

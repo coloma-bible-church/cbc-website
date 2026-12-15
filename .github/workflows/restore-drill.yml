@@ -293,7 +293,7 @@ jobs:
               | ([.filename] + [to_entries[] | select(.key | test(\"^sizes_.+_filename$\")) | .value]) | $in_folder"
           }
           counts=""
-          for collection in users pages posts media sermons sermon-audio speakers series; do
+          for collection in users pages media sermons sermon-audio speakers series hymns bulletins; do
             counts="$counts, $collection $(count "$collection")"
           done
           echo "Restored rows: ${counts#, }" >> "$GITHUB_STEP_SUMMARY"
@@ -404,8 +404,8 @@ jobs:
             | curl -fsS -H 'content-type: application/json' --data @- "$URL/api/users/login" | jq -r .token)
           echo "::add-mask::$token"
           test "$(curl -fsS -H "Authorization: JWT $token" "$URL/api/users/me" | jq -r .user.email)" = "$DRILL_EMAIL"
-          test "$(status -H "Authorization: JWT $token" "$URL/api/form-submissions?limit=1")" = 200
-          test "$(status "$URL/api/form-submissions?limit=1")" = 403
+          test "$(status -H "Authorization: JWT $token" "$URL/api/users?limit=1")" = 200
+          test "$(status "$URL/api/users?limit=1")" = 403
           check "Signing in works, and an admin can read what visitors can't"
 
   # Its own job, so it runs even when the drill times out, with a fresh login
