@@ -21,6 +21,13 @@ export const PREVIEW_SAVE = 'bulletinPreviewSave'
 
 const siteSave = { [SKIP_ACTIVITY]: true, [PREVIEW_SAVE]: true }
 
+/**
+ * A new context for each save: Payload uses the object it's given as the save's own, and the
+ * storage plugin leaves the save's file in it, which a later save given the same object would store
+ * as its own file (src/plugins/uploads)
+ */
+type SaveContext = () => RequestContext
+
 /** The Media folder previews are kept in, so they stay out of the way of the photos */
 export const PREVIEW_FOLDER = 'Bulletin previews'
 
@@ -90,7 +97,7 @@ async function readPdf(payload: Payload, filename: string): Promise<Uint8Array> 
 }
 
 /** The Media folder for previews, made the first time; none if folders can't be used */
-async function previewFolder(payload: Payload, save: RequestContext): Promise<number | undefined> {
+async function previewFolder(payload: Payload, save: SaveContext): Promise<number | undefined> {
   try {
     const { docs } = await payload.find({
       collection: 'payload-folders',
@@ -103,7 +110,7 @@ async function previewFolder(payload: Payload, save: RequestContext): Promise<nu
     const folder = await payload.create({
       collection: 'payload-folders',
       data: { name: PREVIEW_FOLDER, folderType: ['media'] },
-      context: save,
+      context: save(),
       depth: 0,
     })
     return folder.id
@@ -122,7 +129,7 @@ async function storePreview(
   doc: Bulletin,
   title: string,
   page: RenderedPage,
-  save: RequestContext,
+  save: SaveContext,
 ): Promise<number> {
   const day = sundayDay(doc.sunday)
   const file = {
@@ -135,7 +142,7 @@ async function storePreview(
   const existing = idOf(doc.preview)
   if (existing) {
     const updated = await payload
-      .update({ collection: 'media', id: existing, data: { alt }, file, context: save, depth: 0 })
+      .update({ collection: 'media', id: existing, data: { alt }, file, context: save(), depth: 0 })
       // Deleted from Media meanwhile: a new one, below
       .catch(() => undefined)
     if (updated) return updated.id
@@ -145,7 +152,7 @@ async function storePreview(
     collection: 'media',
     data: { alt, ...(folder ? { folder } : {}) },
     file,
-    context: save,
+    context: save(),
     depth: 0,
   })
   return created.id
@@ -162,7 +169,7 @@ export function makeBulletinPreview(
   id: number,
   { context }: { context?: RequestContext } = {},
 ): Promise<PreviewResult> {
-  const save = { ...context, ...siteSave }
+  const save: SaveContext = () => ({ ...context, ...siteSave })
   return oneAtATime(async () => {
     let doc: Bulletin
     let title: string
@@ -190,7 +197,7 @@ export function makeBulletinPreview(
         id,
         data: { previewTries: tries, previewRetryAt: retryAt.toISOString() },
         // Nothing the pages show has changed
-        context: { ...save, disableRevalidate: true },
+        context: { ...save(), disableRevalidate: true },
         depth: 0,
       })
     } catch (err) {
@@ -219,7 +226,7 @@ export function makeBulletinPreview(
       })
       if (!now) {
         await payload
-          .delete({ collection: 'media', id: preview, context: save })
+          .delete({ collection: 'media', id: preview, context: save() })
           .catch(() => undefined)
         return 'gone'
       }
@@ -232,7 +239,7 @@ export function makeBulletinPreview(
           previewTries: 0,
           previewRetryAt: null,
         },
-        context: save,
+        context: save(),
         depth: 0,
       })
       payload.logger.info({ msg: `Made the preview of the bulletin for ${title}`, bulletin: id })

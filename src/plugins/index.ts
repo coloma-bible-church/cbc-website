@@ -23,6 +23,7 @@ import { beforeSyncWithSearch } from '@/search/beforeSync'
 
 import { admins } from '@/access/admins'
 import { activityLog } from '@/activity/plugin'
+import { keepUploadsApart } from '@/plugins/uploads'
 import { assertAudioFile } from '@/collections/SermonAudio'
 import { MAX_RECIPIENTS, toRecipients } from '@/email/microsoftGraphAdapter'
 import { Page, Post } from '@/payload-types'
@@ -295,6 +296,8 @@ export const plugins: Plugin[] = [
     clientUploads: true,
   }),
   keepStorageFields(['media', 'sermon-audio', 'bulletins'], STORAGE_PREFIXES),
+  // After the storage plugins, whose hooks keep a save's file where another save can find it
+  keepUploadsApart(['media', 'sermon-audio', 'bulletins']),
   onlyAudioClientUploads,
   // Last, so it can record changes to the collections the plugins above add
   activityLog(),
