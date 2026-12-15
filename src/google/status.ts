@@ -1,8 +1,15 @@
 import { TIME_ZONE } from '@/sermons/services'
+import { isStaging } from '@/utilities/siteEnvironment'
 
 import { googleAccessToken, GoogleError } from './auth'
 import { DAYS_AHEAD, fetchUpcomingEvents } from './calendar'
-import { bulletinDocId, calendarId, missingSignInSettings, serviceAccountAddress } from './config'
+import {
+  bulletinDocId,
+  calendarId,
+  missingSignInSettings,
+  OFF_ON_STAGING,
+  serviceAccountAddress,
+} from './config'
 import { bulletinDocInfo, GOOGLE_DOC_TYPE } from './drive'
 
 const HELP = 'docs/OPERATIONS.md, “Google”'
@@ -29,7 +36,10 @@ export type GoogleCheck = {
  * since that's what to share things with.
  */
 export type GoogleStatus = {
-  /** False where Google isn't set up at all, as in local development and the restore drill */
+  /**
+   * False where Google isn't set up at all, as in local development and the restore drill, or is
+   * switched off, as on the staging site
+   */
   configured: boolean
   serviceAccount: string | null
   checkedAt: string
@@ -142,6 +152,25 @@ const skipped: GoogleCheck = {
 /** Checks the connection to Google now. Never throws; see getGoogleStatus for a cached copy. */
 export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleStatus> {
   const checkedAt = now.toISOString()
+  // Without asking Google anything
+  if (isStaging()) {
+    const notChecked: GoogleCheck = {
+      state: 'not-set-up',
+      summary: 'Not checked: Google is switched off here.',
+    }
+    return {
+      configured: false,
+      serviceAccount: null,
+      checkedAt,
+      signIn: {
+        state: 'not-set-up',
+        summary: OFF_ON_STAGING,
+        fix: 'Nothing to fix. To try bulletins out here, upload one by hand.',
+      },
+      bulletinDoc: notChecked,
+      calendar: notChecked,
+    }
+  }
   const missing = missingSignInSettings()
   if (missing.length) {
     const summary = `Google isn’t set up on this copy of the website (missing ${missing.join(', ')}).`

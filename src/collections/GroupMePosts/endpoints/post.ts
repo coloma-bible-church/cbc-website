@@ -4,6 +4,7 @@ import { isEditorOrAdmin } from '@/access/editors'
 import { checkAnnouncement, summarize } from '@/groupme/announcement'
 import { groupMeBotId, sendToGroupMe } from '@/groupme/bot'
 import type { GroupMePost } from '@/payload-types'
+import { isStaging } from '@/utilities/siteEnvironment'
 
 // The same text posted again within this long is taken for a double post
 export const DUPLICATE_WINDOW_MS = 10 * 60 * 1000
@@ -12,6 +13,10 @@ const WINDOW_MINUTES = DUPLICATE_WINDOW_MS / 60_000
 export const NOT_SET_UP =
   'GroupMe isn’t set up yet, so there’s no bot to post as. An admin can set it up as ' +
   '“GroupMe announcements” in docs/OPERATIONS.md describes.'
+
+export const OFF_ON_STAGING =
+  'This is the staging site, so posting to GroupMe is switched off: nothing written here ' +
+  'reaches the church’s group.'
 
 // One announcement at a time, so each duplicate check sees the post before it. The site runs on
 // one App Service instance.
@@ -68,7 +73,9 @@ export const postToGroupMeEndpoint: Endpoint = {
     const { user } = req
     if (!user || !isEditorOrAdmin(user)) throw new Forbidden(req.t)
     const botId = groupMeBotId()
-    if (!botId) return Response.json({ message: NOT_SET_UP }, { status: 503 })
+    if (!botId) {
+      return Response.json({ message: isStaging() ? OFF_ON_STAGING : NOT_SET_UP }, { status: 503 })
+    }
 
     const body: { text?: unknown } = (await req.json?.().catch(() => undefined)) ?? {}
     const {

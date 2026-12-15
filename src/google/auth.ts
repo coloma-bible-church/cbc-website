@@ -1,7 +1,9 @@
 import { errorText } from '@/utilities/errorText'
 import { describe, managedIdentityToken } from '@/utilities/managedIdentity'
 
-import { googleSignIn, missingSignInSettings, redact } from './config'
+import { isStaging } from '@/utilities/siteEnvironment'
+
+import { googleSignIn, missingSignInSettings, OFF_ON_STAGING, redact } from './config'
 
 export const STS_URL = 'https://sts.googleapis.com/v1/token'
 export const IAM_CREDENTIALS_URL =
@@ -58,8 +60,11 @@ export class GoogleError extends Error {
 export class GoogleNotConfiguredError extends Error {
   readonly missing: string[]
 
-  constructor(missing: string[]) {
-    super(`Google isn’t set up on this copy of the site: missing ${missing.join(', ')}`)
+  constructor(
+    missing: string[],
+    message = `Google isn’t set up on this copy of the site: missing ${missing.join(', ')}`,
+  ) {
+    super(message)
     this.name = 'GoogleNotConfiguredError'
     this.missing = missing
   }
@@ -98,7 +103,11 @@ let pending: { key: string; promise: Promise<string> } | undefined
  */
 export async function googleAccessToken(): Promise<string> {
   const signIn = googleSignIn()
-  if (!signIn) throw new GoogleNotConfiguredError(missingSignInSettings())
+  if (!signIn) {
+    throw isStaging()
+      ? new GoogleNotConfiguredError([], OFF_ON_STAGING)
+      : new GoogleNotConfiguredError(missingSignInSettings())
+  }
   // Settings change only with a deploy, but a token is never reused across different ones
   const key = `${signIn.audience}|${signIn.workloadProvider}|${signIn.serviceAccount}`
   if (cached?.key === key && cached.expiresAt - Date.now() > RENEW_BEFORE_MS) return cached.token

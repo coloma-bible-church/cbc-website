@@ -192,11 +192,25 @@ describe('the Post to GroupMe form', () => {
     vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
     const configured = PostToGroupMe()
     expect(configured.type).toBe(PostToGroupMeForm)
-    expect(configured.props).toEqual({ configured: true })
+    expect(configured.props).toEqual({ configured: true, staging: false })
 
     for (const value of [undefined, '', '  ']) {
       vi.stubEnv('GROUPME_BOT_ID', value)
-      expect(PostToGroupMe().props).toEqual({ configured: false })
+      expect(PostToGroupMe().props).toEqual({ configured: false, staging: false })
     }
+  })
+
+  it('has no bot on the staging site, whatever its settings, and says why', () => {
+    vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    expect(PostToGroupMe().props).toEqual({ configured: false, staging: true })
+
+    render(createElement(PostToGroupMeForm, { configured: false, staging: true }))
+    expect(
+      screen.getByText(/This is the staging site, so posting to GroupMe is switched off/),
+    ).toBeTruthy()
+    expect(screen.queryByText(/isn’t set up yet/)).toBeNull()
+    write('Hello')
+    expect((postButton() as HTMLButtonElement).disabled).toBe(true)
   })
 })

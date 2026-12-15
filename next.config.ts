@@ -30,6 +30,17 @@ const securityHeaders = [
   },
 ]
 
+/**
+ * Whether this is a build of the staging site: SITE_ENVIRONMENT set to anything but production, as
+ * src/utilities/siteEnvironment.ts reads it at run time (the same rule, here so that the config loads
+ * nothing from src). Next.js fixes the headers below when it builds, so the staging deploy builds
+ * with SITE_ENVIRONMENT=staging.
+ */
+const buildsStaging = () => {
+  const value = process.env.SITE_ENVIRONMENT?.trim().toLowerCase()
+  return Boolean(value) && value !== 'production'
+}
+
 const nextConfig: NextConfig = {
   // Self-contained server.js for App Service (see .github/workflows/deploy.yml)
   output: 'standalone',
@@ -53,6 +64,11 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // The staging site stays out of search results whatever its hostname (docs/OPERATIONS.md,
+      // "Staging")
+      ...(buildsStaging()
+        ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]
+        : []),
       {
         // App Service's own hostname serves the same pages as the real domain, so keep it out of
         // search results. Next matches the whole hostname, without its port.

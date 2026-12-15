@@ -129,6 +129,12 @@ jobs:
         run: pnpm payload migrate
         env:
           DATABASE_URL: postgres://postgres:test-only@localhost:5432/migrations
+      # The staging site's refresh runs it on a copy of the live database (deploy-staging.yml); here it runs on
+      # the tables the migrations just made, so one it names that isn't there, or one it doesn't know, fails now
+      - name: Check the staging site's sanitizing against the migrations
+        run: bash scripts/pg.sh psql -X -q -v ON_ERROR_STOP=1 < scripts/staging-sanitize.sql
+        env:
+          PG_URL: postgres://postgres:test-only@localhost:5432/migrations
       - name: Tests
         run: pnpm test:int
 
@@ -217,20 +223,12 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Build (without a database; pages render on request)
         run: pnpm build:ci
+      # The folder App Service runs (scripts/assemble-release.sh, which deploy-staging.yml uses too), zipped
       - name: Assemble standalone package
         run: |
           set -euo pipefail
-          R="$RUNNER_TEMP/release"
-          mkdir -p "$R/.next" "$R/public" "$R/node_modules/@img"
-          cp -RL .next/standalone/. "$R/"                    # -L dereferences Turbopack's links
-          cp -R .next/static "$R/.next/static"
-          cp -R public/. "$R/public/"
-          cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn't traced
-          bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
-          test -z "$(find "$R" -type l)"                     # fail if any symlink is left
-          (cd "$R" && node -e "require('sharp')")
-          node scripts/check-preview-runtime.mjs "$R"        # draws a page with the release's pdf.js
-          (cd "$R" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
+          bash scripts/assemble-release.sh "$RUNNER_TEMP/release"
+          (cd "$RUNNER_TEMP/release" && zip -qr "$GITHUB_WORKSPACE/release.zip" .)
       # The build holds the app's draft-mode and Server Actions keys, so it isn't kept: the deploy
       # job deletes it, and one the deploy job never reaches expires after a day
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

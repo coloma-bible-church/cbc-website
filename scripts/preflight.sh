@@ -41,8 +41,9 @@ secrets=$(node -e '
     console.error("The app settings could not be read as JSON")
     process.exit(1)
   }
-  // Settings known to be public; every other value is masked, so a new secret is masked too
-  const PUBLIC = /^(NEXT_PUBLIC_SERVER_URL|NEXT_TELEMETRY_DISABLED|ALLOW_FIRST_USER|AZURE_\w+_CONTAINER_NAME|AZURE_\w+_BASEURL)$/
+  // Settings known to be public; every other value is masked, so a new secret is masked too.
+  // (Masking SITE_ENVIRONMENT would hide the words "production" and "staging" all through the log.)
+  const PUBLIC = /^(NEXT_PUBLIC_SERVER_URL|NEXT_TELEMETRY_DISABLED|ALLOW_FIRST_USER|SITE_ENVIRONMENT|AZURE_\w+_CONTAINER_NAME|AZURE_\w+_BASEURL)$/
   const found = new Set()
   const env = {}
   for (const { name, value } of settings) {

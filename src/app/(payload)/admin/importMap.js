@@ -38,6 +38,7 @@ import { ServiceRowLabel as ServiceRowLabel_16f768dc3d033a1e6de1d452ac5dafe2 } f
 import { ArticleRowLabel as ArticleRowLabel_16f768dc3d033a1e6de1d452ac5dafe2 } from '@/AboutPage/RowLabel'
 import { RowLabel as RowLabel_ec255a65fa6fa8d1faeb09cf35284224 } from '@/Header/RowLabel'
 import { ServiceRowLabel as ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd } from '@/SiteSettings/RowLabel'
+import { AdminStagingBanner as AdminStagingBanner_752cbc4d8718fa7bb0fd846f77b6d1fe } from '@/components/StagingBanner/Admin'
 import { AdminIcon as AdminIcon_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
 import { AdminLogo as AdminLogo_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
 import { VoiceCheck as VoiceCheck_1a9bc34de0a8b9dfef84512328e6d8ee } from '@/components/VoiceCheck'
@@ -113,6 +114,8 @@ export const importMap = {
   '@/AboutPage/RowLabel#ArticleRowLabel': ArticleRowLabel_16f768dc3d033a1e6de1d452ac5dafe2,
   '@/Header/RowLabel#RowLabel': RowLabel_ec255a65fa6fa8d1faeb09cf35284224,
   '@/SiteSettings/RowLabel#ServiceRowLabel': ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd,
+  '@/components/StagingBanner/Admin#AdminStagingBanner':
+    AdminStagingBanner_752cbc4d8718fa7bb0fd846f77b6d1fe,
   '@/components/AdminBranding#AdminIcon': AdminIcon_f9c9f7175d475499f9d3342a8b7225c9,
   '@/components/AdminBranding#AdminLogo': AdminLogo_f9c9f7175d475499f9d3342a8b7225c9,
   '@/components/VoiceCheck#VoiceCheck': VoiceCheck_1a9bc34de0a8b9dfef84512328e6d8ee,
