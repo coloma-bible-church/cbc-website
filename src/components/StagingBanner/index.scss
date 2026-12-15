@@ -1,0 +1,14 @@
+// The staging site's band above the admin (Admin.tsx): the same yellow as on the site's pages, in
+// both of the admin's themes
+.cbc-staging-banner {
+  padding: 0.5rem 1rem;
+  background: #f6d365;
+  color: #1a3049;
+  font-size: 0.875rem;
+  line-height: 1.4;
+  text-align: center;
+
+  strong {
+    font-weight: 700;
+  }
+}

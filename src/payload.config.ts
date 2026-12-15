@@ -33,8 +33,7 @@ import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
 import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
 import { SITE_NAME } from './utilities/siteName'
-import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
-import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
+import { emailAdapter } from './email/adapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
 import { googleStatusEndpoint } from './google/statusEndpoint'
 import { migrations } from './migrations'
@@ -89,6 +88,8 @@ export default buildConfig({
     components: {
       // A line above the sign-in form
       beforeLogin: ['@/components/BeforeLogin'],
+      // Above every page once signed in: on the staging site only, a band saying so
+      header: ['@/components/StagingBanner/Admin#AdminStagingBanner'],
       beforeDashboard: [
         '@/components/VoiceCheck#VoiceCheck',
         '@/activity/RecentActivity#RecentActivity',
@@ -170,15 +171,10 @@ export default buildConfig({
   csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),
   // GET /api/google-status, for editors (src/google/statusEndpoint.ts)
   endpoints: [googleStatusEndpoint],
-  // On App Service, send through Microsoft 365 with the managed identity. Elsewhere (local
-  // development), Payload writes emails, including password-reset links, to the log.
-  email: process.env.IDENTITY_ENDPOINT
-    ? microsoftGraphAdapter({
-        defaultFromAddress: EMAIL_FROM_ADDRESS,
-        defaultFromName: EMAIL_FROM_NAME,
-        defaultReplyTo: EMAIL_REPLY_TO,
-      })
-    : undefined,
+  // On App Service, send through Microsoft 365 with the managed identity; on the staging site,
+  // never (src/email/adapter.ts). Elsewhere (local development), Payload logs each email's
+  // address and subject.
+  email: emailAdapter(),
   // The site and the admin use the REST and Local APIs; GraphQL is unused
   graphQL: {
     disable: true,

@@ -2,7 +2,7 @@
 import type { IncomingMessage } from 'http'
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match'
 import { matchHas } from 'next/dist/shared/lib/router/utils/prepare-destination'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import nextConfig from '../../next.config'
 
@@ -44,6 +44,10 @@ describe('Content-Security-Policy', () => {
   )
 })
 
+afterEach(() => {
+  vi.unstubAllEnvs()
+})
+
 describe('X-Robots-Tag on the App Service hostname', () => {
   it.each([
     ['app-heedy36tgrl2q.azurewebsites.net', '/'],
@@ -70,4 +74,27 @@ describe('X-Robots-Tag on the App Service hostname', () => {
     // The rest of the security headers don't depend on the host
     expect(headers['content-security-policy']).toContain("frame-ancestors 'self'")
   })
+})
+
+describe('X-Robots-Tag on a staging build', () => {
+  it.each([
+    ['staging.colomabible.org', '/'],
+    ['staging.colomabible.org', '/admin'],
+    ['colomabible.org', '/sermons/some-sermon'],
+    ['app-staging-x.azurewebsites.net', '/podcast.xml'],
+  ])('asks search engines not to index %s%s, whatever the host', async (host, pathname) => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    const headers = await headersFor(host, pathname)
+
+    expect(headers['x-robots-tag']).toBe('noindex')
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'self'")
+  })
+
+  it.each([undefined, '', 'production', ' Production '])(
+    'leaves the real domain indexable with SITE_ENVIRONMENT=%j, as src/utilities/siteEnvironment.ts reads it',
+    async (value) => {
+      vi.stubEnv('SITE_ENVIRONMENT', value)
+      expect((await headersFor('colomabible.org', '/'))['x-robots-tag']).toBeUndefined()
+    },
+  )
 })

@@ -1,9 +1,11 @@
 import { hasManagedIdentity } from '@/utilities/managedIdentity'
+import { isStaging } from '@/utilities/siteEnvironment'
 
 /**
  * The app settings the site signs in to Google with (docs/OPERATIONS.md, "Google"). The deploy
  * sets them from GitHub variables; none is a secret (only the bulletin Doc's id is kept as one). Local development, the tests and the restore
- * drill's copy have none, and Google trusts only the live web app's identity anyway.
+ * drill's copy have none, and Google trusts only the live web app's identity anyway. The staging
+ * site has none either, and switches Google off whatever its settings say (OFF_ON_STAGING).
  */
 export const SIGN_IN_SETTINGS = [
   'GOOGLE_AUDIENCE',
@@ -30,9 +32,17 @@ export function missingSignInSettings(): string[] {
   ]
 }
 
-/** How the site signs in to Google, or undefined where it can't (see missingSignInSettings) */
+/** Why the staging site never reads anything from Google, for the admin and the logs */
+export const OFF_ON_STAGING =
+  'Google is switched off on the staging site, a test copy of the website: it never reads the ' +
+  'church’s bulletin Doc or calendar.'
+
+/**
+ * How the site signs in to Google, or undefined where it can't (see missingSignInSettings), and
+ * always on the staging site
+ */
 export function googleSignIn(): GoogleSignIn | undefined {
-  if (missingSignInSettings().length) return undefined
+  if (isStaging() || missingSignInSettings().length) return undefined
   return {
     audience: setting('GOOGLE_AUDIENCE')!,
     // Google's own form starts //iam.googleapis.com/; the setting may have it or not

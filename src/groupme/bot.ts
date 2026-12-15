@@ -1,3 +1,5 @@
+import { isStaging } from '@/utilities/siteEnvironment'
+
 /**
  * Posting to the church's GroupMe group as its bot, with GroupMe's Bots API. Server-side only:
  * anyone who has the bot's id can post as it, so it never leaves the server.
@@ -10,8 +12,13 @@ export const GROUPME_POST_URL = 'https://api.groupme.com/v3/bots/post'
 // Gives up on a message GroupMe hasn't answered by then, well before App Service's own timeout
 const TIMEOUT_MS = 10_000
 
-/** The bot's id, from the GROUPME_BOT_ID app setting. Undefined until the church sets one up. */
+/**
+ * The bot's id, from the GROUPME_BOT_ID app setting. Undefined until the church sets one up, and
+ * always on the staging site, which never gets it anyway: nothing from a test copy may reach the
+ * church's group.
+ */
 export function groupMeBotId(): string | undefined {
+  if (isStaging()) return undefined
   return process.env.GROUPME_BOT_ID?.trim() || undefined
 }
 
@@ -94,8 +101,14 @@ function explainStatus(status: number): Delivery {
   }
 }
 
-/** Posts one message to the group as the bot */
+/** Posts one message to the group as the bot. Never from the staging site, whatever it's given. */
 export async function sendToGroupMe(botId: string, text: string): Promise<Delivery> {
+  if (isStaging()) {
+    return {
+      outcome: 'failed',
+      error: 'This is the staging site, so posting to GroupMe is switched off.',
+    }
+  }
   let res: Response
   try {
     res = await fetch(GROUPME_POST_URL, {
