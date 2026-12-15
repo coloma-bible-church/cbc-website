@@ -32,8 +32,8 @@ export const Band: Block = {
       name: 'label',
       type: 'text',
       label: 'Big word',
-      // About as many as fit across a phone in the big type
-      maxLength: 8,
+      // A longer word shrinks to fit a phone (bigWordStyle)
+      maxLength: 12,
       admin: {
         description:
           'Optional. One short word in large thin capitals at the left, like WHY or WHO on the ' +

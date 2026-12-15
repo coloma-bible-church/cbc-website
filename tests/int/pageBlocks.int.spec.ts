@@ -52,10 +52,13 @@ describe('a page’s heading', () => {
     expect(hero.className).toContain('min-h-hero')
     // The photo is decoration: the heading says what the page is
     expect(hero.querySelector('img')?.getAttribute('alt')).toBe('')
+    expect(hero.querySelector('.mix-blend-multiply')).toBeTruthy()
     cleanup()
     const plain = draw([heading]).container.querySelector('section')!
     expect(plain.querySelector('img')).toBeNull()
     expect(plain.className).toContain('min-h-0')
+    // Navy multiplied into navy would be darker than the design's
+    expect(plain.querySelector('.mix-blend-multiply')).toBeNull()
   })
 })
 
@@ -153,6 +156,22 @@ describe('photo rows', () => {
         .map((li) => li.textContent),
     ).toEqual(['A', 'B'])
     expect(lees.querySelector('img')).toBeNull()
+  })
+
+  it('shrink a big word too long to fit across a phone, and only such a word', () => {
+    const rows = (word: string): Block => ({
+      id: word,
+      blockType: 'photoRows',
+      heading: word,
+      rows: [{ heading: 'The Smiths', photo: photo(3) }],
+    })
+    draw([heading, rows('Missionaries'), rows('Services')])
+    const size = (name: string) =>
+      screen.getByRole('heading', { level: 2, name }).style.getPropertyValue('font-size')
+    expect(size('Missionaries')).toMatch(
+      /^min\(var\(--text-display\), calc\(\(100vw - 6\.25rem\) \/ 7\.80\)\)$/,
+    )
+    expect(size('Services')).toBe('')
   })
 
   it('need no big word', () => {

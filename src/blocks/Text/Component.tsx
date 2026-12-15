@@ -13,7 +13,7 @@ export const TextBlock: React.FC<{ block: TextFields }> = ({ block }) => (
   <Section band="off-white" contained={false}>
     <div className={LABELED_COLUMN}>
       <RichText
-        className="mx-0 max-w-[42.25rem] text-body prose-h2:text-h2 prose-h3:text-h3 [--tw-prose-bold:currentColor] [--tw-prose-bullets:currentColor] [--tw-prose-counters:currentColor] [--tw-prose-links:currentColor]"
+        className="mx-0 max-w-[42.25rem] text-body prose-headings:font-semibold prose-h2:text-h2 prose-h3:text-h3 [--tw-prose-bold:currentColor] [--tw-prose-bullets:currentColor] [--tw-prose-counters:currentColor] [--tw-prose-links:currentColor]"
         data={block.text}
         enableGutter={false}
       />

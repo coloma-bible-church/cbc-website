@@ -27,7 +27,9 @@ export const PageHeadingBlock: React.FC<{
       imagePosition={photo?.position}
       imageQuality={75}
       media={photo?.media}
-      overlay="multiply"
+      // Multiplied into a photo, as on the fixed pages; without one, navy multiplied into navy
+      // would be darker than the design's
+      overlay={photo ? 'multiply' : 'normal'}
     >
       {intro && <p>{intro}</p>}
     </Hero>

@@ -2,7 +2,7 @@ import React from 'react'
 
 import { PhotoImage } from '@/HomePage/components/PhotoImage'
 import { Section } from '@/components/Section'
-import { LABELED_COLUMN } from '@/components/LabeledBand'
+import { bigWordStyle, LABELED_COLUMN } from '@/components/LabeledBand'
 import { cn } from '@/utilities/ui'
 
 import type { AboutContent } from '../types'
@@ -61,10 +61,10 @@ export const ServiceRows: React.FC<{
     <div className={LABELED_COLUMN}>
       {heading && (
         <h2
-          // Up by the room above the capitals, so they start a section's space below the band's
-          // top. A long word wraps rather than running off a phone.
-          className="-mt-[0.15em] mb-14 text-display font-heading break-words text-band-heading uppercase lg:mb-24"
+          // Up by the room above the capitals, so they start a section's space below the band's top
+          className="-mt-[0.15em] mb-14 text-display font-heading text-band-heading uppercase lg:mb-24"
           id={`${id}-heading`}
+          style={bigWordStyle(heading)}
         >
           {heading}
         </h2>

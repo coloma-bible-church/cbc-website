@@ -329,7 +329,7 @@ The photo left empty uses one built into the site: the chapel picture from the A
 A page is made of sections, top to bottom, each drawn exactly as the part of a fixed page it comes from:
 
 - **Page heading**, always first, and only once: the page's heading in white, on navy or on a photo darkened with navy, with an optional introduction. **Short**, or **Tall** like the top of the About page, which suits a photo. Left empty, the heading is the page's title. A new page starts with one.
-- **Band**: navy, orange or off-white, with an optional heading and paragraphs (a blank line starts a new one), and, if wanted, a big thin word at the left (up to 8 letters), like WHY and WHO on the About page. On orange the words are bold, so they stay easy to read.
+- **Band**: navy, orange or off-white, with an optional heading and paragraphs (a blank line starts a new one), and, if wanted, a big thin word at the left, like WHY and WHO on the About page (a long one gets smaller on a phone, to fit). On orange the words are bold, so they stay easy to read.
 - **Photo and text**: a photo beside a heading, paragraphs and an optional button, like What to expect on the home page. The photo is on the left or right on a computer, and above the words on a phone.
 - **Photo rows**: rows of a photo beside a heading, an optional second line (a time or a role) and up to three lines, under an optional big word, like the About page's services.
 - **Questions and answers**: questions that each open to show their answer when clicked, like What we believe on the About page.
