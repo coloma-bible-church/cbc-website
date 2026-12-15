@@ -157,6 +157,7 @@ export interface Config {
   jobs: {
     tasks: {
       snapshotBulletin: TaskSnapshotBulletin;
+      bulletinPreviews: TaskBulletinPreviews;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -1131,6 +1132,13 @@ export interface Bulletin {
    * Weekly snapshot: saved from the Google Doc on Sunday morning. Uploaded by an editor: someone uploaded the PDF here. Restored from version history: made later from the Doc’s past versions.
    */
   source: 'snapshot' | 'uploaded' | 'history';
+  /**
+   * A picture of the PDF’s first page, which the website shows with this bulletin. The website makes it by itself a minute or so after a PDF is saved, so there’s nothing to do here. Until it’s ready, the website shows a PDF icon instead.
+   */
+  preview?: (number | null) | Media;
+  previewDue?: boolean | null;
+  previewTries?: number | null;
+  previewRetryAt?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -1386,7 +1394,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'snapshotBulletin' | 'schedulePublish';
+        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1419,7 +1427,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'snapshotBulletin' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2012,6 +2020,10 @@ export interface BulletinsSelect<T extends boolean = true> {
   sunday?: T;
   title?: T;
   source?: T;
+  preview?: T;
+  previewDue?: T;
+  previewTries?: T;
+  previewRetryAt?: T;
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;
@@ -3041,6 +3053,17 @@ export interface TaskSnapshotBulletin {
   input?: unknown;
   output: {
     result?: string | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskBulletinPreviews".
+ */
+export interface TaskBulletinPreviews {
+  input?: unknown;
+  output: {
+    made?: number | null;
+    failed?: number | null;
   };
 }
 /**
