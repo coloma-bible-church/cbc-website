@@ -115,7 +115,7 @@ The staging site is a test copy of the website, for trying out a branch or pull 
 
 - **What it is.** Everything in the `rg-cbc-website-staging` resource group, made by the same [`main.bicep`](../main.bicep) as the live site, with `siteEnvironment=staging`: a B1 web app (`app-staging-<unique>`), a Burstable B1ms PostgreSQL server (`pg-staging-<unique>`) of its own, its own media and recordings storage accounts, its own secrets, and a jobs timer, so scheduled publishing works there too. It has none of the live site's alerts, backup account, backup check or log archive: it's refreshed from the live site's backups instead.
 - **Cost:** about $30 a month: about $13 for the web app and $16 for the PostgreSQL server with its storage, plus the storage accounts, which cost about 2 cents a month for each GB of media and recordings copied into them.
-- **It runs whatever was last deployed to it,** with no rollback: a failed deploy stays for looking into until the next one. Nothing done on it reaches the live site, and it can't reach the live site's resources.
+- **It runs the last build that passed its preflight,** with no rollback. A ref that fails to build, or fails its preflight, never replaces what the staging site has; one that fails after the zip deploy stays, for looking into, until the next deploy. After a refresh, until a build passes, the site answers only "being refreshed" (see [Refreshing its data](#refreshing-its-data)). Nothing done on it reaches the live site, and it can't reach the live site's resources.
 
 ### Deploying a branch
 
@@ -125,11 +125,13 @@ gh workflow run "Deploy to staging" --ref main -f ref=refs/pull/<number>/head   
 gh workflow run "Deploy to staging" --ref main -f ref=<branch> -f refresh_data=true   # with fresh data first
 ```
 
-Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/deploy-staging.yml)), the scripts and `main.bicep` always come from `main`, and only `main` may use the GitHub environment `staging` and its secrets. `-f ref=` names the code to deploy: a branch, a tag, a full commit SHA, or `refs/pull/<number>/head` for a pull request. It takes about 10 minutes; the first run, which builds the site and adds the database's firewall rules, about 45. Runs queue behind each other.
+Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/deploy-staging.yml)), the scripts and `main.bicep` always come from `main`, and only `main` may use the GitHub environment `staging` and its secrets. `-f ref=` names the code to deploy: a branch, a tag, a full commit SHA, or `refs/pull/<number>/head` for a pull request. It takes about 10 minutes; the first run, which builds the site and adds the database's firewall rules, about 45. One run goes at a time: a run started while another is in progress waits for it, but only one can wait, so starting a third cancels the one that was waiting.
 
-It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s.
+It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address (assembled by the ref's own [`scripts/assemble-release.sh`](../scripts/assemble-release.sh), or `main`'s for a ref from before it), gives the [test accounts](#test-accounts) their passwords, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s. When the ref is `main`, it also checks that the test admin can sign in; no other ref is sent a test account's password.
 
-Deploy only code you've read, a fork's pull request above all: it runs with the staging site's secrets and database.
+A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
+
+Deploy only code you've read, a fork's pull request above all: it runs with the staging site's secrets and database. The job that builds it can sign in to nothing, and the deploy takes only the build's zip from it, so the ref's code runs only in the preflight's container and on the staging site itself.
 
 ### Refreshing its data
 
@@ -137,30 +139,30 @@ Deploy only code you've read, a fork's pull request above all: it runs with the 
 
 1. It downloads the newest dump from the backup account and restores it into a throwaway PostgreSQL on GitHub's runner, never the staging site's.
 2. There, [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql) takes people's details out, in one transaction that checks itself and stops at anything unexpected (below).
-3. It replaces the staging site's build with a placeholder that answers "being refreshed", so no branch's code runs against the database while it's replaced, nor makes its migrations again afterwards, then empties the staging database ([`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql)) and restores the result into it. It refuses any database but a `pg-staging-…` server's.
-4. It copies the media (the bulletins' PDFs among them), every recording and the speaker model from the backups into the staging site's own storage accounts: new and changed files only, so after the first refresh it's quick. Files uploaded on the staging site stay. The live site's storage is never written to; the staging site has no key to it.
-5. The deploy then adds the [test accounts](#test-accounts) before the ref's build first starts.
+3. Once the ref has built (a ref that can't build leaves the staging site as it was), it replaces the staging site's build with a placeholder that answers "being refreshed", so no branch's code runs against the database while it's replaced, nor makes its migrations again afterwards, then empties the staging database ([`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql)) and restores the result into it. It refuses any database but a `pg-staging-…` server's.
+4. It makes the staging site's own storage accounts hold just the media (the bulletins' PDFs among them) and recordings that the sanitized data names, copied from the backups: never a file the live site has deleted, which the backups keep, and nothing from before the refresh that the data no longer names (files the live site has deleted since, or that were uploaded on the staging site). Only what's missing or has changed is copied, so after the first refresh it's quick. Then the speaker model. The run's summary gives counts only. The live site's storage is never written to; the staging site has no key to it.
+5. The deploy then gives the [test accounts](#test-accounts) their passwords before the ref's build first starts. If the deploy fails, the next one, refreshed or not, adds them.
 
 What the sanitizing takes out, and what it keeps:
 
-- **Emptied:** every account, with its roles, sessions and saved preferences; the [activity log](#activity-log); form submissions; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
-- **Changed:** forms' email recipients become `forms@staging.example.test`, or nothing, so no staff address is in the copy.
+- **Emptied:** every account, with its roles, sessions and saved preferences; the [activity log](#activity-log); form submissions and the Contact page's messages; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
+- **Changed,** so no staff address is in the copy: forms' email recipients become `forms@staging.example.test`, or nothing (a Reply-To or From stays only if it's nothing but placeholders for a visitor's answers, like `{{email}}`), and so does Site settings' "Contact form messages go to".
 - **Kept:** everything the site shows, with drafts and earlier versions (pages, posts, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Resources and Contact pages, header, footer and site settings), forms, redirects, search, the old site's records and the migrations that have run. A recording whose speaker someone confirmed keeps it, confirmed by "An editor".
 
-The script lists every table the migrations make as emptied or kept, and stops if the database has one it doesn't know. So a pull request that adds a collection must add its tables to one list or the other: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
+The script lists every table the migrations make as emptied or kept, and stops if the database has one it doesn't know (a table newer than the dump, merged since the last nightly backup, has nothing to take out, so it's skipped). So a pull request that adds a collection must add its tables to one list or the other: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
 
 ### Test accounts
 
-A refresh leaves two accounts, and no others:
+A refresh leaves two accounts, and no others, which every deploy to staging puts back as they should be:
 
 | Account                       | Role   |
 | ----------------------------- | ------ |
 | `staging-admin@example.test`  | Admin  |
 | `staging-editor@example.test` | Editor |
 
-Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each refresh gives the accounts those passwords, signs them out and unlocks them. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request.
+Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each deploy gives the accounts those passwords and their one role, unlocks them and signs them out ([`scripts/staging-accounts.sh`](../scripts/staging-accounts.sh)), before the ref's build starts. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request. Anyone signing in to a branch's build hands it the password they type, so sign in only to code you've read.
 
-- **New passwords** (if they've been shared too widely, or the file is lost): `scripts/setup-staging.sh --new-passwords`, then refresh. The old ones work until then.
+- **New passwords** (if they've been shared too widely, or the file is lost): `scripts/setup-staging.sh --new-passwords`, then deploy to staging. The old ones work until then.
 - **Forgot password** sends nothing on the staging site: use the passwords above.
 - Accounts made on the staging site last until the next refresh.
 
@@ -168,15 +170,15 @@ Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../sc
 
 The web app's `SITE_ENVIRONMENT` setting is `staging` ([`src/utilities/siteEnvironment.ts`](../src/utilities/siteEnvironment.ts)), which switches these off in the code, and `main.bicep` withholds what they'd need anyway:
 
-- **Email.** It never sends any: a stand-in logs "Email not sent: the staging site sends no email", with the number of addresses and the subject. The web app has no managed identity, so it couldn't sign in to Microsoft 365 anyway.
+- **Email.** It never sends any: a stand-in logs "Email not sent: the staging site sends no email", with the number of addresses and the subject. The web app has no managed identity, so it couldn't sign in to Microsoft 365 anyway. The Contact page's form still keeps what's sent under **Messages**.
 - **GroupMe.** It has no bot id, and the admin's form says posting is switched off.
 - **Google.** It has no Google settings or identity: no Sunday snapshot (upload bulletins by hand to try them out), and the Events page shows its fallback. The admin says Google is switched off.
-- **Search engines.** `robots.txt` disallows everything, every response has `X-Robots-Tag: noindex`, and every page a `noindex` meta tag. The workflow writes the `robots.txt` itself, so even a branch from before the staging site can't change it.
+- **Search engines.** `robots.txt` disallows everything, every response has `X-Robots-Tag: noindex`, and every page a `noindex` meta tag. The workflow writes the `robots.txt` itself, so even a branch from before the staging site can't change it; such a branch sends the header only from the `azurewebsites.net` address (see [Deploying a branch](#deploying-a-branch)).
 - **Saying so.** A yellow band at the top of every page, above the admin, and on the admin's sign-in page says it's the staging site.
 
 ### Who can do what
 
-- **`id-cbc-website-staging`** (in `rg-cbc-website-identity`) applies `main.bicep` and deploys. It's a Contributor on `rg-cbc-website-staging` only, and GitHub can sign in as it only from a job in the `staging` environment, which only `main` may deploy to. The deploy's preflight runs the ref's build on a runner signed in as it, but in a container that can't reach the sign-in, as in the live site's deploy.
+- **`id-cbc-website-staging`** (in `rg-cbc-website-identity`) applies `main.bicep` and deploys. It's a Contributor on `rg-cbc-website-staging` only, and GitHub can sign in as it only from a job in the `staging` environment, which only `main` may deploy to. The deploy's preflight runs the ref's build on a runner signed in as it, but in a container that can't reach the sign-in, as in the live site's deploy. That job takes only `release.zip` from the build's artifact, downloaded away from `main`'s scripts and checked for links and paths outside its folder, and holds no token that can change workflow runs: a last job of its own, which signs in to nothing, deletes the artifact.
 - **`id-cbc-website-drill`**, the restore drill's identity, refreshes the data: it reads the backups' `database`, `media`, `sermons` and `voice-models` containers, and is a Contributor on `rg-cbc-website-staging` and `rg-cbc-website-drill`. The refresh job runs only `main`'s scripts and pinned tools, none of the ref's code.
 - **The staging web app** has no identity and holds only its own storage accounts' keys and database password: no key to the live site's storage or the backups.
 - **Its secrets** are the staging environment's, all starting `STAGING_` (`STAGING_PAYLOAD_SECRET`, `STAGING_PREVIEW_SECRET`, `STAGING_CRON_SECRET`, `STAGING_POSTGRES_ADMIN_PASSWORD`, `STAGING_ADMIN_PASSWORD`, `STAGING_EDITOR_PASSWORD`), with the identity's client id as `AZURE_STAGING_CLIENT_ID`. Their names differ from the live site's, so a missing one stops the workflow rather than falling back to the live site's secret. The resource group is the `STAGING_RESOURCE_GROUP` repository variable.
@@ -206,7 +208,7 @@ To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
    ```
 3. `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the build has its new address.
 
-Search engines stay away whatever its address.
+Search engines stay away whatever its address, from any ref with the staging site's code; see [Deploying a branch](#deploying-a-branch) for older ones.
 
 ### Taking it down
 
