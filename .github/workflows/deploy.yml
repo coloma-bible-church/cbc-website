@@ -176,6 +176,10 @@ jobs:
           POSTGRES_ADMIN_PASSWORD: ${{ secrets.POSTGRES_ADMIN_PASSWORD }}
         run: |
           set -euo pipefail
+          # Keeps the jobs timer as it is, so a timer switched off in an emergency stays off (main.bicepparam)
+          JOBS_TIMER_STATE=$(bash scripts/jobs-timer-state.sh "${{ vars.AZURE_RESOURCE_GROUP }}")
+          export JOBS_TIMER_STATE
+          echo "Jobs timer: $JOBS_TIMER_STATE"
           out=$(az deployment group create \
             --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" \
             --name "cbc-website-${GITHUB_RUN_NUMBER}" \

@@ -18,5 +18,7 @@ param googleServiceAccount = readEnvironmentVariable('GOOGLE_SERVICE_ACCOUNT', '
 param googleBulletinDoc = readEnvironmentVariable('GOOGLE_BULLETIN_DOC', '')
 param googleCalendarId = readEnvironmentVariable('GOOGLE_CALENDAR_ID', '')
 param alertEmail = readEnvironmentVariable('ALERT_EMAIL')
+// The jobs timer's state now, which the deploy keeps (scripts/jobs-timer-state.sh)
+param jobsTimerState = readEnvironmentVariable('JOBS_TIMER_STATE', 'Enabled')
 // The POSTGRES_ADMIN_PASSWORD secret
 param postgresAdminPassword = readEnvironmentVariable('POSTGRES_ADMIN_PASSWORD')

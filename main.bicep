@@ -45,6 +45,12 @@ param allowedIpAddresses array = []
 ])
 @description('Which copy of the site this is, given to it as its SITE_ENVIRONMENT setting (src/utilities/siteEnvironment.ts). staging is the staging site (docs/OPERATIONS.md, "Staging"), in a resource group of its own: a web app and database like the live site\'s, with names that say staging, but no alerts, backup account or log archive, no managed identity (so no email or Google), and no GroupMe or Google settings. Not with drill.')
 param siteEnvironment string = 'production'
+@allowed([
+  'Enabled'
+  'Disabled'
+])
+@description('The jobs timer\'s state. The deploys pass the state it has now (scripts/jobs-timer-state.sh), so a timer switched off in an emergency stays off through deploys until someone switches it back on (docs/OPERATIONS.md, "Pausing the scheduled jobs").')
+param jobsTimerState string = 'Enabled'
 @description('When this deploy runs; each deploy renews the backup check\'s link for a year from then')
 param now string = utcNow('u')
 
@@ -643,7 +649,7 @@ resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
   name: 'logic-jobs-${namePrefix}${unique}'
   location: location
   properties: {
-    state: 'Enabled'
+    state: jobsTimerState
     parameters: {
       cronSecret: {
         value: cronSecret
