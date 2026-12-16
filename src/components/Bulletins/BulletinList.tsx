@@ -34,7 +34,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
         tabIndex={-1}
       >
         <BulletinPage
-          className="h-56 w-48 md:h-64 md:w-52"
+          className="w-48 md:w-52"
           iconClassName="size-24"
           preload
           preview={bulletin.preview}
@@ -42,7 +42,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
         />
       </a>
       <div>
-        <h2 className="text-2xl font-semibold" id="featured-bulletin">
+        <h2 className="text-h3 font-semibold" id="featured-bulletin">
           This week’s bulletin
         </h2>
         <p className="mt-2 text-lg">
@@ -53,7 +53,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
             <FileText aria-hidden="true" />
             Open the PDF
             <span className="sr-only"> for {bulletin.title}</span>
-            {size && <span className="font-normal"> ({size})</span>}
+            {size && <span className="font-sans font-normal"> ({size})</span>}
           </a>
         </Button>
       </div>
@@ -76,7 +76,7 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
         <li className="text-center" key={bulletin.id}>
           <a className="group flex flex-col items-center gap-3" href={bulletin.url}>
             <BulletinPage
-              className="h-44 w-full"
+              className="w-full"
               iconClassName="size-20"
               preview={bulletin.preview}
               sizes="(min-width: 48rem) 11rem, (min-width: 40rem) 30vw, 45vw"

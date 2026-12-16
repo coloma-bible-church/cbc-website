@@ -10,8 +10,12 @@ import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinL
 
 afterEach(cleanup)
 
-// A bulletin's first page, as Media serves it: portrait, as a US Letter page is
-const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 1035 }
+// A bulletin's first page, as Media serves it: a Letter page on its side, as the church's are
+const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 618 }
+
+// The box's shape and size, from its classes: one landscape shape for picture and icon alike
+const shape = (box: Element) =>
+  [...box.classList].filter((name) => /^(md:)?(aspect|w|h)-/.test(name)).join(' ')
 
 const bulletin = (day: string, preview: typeof PREVIEW | null = null): BulletinSummary => ({
   id: Number(day.replace(/-/g, '')),
@@ -33,12 +37,15 @@ describe('a bulletin’s address', () => {
 })
 
 describe('BulletinPage', () => {
-  it('is the picture of the first page, decorative, in a box its link can size', () => {
+  it('is the picture of the first page, decorative, in a landscape box its link sets the width of', () => {
     const { container } = render(
-      createElement(BulletinPage, { preview: PREVIEW, className: 'h-40 w-36', sizes: '9rem' }),
+      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36', sizes: '9rem' }),
     )
     const box = container.querySelector('[data-bulletin-page="preview"]')!
-    expect(box.className).toContain('h-40 w-36')
+    expect(shape(box)).toBe('aspect-[11/8.5] w-36')
+    // A page of another shape fits inside, standing at the box's foot, rather than stretching it
+    expect(box.className).toContain('min-h-0')
+    expect(box.className).toContain('items-end')
     const img = box.querySelector('img')!
     expect(img.getAttribute('alt')).toBe('')
     expect(img.getAttribute('sizes')).toBe('9rem')
@@ -46,11 +53,19 @@ describe('BulletinPage', () => {
     expect(container.querySelector('svg')).toBeNull()
   })
 
-  it('is the PDF icon until there’s a picture', () => {
+  it('is the PDF icon until there’s a picture, in the same box', () => {
     const { container } = render(
-      createElement(BulletinPage, { preview: null, iconClassName: 'size-20', sizes: '9rem' }),
+      createElement(BulletinPage, {
+        preview: null,
+        className: 'w-36',
+        iconClassName: 'size-20',
+        sizes: '9rem',
+      }),
     )
     expect(container.querySelector('img')).toBeNull()
+    expect(shape(container.querySelector('[data-bulletin-page="icon"]')!)).toBe(
+      'aspect-[11/8.5] w-36',
+    )
     const icon = container.querySelector('[data-bulletin-page="icon"] svg')!
     expect(icon.getAttribute('aria-hidden')).toBe('true')
     expect(icon.getAttribute('class')).toContain('size-20')
@@ -70,6 +85,18 @@ describe('FeaturedBulletin', () => {
     expect(picture.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
     expect(picture.getAttribute('tabindex')).toBe('-1')
     expect(picture.querySelector('img')?.getAttribute('alt')).toBe('')
+    expect(shape(picture.querySelector('[data-bulletin-page]')!)).toBe(
+      'aspect-[11/8.5] w-48 md:w-52',
+    )
+  })
+
+  it('has a heading on the site’s scale, and the PDF’s size in a weight the site loads', () => {
+    render(createElement(FeaturedBulletin, { bulletin: bulletin('2026-12-13', PREVIEW) }))
+    const heading = screen.getByRole('heading', { level: 2, name: 'This week’s bulletin' })
+    expect(heading.className).toContain('text-h3')
+    // Poppins comes in Thin and SemiBold only, so a lighter weight of it would be Thin
+    const size = screen.getByText('(245 KB)')
+    expect(size.className).toContain('font-sans')
   })
 
   it('shows the icon until there’s a picture', () => {
@@ -102,7 +129,7 @@ describe('BulletinList', () => {
     expect(links[0].querySelector('img')?.getAttribute('alt')).toBe('')
     expect(links[1].querySelector('img')).toBeNull()
     const boxes = [...container.querySelectorAll('[data-bulletin-page]')]
-    expect(boxes.map((box) => box.className.includes('h-44'))).toEqual([true, true])
+    expect(boxes.map(shape)).toEqual(['aspect-[11/8.5] w-full', 'aspect-[11/8.5] w-full'])
     // The size, beside the link
     expect(screen.getAllByText('245 KB')).toHaveLength(2)
   })

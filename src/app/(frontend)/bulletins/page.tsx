@@ -47,7 +47,7 @@ export default async function BulletinsPage({ searchParams }: Args) {
 
           {rest.length > 0 && (
             <section aria-labelledby="earlier-bulletins">
-              <h2 className="mb-6 text-2xl font-semibold" id="earlier-bulletins">
+              <h2 className="mb-6 text-h3 font-semibold" id="earlier-bulletins">
                 {featured ? 'Earlier bulletins' : 'Bulletins'}
               </h2>
               <BulletinList bulletins={rest} />
