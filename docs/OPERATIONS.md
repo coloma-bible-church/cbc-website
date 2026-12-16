@@ -14,7 +14,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
-| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing, the bulletin's Sunday snapshot (see [Google](#google)) and any [bulletin previews](#bulletin-previews) still to make |
+| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing, the bulletin's Sunday snapshot (see [Google](#google)) and any [bulletin previews](#bulletin-previews) still to make. To stop them all, see [Pausing the scheduled jobs](#pausing-the-scheduled-jobs) |
 | `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset, form and Contact page message emails from, through the web app's managed identity |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
@@ -108,6 +108,20 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 - **Redeploy without code changes** (for example after changing a GitHub secret or variable): `gh workflow run "Deploy to Azure"`
 - **Roll back by hand:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code. The automatic rollback doesn't change `main`, so after it, revert too, or the next deploy brings the bad code back (its preflight stops a build that can't start). If the rollback said the old build failed too, check the database and Azure before reverting anything: the code may be fine.
 - **Never** use "Re-run all jobs" on an older workflow run. It re-applies that commit's `main.bicep`, including its app settings.
+
+## Pausing the scheduled jobs
+
+The jobs timer (`logic-jobs-heedy36tgrl2q`) runs everything the site does on a schedule: scheduled publishing, the Sunday bulletin snapshot, and the bulletin previews. To stop them all at once, say because a job is doing damage, switch it off:
+
+```sh
+az resource update -g rg-cbc-website -n logic-jobs-heedy36tgrl2q --resource-type Microsoft.Logic/workflows --set properties.state=Disabled --query properties.state -o tsv
+```
+
+or, in the Azure portal, open `logic-jobs-heedy36tgrl2q` and choose **Disable**. A run already going finishes (a few seconds). Check the timer's **Run history**: no new runs should start.
+
+- **It stays off through deploys.** Each deploy reads the timer's state first and keeps it ([`scripts/jobs-timer-state.sh`](../scripts/jobs-timer-state.sh), the `jobsTimerState` parameter in [`main.bicep`](../main.bicep)). Before December 2026 a deploy switched it back on.
+- **Switching it back on:** the same command with `properties.state=Enabled`, or **Enable** in the portal.
+- **What's missed meanwhile.** Posts scheduled while it's off publish at its first run after it's back on. A Sunday snapshot that falls while it's off isn't taken later: upload that week's PDF by hand (see [A missing or wrong week](#a-missing-or-wrong-week)). So switch it back on before Sunday at 10:30 AM Eastern.
 
 ## Staging
 
