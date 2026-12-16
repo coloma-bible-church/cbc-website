@@ -688,7 +688,7 @@ Changes in Google Calendar reach the site within 15 minutes: a page reads the ca
 
 ### Weekly services and cancellations
 
-The site finds the weekly services itself, with nothing for editors to mark: a repeating event that falls on the same day of the week at the same time at least three weeks running is a weekly service. Each events page says them once, a day at a time ("Every Sunday: Sunday School 9:45 AM, Sunday Morning Worship 11:00 AM, …", using the events' own titles and times), with "from" or "through" a date when one starts or stops within the month. Everything else is listed by date, and only those dates get a dot on a month's calendar. So a class that meets every other week, or once a month, is listed date by date.
+The site finds the weekly services itself, with nothing for editors to mark: a repeating event that falls on the same day of the week at the same time at least three weeks running is a weekly service. Each events page says them once, a day at a time ("Every Sunday: Sunday School 9:45 AM, Sunday Morning Worship 11:00 AM, …", using the events’ own titles and times). `/events`, each year’s page and each month’s page say them the same way, in the same **Every week** box. When one stops within what’s shown, it says "through" that date ("Every Wednesday through May 26: …"). When one began isn’t said: a series’ first date is when someone put it on the calendar, not when the church began meeting. Everything else is listed by date, and only those dates get a dot on a month's calendar. So a class that meets every other week, or once a month, is listed date by date.
 
 **To cancel one week of a weekly service**, in Google Calendar either:
 

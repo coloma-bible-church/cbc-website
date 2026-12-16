@@ -13,7 +13,6 @@ import {
   type CalendarCancellation,
   type CalendarEvent,
   type CalendarItems,
-  type Occurrence,
   eventEndsAt,
   eventStartsAt,
   localTime,
@@ -30,7 +29,11 @@ export type WeeklyService = {
   weekday: number
   /** When it starts in Coloma, "09:45"; null for an all-day event */
   time: string | null
-  /** Its first day (YYYY-MM-DD) when that's within the span, so not every week of it */
+  /**
+   * Its first day (YYYY-MM-DD) when that's within the span, so not every week of it. The pages
+   * don't say it (src/components/Events/WeeklyServices.tsx), but a month leaves out a service
+   * that only begins after it.
+   */
   from?: string
   /** Its last day when that's within the span */
   through?: string
@@ -247,5 +250,40 @@ export function withinSpan(arranged: ArrangedEvents, { from, to }: Span): Arrang
       })),
     events: arranged.events.filter(inside),
     notMeeting: arranged.notMeeting.filter(inside),
+  }
+}
+
+const serviceKey = ({ title, weekday, time }: WeeklyService) =>
+  JSON.stringify([title, weekday, time])
+
+/**
+ * Several months, each arranged on its own (a year's, say), as one: each weekly service once, the
+ * same one wherever its title, day and time are; it stops ("through") only if it stops in the last
+ * month it meets. Everything listed by date, and every date not meeting, soonest first.
+ */
+export function combineMonths(months: ArrangedEvents[]): ArrangedEvents {
+  const services = new Map<string, WeeklyService>()
+  for (const month of months) {
+    for (const service of month.weekly) {
+      const key = serviceKey(service)
+      const earlier = services.get(key)
+      const combined: WeeklyService = {
+        title: service.title,
+        weekday: service.weekday,
+        time: service.time,
+      }
+      // When it began is the first month's to say; whether it stops, the last month's
+      const from = earlier ? earlier.from : service.from
+      if (from) combined.from = from
+      if (service.through) combined.through = service.through
+      services.set(key, combined)
+    }
+  }
+  return {
+    weekly: [...services.values()].sort(
+      (a, b) => a.weekday - b.weekday || (a.time ?? '').localeCompare(b.time ?? ''),
+    ),
+    events: months.flatMap((month) => month.events).sort(byStart),
+    notMeeting: months.flatMap((month) => month.notMeeting).sort(byStart),
   }
 }

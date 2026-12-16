@@ -78,7 +78,7 @@ export default async function EventsMonthPage({ params }: Args) {
         heading={label}
         innerClassName="mx-auto w-full max-w-[48rem]"
       >
-        <p>All times are Eastern.</p>
+        <p>The church calendar for {label}. All times are Eastern.</p>
       </Hero>
 
       <Section band="off-white" className="pt-12 pb-14" spaced={false}>
