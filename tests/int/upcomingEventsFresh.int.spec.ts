@@ -62,4 +62,19 @@ describe('the upcoming events pages show', () => {
     const { getUpcomingEvents } = await import('@/google/upcomingEvents')
     expect((await getUpcomingEvents())?.events.map(({ id }) => id)).toEqual(['cached'])
   })
+
+  it('are tried again a minute after a failed read that left nothing to show', async () => {
+    // The cache kept the failure: no events, read 2 minutes ago
+    cache.read.mockResolvedValue({ value: null, at: Date.now() - 2 * MINUTE })
+    google.fetchUpcomingEvents.mockResolvedValue(read(event('fresh')))
+    const { getUpcomingEvents } = await import('@/google/upcomingEvents')
+    expect((await getUpcomingEvents())?.events.map(({ id }) => id)).toEqual(['fresh'])
+  })
+
+  it('aren’t asked for again within that minute', async () => {
+    cache.read.mockResolvedValue({ value: null, at: Date.now() - 20_000 })
+    const { getUpcomingEvents } = await import('@/google/upcomingEvents')
+    expect(await getUpcomingEvents()).toBeNull()
+    expect(google.fetchUpcomingEvents).not.toHaveBeenCalled()
+  })
 })
