@@ -1,13 +1,16 @@
 import type { Metadata } from 'next/types'
 
 import configPromise from '@payload-config'
+import Link from 'next/link'
 import { getPayload } from 'payload'
 import React from 'react'
+import { Hero } from '@/components/Hero'
+import { Section } from '@/components/Section'
+import { sermonMetadata } from '@/components/Sermons/format'
 import { SiteSearchForm } from '@/components/SiteSearch/SiteSearchForm'
 import { SermonMatches } from '@/components/SiteSearch/SermonMatches'
+import { parseSermonQuery } from '@/sermons/queries'
 import { searchSermons } from './searchSermons'
-import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
-import { pageTitle } from '@/utilities/siteName'
 
 type Args = {
   searchParams: Promise<{
@@ -15,52 +18,55 @@ type Args = {
   }>
 }
 
-// Each word becomes its own pattern match, so keep searches short
-const MAX_QUERY_LENGTH = 100
-const MAX_WORDS = 8
+// The search box as the sermon search reads it: the first q, trimmed and shortened
+const searchedFor = (q: string | string[] | undefined) => parseSermonQuery({ q }).q
 
 export default async function Page({ searchParams: searchParamsPromise }: Args) {
-  const { q } = await searchParamsPromise
-  const query = (Array.isArray(q) ? q[0] : q)
-    ?.replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_QUERY_LENGTH)
-    .split(' ')
-    .slice(0, MAX_WORDS)
-    .join(' ')
-    .trim()
+  const query = searchedFor((await searchParamsPromise).q)
   // Only when there's something to look for: without a search, the page is just the box
   const sermonSearch = query
     ? await searchSermons(await getPayload({ config: configPromise }), query)
     : null
 
   return (
-    <div className="pt-24 pb-24">
-      <div className="container mb-16">
-        <div className="prose dark:prose-invert max-w-none text-center">
-          <h1 className="mb-8 lg:mb-16">Search</h1>
+    <>
+      <Hero compact heading="Search" innerClassName="mx-auto w-full max-w-[58rem]">
+        <p>Find sermons by topic, speaker, series or Bible passage.</p>
+      </Hero>
 
-          <div className="max-w-[50rem] mx-auto">
-            <SiteSearchForm q={query} />
-          </div>
+      <Section band="off-white" className="pt-12 pb-14" spaced={false}>
+        <div className="mx-auto max-w-[58rem]">
+          <SiteSearchForm q={query} />
+
+          {sermonSearch && (
+            <div className="mt-12">
+              <SermonMatches {...sermonSearch} />
+            </div>
+          )}
+
+          {query && !sermonSearch && (
+            // A long word or a pasted address wraps rather than widening the page on a phone
+            <p className="mt-8 [overflow-wrap:anywhere]">
+              No sermons, speakers or series match “{query}”. Try other words, or{' '}
+              <Link className="underline" href="/sermons">
+                see all sermons
+              </Link>
+              .
+            </p>
+          )}
         </div>
-      </div>
-
-      {sermonSearch && (
-        <div className="container">
-          <SermonMatches {...sermonSearch} />
-        </div>
-      )}
-
-      {query && !sermonSearch && <div className="container">No results found.</div>}
-    </div>
+      </Section>
+    </>
   )
 }
 
-export function generateMetadata(): Metadata {
-  // The same title when the page is shared, not the site's name alone
-  return {
-    title: pageTitle('Search'),
-    openGraph: mergeOpenGraph({ title: pageTitle('Search'), url: '/search' }),
-  }
+export async function generateMetadata({ searchParams }: Args): Promise<Metadata> {
+  return sermonMetadata({
+    title: 'Search',
+    description:
+      'Search the sermons preached at Coloma Bible Church by topic, speaker, series or Bible passage.',
+    path: '/search',
+    // Each search is an endless variation of this page, as on the sermon list
+    noindex: Boolean(searchedFor((await searchParams).q)),
+  })
 }

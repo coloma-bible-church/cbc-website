@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -9,12 +10,14 @@ import { SearchForm } from '@/components/Sermons/SearchForm'
  * The site search box. A plain GET form that searches when sent rather than as each word is typed:
  * every search also looks through the sermons' text, which is too costly to repeat per keystroke.
  * An empty box isn't sent, and one of only spaces goes to plain /search, so there's no bare "?q=".
+ * It looks like the sermon search's box and Search button: 44px tall, and 30px on a desktop. On a
+ * phone the button goes under the box, which leaves the box room for its hint.
  */
 export const SiteSearchForm: React.FC<{ q?: string }> = ({ q }) => (
   <SearchForm
     action="/search"
     aria-label="Search the site"
-    className="flex gap-2"
+    className="flex flex-col gap-3 sm:flex-row"
     // Starts afresh after each search, so the box shows what was searched
     key={q}
     role="search"
@@ -22,16 +25,23 @@ export const SiteSearchForm: React.FC<{ q?: string }> = ({ q }) => (
     <Label className="sr-only" htmlFor="search">
       Search
     </Label>
-    <Input
-      defaultValue={q}
-      id="search"
-      maxLength={100}
-      name="q"
-      placeholder="Words, a name or a passage, e.g. John 3:16"
-      required
-      type="search"
-    />
-    <Button size="sm" type="submit">
+    <div className="relative min-w-0 sm:flex-1">
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-navy"
+      />
+      <Input
+        className="h-11 pl-9 placeholder:text-navy/75 lg:h-[1.875rem]"
+        defaultValue={q}
+        id="search"
+        maxLength={100}
+        name="q"
+        placeholder="Topic, name or passage, e.g. John 3:16"
+        required
+        type="search"
+      />
+    </div>
+    <Button className="h-11 lg:h-[1.875rem] lg:min-h-0 lg:w-[6.5rem]" type="submit" variant="navy">
       Search
     </Button>
   </SearchForm>
