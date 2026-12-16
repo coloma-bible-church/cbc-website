@@ -3,6 +3,7 @@ import React from 'react'
 
 import { Media } from '@/components/Media'
 import type { Media as MediaType } from '@/payload-types'
+import type { Photo } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
 
 type HeroProps = {
@@ -10,6 +11,12 @@ type HeroProps = {
   heading: React.ReactNode
   /** The heading's level: the page's h1 unless the page has another */
   headingLevel?: 'h1' | 'h2'
+  /**
+   * A page's photo, as the fixed pages' globals give it (Home, About, Resources, Contact): from
+   * Media or built in, at its focal point. It stands in for media, image, imagePosition and
+   * imageAlt (empty, as the heading says what the page is).
+   */
+  photo?: Photo
   /** The photo behind, from the Media library… */
   media?: MediaType | number | null
   /** …or a picture imported into the code, with what it shows */
@@ -27,11 +34,15 @@ type HeroProps = {
   asidePlacement?: 'beside' | 'corner'
   /** A centered row of buttons, 20px under the heading */
   actions?: React.ReactNode
-  /** The photo's quality, 1 to 100: a photo under a navy overlay doesn't need 100 */
+  /** The photo's quality, 1 to 100: 75 unless given, as a photo under the navy doesn't need 100 */
   imageQuality?: number
   /** The photo's focal point, as CSS object-position: "50% 30%" */
   imagePosition?: string
-  /** How the navy meets the photo: laid over it (the default), or multiplied into it */
+  /**
+   * How the navy meets the photo: multiplied into it (the default with a photo, which a plain
+   * overlay leaves hazy), or laid over it (the default without one, as navy multiplied into the
+   * navy behind turns near-black)
+   */
   overlay?: 'multiply' | 'normal'
   /** Above the heading: a breadcrumb or a label */
   eyebrow?: React.ReactNode
@@ -39,6 +50,12 @@ type HeroProps = {
   align?: 'start' | 'center'
   /** For inner pages: no minimum height, and less room above and below */
   compact?: boolean
+  /**
+   * A heading alone over a photo (Sermons, Resources, Contact): the full hero's height from lg up,
+   * with the heading in the middle of it, and short on a phone, as a heading alone doesn't need
+   * Home's height. Use it with align="center" and nothing under the heading.
+   */
+  short?: boolean
   /** The heading's column, to line up with the page's body: e.g. mx-auto w-full max-w-[48rem] */
   innerClassName?: string
   className?: string
@@ -53,22 +70,32 @@ type HeroProps = {
 export const Hero: React.FC<HeroProps> = ({
   heading,
   headingLevel: Heading = 'h1',
-  media,
-  image,
-  imageAlt,
+  photo,
+  media: mediaProp,
+  image: imageProp,
+  imageAlt: imageAltProp,
   children,
   aside,
   asidePlacement = 'beside',
   actions,
-  imageQuality,
-  imagePosition,
-  overlay = 'normal',
+  imageQuality = 75,
+  imagePosition: imagePositionProp,
+  overlay: overlayProp,
   eyebrow,
   align = 'start',
   compact,
+  short,
   innerClassName,
   className,
 }) => {
+  // A page's photo: from Media if it has one, else the built-in picture (a src wins over Media)
+  const media = photo ? photo.media : mediaProp
+  const image = photo ? (photo.media ? undefined : photo.image) : imageProp
+  const imageAlt = photo ? '' : imageAltProp
+  const imagePosition = photo ? photo.position : imagePositionProp
+  const overlay = overlayProp ?? (media || image ? 'multiply' : 'normal')
+  // A short hero has a compact hero's padding, and heights of its own
+  const tight = compact || short
   const hasChildren = React.Children.toArray(children).length > 0
   const hasBelow = hasChildren || Boolean(actions)
   const corner = Boolean(aside) && asidePlacement === 'corner'
@@ -76,9 +103,10 @@ export const Hero: React.FC<HeroProps> = ({
     <section
       className={cn(
         'band-navy @container relative isolate -mt-header flex items-center overflow-hidden bg-navy pt-header text-white',
-        compact ? 'min-h-0' : 'min-h-hero',
+        // A short hero's heading sits in the middle of the whole frame, which is 280px on a phone
+        short ? 'min-h-[17.5rem] pb-header lg:min-h-hero' : compact ? 'min-h-0' : 'min-h-hero',
         // Centered with nothing under the heading: it sits in the middle of the whole frame, as designed
-        align === 'center' && !hasBelow && !compact && 'pb-header',
+        align === 'center' && !hasBelow && !tight && 'pb-header',
         className,
       )}
       data-header-overlay
@@ -105,7 +133,7 @@ export const Hero: React.FC<HeroProps> = ({
         )}
       />
 
-      <div className={cn('container', compact ? 'py-8 md:py-12' : 'py-section')}>
+      <div className={cn('container', tight ? 'py-8 md:py-12' : 'py-section')}>
         <div
           className={cn(
             'grid gap-10',

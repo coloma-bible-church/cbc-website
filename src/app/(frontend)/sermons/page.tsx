@@ -82,6 +82,7 @@ export default async function SermonsPage({ searchParams }: Args) {
         }
         image={heroImage}
         imageAlt=""
+        short
       />
 
       {latest && (
@@ -176,8 +177,10 @@ export default async function SermonsPage({ searchParams }: Args) {
 
 export async function generateMetadata({ searchParams }: Args): Promise<Metadata> {
   const query = parseSermonQuery(await searchParams)
+  const title = query.reference ? `Sermons on ${formatPassage(query.reference)}` : 'Sermons'
   return sermonMetadata({
-    title: query.reference ? `Sermons on ${formatPassage(query.reference)}` : 'Sermons',
+    // Each page of the list has its own title, as the bulletins' do
+    title: query.page > 1 ? `${title}, page ${query.page}` : title,
     description:
       'Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.',
     // The page's own address, written the one way the site links to it

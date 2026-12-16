@@ -32,11 +32,6 @@ export const HomeHero: React.FC<{
     // as designed: the buttons' top at 386px of 656
     className="xl:pb-12"
     heading={hero.heading}
-    image={hero.photo.media ? undefined : hero.photo.image}
-    imageAlt=""
-    imagePosition={hero.photo.position}
-    imageQuality={75}
-    media={hero.photo.media}
-    overlay="multiply"
+    photo={hero.photo}
   />
 )
