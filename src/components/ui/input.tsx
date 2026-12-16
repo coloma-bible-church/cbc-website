@@ -2,7 +2,7 @@ import { cn } from '@/utilities/ui'
 import * as React from 'react'
 
 /**
- * A text field in the design's style: a thin navy outline with square-ish corners, on the band's
+ * A text field in the design's style: a thin navy border with square-ish corners, on the band's
  * own background. The keyboard focus outline is the site's own (globals.css), as on every other
  * control, so nothing here sets an outline or a ring.
  */

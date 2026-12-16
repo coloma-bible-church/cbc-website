@@ -335,6 +335,13 @@ describe('the site search', () => {
       expect(headings(html)).toEqual([])
       expect(html).toContain(`${NOTHING_FOUND} “zzzz”.`)
       expect(links(html)).toContainEqual({ href: '/sermons', text: 'see all sermons' })
+
+      // It repeats the search, which may be one long word or a pasted address: that wraps, rather
+      // than widening the page past a phone's screen
+      const long = await searchPage(`https://example.com/${'z'.repeat(80)}`)
+      expect(long).toMatch(
+        new RegExp(`<p class="[^"]*\\[overflow-wrap:anywhere\\][^"]*">${NOTHING_FOUND}`),
+      )
     })
 
     it('shows what was searched for in the box', async () => {

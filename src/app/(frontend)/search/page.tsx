@@ -45,7 +45,8 @@ export default async function Page({ searchParams: searchParamsPromise }: Args) 
           )}
 
           {query && !sermonSearch && (
-            <p className="mt-8">
+            // A long word or a pasted address wraps rather than widening the page on a phone
+            <p className="mt-8 [overflow-wrap:anywhere]">
               No sermons, speakers or series match “{query}”. Try other words, or{' '}
               <Link className="underline" href="/sermons">
                 see all sermons
