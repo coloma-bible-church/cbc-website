@@ -4,7 +4,14 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { MonthCalendar } from '@/components/Events/MonthCalendar'
 import { WeeklyServices } from '@/components/Events/WeeklyServices'
-import { arrangeEvents, withinSpan, withoutEnded } from '@/events/arrange'
+import {
+  type ArrangedEvents,
+  arrangeEvents,
+  combineMonths,
+  type WeeklyService,
+  withinSpan,
+  withoutEnded,
+} from '@/events/arrange'
 import { groupEventsByDay } from '@/events/group'
 import {
   addMonths,
@@ -534,8 +541,9 @@ describe('the weekly services', () => {
       'Every Sunday: Sunday School 9:45 AM, Sunday Morning Worship 11:00 AM, Sunday Evening Worship 6:00 PM' +
         'Not meeting Sunday, January 24: Sunday Evening Worship',
       `Every Wednesday: ${WEDNESDAY} 6:30 PMNot meeting Wednesday, January 20`,
-      // Said once for the day when its services all start (or stop) together
-      'Every Friday from January 15: Youth group 7:00 PM',
+      // It began on January 15, which isn't said: a series' first date is when someone put it on
+      // the calendar, not when the church began meeting
+      'Every Friday: Youth group 7:00 PM',
     ])
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Every week')
   })
@@ -553,5 +561,31 @@ describe('a weekday’s services that share a title', () => {
     render(createElement(WeeklyServices, { notMeeting, now: from, services: weekly }))
     const text = plain(screen.getAllByRole('listitem')[0].textContent)
     expect(text).toContain('Not meeting Sunday, January 10: Worship')
+  })
+})
+
+describe('several months as one, as a year’s page shows them', () => {
+  const service = (over: Partial<WeeklyService> = {}): WeeklyService => ({
+    title: 'Worship',
+    weekday: 0,
+    time: '11:00',
+    ...over,
+  })
+  const month = (weekly: WeeklyService[]): ArrangedEvents => ({
+    weekly,
+    events: [],
+    notMeeting: [],
+  })
+
+  it('has each weekly service once, stopping only if it stops in the last month it meets', () => {
+    const { weekly } = combineMonths([
+      month([service({ from: '2027-01-03' }), service({ title: 'Class', through: '2027-01-27' })]),
+      month([service({ through: '2027-02-21' })]),
+      month([service()]),
+    ])
+    expect(weekly).toEqual([
+      service({ from: '2027-01-03' }),
+      service({ title: 'Class', through: '2027-01-27' }),
+    ])
   })
 })

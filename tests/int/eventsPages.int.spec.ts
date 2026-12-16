@@ -186,17 +186,40 @@ describe('a month’s page', () => {
 })
 
 describe('a year’s page', () => {
-  it('lists its twelve months, each with how many events it has besides the weekly services', async () => {
+  it('shows the weekly services as the other events pages do, then its twelve months', async () => {
+    vi.stubEnv('GOOGLE_CALENDAR_ID', 'abc123@group.calendar.google.com')
     const markup = await html(YearPage(yearArgs('2026')))
+    vi.unstubAllEnvs()
     expect(markup).toMatch(/<h1[^>]*>2026<\/h1>/)
+    expect(markup).toContain('The church calendar for 2026. All times are Eastern.')
+    // The weekly services, worded as on the month's page and /events, and the week not meeting
+    expect(markup).toContain('id="every-week"')
+    expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30`)
+    expect(markup).toContain(
+      'Not meeting <time dateTime="2026-12-23">Wednesday, December 23</time>',
+    )
+    expect(markup).toContain('Follow the calendar')
+
     const months = links(markup).filter(([href]) => /^\/events\/2026\/\d\d$/.test(href))
     expect(months).toHaveLength(12)
     expect(months[0]).toEqual(['/events/2026/01', 'January'])
     expect(months[11]).toEqual(['/events/2026/12', 'December'])
-    // December: the carol sing; the canceled Wednesday isn't an event
-    expect(markup).toMatch(/December<\/a><\/h2><p[^>]*>1 event<\/p>/)
-    expect(markup).toMatch(/January<\/a><\/h2><p[^>]*>No events<\/p>/)
+    // Each month's events besides the weekly services. December: the carol sing; the canceled
+    // Wednesday isn't an event.
+    expect(markup).toMatch(/December<\/a><\/h2><p[^>]*>1 other event<\/p>/)
+    expect(markup).toMatch(/January<\/a><\/h2><p[^>]*>No other events<\/p>/)
     expect(calendar.getMonthEvents).toHaveBeenCalledTimes(12)
+  })
+
+  it('counts plain events in a year without weekly services', async () => {
+    calendar.getMonthEvents.mockImplementation(async (key: string) =>
+      key === '2026-12'
+        ? { ...december(), weekly: [], notMeeting: [] }
+        : { weekly: [], events: [], notMeeting: [] },
+    )
+    const markup = await html(YearPage(yearArgs('2026')))
+    expect(markup).not.toContain('id="every-week"')
+    expect(markup).toMatch(/January<\/a><\/h2><p[^>]*>No events<\/p>/)
   })
 
   it('links to the years either side, within the calendar’s years', async () => {

@@ -15,16 +15,10 @@ import { cn } from '@/utilities/ui'
 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
-// "from January 3", "through March 21", or both: when a service starts or stops within what's
-// shown, if it does
-function range({ from, through }: WeeklyService, now?: Date): string {
-  return [
-    from && `from ${formatShortDay(from, now)}`,
-    through && `through ${formatShortDay(through, now)}`,
-  ]
-    .filter(Boolean)
-    .join(' ')
-}
+// "through March 21", when a service stops within what's shown. When one began isn't said: a
+// series' first date is when someone put it on the calendar, not when the church began meeting.
+const range = ({ through }: WeeklyService, now?: Date): string =>
+  through ? `through ${formatShortDay(through, now)}` : ''
 
 // "Sunday School 9:45 AM", with its range when the day's services don't share one
 const serviceText = (service: WeeklyService, now: Date | undefined, shared: boolean) => {
@@ -83,7 +77,7 @@ export const WeeklyServices: React.FC<{
       <ul className="mt-3 space-y-3">
         {weekdays.map((weekday) => {
           const day = services.filter((service) => service.weekday === weekday)
-          // "Every Sunday from January 3: …" when they all start (or stop) together
+          // "Every Wednesday through May 26: …" when they all stop together
           const shared = day.every((service) => range(service, now) === range(day[0], now))
           const when = shared && range(day[0], now)
           return (

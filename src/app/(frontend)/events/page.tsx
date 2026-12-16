@@ -20,9 +20,9 @@ export default function EventsPage() {
 
       <Section band="off-white" className="pt-12 pb-14" spaced={false}>
         <div className="mx-auto max-w-[48rem]">
-          <SubscribeLinks />
-          <BrowseByMonth className="mt-4 mb-10" />
-          <UpcomingEvents />
+          <BrowseByMonth />
+          <SubscribeLinks className="mt-4" />
+          <UpcomingEvents className="mt-10" />
         </div>
       </Section>
     </>
