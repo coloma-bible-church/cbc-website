@@ -30,8 +30,8 @@ const hymns = (list: ResourcesHymn[]): ResourcesContent['hymns'] => ({
   heading: 'New Hymns',
   hymns: list,
 })
-// A bulletin's first page, as Media serves it
-const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 1035 }
+// A bulletin's first page, as Media serves it: a Letter page on its side, as the church's are
+const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 618 }
 
 const bulletins = (
   titles: string[],
@@ -161,11 +161,27 @@ describe('BulletinsBand', () => {
     expect(withPreview.querySelector('svg')).toBeNull()
     expect(withIcon.querySelector('img')).toBeNull()
     expect(withIcon.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
-    // The same box for both, so the Sundays under them line up
+    // The same landscape box for both, so the Sundays under them line up
     const boxes = [...container.querySelectorAll('[data-bulletin-page]')]
     expect(boxes.map((box) => box.getAttribute('data-bulletin-page'))).toEqual(['preview', 'icon'])
-    expect(boxes[0].className).toContain('h-44')
-    expect(boxes[1].className).toContain('h-44')
+    for (const box of boxes) {
+      expect(box.className).toContain('aspect-[11/8.5]')
+      expect(box.className).toContain('w-36')
+    }
+  })
+
+  it('keeps that box with no pictures yet, so the band doesn’t change height when one comes', () => {
+    const { container } = render(
+      createElement(BulletinsBand, {
+        content: bulletins(['Sunday, December 13, 2026', 'Sunday, December 6, 2026']),
+      }),
+    )
+    const boxes = [...container.querySelectorAll('[data-bulletin-page="icon"]')]
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) {
+      expect(box.className).toContain('aspect-[11/8.5]')
+      expect(box.className).toContain('w-36')
+    }
   })
 
   it('has the quiet line and the button with none', () => {

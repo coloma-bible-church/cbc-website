@@ -16,7 +16,6 @@ import type { ResourcesContent } from '../types'
 export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }> = ({
   content,
 }) => {
-  const anyPreview = content.bulletins.some((bulletin) => bulletin.preview)
   return (
     <Section
       aria-labelledby="resources-bulletins"
@@ -36,8 +35,8 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
             >
               <a className="group flex min-h-11 flex-col items-center gap-3" href={bulletin.href}>
                 <BulletinPage
-                  // Once any has a picture, the same box for each, so the Sundays under them line up
-                  className={anyPreview ? 'h-44 w-36' : undefined}
+                  // The same box for each, picture or icon, so the Sundays under them line up
+                  className="w-36"
                   iconClassName="size-20"
                   preview={bulletin.preview}
                   sizes="9rem"

@@ -214,6 +214,9 @@ describe('BottomPanels', () => {
       expect(link.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
       expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
       expect(link.querySelector('img')).toBeNull()
+      const box = link.querySelector('[data-bulletin-page]')!
+      expect(box.className).toContain('aspect-[11/8.5]')
+      expect(box.className).toContain('w-32')
     })
 
     it('shows a picture of the first page once there is one, which adds nothing to the link’s name', () => {
@@ -230,6 +233,10 @@ describe('BottomPanels', () => {
       expect(img.getAttribute('width')).toBe('800')
       expect(img.getAttribute('height')).toBe('1035')
       expect(link.querySelector('svg')).toBeNull()
+      // In the same landscape box as the icon, so the panel is as tall with either
+      const box = link.querySelector('[data-bulletin-page]')!
+      expect(box.className).toContain('aspect-[11/8.5]')
+      expect(box.className).toContain('w-32')
     })
 
     it('links to the earlier bulletins', () => {

@@ -8,14 +8,18 @@ import { cn } from '@/utilities/ui'
 /**
  * A bulletin's first page, as a small sheet of paper: the picture the site made of it, with a
  * hairline edge and a soft shadow that lifts a little when its link is hovered (put it in a link
- * with the `group` class). It keeps the page's own shape inside a box that `className` sizes,
- * standing at the box's foot, so a row of them lines up on what's under them. Without a picture
- * yet, the PDF icon, in the middle of the same box. Decorative: the link around it names the PDF.
+ * with the `group` class). The box is a Letter page on its side, the church's bulletins' own shape,
+ * so the picture fills it; a page of another shape keeps its own inside it, standing at its foot.
+ * Without a picture yet, the PDF icon, in the middle of the same box, so a row of them lines up on
+ * what's under them either way. Decorative: the link around it names the PDF.
  */
 export const BulletinPage: React.FC<{
   preview?: BulletinPreview | null
-  /** The box: its height and width, e.g. "h-40 w-36" */
-  className?: string
+  /**
+   * The box's width, e.g. "w-36": its height follows from the shape. Required, since without one
+   * the box is only as wide as the icon and too short for it.
+   */
+  className: string
   /** The icon's size, when there's no picture */
   iconClassName?: string
   /** How wide the page shows at most, for the browser's choice of size (next/image's `sizes`) */
@@ -24,7 +28,12 @@ export const BulletinPage: React.FC<{
   preload?: boolean
 }> = ({ preview, className, iconClassName, sizes, preload }) => (
   <span
-    className={cn('flex justify-center', preview ? 'items-end' : 'items-center', className)}
+    // Exactly that shape (min-h-0), so a taller page shrinks to fit rather than stretching the box
+    className={cn(
+      'flex aspect-[11/8.5] min-h-0 justify-center',
+      preview ? 'items-end' : 'items-center',
+      className,
+    )}
     data-bulletin-page={preview ? 'preview' : 'icon'}
   >
     {preview ? (
