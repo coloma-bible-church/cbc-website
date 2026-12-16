@@ -10,8 +10,8 @@ import type { Sermon } from '../../../payload-types'
 import { SERMONS_TAG, VOICES_TAG } from '../../../utilities/cacheTags'
 import { buildSearchText } from './deriveSermonFields'
 
-// Both tags are expired at once rather than refreshed in the background, so a sermon just saved, or
-// a speaker just corrected, shows on the next look, not the one after
+// The sermons and voices tags are expired at once rather than refreshed in the background, so a
+// sermon just saved, or a speaker just corrected, shows on the next look, not the one after
 export const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
 
 export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({

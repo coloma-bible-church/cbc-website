@@ -55,9 +55,10 @@ export const Media: CollectionConfig = {
   ],
   hooks: {
     beforeOperation: [capPublicReads()],
-    // Every cache that holds a photo filled in is kept under MEDIA_TAG too: the home page's photos,
-    // bulletin previews, and series' and speakers' own pages (getSeries, getSpeaker). Sermon lists
-    // and the voice references hold none, so a photo upload or a bulletin preview leaves them be.
+    // Every cache that holds a photo filled in is kept under MEDIA_TAG too: the Home, About,
+    // Contact and Resources pages (cachedPageGlobal), bulletin previews, and series' and speakers'
+    // own pages (getSeries, getSpeaker). Sermon lists and the voice references hold none, so a
+    // photo upload or a bulletin preview leaves them be.
     afterChange: [revalidateMedia],
     afterDelete: [revalidateMedia],
   },

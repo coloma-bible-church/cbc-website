@@ -4,8 +4,9 @@
 import type { Config } from '@/payload-types'
 
 /**
- * Sermon lists, filters, published slugs, the podcast feed, the sermons sitemap and the home
- * page's latest sermon. Expired by a sermon, speaker, series or recording change (revalidateSermon).
+ * Sermon, series and speaker pages, sermon lists, filters, published slugs, the podcast feed, the
+ * sermons sitemap, the voice references and the home page's latest sermon. Expired by a sermon,
+ * speaker, series or recording change (revalidateSermon).
  */
 export const SERMONS_TAG = 'sermons'
 

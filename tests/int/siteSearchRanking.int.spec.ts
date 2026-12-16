@@ -76,6 +76,12 @@ describe('the site search’s order', () => {
         passages: [{ book: 'Eph', startChapter: part }],
       })
     }
+    // Among the newest, and found through its title as well as the series' descriptions
+    await sermon({
+      title: 'Faithful in Little',
+      date: '2025-03-20T16:00:00.000Z',
+      passages: [{ book: 'Luke', startChapter: 16 }],
+    })
     // Older sermons with the words in their titles
     await sermon({
       title: 'Saved by Grace',
@@ -150,6 +156,12 @@ describe('the site search’s order', () => {
   it('finds a title with a curly apostrophe from a straight one', async () => {
     const found = await searchSermons(payload, "God's")
     expect(titles(found)).toEqual(['God’s Promises', 'Part 6', 'Part 5', 'Part 4', 'Part 3'])
+    expect(found?.sermons.totalDocs).toBe(SEARCH_SERMON_LIMIT + 2)
+  })
+
+  it('lists a sermon once when it has the words in its title and is among the newest', async () => {
+    const found = await searchSermons(payload, 'faithful')
+    expect(titles(found)).toEqual(['Faithful in Little', 'Part 6', 'Part 5', 'Part 4', 'Part 3'])
     expect(found?.sermons.totalDocs).toBe(SEARCH_SERMON_LIMIT + 2)
   })
 
