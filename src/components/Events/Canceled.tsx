@@ -26,7 +26,7 @@ export const CanceledNotice: React.FC<{ className?: string; events: CalendarEven
     className={cn('border border-l-4 border-navy/15 border-l-accent-hover bg-white p-5', className)}
   >
     <h2 className="flex items-center gap-2 text-h3 font-semibold" id="canceled-soon">
-      <CalendarX2 aria-hidden="true" className="size-5 shrink-0 text-accent-hover" />
+      <CalendarX2 aria-hidden="true" className="size-[0.8em] shrink-0 text-accent-hover" />
       Canceled
     </h2>
     <ul className="mt-3 space-y-2">
