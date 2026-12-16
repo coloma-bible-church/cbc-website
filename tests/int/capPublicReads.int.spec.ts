@@ -98,6 +98,10 @@ describe('capPublicReads', () => {
     ['limit=-1&depth=1', 10],
     ['limit=1.5', 10],
     ['page=-1&limit=1', 1],
+    // Payload passes on a limit that isn't a number as it is (text, or a list when it's repeated),
+    // which the database reads as no limit at all
+    ['limit=all', 10],
+    ['limit=1&limit=2', 10],
   ])('answers /api/sermons?%s with the first page', async (query, length) => {
     const res = await handleEndpoints({
       config: payload.config,

@@ -12,9 +12,10 @@ const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as numb
  * documents the capped read points to, and capping them would leave some as bare ids.
  *
  * A limit, page or depth that isn't a whole number above 0 gets the default (10, the first page,
- * 0). Payload reads a negative limit as no limit at all, and the database turns down a fractional
- * limit (and PostgreSQL a negative page), a server error that a handful of junk addresses could
- * repeat often enough to set off the server-error alert.
+ * 0). Payload reads a negative limit as no limit at all, and the database does the same with one
+ * that isn't a number (?limit=all, which Payload passes on as text). The database turns down a
+ * fractional limit (and PostgreSQL a negative page), a server error that a handful of junk
+ * addresses could repeat often enough to set off the server-error alert.
  */
 export function capPublicReads<T extends CollectionSlug>(): CollectionBeforeOperationHook<T> {
   return ({ args, operation, req }) => {
