@@ -15,8 +15,11 @@ import { cn } from '@/utilities/ui'
  */
 export const BulletinPage: React.FC<{
   preview?: BulletinPreview | null
-  /** The box's width, e.g. "w-36": its height follows from the shape */
-  className?: string
+  /**
+   * The box's width, e.g. "w-36": its height follows from the shape. Required, since without one
+   * the box is only as wide as the icon and too short for it.
+   */
+  className: string
   /** The icon's size, when there's no picture */
   iconClassName?: string
   /** How wide the page shows at most, for the browser's choice of size (next/image's `sizes`) */

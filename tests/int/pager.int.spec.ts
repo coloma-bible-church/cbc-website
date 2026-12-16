@@ -63,6 +63,19 @@ describe('Pager', () => {
     ])
   })
 
+  it('lets the links wrap without "Page X of Y", for long month names on a phone', () => {
+    render(
+      createElement(Pager, {
+        label: 'Months',
+        next: { href: '/events/2026/11', label: 'November 2026' },
+        previous: { href: '/events/2026/09', label: 'September 2026' },
+      }),
+    )
+    const nav = screen.getByRole('navigation', { name: 'Months' })
+    expect(nav.className).toContain('flex-wrap')
+    expect(nav.className).not.toContain('grid')
+  })
+
   it('is nothing with nowhere to go', () => {
     const { container } = render(createElement(Pager, { label: 'Months', status: 'Page 1 of 1' }))
     expect(container.innerHTML).toBe('')
@@ -91,6 +104,9 @@ describe('Pager', () => {
       for (const name of ['border-navy/15', 'hover:border-navy/40', 'min-h-11', 'bg-white']) {
         expect(classes[0], name).toContain(name)
       }
+      // 12px each side, in place of the wider padding the button gives one with an icon
+      expect(classes[0].split(' ')).toContain('has-[>svg]:px-3')
+      expect(classes[0]).not.toContain('has-[>svg]:px-4')
     }
   })
 })
