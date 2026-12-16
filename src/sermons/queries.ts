@@ -292,13 +292,14 @@ const listOptions = {
 
 /**
  * One page of the sermons matching a search, newest first unless it asks for the oldest. `ids` are
- * from relatedIds.
+ * from relatedIds. `also` narrows the search further, as the site search does to find titles.
  */
 export async function findSermons(
   payload: Payload,
   query: SermonQuery,
   ids: RelatedIds = {},
   limit = SERMONS_PER_PAGE,
+  also?: Where,
 ): Promise<SermonResults> {
   const page = query.page
   const sort = query.sort === 'oldest' ? 'date' : '-date'
@@ -314,6 +315,7 @@ export async function findSermons(
     return results([], 0)
   }
   const where = sermonWhere(query, ids)
+  if (also) where.and = [...(where.and ?? []), also]
   const reference = query.reference
 
   if (reference?.startVerse == null) {
