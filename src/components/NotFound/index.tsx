@@ -27,7 +27,7 @@ export const NotFoundContent: React.FC = () => (
         </div>
 
         <section aria-labelledby="not-found-search">
-          <h2 className="mb-4 text-2xl font-semibold" id="not-found-search">
+          <h2 className="mb-4 text-h3 font-semibold" id="not-found-search">
             Looking for a sermon?
           </h2>
           <SiteSearchForm />

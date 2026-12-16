@@ -15,14 +15,21 @@ import { cn } from '@/utilities/ui'
 import { formatSermonDay, serviceLabel } from './format'
 import { SermonPlayButton } from './SermonPlayButton'
 
-// Joins the parts of a line with a dot that screen readers skip
-export const dotted = (parts: React.ReactNode[]) =>
-  parts.filter(Boolean).map((part, index) => (
+/**
+ * Joins the parts of a line with a dot that screen readers skip. A narrow line breaks after a dot,
+ * never before one, and never before the last part, so it can't end up alone on a line ("45 min").
+ */
+export const dotted = (parts: React.ReactNode[]) => {
+  const shown = parts.filter(Boolean)
+  return shown.map((part, index) => (
     <Fragment key={index}>
-      {index > 0 && <span aria-hidden="true">{'\u00a0· '}</span>}
+      {index > 0 && (
+        <span aria-hidden="true">{index === shown.length - 1 ? '\u00a0·\u00a0' : '\u00a0· '}</span>
+      )}
       {part}
     </Fragment>
   ))
+}
 
 /**
  * One sermon: a play button beside its title, speaker, when and what it's on, and a download link.
@@ -75,7 +82,8 @@ export const SermonCard: React.FC<{
             headings' Poppins */}
         <Heading
           className={cn(
-            'text-xl font-semibold leading-snug [overflow-wrap:anywhere]',
+            // text-pretty: a long title doesn't leave one word alone on its last line
+            'text-xl font-semibold leading-snug text-pretty [overflow-wrap:anywhere]',
             !featured && 'font-sans',
           )}
         >
