@@ -35,6 +35,38 @@ export function sortEntries<T extends Pick<SermonIndexEntry, 'name' | 'latest'>>
   return [...entries].sort(order === 'name' ? byName : byRecent)
 }
 
+/**
+ * Series, speakers or services, two across on a desktop: each one's name, how many sermons it has
+ * and when the latest was preached. The site search lists the ones it finds the same way.
+ */
+export const SermonIndexList: React.FC<{
+  entries: SermonIndexEntry[]
+  /** The heading level of each name, one below the page's own heading */
+  headingLevel?: 'h2' | 'h3'
+}> = ({ entries, headingLevel: Heading = 'h2' }) => (
+  <ul className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
+    {entries.map(({ count, href, latest, name }) => (
+      <li key={href}>
+        <Heading className="font-sans text-xl font-semibold leading-snug">
+          <Link className="hover:underline" href={href}>
+            {name}
+          </Link>
+        </Heading>
+        <p className="mt-1 text-sm text-navy/75">
+          {dotted([
+            `${count} ${count === 1 ? 'sermon' : 'sermons'}`,
+            latest && (
+              <>
+                most recent <time dateTime={latest}>{formatSermonDate(latest)}</time>
+              </>
+            ),
+          ])}
+        </p>
+      </li>
+    ))}
+  </ul>
+)
+
 const ORDERS: { order: IndexOrder; label: string; search: string }[] = [
   { order: 'recent', label: 'Most recent', search: '' },
   { order: 'name', label: 'A–Z', search: '?sort=name' },
@@ -86,31 +118,7 @@ export const SermonIndex: React.FC<{
           </nav>
         )}
 
-        {entries.length > 0 ? (
-          <ul className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
-            {entries.map(({ count, href, latest, name }) => (
-              <li key={href}>
-                <h2 className="text-xl font-semibold leading-snug md:text-[1.375rem]">
-                  <Link className="hover:underline" href={href}>
-                    {name}
-                  </Link>
-                </h2>
-                <p className="mt-1 text-sm text-navy/75">
-                  {dotted([
-                    `${count} ${count === 1 ? 'sermon' : 'sermons'}`,
-                    latest && (
-                      <>
-                        most recent <time dateTime={latest}>{formatSermonDate(latest)}</time>
-                      </>
-                    ),
-                  ])}
-                </p>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p>{empty}</p>
-        )}
+        {entries.length > 0 ? <SermonIndexList entries={entries} /> : <p>{empty}</p>}
       </div>
     </Section>
   </>
