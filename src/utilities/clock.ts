@@ -4,7 +4,7 @@
 // code, so pages, the admin and the tests can all use it.
 
 // Between a time and its am or pm
-const NO_BREAK = ' '
+const NO_BREAK = '\u00a0'
 
 /** "9:45 am", from a time of day on a 24-hour clock */
 export function formatClock({ hour, minute }: { hour: number; minute: number }): string {

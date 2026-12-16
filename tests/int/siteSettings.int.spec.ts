@@ -12,10 +12,10 @@ import {
   serviceShortName,
   telHref,
 } from '@/SiteSettings/format'
+import { startTestPayload } from '../helpers/testPayload'
 
 // A no-break space before am or pm, so a line never ends between a time and its am or pm
 const nbsp = (time: string) => time.replace(' ', '\u00a0')
-import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
 vi.mock('next/cache', () => ({
@@ -43,6 +43,8 @@ describe('service times', () => {
       expect(formatTime(typed), typed).toBe(nbsp(shown))
     }
     expect(formatTime('6:30 pm')).toBe('6:30\u00a0pm')
+    // As the site shows it, say pasted back from a page
+    expect(formatTime('6:30\u00a0pm')).toBe('6:30\u00a0pm')
   })
 
   it("aren't anything else", () => {
