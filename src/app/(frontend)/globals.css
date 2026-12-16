@@ -356,7 +356,8 @@
   transition: none !important;
 }
 
-/* A page with its own map (the Contact page's data-page-map) doesn't repeat it in the footer */
+/* A page with its own map (the Contact page's data-page-map) doesn't repeat it in the footer: the
+   footer's map and its "Get directions" go together, and the address stays where it always is */
 :root:has([data-page-map]) .footer-map {
   display: none;
 }
