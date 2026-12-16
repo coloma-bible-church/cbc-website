@@ -98,7 +98,7 @@ export default async function EventsYearPage({ params }: Args) {
               const events = arranged[index]?.events
               return (
                 <li key={key}>
-                  <h2 className="text-xl font-semibold leading-snug md:text-[1.375rem]">
+                  <h2 className="font-sans text-xl font-semibold leading-snug">
                     <Link className="hover:underline" href={eventsMonthPath(key)}>
                       {monthLabel(key).split(' ')[0]}
                     </Link>

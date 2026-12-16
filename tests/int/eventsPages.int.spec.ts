@@ -129,8 +129,9 @@ describe('a month’s page', () => {
     // Today is marked
     expect(markup).toMatch(/<span aria-current="date"[^>]*>14<\/span>/)
 
-    // The Wednesday service, once, and the week it isn't meeting
-    expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30`)
+    // The Wednesday service, once, and the week it isn't meeting; times as the rest of the site
+    // writes them, a no-break space keeping "pm" with its time
+    expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`)
     expect(markup).toContain(
       'Not meeting <time dateTime="2026-12-23">Wednesday, December 23</time>',
     )
@@ -141,6 +142,7 @@ describe('a month’s page', () => {
       ),
     )
     expect(markup).toContain('Carol sing')
+    expect(markup).toMatch(/6:00\s–\s7:30\u00a0pm/)
     expect(markup.match(new RegExp(WEDNESDAY, 'g'))).toHaveLength(2)
   })
 
@@ -194,7 +196,7 @@ describe('a year’s page', () => {
     expect(markup).toContain('The church calendar for 2026. All times are Eastern.')
     // The weekly services, worded as on the month's page and /events, and the week not meeting
     expect(markup).toContain('id="every-week"')
-    expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30`)
+    expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`)
     expect(markup).toContain(
       'Not meeting <time dateTime="2026-12-23">Wednesday, December 23</time>',
     )

@@ -12,6 +12,9 @@ import {
   serviceShortName,
   telHref,
 } from '@/SiteSettings/format'
+
+// A no-break space before am or pm, so a line never ends between a time and its am or pm
+const nbsp = (time: string) => time.replace(' ', '\u00a0')
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -37,8 +40,9 @@ describe('service times', () => {
       ['18:30', '6:30 pm'],
       ['  7:05   PM ', '7:05 pm'],
     ]) {
-      expect(formatTime(typed), typed).toBe(shown)
+      expect(formatTime(typed), typed).toBe(nbsp(shown))
     }
+    expect(formatTime('6:30 pm')).toBe('6:30\u00a0pm')
   })
 
   it("aren't anything else", () => {
@@ -115,10 +119,10 @@ describe('the Site settings global', () => {
     expect(
       settings.serviceTimes?.map(({ name, day, time }) => [name, day, formatTime(time)]),
     ).toEqual([
-      ['Sunday School', 'sunday', '9:45 am'],
-      ['Sunday Morning Worship', 'sunday', '11:00 am'],
-      ['Sunday Evening Worship', 'sunday', '6:00 pm'],
-      ['Wednesday Evening Bible Study and Prayer Meeting', 'wednesday', '6:30 pm'],
+      ['Sunday School', 'sunday', nbsp('9:45 am')],
+      ['Sunday Morning Worship', 'sunday', nbsp('11:00 am')],
+      ['Sunday Evening Worship', 'sunday', nbsp('6:00 pm')],
+      ['Wednesday Evening Bible Study and Prayer Meeting', 'wednesday', nbsp('6:30 pm')],
     ])
     expect(settings.address).toMatchObject({
       street: '211 Wilson St',

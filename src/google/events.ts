@@ -2,6 +2,7 @@
 // No server code, so pages and client components alike can import it.
 
 import { TIME_ZONE, addDays, fromLocal, localDate } from '@/sermons/services'
+import { clockFromParts, formatClock } from '@/utilities/clock'
 
 /** One event from the church's Google Calendar */
 export type CalendarEvent = {
@@ -320,9 +321,11 @@ export function formatShortDay(day: string, now: Date = new Date()): string {
 export const localTime = (date: string | Date): string =>
   format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(date))
 
-/** "9:45 AM", from a time of day written "09:45" */
-export const formatTimeOfDay = (time: string): string =>
-  format(TIME, 'UTC').format(new Date(`1970-01-01T${time}:00Z`))
+/** "9:45 am" (src/utilities/clock.ts), from a time of day written "09:45" */
+export function formatTimeOfDay(time: string): string {
+  const [hour, minute] = time.split(':').map(Number)
+  return formatClock({ hour, minute })
+}
 
 // The year is written only when the event isn't all this year
 function withYear(event: CalendarEvent, now: Date): Intl.DateTimeFormatOptions {
@@ -344,27 +347,18 @@ export function formatEventDate(event: CalendarEvent, now: Date = new Date()): s
 }
 
 /**
- * The event's times, or null for an all-day event: "10:30 – 11:45 AM", "7:00 PM" when it starts
- * and ends together, or "Fri 6:00 PM – Sun 12:00 PM" when it ends on a later day.
+ * The event's times, or null for an all-day event: "10:30 – 11:45 am", "7:00 pm" when it starts
+ * and ends together, or "Fri 6:00 pm – Sun 12:00 pm" when it ends on a later day. Written as
+ * src/utilities/clock.ts writes times, like the times from Site settings.
  */
 export function formatEventTime(event: CalendarEvent): string | null {
   if (event.allDay) return null
   const start = new Date(event.start)
   const end = new Date(event.end)
-  if (eventStartDay(event) === eventEndDay(event)) return format(TIME).formatRange(start, end)
+  if (eventStartDay(event) === eventEndDay(event)) {
+    return clockFromParts(format(TIME).formatRangeToParts(start, end))
+  }
   const at = (date: Date) =>
-    `${format({ weekday: 'short' }).format(date)} ${format(TIME).format(date)}`
+    clockFromParts(format({ weekday: 'short', ...TIME }).formatToParts(date))
   return `${at(start)} – ${at(end)}`
-}
-
-/**
- * The event's date and time in one: "Sunday, December 13, 10:30 – 11:45 AM", "Thursday,
- * December 24" (all day), or "Friday, July 10 at 6:00 PM – Sunday, July 12 at 12:00 PM".
- */
-export function formatEventWhen(event: CalendarEvent, now: Date = new Date()): string {
-  if (event.allDay) return formatEventDate(event, now)
-  return format({ ...withYear(event, now), ...TIME }).formatRange(
-    new Date(event.start),
-    new Date(event.end),
-  )
 }

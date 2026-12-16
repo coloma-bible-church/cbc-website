@@ -47,7 +47,7 @@ export const MonthCalendar: React.FC<{
           <tr>
             {WEEKDAYS.map((name) => (
               <th
-                className="pb-2 text-xs font-semibold text-muted-foreground"
+                className="pb-2 text-sm font-semibold text-muted-foreground"
                 key={name}
                 scope="col"
               >
@@ -98,7 +98,7 @@ export const MonthCalendar: React.FC<{
         </tbody>
       </table>
       {(anyEvents || anyCanceled) && (
-        <p aria-hidden="true" className="mt-2 flex gap-5 text-xs text-muted-foreground">
+        <p aria-hidden="true" className="mt-2 flex gap-5 text-sm text-muted-foreground">
           {anyEvents && (
             <span className="flex items-center gap-1.5">
               <Dot /> Events

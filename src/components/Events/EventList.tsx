@@ -40,7 +40,7 @@ const Description: React.FC<{ text: string }> = ({ text }) => (
   </p>
 )
 
-// "Moved from Wednesday, November 25", or "Moved from 6:30 PM" when it's still that day
+// "Moved from Wednesday, November 25", or "Moved from 6:30 pm" when it's still that day
 function movedFromText(event: CalendarEvent, now?: Date): string {
   const from = event.movedFrom!
   const allDay = from.length === 10
@@ -61,7 +61,7 @@ export const EventDetails: React.FC<{
   const severalDays = underDay && event.allDay && eventStartDay(event) !== eventEndDay(event)
   return (
     <>
-      <Heading className="mt-1 text-lg font-semibold leading-snug">
+      <Heading className="mt-1 font-sans text-xl font-semibold leading-snug">
         {event.canceled ? (
           <>
             <CanceledBadge />
@@ -108,7 +108,7 @@ export const EventList: React.FC<{
     <div className={cn('space-y-10', className)}>
       {groupEventsByMonth(events, now).map((month) => (
         <section aria-labelledby={`events-${month.key}`} key={month.key}>
-          <Month className="text-2xl font-semibold" id={`events-${month.key}`}>
+          <Month className="text-h3 font-semibold" id={`events-${month.key}`}>
             <Link className="hover:underline" href={eventsMonthPath(month.key)}>
               {month.label}
             </Link>
@@ -166,13 +166,9 @@ export const CALENDAR_UNAVAILABLE =
 /**
  * The church calendar's coming events, read through the cache (at most every 15 minutes): canceled
  * dates in the next few weeks, the weekly services, then everything else by month. Or a friendly
- * note when the calendar can't be read. Give `limit` to list only the next few, as the home page
- * can.
+ * note when the calendar can't be read.
  */
-export const UpcomingEvents: React.FC<{ className?: string; limit?: number }> = async ({
-  className,
-  limit,
-}) => {
+export const UpcomingEvents: React.FC<{ className?: string }> = async ({ className }) => {
   const upcoming = await getUpcomingEvents()
   if (!upcoming) {
     return (
@@ -181,9 +177,8 @@ export const UpcomingEvents: React.FC<{ className?: string; limit?: number }> = 
       </p>
     )
   }
-  const { events: all, weekly } = upcoming
-  const events = limit ? all.slice(0, limit) : all
-  const canceledSoon = canceledWithin(all, NOTICE_DAYS)
+  const { events, weekly } = upcoming
+  const canceledSoon = canceledWithin(events, NOTICE_DAYS)
   return (
     <div className={cn('space-y-10', className)}>
       {canceledSoon.length > 0 && <CanceledNotice events={canceledSoon} />}
