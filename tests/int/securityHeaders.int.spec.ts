@@ -44,6 +44,51 @@ describe('Content-Security-Policy', () => {
   )
 })
 
+// Payload's admin picks its light or dark theme by this hint. As a critical hint (Critical-CH), it
+// makes Chrome load a page twice, so the site's own pages, which have one color scheme, don't ask.
+describe('The color-scheme client hint', () => {
+  it.each([
+    '/',
+    '/about',
+    '/sermons/some-sermon',
+    '/robots.txt',
+    '/podcast.xml',
+    '/_next/static/chunks/main.js',
+    '/api/sermons',
+    '/administrator',
+  ])("isn't asked for on %s", async (pathname) => {
+    const headers = await headersFor('colomabible.org', pathname)
+
+    expect(headers['critical-ch']).toBeUndefined()
+    expect(headers['accept-ch']).toBeUndefined()
+    expect(headers['vary']).toBeUndefined()
+    // The rest of the headers still apply
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'self'")
+  })
+
+  it.each(['/admin', '/admin/login', '/admin/collections/sermons/1'])(
+    'is asked for on %s, for the admin theme',
+    async (pathname) => {
+      const headers = await headersFor('colomabible.org', pathname)
+
+      expect(headers['critical-ch']).toBe('Sec-CH-Prefers-Color-Scheme')
+      expect(headers['accept-ch']).toBe('Sec-CH-Prefers-Color-Scheme')
+      expect(headers['vary']).toBe('Sec-CH-Prefers-Color-Scheme')
+    },
+  )
+
+  // next.config.ts moves Payload's rule from every path to the admin's. A Payload upgrade that
+  // changes the rule (another source, the hint in another rule) shows here.
+  it('comes from one rule, for the admin', async () => {
+    const rules = (await nextConfig.headers?.()) ?? []
+    const hinted = rules.filter((rule) =>
+      rule.headers.some(({ key }) => key.toLowerCase() === 'critical-ch'),
+    )
+
+    expect(hinted.map(({ source }) => source)).toEqual(['/admin/:path*'])
+  })
+})
+
 afterEach(() => {
   vi.unstubAllEnvs()
 })
