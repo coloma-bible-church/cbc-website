@@ -117,6 +117,25 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(dirname),
   },
+  experimental: {
+    // An address no route matches gets the site's own 404 (src/app/global-not-found.tsx), not
+    // Next's bare page: with two root layouts, the site's and the admin's, Next has none to put it in
+    globalNotFound: true,
+  },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+const config = withPayload(nextConfig, { devBundleServerPackages: false })
+
+// withPayload asks for the visitor's light or dark preference on every path, as a critical client
+// hint (Critical-CH), and Chrome loads a new visitor's first page twice to send it. Only the admin
+// reads it, to pick its theme (the site has one color scheme), so the admin alone asks for it.
+// tests/int/securityHeaders.int.spec.ts fails if a Payload upgrade changes the rule.
+const payloadHeaders = config.headers
+config.headers = async () =>
+  ((await payloadHeaders?.()) ?? []).map((rule) =>
+    rule.source === '/:path*' && rule.headers.some(({ key }) => key === 'Critical-CH')
+      ? { ...rule, source: '/admin/:path*' }
+      : rule,
+  )
+
+export default config

@@ -1,18 +1,28 @@
-import Link from 'next/link'
+import type { Metadata } from 'next'
+
 import React from 'react'
 
-import { Button } from '@/components/ui/button'
+import { NotFoundContent } from '@/components/NotFound'
+import { pageTitle } from '@/utilities/siteName'
 
+const TITLE = pageTitle('Page not found')
+
+/**
+ * The site's 404 when a page under the site's layout calls notFound(), such as a sermon address with
+ * no sermon. Next sends the 404 status with this file's metadata, but the page itself is drawn only
+ * once its JavaScript runs, since React runs Next's not-found boundary in the browser and not on the
+ * server. Drawn there, it would keep the title of the page that called notFound(), so the <title>
+ * here names the tab.
+ */
 export default function NotFound() {
   return (
-    <div className="container py-28">
-      <div className="prose max-w-none">
-        <h1 style={{ marginBottom: 0 }}>404</h1>
-        <p className="mb-4">This page could not be found.</p>
-      </div>
-      <Button asChild variant="default">
-        <Link href="/">Go home</Link>
-      </Button>
-    </div>
+    <>
+      <title>{TITLE}</title>
+      <NotFoundContent />
+    </>
   )
+}
+
+export const metadata: Metadata = {
+  title: TITLE,
 }

@@ -107,6 +107,47 @@ test.describe('Frontend', () => {
     await expect(page.locator('main a[href^="mailto:"]')).toHaveCount(1)
   })
 
+  // The site's 404: its header, a SemiBold heading (not Poppins Thin), the way home and the search
+  const expectNotFound = async (page: import('@playwright/test').Page) => {
+    await expect(page).toHaveTitle('Page not found | Coloma Bible Church')
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeAttached()
+    const heading = page.locator('h1')
+    await expect(heading).toHaveCount(1)
+    await expect(heading).toHaveText('Page not found')
+    await expect(heading).toHaveCSS('font-weight', '600')
+    await expect(page.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
+    await expect(page.getByRole('search', { name: 'Search the site' })).toBeAttached()
+    await expect(page.getByRole('contentinfo')).toContainText('All Rights Reserved')
+  }
+
+  test.describe('without JavaScript', () => {
+    test.use({ javaScriptEnabled: false })
+
+    // No route matches these, so they get src/app/global-not-found.tsx, which is sent whole
+    for (const path of ['/about/x', '/no/such/deep/page']) {
+      test(`${path} is the site's 404`, async ({ page }) => {
+        const response = await page.goto(`http://localhost:3000${path}`)
+        expect(response?.status()).toBe(404)
+        await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+        await expectNotFound(page)
+      })
+    }
+
+    // The sermon page calls notFound(), whose page is drawn only with JavaScript (see
+    // src/app/(frontend)/not-found.tsx), but its status and title are in the HTML
+    test("a sermon that isn't there is a 404 by its title", async ({ page }) => {
+      const response = await page.goto('http://localhost:3000/sermons/no-such-sermon-here')
+      expect(response?.status()).toBe(404)
+      await expect(page).toHaveTitle('Page not found | Coloma Bible Church')
+    })
+  })
+
+  test("a sermon that isn't there shows the site's 404", async ({ page }) => {
+    const response = await page.goto('http://localhost:3000/sermons/no-such-sermon-here')
+    expect(response?.status()).toBe(404)
+    await expectNotFound(page)
+  })
+
   for (const path of ['/about', '/resources', '/contact']) {
     test(`${path} fits a phone without scrolling sideways`, async ({ page }) => {
       await page.setViewportSize({ width: 390, height: 844 })
