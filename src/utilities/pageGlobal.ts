@@ -11,8 +11,8 @@ import type {
 
 import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
 
-import { MEDIA_TAG } from '@/collections/Media'
 import type { Config } from '@/payload-types'
+import { globalTag, MEDIA_TAG } from './cacheTags'
 import { draftOptions } from './drafts'
 import { payloadClient } from './payloadClient'
 
@@ -30,9 +30,6 @@ export const PAGE_VERSIONS = {
   },
   max: 50,
 } as const satisfies GlobalConfig['versions']
-
-/** A page global's published copy is cached under this tag */
-export const pageTag = (slug: string) => `global_${slug}`
 
 /**
  * Notes whether a save only keeps a draft (the live preview's autosaves, or Save draft), which
@@ -57,7 +54,8 @@ export const revalidatePageGlobal =
   ({ doc, global, req: { context, payload } }) => {
     if (context.disableRevalidate || context[`${global.slug}:draftSave`]) return doc
     payload.logger.info(`Revalidating ${global.slug}`)
-    revalidateTag(pageTag(global.slug), { expire: 0 })
+    // The hook is only given to the page globals
+    revalidateTag(globalTag(global.slug as PageSlug), { expire: 0 })
     revalidatePath(path)
     return doc
   }
@@ -81,6 +79,6 @@ export function findPageGlobal<S extends PageSlug>(
 /** The published global, cached until it's published again or Media changes, or for an hour */
 export const cachedPageGlobal = <S extends PageSlug>(slug: S) =>
   unstable_cache(async () => findPageGlobal(await payloadClient(), slug), [`page-global:${slug}`], {
-    tags: [pageTag(slug), MEDIA_TAG],
+    tags: [globalTag(slug), MEDIA_TAG],
     revalidate: 3600,
   })

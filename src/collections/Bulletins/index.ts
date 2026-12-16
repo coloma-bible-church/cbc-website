@@ -18,7 +18,7 @@ import { fileURLToPath } from 'url'
 import { isAdmin } from '../../access/admins'
 import { anyone } from '../../access/anyone'
 import { editorsAndAdmins } from '../../access/editors'
-import { BULLETINS_TAG, findBulletinFor } from '../../bulletins/find'
+import { findBulletinFor } from '../../bulletins/find'
 import { deletePreview, markPreviewDue, schedulePreview } from '../../bulletins/preview/hooks'
 import {
   bulletinFilename,
@@ -29,6 +29,7 @@ import {
 } from '../../bulletins/sunday'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import type { Bulletin } from '../../payload-types'
+import { BULLETINS_TAG } from '../../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -56,7 +57,7 @@ const validateSunday: DateFieldValidation = async (value, options) => {
   }
   const { id, req } = options
   if (!req?.payload) return true
-  const existing = await findBulletinFor(req.payload, day, req)
+  const existing = await findBulletinFor(req.payload, day, { req })
   if (existing && String(existing.id) !== String(id)) {
     return (
       `There’s already a bulletin for ${bulletinTitle(day)}. To replace its PDF, open that ` +

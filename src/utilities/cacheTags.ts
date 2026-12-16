@@ -1,0 +1,32 @@
+// The tags that Next.js' data cache keeps the site's cached reads under. A save expires a tag
+// (revalidateTag), and every cache under it is read afresh on the next look. Kept here, apart from
+// Payload, so queries and collection hooks share one spelling without importing each other.
+import type { Config } from '@/payload-types'
+
+/**
+ * Sermon lists, filters, published slugs, the podcast feed, the sermons sitemap and the home
+ * page's latest sermon. Expired by a sermon, speaker, series or recording change (revalidateSermon).
+ */
+export const SERMONS_TAG = 'sermons'
+
+/**
+ * Who preached which recording, for speaker suggestions and the speaker check (src/sermons/voice).
+ * Expired at once rather than refreshed in the background, so a speaker just corrected shows in the
+ * check on the next look, not the one after.
+ */
+export const VOICES_TAG = 'voices'
+
+/** The newest hymns (src/hymns/queries.ts) */
+export const HYMNS_TAG = 'hymns'
+
+/** Lists of bulletins (src/bulletins/queries.ts); the collection expires it */
+export const BULLETINS_TAG = 'bulletins'
+
+/**
+ * Cached pages that hold photos from Media filled in, with their alt text and focal point, are
+ * also cached under this tag, so a changed photo shows on them: the home page, for one.
+ */
+export const MEDIA_TAG = 'media'
+
+/** A global's published copy is cached under this tag (getCachedGlobal, cachedPageGlobal) */
+export const globalTag = (slug: keyof Config['globals']) => `global_${slug}` as const

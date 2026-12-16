@@ -2,10 +2,10 @@
 import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { HYMNS_TAG } from '@/collections/Hymns/hooks/revalidateHymns'
 import { findNewestHymns } from '@/hymns/queries'
 import { isYouTubeUrl, YOUTUBE_URL_ERROR, youtubeId } from '@/hymns/youtube'
 import type { ActivityEntry, User } from '@/payload-types'
+import { HYMNS_TAG } from '@/utilities/cacheTags'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh

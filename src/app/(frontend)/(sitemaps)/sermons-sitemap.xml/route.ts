@@ -3,7 +3,6 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
-import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import { loadSermonFacets } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
 import {
@@ -15,6 +14,7 @@ import {
   servicePath,
   speakerPath,
 } from '@/sermons/urls'
+import { SERMONS_TAG } from '@/utilities/cacheTags'
 
 const getSermonsSitemap = unstable_cache(
   async () => {

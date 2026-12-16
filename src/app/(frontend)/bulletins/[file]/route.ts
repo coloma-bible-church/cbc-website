@@ -2,8 +2,8 @@ import config from '@payload-config'
 import { getPayload } from 'payload'
 
 import { bulletinFileResponse } from '@/bulletins/file'
+import { findBulletinFor } from '@/bulletins/find'
 import { parseBulletinPdf } from '@/bulletins/paths'
-import { dayRange } from '@/bulletins/sunday'
 
 const notFound = () =>
   new Response('Not found', {
@@ -28,16 +28,8 @@ export async function GET(
   const day = parseBulletinPdf((await params).file)
   if (!day) return notFound()
 
-  const payload = await getPayload({ config })
-  const { from, to } = dayRange(day)
-  const {
-    docs: [bulletin],
-  } = await payload.find({
-    collection: 'bulletins',
-    where: { sunday: { greater_than_equal: from, less_than: to } },
-    depth: 0,
-    limit: 1,
-    pagination: false,
+  // As a visitor may read it
+  const bulletin = await findBulletinFor(await getPayload({ config }), day, {
     overrideAccess: false,
     select: { filename: true },
   })
