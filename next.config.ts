@@ -117,6 +117,11 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(dirname),
   },
+  experimental: {
+    // An address no route matches gets the site's own 404 (src/app/global-not-found.tsx), not
+    // Next's bare page: with two root layouts, the site's and the admin's, Next has none to put it in
+    globalNotFound: true,
+  },
 }
 
 const config = withPayload(nextConfig, { devBundleServerPackages: false })
