@@ -20,7 +20,7 @@ const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Frida
 const range = ({ through }: WeeklyService, now?: Date): string =>
   through ? `through ${formatShortDay(through, now)}` : ''
 
-// "Sunday School 9:45 AM", with its range when the day's services don't share one
+// "Sunday School 9:45 am", with its range when the day's services don't share one
 const serviceText = (service: WeeklyService, now: Date | undefined, shared: boolean) => {
   const text = `${service.title} ${service.time ? formatTimeOfDay(service.time) : 'all day'}`
   return !shared && range(service, now) ? `${text} (${range(service, now)})` : text
@@ -56,7 +56,7 @@ function notMeetingDays(
 
 /**
  * The services that meet every week, once, a day of the week at a time: "Every Sunday: Sunday
- * School 9:45 AM, …". Give notMeeting to say under each day which dates it doesn't meet.
+ * School 9:45 am, …". Give notMeeting to say under each day which dates it doesn't meet.
  */
 export const WeeklyServices: React.FC<{
   className?: string
@@ -71,7 +71,7 @@ export const WeeklyServices: React.FC<{
       aria-labelledby="every-week"
       className={cn('border border-navy/15 bg-white p-5 md:p-6', className)}
     >
-      <h2 className="text-2xl font-semibold" id="every-week">
+      <h2 className="text-h3 font-semibold" id="every-week">
         Every week
       </h2>
       <ul className="mt-3 space-y-3">

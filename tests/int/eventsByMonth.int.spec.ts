@@ -33,7 +33,7 @@ afterEach(cleanup)
 // The British spelling an editor may type, built from parts so this file passes the spelling check
 const twoLs = ['Cancel', 'led'].join('')
 
-// Intl writes thin and narrow spaces around times; compare with plain ones
+// Times have a no-break space before am or pm, and ranges thin spaces; compare with plain ones
 const plain = (text: string | null | undefined) => text?.replace(/\s/g, ' ')
 
 // One date of a repeating event, as Google gives it, at a time in Coloma
@@ -538,12 +538,12 @@ describe('the weekly services', () => {
     )
     const items = screen.getAllByRole('listitem').map((li) => plain(li.textContent))
     expect(items).toEqual([
-      'Every Sunday: Sunday School 9:45 AM, Sunday Morning Worship 11:00 AM, Sunday Evening Worship 6:00 PM' +
+      'Every Sunday: Sunday School 9:45 am, Sunday Morning Worship 11:00 am, Sunday Evening Worship 6:00 pm' +
         'Not meeting Sunday, January 24: Sunday Evening Worship',
-      `Every Wednesday: ${WEDNESDAY} 6:30 PMNot meeting Wednesday, January 20`,
+      `Every Wednesday: ${WEDNESDAY} 6:30 pmNot meeting Wednesday, January 20`,
       // It began on January 15, which isn't said: a series' first date is when someone put it on
       // the calendar, not when the church began meeting
-      'Every Friday: Youth group 7:00 PM',
+      'Every Friday: Youth group 7:00 pm',
     ])
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Every week')
   })

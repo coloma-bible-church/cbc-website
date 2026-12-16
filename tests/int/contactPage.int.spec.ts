@@ -77,7 +77,7 @@ describe('what the page shows', () => {
       phone: '269-468-3411',
       telHref: 'tel:+12694683411',
       email: 'info@example.org',
-      services: [{ name: 'Sunday Worship', day: 'Sunday', time: '11:00 am' }],
+      services: [{ name: 'Sunday Worship', day: 'Sunday', time: '11:00\u00a0am' }],
     })
     expect(facts.directionsUrl).toContain('https://www.google.com/maps/search/?api=1&query=')
     expect(toContactFacts(null)).toEqual({
@@ -204,7 +204,7 @@ describe('the Contact page global on a database', () => {
     expect(content.facts.services[3]).toEqual({
       name: 'Wednesday Evening Bible Study and Prayer Meeting',
       day: 'Wednesday',
-      time: '6:30 pm',
+      time: '6:30\u00a0pm',
     })
   })
 

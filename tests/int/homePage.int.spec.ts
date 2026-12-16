@@ -441,8 +441,8 @@ describe('the Home page global on a database', () => {
     })
     expect(content.hero.photo.media?.id).toBe(photo.id)
     expect(content.serviceTimes).toEqual([
-      { name: 'Sun. Morning', time: '11:00 am' },
-      { name: 'Prayer Meeting', time: '6:30 pm' },
+      { name: 'Sun. Morning', time: '11:00\u00a0am' },
+      { name: 'Prayer Meeting', time: '6:30\u00a0pm' },
     ])
     expect(content.mission).toBe('Typing a new mission…')
     expect(content.whatToExpect).toEqual({

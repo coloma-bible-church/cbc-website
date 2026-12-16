@@ -106,7 +106,7 @@ export default async function EventsMonthPage({ params }: Args) {
               </div>
 
               <section aria-labelledby="month-events" className="mt-12">
-                <h2 className="text-2xl font-semibold" id="month-events">
+                <h2 className="text-h3 font-semibold" id="month-events">
                   Events in {monthName}
                 </h2>
                 {days.length > 0 ? (

@@ -18,8 +18,8 @@ const cachedUpcoming = cachedCalendarRead(
  * first (src/events/arrange.ts), read from Google at most every 15 minutes. Null when the calendar
  * can't be read (Google isn't set up here, or it failed and the failure is logged): show a fallback
  * then, such as a link to the calendar's public page. Events that have ended since the last read
- * are left out. Write their dates and times with formatEventDate, formatEventTime or
- * formatEventWhen (./events), which use Coloma's time zone.
+ * are left out. Write their dates and times with formatEventDate and formatEventTime (./events),
+ * which use Coloma's time zone.
  */
 export async function getUpcomingEvents(): Promise<ArrangedEvents | null> {
   if (!calendarConfigured()) return null

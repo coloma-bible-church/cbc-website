@@ -1,16 +1,19 @@
 // @vitest-environment node
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { arrangeEvents } from '@/events/arrange'
 import {
   type CalendarEvent,
   eventEndsAt,
   eventStartDay,
   formatEventDate,
   formatEventTime,
-  formatEventWhen,
+  formatTimeOfDay,
+  type GoogleEvent,
   normalizeEvents,
   toPlainText,
 } from '@/google/events'
+import { addDays, fromLocal } from '@/sermons/services'
 
 // Outside Next.js there's no data cache: cached functions just run
 vi.mock('next/cache', () => ({
@@ -18,11 +21,12 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }))
 
-// Where the calendar's failures are logged, instead of starting Payload
+// Where the calendar's failures and warnings are logged, instead of starting Payload
 const logError = vi.fn()
+const logWarn = vi.fn()
 vi.mock('payload', async (original) => ({
   ...(await original<typeof import('payload')>()),
-  getPayload: async () => ({ logger: { error: logError } }),
+  getPayload: async () => ({ logger: { error: logError, warn: logWarn } }),
 }))
 vi.mock('@payload-config', () => ({ default: {} }))
 
@@ -37,7 +41,8 @@ const SETTINGS = {
   GOOGLE_CALENDAR_ID: 'calendar-id-test@group.calendar.google.com',
 }
 
-// Intl writes thin and narrow spaces around times; compare with plain ones
+// Intl writes thin spaces around a range's dash, and the site a no-break space before am or pm;
+// compare with plain ones
 const plain = (text: string | null) => text?.replace(/\s/g, ' ')
 
 describe('normalizeEvents', () => {
@@ -171,27 +176,25 @@ describe('formatting in Coloma’s time zone', () => {
     const winter = event({ start: '2026-12-13T16:00:00.000Z', end: '2026-12-13T17:15:00.000Z' })
     expect(eventStartDay(winter)).toBe('2026-12-13')
     expect(formatEventDate(winter, now)).toBe('Sunday, December 13')
-    expect(plain(formatEventTime(winter))).toBe('11:00 AM – 12:15 PM')
-    expect(plain(formatEventWhen(winter, now))).toBe('Sunday, December 13, 11:00 AM – 12:15 PM')
+    expect(plain(formatEventTime(winter))).toBe('11:00 am – 12:15 pm')
 
     const summer = event({ start: '2027-07-04T15:00:00.000Z', end: '2027-07-04T16:00:00.000Z' })
     expect(formatEventDate(summer, now)).toBe('Sunday, July 4, 2027')
-    expect(plain(formatEventTime(summer))).toBe('11:00 AM – 12:00 PM')
+    expect(plain(formatEventTime(summer))).toBe('11:00 am – 12:00 pm')
   })
 
   it('puts a late-evening event on its own day, not UTC’s', () => {
-    // 8:30 PM Saturday in Coloma is already Sunday in UTC
+    // 8:30 pm Saturday in Coloma is already Sunday in UTC
     const late = event({ start: '2026-12-13T01:30:00.000Z', end: '2026-12-13T03:00:00.000Z' })
     expect(eventStartDay(late)).toBe('2026-12-12')
     expect(formatEventDate(late, now)).toBe('Saturday, December 12')
-    expect(plain(formatEventTime(late))).toBe('8:30 – 10:00 PM')
+    expect(plain(formatEventTime(late))).toBe('8:30 – 10:00 pm')
   })
 
   it('writes all-day events without times', () => {
     const one = event({ allDay: true, start: '2026-12-24', end: '2026-12-24' })
     expect(formatEventDate(one, now)).toBe('Thursday, December 24')
     expect(formatEventTime(one)).toBeNull()
-    expect(formatEventWhen(one, now)).toBe('Thursday, December 24')
 
     const several = event({ allDay: true, start: '2026-12-24', end: '2026-12-26' })
     expect(plain(formatEventDate(several, now))).toBe(
@@ -202,7 +205,24 @@ describe('formatting in Coloma’s time zone', () => {
   it('writes an event over several days with its days', () => {
     const retreat = event({ start: '2027-07-09T22:00:00.000Z', end: '2027-07-11T16:00:00.000Z' })
     expect(plain(formatEventDate(retreat, now))).toBe('Friday, July 9 – Sunday, July 11, 2027')
-    expect(plain(formatEventTime(retreat))).toBe('Fri 6:00 PM – Sun 12:00 PM')
+    expect(plain(formatEventTime(retreat))).toBe('Fri 6:00 pm – Sun 12:00 pm')
+  })
+
+  it('writes times as Site settings’ are: lowercase am and pm, never on a line of their own', () => {
+    const NBSP = '\u00a0'
+    expect(formatTimeOfDay('09:45')).toBe(`9:45${NBSP}am`)
+    expect(formatTimeOfDay('12:00')).toBe(`12:00${NBSP}pm`)
+    expect(formatTimeOfDay('00:15')).toBe(`12:15${NBSP}am`)
+    expect(formatTimeOfDay('18:30')).toBe(`6:30${NBSP}pm`)
+    // One time, a range sharing its pm, and a range over two days
+    const at = (start: string, end: string) => formatEventTime(event({ start, end }))
+    expect(at('2026-12-13T23:30:00.000Z', '2026-12-13T23:30:00.000Z')).toBe(`6:30${NBSP}pm`)
+    const evening = at('2026-12-13T23:30:00.000Z', '2026-12-14T01:00:00.000Z')
+    expect(plain(evening)).toBe('6:30 – 8:00 pm')
+    expect(evening).toContain(`8:00${NBSP}pm`)
+    expect(at('2027-07-09T22:00:00.000Z', '2027-07-11T16:00:00.000Z')).toBe(
+      `Fri 6:00${NBSP}pm – Sun 12:00${NBSP}pm`,
+    )
   })
 
   it('knows when an event is over', () => {
@@ -255,6 +275,7 @@ describe('reading the calendar', () => {
   afterEach(() => {
     fetchMock.mockReset()
     logError.mockReset()
+    logWarn.mockReset()
     vi.unstubAllGlobals()
     vi.unstubAllEnvs()
   })
@@ -300,10 +321,77 @@ describe('reading the calendar', () => {
       timeMax: '2027-04-10T17:00:00.000Z',
       maxResults: '250',
       fields:
-        'summary,items(id,status,visibility,eventType,summary,description,location,start,end,' +
-        'recurringEventId,originalStartTime)',
+        'summary,nextPageToken,items(id,status,visibility,eventType,summary,description,location,' +
+        'start,end,recurringEventId,originalStartTime)',
     })
     expect(init?.headers).toEqual({ Authorization: 'Bearer ya29.google' })
+  })
+
+  // Every Sunday at 11 for the next 120 days from Friday, December 11, 2026: 17 dates
+  const SUNDAYS = Array.from({ length: 17 }, (_, week) => addDays('2026-12-13', week * 7))
+  const worship = (day: string): GoogleEvent => {
+    const start = fromLocal(day, '11:00')
+    return {
+      id: `worship_${day}`,
+      summary: 'Sunday Morning Worship',
+      recurringEventId: 'worship',
+      originalStartTime: { dateTime: start.toISOString() },
+      start: { dateTime: start.toISOString() },
+      end: { dateTime: new Date(start.getTime() + 3600_000).toISOString() },
+    }
+  }
+
+  it('reads every page Google gives, so a weekly service doesn’t seem to stop', async () => {
+    signIn()
+    // Google may end a page short of maxResults, with more to come
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          summary: 'Church events',
+          nextPageToken: 'page-2',
+          items: SUNDAYS.slice(0, 9).map(worship),
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ summary: 'Church events', items: SUNDAYS.slice(9).map(worship) }),
+      )
+    const now = new Date('2026-12-11T17:00:00.000Z')
+    const read = await calendar.fetchUpcomingEvents(now)
+    expect(read.calendarName).toBe('Church events')
+    expect(read.events.map((event) => event.id)).toEqual(SUNDAYS.map((day) => `worship_${day}`))
+    // Every Sunday, with no last date: it goes on past what was read
+    expect(arrangeEvents(read, read).weekly).toEqual([
+      { title: 'Sunday Morning Worship', weekday: 0, time: '11:00' },
+    ])
+
+    const [first, second] = fetchMock.mock.calls
+      .slice(3)
+      .map(([url]) => Object.fromEntries(new URL(String(url)).searchParams))
+    expect(first.pageToken).toBeUndefined()
+    // The same question, for the next page
+    expect(second).toEqual({ ...first, pageToken: 'page-2' })
+    expect(logWarn).not.toHaveBeenCalled()
+  })
+
+  it('stops after ten pages, and logs that it did', async () => {
+    signIn()
+    for (let page = 1; page <= 11; page++) {
+      fetchMock.mockResolvedValueOnce(
+        Response.json({
+          summary: 'Church events',
+          nextPageToken: `page-${page + 1}`,
+          items: [worship(SUNDAYS[page])],
+        }),
+      )
+    }
+    const read = await calendar.fetchUpcomingEvents(new Date('2026-12-11T17:00:00.000Z'))
+    expect(read.events).toHaveLength(10)
+    // Signing in, then ten pages
+    expect(fetchMock).toHaveBeenCalledTimes(13)
+    expect(logWarn).toHaveBeenCalledTimes(1)
+    const [message] = logWarn.mock.calls[0] as [string]
+    expect(message).toContain('Read only the first 10 pages of the church calendar')
+    expect(message).not.toContain(SETTINGS.GOOGLE_CALENDAR_ID)
   })
 
   it('asks for a month from midnight to midnight in Coloma, with the dates deleted from series', async () => {

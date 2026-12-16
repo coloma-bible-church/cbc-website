@@ -1,3 +1,5 @@
+import { getPayload } from 'payload'
+
 import { monthSpan } from '@/events/month'
 import { GoogleNotConfiguredError, googleGet } from './auth'
 import { calendarId } from './config'
@@ -6,13 +8,17 @@ import { type CalendarItems, type GoogleEvent, eventStartDay, normalizeItems } f
 export const CALENDAR_EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars'
 /** How far ahead the site lists events */
 export const DAYS_AHEAD = 120
-// Far more than a church's calendar holds in that time, each date of a weekly event included
+// Google gives events a page at a time, up to this many on a page (sometimes fewer, even with
+// more to come); the site reads on until the last page, or MAX_PAGES. That's far more than a
+// church's calendar holds in that time, each date of a weekly event and each deleted date included.
 const MAX_EVENTS = 250
+const MAX_PAGES = 10
 // Only what the site shows, whether an event may be shown at all, and which series a date of a
-// repeating event belongs to (with when it was due), for finding weekly services
+// repeating event belongs to (with when it was due), for finding weekly services; and the next
+// page's token, which Google leaves out unless asked for
 const FIELDS =
-  'summary,items(id,status,visibility,eventType,summary,description,location,start,end,' +
-  'recurringEventId,originalStartTime)'
+  'summary,nextPageToken,items(id,status,visibility,eventType,summary,description,location,' +
+  'start,end,recurringEventId,originalStartTime)'
 
 export type CalendarRead = CalendarItems & {
   /** The calendar's name in Google Calendar */
@@ -30,29 +36,53 @@ async function listEvents(params: Record<string, string>) {
     'calendar',
     `${CALENDAR_EVENTS_URL}/${encodeURIComponent(id)}/events?${query}`,
   )
-  return (await res.json()) as { summary?: string; items?: GoogleEvent[] }
+  return (await res.json()) as { summary?: string; items?: GoogleEvent[]; nextPageToken?: string }
+}
+
+// Logged through Payload, imported when first needed, as ./calendarCache does
+async function warn(msg: string) {
+  const logger = await import('@payload-config')
+    .then(({ default: config }) => getPayload({ config }))
+    .then((payload) => payload.logger)
+    .catch(() => undefined)
+  if (logger) logger.warn(msg)
+  else console.warn(msg)
 }
 
 /**
  * The events between two times from the church's calendar (GOOGLE_CALENDAR_ID), each date of a
  * repeating event on its own, without private, confidential or deleted ones, and the dates deleted
- * from repeating events (showDeleted), which pages show for weekly services. Straight from Google,
- * uncached.
+ * from repeating events (showDeleted), which pages show for weekly services. Read page after page,
+ * as Google gives them, up to MAX_PAGES. Straight from Google, uncached.
  */
 export async function fetchEvents(from: Date, to: Date): Promise<CalendarRead> {
-  const body = await listEvents({
+  const params = {
     showDeleted: 'true',
     // Events still going on count: Google compares timeMin with an event's end
     timeMin: from.toISOString(),
     timeMax: to.toISOString(),
     maxResults: String(MAX_EVENTS),
     fields: FIELDS,
-  })
+  }
+  const pages = [await listEvents(params)]
+  let token = pages[0].nextPageToken
+  while (token) {
+    if (pages.length === MAX_PAGES) {
+      await warn(
+        `Read only the first ${MAX_PAGES} pages of the church calendar from ${params.timeMin} to ` +
+          `${params.timeMax}: its later events are left out, and a weekly service may seem to stop early`,
+      )
+      break
+    }
+    const page = await listEvents({ ...params, pageToken: token })
+    pages.push(page)
+    token = page.nextPageToken
+  }
   return {
-    calendarName: body.summary ?? '',
-    from: from.toISOString(),
-    to: to.toISOString(),
-    ...normalizeItems(body.items ?? []),
+    calendarName: pages[0].summary ?? '',
+    from: params.timeMin,
+    to: params.timeMax,
+    ...normalizeItems(pages.flatMap((page) => page.items ?? [])),
   }
 }
 
