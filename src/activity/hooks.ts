@@ -7,6 +7,7 @@ import {
   type CollectionAfterLoginHook,
   type CollectionAfterOperationHook,
   type CollectionBeforeChangeHook,
+  type CollectionBeforeDeleteHook,
   type CollectionBeforeOperationHook,
   type CollectionSlug,
   type GlobalAfterChangeHook,
@@ -19,7 +20,15 @@ import {
 
 import type { Action, Audience } from './actions'
 import { changedFields, fileChanged } from './changes'
-import { actorOf, type Entry, nameOf, personOf, recordActivity, skipped } from './record'
+import {
+  actorOf,
+  type Entry,
+  nameOf,
+  OWN_ACCOUNT_DELETED,
+  personOf,
+  recordActivity,
+  skipped,
+} from './record'
 
 type ID = number | string
 type Doc = Record<string, unknown> & { id?: ID }
@@ -298,6 +307,17 @@ export const logChange =
     }
     return doc
   }
+
+/**
+ * Notes someone deleting their own account, before it goes. The entries the request adds after
+ * that, this delete's among them, name the person without linking to the account, which would
+ * fail on PostgreSQL and undo the delete (see recordActivity). Before the delete, not after:
+ * deleting several accounts at once runs their hooks side by side, so another account's entry can
+ * be written once this account has gone but before this delete's afterDelete hooks run.
+ */
+export const noteOwnAccountDeleted: CollectionBeforeDeleteHook = ({ id, req }) => {
+  if (req.user && String(req.user.id) === String(id)) req.context[OWN_ACCOUNT_DELETED] = true
+}
 
 export const logDelete =
   (item: ItemType): CollectionAfterDeleteHook =>

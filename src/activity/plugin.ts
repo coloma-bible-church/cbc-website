@@ -13,6 +13,7 @@ import {
   logResetRequest,
   logSignIn,
   noteGlobalSave,
+  noteOwnAccountDeleted,
   noteSave,
   notePending,
   noteSignIn,
@@ -145,6 +146,8 @@ function withActivity(collection: CollectionConfig, options: Logged): Collection
       afterDelete: [...(hooks.afterDelete ?? []), logDelete(item)],
       ...(auth
         ? {
+            // Last, once the collection's own hooks have let the delete go ahead
+            beforeDelete: [...(hooks.beforeDelete ?? []), noteOwnAccountDeleted],
             afterLogin: [...(hooks.afterLogin ?? []), logSignIn(item)],
             afterError: [...(hooks.afterError ?? []), logFailedSignIn(item)],
             afterForgotPassword: [...(hooks.afterForgotPassword ?? []), logResetRequest(item)],
