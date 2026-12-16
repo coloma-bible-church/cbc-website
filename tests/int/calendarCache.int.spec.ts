@@ -97,13 +97,13 @@ describe('a month’s events', () => {
     expect(cached('google-calendar-month').read).toHaveBeenLastCalledWith('2027-01')
   })
 
-  it('try Google again after 15 minutes when a past month couldn’t be read, not a day', async () => {
+  it('try Google again a minute after a past month couldn’t be read, not a day', async () => {
     const pastMonths = cached('google-calendar-past-month').read
-    pastMonths.mockResolvedValue({ value: null, at: Date.now() - 10 * MINUTE })
+    pastMonths.mockResolvedValue({ value: null, at: Date.now() - 30_000 })
     await expect(calendar.getMonthEvents('2026-10')).resolves.toBeNull()
     expect(google.fetchMonthEvents).not.toHaveBeenCalled()
 
-    pastMonths.mockResolvedValue({ value: null, at: Date.now() - 20 * MINUTE })
+    pastMonths.mockResolvedValue({ value: null, at: Date.now() - 2 * MINUTE })
     google.fetchMonthEvents.mockRejectedValueOnce(new Error('Google is down'))
     await expect(calendar.getMonthEvents('2026-10')).resolves.toBeNull()
     expect(logError).toHaveBeenCalledTimes(1)
@@ -111,7 +111,7 @@ describe('a month’s events', () => {
     await expect(calendar.getMonthEvents('2026-10')).resolves.toBeNull()
     expect(google.fetchMonthEvents).toHaveBeenCalledTimes(1)
 
-    vi.setSystemTime(Date.now() + 16 * MINUTE)
+    vi.setSystemTime(Date.now() + 2 * MINUTE)
     google.fetchMonthEvents.mockResolvedValueOnce(read('2026-10', 'Harvest party'))
     expect(titles(await calendar.getMonthEvents('2026-10'))).toEqual(['Harvest party'])
   })
