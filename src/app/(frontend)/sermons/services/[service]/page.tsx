@@ -48,7 +48,7 @@ export async function generateMetadata({ params, searchParams }: Args): Promise<
   if (!service) return {}
 
   return sermonGroupMetadata({
-    description: `${service.label} sermons at Coloma Bible Church, newest first`,
+    description: `${service.label} sermons at Coloma Bible Church, newest first.`,
     filter: { service: service.value },
     label: LABEL,
     name: service.label,

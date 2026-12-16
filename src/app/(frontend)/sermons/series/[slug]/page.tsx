@@ -50,7 +50,7 @@ export async function generateMetadata({ params, searchParams }: Args): Promise<
   return sermonGroupMetadata({
     description: series.description
       ? summarize(series.description)
-      : 'A sermon series at Coloma Bible Church',
+      : 'A sermon series at Coloma Bible Church.',
     filter: { series: series.slug },
     label: LABEL,
     name: series.title,
