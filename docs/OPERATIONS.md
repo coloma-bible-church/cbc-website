@@ -145,6 +145,8 @@ It deploys as the live site's deploy does (see [Deploying and rolling back](#dep
 
 A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
 
+**If a run fails, start a new one** with the same command, not **Re-run failed jobs**: the build holds the staging site’s draft-mode and Server Actions keys, so each run deletes it as it ends, and a re-run of the deploy alone finds no build (“Artifact not found for name: staging-webapp”). A run whose data refresh already finished needs no `refresh_data=true` again.
+
 Deploy only code you've read, a fork's pull request above all: it runs with the staging site's secrets and database. The job that builds it can sign in to nothing, and the deploy takes only the build's zip from it, so the ref's code runs only in the preflight's container and on the staging site itself.
 
 ### Refreshing its data
