@@ -6,6 +6,11 @@ import { getPayload } from 'payload'
 export const CALENDAR_TAG = 'google-calendar'
 /** How long the site keeps showing what it read of the coming weeks before asking Google again */
 export const REFRESH_SECONDS = 15 * 60
+/**
+ * After a failed read with nothing earlier to show, how long until the next try: soon, since the
+ * page meanwhile says it can't show the calendar
+ */
+export const RETRY_FAILED_SECONDS = 60
 // What was read last is shown while Google can't be reached, for up to a day
 const KEEP_LAST_READ_MS = 24 * 60 * 60 * 1000
 
@@ -17,7 +22,8 @@ const payloadLogger = async () =>
  * One kind of read from the calendar (the coming weeks, a month…), cached for `seconds`, each
  * key (a month, say) on its own. It never throws, so a refresh that fails can't stop a page: it
  * gives what it read last for that key, up to a day old, or null, which pages show as a friendly
- * note. A failure is logged, and tried again after 15 minutes, however long `seconds` is.
+ * note. A failure is logged, and tried again after 15 minutes (however long `seconds` is), or after
+ * a minute when there was nothing to show.
  */
 export function cachedCalendarRead<T>(
   name: string,
@@ -26,9 +32,9 @@ export function cachedCalendarRead<T>(
 ): (key: string) => Promise<T | null> {
   // What this server read last for each key (null if it never could), and when it last tried
   const memory = new Map<string, { value: T | null; readAt: number; triedAt: number }>()
-  // How long a read is good for: a failure, only 15 minutes
+  // How long a read is good for: a failure that left nothing to show, only a minute
   const maxAge = (value: T | null) =>
-    (value === null ? Math.min(seconds, REFRESH_SECONDS) : seconds) * 1000
+    (value === null ? Math.min(seconds, RETRY_FAILED_SECONDS) : seconds) * 1000
 
   async function readSafely(key: string): Promise<T | null> {
     const now = Date.now()
