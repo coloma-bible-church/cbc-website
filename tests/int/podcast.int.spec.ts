@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi, type MockInstance } from
 
 import type { Sermon } from '@/payload-types'
 import { givePublicIdsToOldRecordings } from '@/sermons/audioPublicId'
-import { IMPORT_CONTEXT } from '@/sermons/importMapping'
+import { importContext } from '@/sermons/importMapping'
 import {
   audioRedirectURL,
   buildPodcastFeed,
@@ -564,7 +564,7 @@ describe('with the database', () => {
       '2024-01-11T16:00:00Z',
       { audio: shared },
       'published',
-      IMPORT_CONTEXT,
+      importContext(),
     )
     await sermon('next year', `${new Date().getUTCFullYear() + 1}-01-01T16:00:00Z`, {
       audio: await audio('early.mp3'),
@@ -675,7 +675,7 @@ describe('with the database', () => {
       collection: 'sermons',
       data: { title: 'imported', date: '2024-02-05T16:00:00Z', legacyId: 4512, _status: 'draft' },
       draft: true,
-      context: { ...context, ...IMPORT_CONTEXT },
+      context: { ...context, ...importContext() },
     })
     expect(imported.podcastGuid ?? undefined).toBeUndefined()
     expect(episodeGuid(imported)).toBe('cbc-sermon-4512')

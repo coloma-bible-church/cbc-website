@@ -90,7 +90,7 @@ import {
   cleanText,
   existingSermonWrite,
   idRanges,
-  IMPORT_CONTEXT,
+  importContext,
   isThrottled,
   keepsDeletedIds,
   newSermon,
@@ -539,8 +539,9 @@ async function copyRecordings(list: Recording[]) {
 // --- Payload
 
 const payload: Payload = await getPayload({ config })
-// Without revalidation (it needs Next.js) or the duplicate checks: see IMPORT_CONTEXT
-const WRITE = { overrideAccess: true, depth: 0, context: IMPORT_CONTEXT } as const
+// Without revalidation (it needs Next.js) or the duplicate checks, and with a new context each
+// time: see importContext
+const asImport = () => ({ overrideAccess: true, depth: 0, context: importContext() }) as const
 // How many versions of a sermon Payload keeps; 0 is all of them
 const maxVersions = getVersionsMax(payload.collections.sermons.config) || Infinity
 
@@ -708,7 +709,12 @@ async function run() {
             overrideAccess: true,
           })
         ).docs[0],
-      () => payload.create({ collection: 'speakers', data: { name, slug: kebab(name) }, ...WRITE }),
+      () =>
+        payload.create({
+          collection: 'speakers',
+          data: { name, slug: kebab(name) },
+          ...asImport(),
+        }),
     )
     speakerIds.set(speakerKey(name), doc.id)
     stats.speakers.created++
@@ -743,7 +749,12 @@ async function run() {
             overrideAccess: true,
           })
         ).docs[0],
-      () => payload.create({ collection: 'series', data: { title, slug: kebab(title) }, ...WRITE }),
+      () =>
+        payload.create({
+          collection: 'series',
+          data: { title, slug: kebab(title) },
+          ...asImport(),
+        }),
     )
     seriesIds.set(seriesKey(title), doc.id)
     stats.series.created++
@@ -892,7 +903,7 @@ async function run() {
         const doc = await payload.create({
           collection: 'sermons',
           data: newSermon(d, slug, s.published),
-          ...WRITE,
+          ...asImport(),
         })
         if (doc.slug !== slug) warn('slug', `got slug ${doc.slug}, expected ${slug}`, d.legacyId)
         return 'created'
@@ -908,7 +919,12 @@ async function run() {
       }
       // A save writes a new latest version from what's sent, with the sermon's status; linking a
       // recording sends only that, and Payload keeps the rest of the latest version
-      await payload.update({ collection: 'sermons', id: existing.id, data: write.data, ...WRITE })
+      await payload.update({
+        collection: 'sermons',
+        id: existing.id,
+        data: write.data,
+        ...asImport(),
+      })
       if (!imported) return 'created'
       if (write.action === 'save') versionSavedIds.add(d.legacyId)
       if (write.action === 'link-audio' || write.linksAudio) linkedIds.push(d.legacyId)
@@ -1135,13 +1151,13 @@ async function keepOldSiteRecords(
     try {
       if (doc) {
         await retrying(() =>
-          payload.update({ collection: 'old-site-records', id: doc.id, data, ...WRITE }),
+          payload.update({ collection: 'old-site-records', id: doc.id, data, ...asImport() }),
         )
         stats.updated++
       } else {
         await createOnce(
           () => findRecord(r),
-          () => payload.create({ collection: 'old-site-records', data, ...WRITE }),
+          () => payload.create({ collection: 'old-site-records', data, ...asImport() }),
         )
         stats.created++
       }

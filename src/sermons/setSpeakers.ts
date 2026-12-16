@@ -2,7 +2,7 @@ import type { Payload } from 'payload'
 
 import { ACTIVITY_ACTOR } from '@/activity/context'
 import type { Sermon } from '@/payload-types'
-import { cleanText, IMPORT_CONTEXT, isThrottled } from './importMapping'
+import { cleanText, importContext, isThrottled } from './importMapping'
 import { kebab } from './services'
 
 /**
@@ -110,11 +110,13 @@ export async function setSpeakers(
     missing: [],
     failed: [],
   }
-  const WRITE = {
-    overrideAccess: true,
-    depth: 0,
-    context: { ...IMPORT_CONTEXT, [ACTIVITY_ACTOR]: 'the speaker list script' },
-  } as const
+  // A new context for each write, as the import's (see importContext)
+  const asScript = () =>
+    ({
+      overrideAccess: true,
+      depth: 0,
+      context: { ...importContext(), [ACTIVITY_ACTOR]: 'the speaker list script' },
+    }) as const
   const key = (name: string) => cleanText(name).toLowerCase()
 
   const speakers = await retrying(() =>
@@ -136,7 +138,7 @@ export async function setSpeakers(
       continue
     }
     const doc = await retrying(() =>
-      payload.create({ collection: 'speakers', data: { name, slug: kebab(name) }, ...WRITE }),
+      payload.create({ collection: 'speakers', data: { name, slug: kebab(name) }, ...asScript() }),
     )
     speakerIds.set(key(name), doc.id)
   }
@@ -192,7 +194,7 @@ export async function setSpeakers(
             id: main.id,
             data: { speaker: speaker as Sermon['speaker'] },
             draft: change.draft,
-            ...WRITE,
+            ...asScript(),
           }),
         )
         result.set.push(legacyId)
