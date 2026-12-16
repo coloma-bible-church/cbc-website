@@ -47,7 +47,7 @@ export const SermonIndexList: React.FC<{
   <ul className="grid gap-x-6 gap-y-8 lg:grid-cols-2">
     {entries.map(({ count, href, latest, name }) => (
       <li key={href}>
-        <Heading className="font-sans text-xl font-semibold leading-snug">
+        <Heading className="font-sans text-xl font-semibold leading-snug text-pretty">
           <Link className="hover:underline" href={href}>
             {name}
           </Link>

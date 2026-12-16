@@ -25,7 +25,7 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
         <>
           <a className="group mt-3 inline-flex flex-col items-center gap-3" href={bulletin.href}>
             <span className="text-[0.9375rem] group-hover:underline">{bulletin.title}</span>
-            <BulletinPage className="w-32" preview={bulletin.preview} sizes="8rem" />{' '}
+            <BulletinPage className="w-32 lg:w-36" preview={bulletin.preview} sizes="9rem" />{' '}
             <span className="sr-only">bulletin (PDF)</span>
           </a>
           <p className="text-sm">
