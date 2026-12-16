@@ -148,9 +148,10 @@ describe('the route', () => {
     expect(existsSync(path.resolve(process.cwd(), 'src/app/(frontend)/bulletins/page.tsx'))).toBe(
       true,
     )
+    // pageMetadata adds "| Coloma Bible Church" (tests/int/pageMetadata.int.spec.ts)
     expect(
       readFileSync(path.resolve(process.cwd(), 'src/app/(frontend)/resources/page.tsx'), 'utf8'),
-    ).toContain('Resources | Coloma Bible Church')
+    ).toContain("title: 'Resources'")
   })
 })
 

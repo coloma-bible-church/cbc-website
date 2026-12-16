@@ -25,8 +25,9 @@ export const SermonPlayer: React.FC<{
   // address until the site gives it a public id as it starts, so until then it can only be played.
   const path = sermonAudioPath(audio)
   const download = path && `${path}?download`
+  // "Download Audio", as in the sermon lists, then what the file is: "(MP3, 45 min, 30 MB)"
   const format = /\.m4a$/i.test(audio.filename ?? '') ? 'M4A' : 'MP3'
-  const details = [formatDuration(audio.duration), formatFileSize(audio.filesize)]
+  const details = [format, formatDuration(audio.duration), formatFileSize(audio.filesize)]
     .filter(Boolean)
     .join(', ')
 
@@ -46,9 +47,9 @@ export const SermonPlayer: React.FC<{
         <p className="mt-3 text-sm">
           <a className="inline-flex items-center gap-1 underline" download href={download}>
             <Download aria-hidden="true" className="size-4" />
-            Download {format}
+            Download Audio
           </a>
-          {details && <span className="text-muted-foreground"> ({details})</span>}
+          <span className="text-muted-foreground"> ({details})</span>
         </p>
       )}
     </div>

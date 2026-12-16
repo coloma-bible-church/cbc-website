@@ -18,7 +18,7 @@ import {
   type SearchParams,
   type SermonQuery,
 } from '@/sermons/queries'
-import { sermonMetadata } from './format'
+import { pageMetadata } from '@/utilities/pageMetadata'
 import { SermonList } from './SermonList'
 import { SermonPagination } from './SermonPagination'
 import { SermonSort } from './SermonSort'
@@ -38,8 +38,8 @@ export async function sermonGroupQuery(searchParams: Promise<SearchParams>, path
 }
 
 /**
- * A group page's title, in the one pattern of "Speaker: William Brown", and its own address,
- * written the one way the site links to it
+ * A group page's title, in the one pattern of "Speaker: William Brown" (", page 2" past the first
+ * page, as on Bulletins), and its own address, written the one way the site links to it
  */
 export async function sermonGroupMetadata({
   description,
@@ -58,8 +58,8 @@ export async function sermonGroupMetadata({
 }): Promise<Metadata> {
   const query = parseGroupQuery(await searchParams)
   const facets = await getSermonFacets()
-  return sermonMetadata({
-    title: `${label}: ${name}`,
+  return pageMetadata({
+    title: `${label}: ${name}${query.page > 1 ? `, page ${query.page}` : ''}`,
     description,
     path: sermonListPath(query, query.page, path),
     // Oldest first lists the same sermons as the page itself. Until there are some, there's

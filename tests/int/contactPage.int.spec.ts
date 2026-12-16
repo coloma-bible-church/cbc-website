@@ -106,7 +106,8 @@ describe('the route', () => {
   it('exists, with its title', () => {
     const file = path.resolve(process.cwd(), 'src/app/(frontend)/contact/page.tsx')
     expect(existsSync(file)).toBe(true)
-    expect(readFileSync(file, 'utf8')).toContain('Contact Us | Coloma Bible Church')
+    // pageMetadata adds "| Coloma Bible Church" (tests/int/pageMetadata.int.spec.ts)
+    expect(readFileSync(file, 'utf8')).toContain("title: 'Contact Us'")
   })
 })
 
