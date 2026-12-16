@@ -20,11 +20,6 @@ export const AboutHero: React.FC<{
     // A little room under the button, so the heading sits in the middle of the photo, as designed
     className="pb-11"
     heading={hero.heading}
-    image={hero.photo.media ? undefined : hero.photo.image}
-    imageAlt=""
-    imagePosition={hero.photo.position}
-    imageQuality={75}
-    media={hero.photo.media}
-    overlay="multiply"
+    photo={hero.photo}
   />
 )

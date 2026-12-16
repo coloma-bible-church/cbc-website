@@ -91,8 +91,8 @@
   --text-button: 0.875rem;
   --text-button--line-height: 1.2;
 
-  /* The hero is 656px tall on the desktop frames, and 448px on a phone */
-  --spacing-hero: clamp(28rem, 23.42rem + 19.53vw, 41rem);
+  /* The hero is 656px tall on the desktop frames, and 347px on the phone frames (Home, About) */
+  --spacing-hero: clamp(21.6875rem, 14.8873rem + 29.0141vw, 41rem);
   /* The header's frosted pill once the page scrolls: 646 x 72, corners of 27 */
   --spacing-pill: 40.375rem;
   --radius-pill: 27px;
@@ -356,7 +356,8 @@
   transition: none !important;
 }
 
-/* A page with its own map (the Contact page's data-page-map) doesn't repeat it in the footer */
+/* A page with its own map (the Contact page's data-page-map) doesn't repeat it in the footer: the
+   footer's map and its "Get directions" go together, and the address stays where it always is */
 :root:has([data-page-map]) .footer-map {
   display: none;
 }

@@ -653,9 +653,12 @@ describe('sermon navigation', () => {
         'God So Loved the World',
       )
       expect(await generateMetadata(searchParams({}))).toMatchObject({
+        title: 'Sermons | Coloma Bible Church',
         alternates: { canonical: '/sermons' },
       })
+      // Each page has its own title too
       expect(await generateMetadata(searchParams({ page: '2' }))).toMatchObject({
+        title: 'Sermons, page 2 | Coloma Bible Church',
         alternates: { canonical: '/sermons?page=2' },
       })
       expect(
