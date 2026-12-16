@@ -11,7 +11,7 @@ import { changedFields } from '@/activity/changes'
 import { ACTIVITY_ACTOR, SKIP_ACTIVITY } from '@/activity/context'
 import { RecentActivity } from '@/activity/RecentActivity'
 import type { ActivityEntry, Sermon, User } from '@/payload-types'
-import { IMPORT_CONTEXT } from '@/sermons/importMapping'
+import { importContext } from '@/sermons/importMapping'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Uploads stored by Payload itself, in a folder of the test's own: none may reach Azure
@@ -630,7 +630,7 @@ describe('the activity log', () => {
     await payload.create({
       collection: 'series',
       data: { title: 'Imported', slug: 'imported' },
-      context: IMPORT_CONTEXT,
+      context: importContext(),
     })
     expect(await newest()).toMatchObject({ who: 'the sermon import', user: null })
 

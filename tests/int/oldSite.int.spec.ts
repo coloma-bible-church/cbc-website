@@ -3,7 +3,7 @@ import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import type { User } from '@/payload-types'
-import { IMPORT_CONTEXT, SKIP_RECORDINGS, unusedRecordings } from '@/sermons/importMapping'
+import { importContext, SKIP_RECORDINGS, unusedRecordings } from '@/sermons/importMapping'
 import {
   cmsExportOf,
   fileTagsOf,
@@ -271,7 +271,7 @@ describe('old-site records', () => {
       collection: 'old-site-records',
       data: record,
       overrideAccess: true,
-      context: IMPORT_CONTEXT,
+      context: importContext(),
     })
     expect(doc.searchText).toContain('Uploaded By: Stephen Miller')
     expect(doc.searchText).toContain('Robert Pruitt')
@@ -289,7 +289,7 @@ describe('old-site records', () => {
       id: doc.id,
       data: { title: '5_16_21 a.m.mp3' },
       overrideAccess: true,
-      context: IMPORT_CONTEXT,
+      context: importContext(),
     })
     expect(updated.searchText).toContain('5_16_21 a.m.mp3')
     expect(updated.searchText).toContain('Robert Pruitt')
