@@ -53,8 +53,11 @@ export const HeaderClient: React.FC<{ links: NavLink[] }> = ({ links }) => {
   }, [])
 
   return (
+    // On a wide screen the 78px row sits 34px down, at the foot of the header's 112px, and the 72px
+    // pill 38px down, as the design draws them. The padding moves with the row's height. (The
+    // header is the group, so it reads its own data-scrolled rather than group-data.)
     <header
-      className="site-header group/header sticky top-0 z-40 py-2 transition-colors duration-300 lg:flex lg:h-header lg:items-center lg:py-0"
+      className="site-header group/header sticky top-0 z-40 py-2 transition-[color,padding] duration-300 lg:flex lg:h-header lg:items-start lg:pt-[2.125rem] lg:pb-0 lg:data-[scrolled=true]:pt-[2.375rem]"
       data-animate={animate ? 'true' : undefined}
       data-scrolled={scrolled ? 'true' : 'false'}
       ref={headerRef}

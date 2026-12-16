@@ -158,7 +158,7 @@ export const Hero: React.FC<HeroProps> = ({
         </div>
       </div>
       {corner && (
-        <div className="absolute top-[1.0625rem] right-28 z-10 hidden w-max max-w-[13rem] xl:block">
+        <div className="absolute top-[2.0625rem] right-28 z-10 hidden w-max max-w-[13rem] xl:block">
           {aside}
         </div>
       )}
