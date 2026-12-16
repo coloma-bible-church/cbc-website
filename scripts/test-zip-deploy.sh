@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Tests scripts/zip-deploy.sh with a stand-in `az` (the deploy workflow's checks job): a gateway error is
-# tried again, a success after it passes, a rejected zip stops at once, a stale start failure is tried
-# once more but not twice, and the last try's failure fails the script.
+# tried again, a success after it passes, a rejected zip stops at once, a stale start failure (or a site
+# reported as not started in time) is tried once more but not twice, and the last try's failure fails the
+# script.
 set -euo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 t=$(mktemp -d)
@@ -41,5 +42,7 @@ run 1 1 '1|ERROR: Deployment failed because the zip is not valid'
 run 1 4 '1|Status Code: 503, Details: Service Unavailable' '1|Status Code: 502' '1|Status Code: 504' '1|Status Code: 502'
 run 0 2 '1|Deployment failed: ContainerStartupFailure' '0|ok'
 run 1 2 '1|ContainerStartupFailure' '1|ContainerStartupFailure'
+run 0 2 '1|Raw Error   : Deployment failed because the site failed to start within 10 mins.' '0|ok'
+run 1 2 '1|the site failed to start within 10 mins' '1|the site failed to start within 10 mins'
 run 0 2 '1|Status Code: 409, Conflict: deployment in progress' '0|ok'
 echo "zip-deploy.sh behaves as expected."
