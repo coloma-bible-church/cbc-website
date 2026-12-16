@@ -2,8 +2,7 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 
 import { revalidateTag } from 'next/cache'
 
-/** The newest hymns are cached under this tag (src/hymns/queries.ts) */
-export const HYMNS_TAG = 'hymns'
+import { HYMNS_TAG } from '@/utilities/cacheTags'
 
 // A hymn has no drafts: saving one puts it on the site, so it shows on the next load
 export const revalidateHymns: CollectionAfterChangeHook = ({ doc, req: { context } }) => {

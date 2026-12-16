@@ -2,8 +2,8 @@ import type { Payload } from 'payload'
 
 import { unstable_cache } from 'next/cache'
 
-import { HYMNS_TAG } from '@/collections/Hymns/hooks/revalidateHymns'
 import type { Hymn } from '@/payload-types'
+import { HYMNS_TAG } from '@/utilities/cacheTags'
 import { payloadClient } from '@/utilities/payloadClient'
 
 export type NewHymn = Pick<Hymn, 'id' | 'title' | 'youtubeUrl'>

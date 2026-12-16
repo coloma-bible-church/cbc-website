@@ -2,16 +2,14 @@ import { unstable_cache } from 'next/cache'
 import type { Payload } from 'payload'
 import { getPayload } from 'payload'
 
-import { SERMONS_TAG, VOICES_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import type { SermonAudio } from '@/payload-types'
 import { storedFileURL } from '@/sermons/urls'
+import { SERMONS_TAG, VOICES_TAG } from '@/utilities/cacheTags'
 import { getServerSideURL } from '@/utilities/getURL'
 import { type Reference, voiceOf } from './match'
 import { VOICE_MODEL } from './model'
 import { fromBase64, toBase64 } from './vectors'
 import { canListenTo, readRangeFrom, SLICING, voiceprintSlices } from './voiceprint'
-
-export { VOICES_TAG }
 
 export type Recording = Pick<
   SermonAudio,

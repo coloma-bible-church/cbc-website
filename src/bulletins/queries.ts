@@ -1,12 +1,12 @@
-// Bulletins for the site's pages, cached. The collection and the snapshot use ./find instead.
+// Bulletins for the site's pages, cached. The collection, the snapshot and the PDF address use
+// ./find instead.
 import { unstable_cache } from 'next/cache'
 
-import { MEDIA_TAG } from '@/collections/Media'
 import type { Bulletin } from '@/payload-types'
+import { BULLETINS_TAG, MEDIA_TAG } from '@/utilities/cacheTags'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
 import { payloadClient } from '@/utilities/payloadClient'
 
-import { BULLETINS_TAG, findBulletinFor } from './find'
 import { bulletinPdfPath } from './paths'
 import { sundayDay, sundayValue } from './sunday'
 
@@ -110,13 +110,6 @@ export async function getBulletins(page = 1): Promise<BulletinPage> {
 /** The newest Sunday's bulletin, or null if there are none yet */
 export async function getLatestBulletin(): Promise<BulletinSummary | null> {
   return (await getBulletins(1)).docs[0] ?? null
-}
-
-/** The bulletin for a Sunday given as YYYY-MM-DD, or null. Uncached: the day can be anything. */
-export async function getBulletinForSunday(day: string): Promise<BulletinSummary | null> {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return null
-  const doc = await findBulletinFor(await payloadClient(), day)
-  return doc ? summarize(doc) : null
 }
 
 async function loadEarlierBulletins(before: string, page: number): Promise<BulletinPage> {

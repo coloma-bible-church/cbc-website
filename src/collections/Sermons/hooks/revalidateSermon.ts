@@ -7,15 +7,11 @@ import type {
 import { revalidatePath, revalidateTag } from 'next/cache'
 
 import type { Sermon } from '../../../payload-types'
+import { SERMONS_TAG, VOICES_TAG } from '../../../utilities/cacheTags'
 import { buildSearchText } from './deriveSermonFields'
 
-// Lists, filters, the podcast feed and the home page's latest sermon are cached under this tag.
-// Expired at once, so a sermon just saved shows on the next look, not the one after.
-export const SERMONS_TAG = 'sermons'
-// Who preached which recording, for speaker suggestions and the speaker check (src/sermons/voice).
-// Expired at once rather than refreshed in the background, so a speaker just corrected shows in
-// the check on the next look, not the one after.
-export const VOICES_TAG = 'voices'
+// The sermons and voices tags are expired at once rather than refreshed in the background, so a
+// sermon just saved, or a speaker just corrected, shows on the next look, not the one after
 export const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
 
 export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({
