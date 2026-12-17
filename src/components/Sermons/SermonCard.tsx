@@ -61,7 +61,8 @@ export const SermonCard: React.FC<{
         {serviceLabel(service)}
       </Link>
     ),
-    // Its length, or once started, the time left ("18:42 left", "18 min left · Resume", "Played")
+    // Its length, or once started, the time left ("18:42 left", "18 min left · Resume", "Played");
+    // without a length, the time left follows this line (below)
     audio?.duration ? (
       audioPath ? (
         <SermonTimeLeft
@@ -118,7 +119,14 @@ export const SermonCard: React.FC<{
             </Link>
           </p>
         )}
-        <p className={cn('mt-1 text-sm', !featured && 'text-navy/75')}>{when}</p>
+        <p className={cn('mt-1 text-sm', !featured && 'text-navy/75')}>
+          {when}
+          {/* A recording whose length the site doesn't know shows the time left once it's
+              started, as the home page does */}
+          {audioPath && !audio?.duration && (
+            <SermonTimeLeft dot src={audioPath} title={sermon.title} />
+          )}
+        </p>
         {about.length > 0 && !featured && <p className="mt-0.5 text-sm text-navy/75">{about}</p>}
         {audioPath && !featured && (
           <a

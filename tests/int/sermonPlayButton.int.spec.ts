@@ -90,6 +90,18 @@ const sermon = (src = SRC, title = TITLE) =>
     createElement('p', null, createElement(ui.SermonTimeLeft, { fallback: '25 min', src, title })),
   )
 
+/** A sermon card as the lists show it, with this recording */
+const listed = (audio: object) =>
+  createElement(ui.SermonCard, {
+    sermon: {
+      id: 1,
+      title: TITLE,
+      slug: 'babylon',
+      date: '2026-12-06T16:00:00.000Z',
+      audio,
+    } as SermonListItem,
+  })
+
 /** The words on the screen, without what only screen readers hear */
 const visible = (element: Element | null | undefined) => {
   const copy = element?.cloneNode(true) as Element | undefined
@@ -300,6 +312,80 @@ describe('a sermon’s play button', () => {
     expect(screen.getByRole('button', { name: `Resume ${TITLE} at 7:12` })).toBeTruthy()
   })
 
+  it('saves its place as the page is hidden or closed, between the saves while playing', () => {
+    // The handlers this player adds, called directly: earlier tests' players are listening too
+    const onWindow = vi.spyOn(window, 'addEventListener')
+    const onDocument = vi.spyOn(document, 'addEventListener')
+    const handler = (calls: unknown[][], type: string) =>
+      calls.find(([name]) => name === type)?.[1] as () => void
+    render(sermon())
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    FakeAudio.last.playTo(100)
+    expect(stored()).toEqual({ v: 1, s: [[ID, 100, 1500]] })
+    // Not saved again until 15 seconds later
+    FakeAudio.last.playTo(110)
+    expect(stored()).toEqual({ v: 1, s: [[ID, 100, 1500]] })
+
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    try {
+      handler(onDocument.mock.calls, 'visibilitychange')()
+    } finally {
+      Reflect.deleteProperty(document, 'visibilityState')
+    }
+    expect(stored()).toEqual({ v: 1, s: [[ID, 110, 1500]] })
+
+    FakeAudio.last.playTo(120)
+    handler(onWindow.mock.calls, 'pagehide')()
+    expect(stored()).toEqual({ v: 1, s: [[ID, 120, 1500]] })
+  })
+
+  it('picks up a place saved in another tab', () => {
+    render(sermon())
+    expect(details()).toBe('25 min')
+    remember({ v: 1, s: [[ID, 432, 1500]] })
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+    })
+    expect(details()).toBe('17 min left · Resume')
+    expect(playButton().getAttribute('aria-label')).toBe(`Resume ${TITLE} at 7:12`)
+  })
+
+  it('says when a sermon can’t be played, and tries again when it’s pressed again', () => {
+    vi.useFakeTimers()
+    remember({ v: 1, s: [[ID, 432, 1500]] })
+    render(sermon())
+    fireEvent.click(playButton())
+    FakeAudio.last.error = { code: 4 }
+    FakeAudio.last.fire('error')
+    act(() => vi.advanceTimersByTime(1000))
+    expect(document.querySelector('[role="status"]')?.textContent).toBe(
+      `${TITLE} couldn’t be played.`,
+    )
+    // Back as it was, its place kept
+    expect(details()).toBe('17 min left · Resume')
+    expect(stored()).toEqual({ v: 1, s: [[ID, 432, 1500]] })
+
+    expect(playButton().getAttribute('aria-label')).toBe(`Resume ${TITLE} at 7:12`)
+    fireEvent.click(playButton())
+    expect(FakeAudio.last.played).toEqual([SRC, SRC])
+    FakeAudio.last.duration = 1500
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(432)
+  })
+
+  it('shows the time left once started when the site doesn’t know the length', async () => {
+    const element = listed({ id: 1, publicId: ID, filename: 'babylon.mp3' })
+    const line = () => visible(document.querySelector('time')?.parentElement)
+
+    // Just the date until it's started, with no dot left dangling
+    const html = renderToString(element)
+    expect(html).not.toMatch(/·|min left|Resume|Played/)
+
+    remember({ v: 1, s: [[ID, 432, 1500]] })
+    expect(await hydrate(element, html)).toEqual([])
+    expect(line()).toMatch(/^\w+, December 6, 2026 · 17 min left · Resume$/)
+  })
+
   it('describes the progress, and tells screen readers only when something changes', () => {
     vi.useFakeTimers()
     render(sermon())
@@ -319,15 +405,7 @@ describe('a sermon’s play button', () => {
   })
 
   it('sends every visitor the same HTML, and shows what’s remembered once interactive', async () => {
-    const element = createElement(ui.SermonCard, {
-      sermon: {
-        id: 1,
-        title: TITLE,
-        slug: 'babylon',
-        date: '2026-12-06T16:00:00.000Z',
-        audio: { id: 1, publicId: ID, filename: 'babylon.mp3', duration: 1500 },
-      } as SermonListItem,
-    })
+    const element = listed({ id: 1, publicId: ID, filename: 'babylon.mp3', duration: 1500 })
     const fresh = renderToString(element)
     remember({ v: 1, s: [[ID, 432, 1500]] })
     expect(renderToString(element)).toBe(fresh)
