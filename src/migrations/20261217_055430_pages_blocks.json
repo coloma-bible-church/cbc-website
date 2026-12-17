@@ -9344,6 +9344,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service": {
+          "name": "service",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "time": {
           "name": "time",
           "type": "varchar",
@@ -9871,6 +9877,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "service": {
+          "name": "service",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "time": {
           "name": "time",
           "type": "varchar",
@@ -10371,6 +10383,404 @@
         "_about_page_v_version_meta_image_id_media_id_fk": {
           "name": "_about_page_v_version_meta_image_id_media_id_fk",
           "tableFrom": "_about_page_v",
+          "tableTo": "media",
+          "columnsFrom": ["version_meta_image_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.sermons_page": {
+      "name": "sermons_page",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "hero_heading": {
+          "name": "hero_heading",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Listen Now'"
+        },
+        "hero_photo_id": {
+          "name": "hero_photo_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "latest_heading": {
+          "name": "latest_heading",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Latest Sermon'"
+        },
+        "latest_intro": {
+          "name": "latest_intro",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Listen to our latest sermon here.'"
+        },
+        "archive_heading": {
+          "name": "archive_heading",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Sermon Archive'"
+        },
+        "archive_intro": {
+          "name": "archive_intro",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meta_description": {
+          "name": "meta_description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "meta_image_id": {
+          "name": "meta_image_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "_status": {
+          "name": "_status",
+          "type": "enum_sermons_page_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'draft'"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "sermons_page_hero_hero_photo_idx": {
+          "name": "sermons_page_hero_hero_photo_idx",
+          "columns": [
+            {
+              "expression": "hero_photo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sermons_page_meta_meta_image_idx": {
+          "name": "sermons_page_meta_meta_image_idx",
+          "columns": [
+            {
+              "expression": "meta_image_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "sermons_page__status_idx": {
+          "name": "sermons_page__status_idx",
+          "columns": [
+            {
+              "expression": "_status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "sermons_page_hero_photo_id_media_id_fk": {
+          "name": "sermons_page_hero_photo_id_media_id_fk",
+          "tableFrom": "sermons_page",
+          "tableTo": "media",
+          "columnsFrom": ["hero_photo_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "sermons_page_meta_image_id_media_id_fk": {
+          "name": "sermons_page_meta_image_id_media_id_fk",
+          "tableFrom": "sermons_page",
+          "tableTo": "media",
+          "columnsFrom": ["meta_image_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public._sermons_page_v": {
+      "name": "_sermons_page_v",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "serial",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "version_hero_heading": {
+          "name": "version_hero_heading",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Listen Now'"
+        },
+        "version_hero_photo_id": {
+          "name": "version_hero_photo_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_latest_heading": {
+          "name": "version_latest_heading",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Latest Sermon'"
+        },
+        "version_latest_intro": {
+          "name": "version_latest_intro",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Listen to our latest sermon here.'"
+        },
+        "version_archive_heading": {
+          "name": "version_archive_heading",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'Sermon Archive'"
+        },
+        "version_archive_intro": {
+          "name": "version_archive_intro",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_meta_description": {
+          "name": "version_meta_description",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_meta_image_id": {
+          "name": "version_meta_image_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version__status": {
+          "name": "version__status",
+          "type": "enum__sermons_page_v_version_status",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "'draft'"
+        },
+        "version_updated_at": {
+          "name": "version_updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version_created_at": {
+          "name": "version_created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "latest": {
+          "name": "latest",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "autosave": {
+          "name": "autosave",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "_sermons_page_v_version_hero_version_hero_photo_idx": {
+          "name": "_sermons_page_v_version_hero_version_hero_photo_idx",
+          "columns": [
+            {
+              "expression": "version_hero_photo_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_page_v_version_meta_version_meta_image_idx": {
+          "name": "_sermons_page_v_version_meta_version_meta_image_idx",
+          "columns": [
+            {
+              "expression": "version_meta_image_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_page_v_version_version__status_idx": {
+          "name": "_sermons_page_v_version_version__status_idx",
+          "columns": [
+            {
+              "expression": "version__status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_page_v_created_at_idx": {
+          "name": "_sermons_page_v_created_at_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_page_v_updated_at_idx": {
+          "name": "_sermons_page_v_updated_at_idx",
+          "columns": [
+            {
+              "expression": "updated_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_page_v_latest_idx": {
+          "name": "_sermons_page_v_latest_idx",
+          "columns": [
+            {
+              "expression": "latest",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "_sermons_page_v_autosave_idx": {
+          "name": "_sermons_page_v_autosave_idx",
+          "columns": [
+            {
+              "expression": "autosave",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "_sermons_page_v_version_hero_photo_id_media_id_fk": {
+          "name": "_sermons_page_v_version_hero_photo_id_media_id_fk",
+          "tableFrom": "_sermons_page_v",
+          "tableTo": "media",
+          "columnsFrom": ["version_hero_photo_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "_sermons_page_v_version_meta_image_id_media_id_fk": {
+          "name": "_sermons_page_v_version_meta_image_id_media_id_fk",
+          "tableFrom": "_sermons_page_v",
           "tableTo": "media",
           "columnsFrom": ["version_meta_image_id"],
           "columnsTo": ["id"],
@@ -11855,6 +12265,7 @@
         "payload-folders",
         "home-page",
         "about-page",
+        "sermons-page",
         "resources-page",
         "contact-page",
         "header",
@@ -11907,6 +12318,16 @@
       "schema": "public",
       "values": ["draft", "published"]
     },
+    "public.enum_sermons_page_status": {
+      "name": "enum_sermons_page_status",
+      "schema": "public",
+      "values": ["draft", "published"]
+    },
+    "public.enum__sermons_page_v_version_status": {
+      "name": "enum__sermons_page_v_version_status",
+      "schema": "public",
+      "values": ["draft", "published"]
+    },
     "public.enum_resources_page_status": {
       "name": "enum_resources_page_status",
       "schema": "public",
@@ -11943,6 +12364,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "8fc0ce4c-55ed-413c-8d16-f98c49308430",
+  "id": "c3305b83-f41c-422d-a25b-38022589c3b0",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

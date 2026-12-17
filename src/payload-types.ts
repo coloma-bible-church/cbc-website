@@ -122,6 +122,7 @@ export interface Config {
   globals: {
     'home-page': HomePage;
     'about-page': AboutPage;
+    'sermons-page': SermonsPage;
     'resources-page': ResourcesPage;
     'contact-page': ContactPage;
     header: Header;
@@ -132,6 +133,7 @@ export interface Config {
   globalsSelect: {
     'home-page': HomePageSelect<false> | HomePageSelect<true>;
     'about-page': AboutPageSelect<false> | AboutPageSelect<true>;
+    'sermons-page': SermonsPageSelect<false> | SermonsPageSelect<true>;
     'resources-page': ResourcesPageSelect<false> | ResourcesPageSelect<true>;
     'contact-page': ContactPageSelect<false> | ContactPageSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
@@ -998,6 +1000,7 @@ export interface ActivityEntry {
         | 'payload-folders'
         | 'home-page'
         | 'about-page'
+        | 'sermons-page'
         | 'resources-page'
         | 'contact-page'
         | 'header'
@@ -1875,7 +1878,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -1909,10 +1912,8 @@ export interface AboutPage {
    */
   services: {
     name: string;
-    /**
-     * When it starts, like 9:45 am.
-     */
-    time: string;
+    service: string;
+    time?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
@@ -1985,6 +1986,52 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons (in the left menu). They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermons-page".
+ */
+export interface SermonsPage {
+  id: number;
+  hero: {
+    /**
+     * A word or two in large type over the photo. Screen readers say “Sermons:” before it, so it names the page for people who can’t see it.
+     */
+    heading: string;
+    /**
+     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+  };
+  latest: {
+    heading: string;
+    /**
+     * A sentence under the heading. A blank line starts a new paragraph. Leave empty to show none.
+     */
+    intro?: string | null;
+  };
+  archive: {
+    heading: string;
+    /**
+     * A sentence or two under the heading, above the “Browse by” links. A blank line starts a new paragraph. Leave empty to show none.
+     */
+    intro?: string | null;
+  };
+  meta?: {
+    /**
+     * What search results and shared links show under the church’s name. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
+     */
+    description?: string | null;
+    /**
+     * Shown when someone shares the Sermons page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    image?: (number | null) | Media;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2023,7 +2070,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. The About page’s Services have their own times: change a time there too. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".
@@ -2119,7 +2166,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the Contact page and the footer change too. The About page lists the services with their own times: if a time changes, change it there too (About page > Services).
+ * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2127,7 +2174,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page and the Contact page. The About page has its own times: if a time changes, change it there too (About page > Services).
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).
    */
   serviceTimes?:
     | {
@@ -2274,6 +2321,7 @@ export interface AboutPageSelect<T extends boolean = true> {
     | T
     | {
         name?: T;
+        service?: T;
         time?: T;
         lines?:
           | T
@@ -2314,6 +2362,40 @@ export interface AboutPageSelect<T extends boolean = true> {
               label?: T;
               url?: T;
             };
+      };
+  meta?:
+    | T
+    | {
+        description?: T;
+        image?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermons-page_select".
+ */
+export interface SermonsPageSelect<T extends boolean = true> {
+  hero?:
+    | T
+    | {
+        heading?: T;
+        photo?: T;
+      };
+  latest?:
+    | T
+    | {
+        heading?: T;
+        intro?: T;
+      };
+  archive?:
+    | T
+    | {
+        heading?: T;
+        intro?: T;
       };
   meta?:
     | T

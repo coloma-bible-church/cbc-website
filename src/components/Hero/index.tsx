@@ -12,9 +12,9 @@ type HeroProps = {
   /** The heading's level: the page's h1 unless the page has another */
   headingLevel?: 'h1' | 'h2'
   /**
-   * A page's photo, as the fixed pages' globals give it (Home, About, Resources, Contact) or a
-   * page's heading in Pages: from Media or built in, at its focal point. It stands in for media,
-   * image, imagePosition and imageAlt (empty, as the heading says what the page is).
+   * A page's photo, as the fixed pages' globals give it (Home, About, Sermons, Resources, Contact)
+   * or a page's heading in Pages: from Media or built in, at its focal point. It stands in for
+   * media, image, imagePosition and imageAlt (empty, as the heading says what the page is).
    */
   photo?: Photo
   /** The photo behind, from the Media library… */

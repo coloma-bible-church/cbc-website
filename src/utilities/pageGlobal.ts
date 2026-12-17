@@ -1,6 +1,6 @@
-// What the fixed pages' globals (Home, About, Resources, Contact) share: saving drafts without
-// touching the website, showing a publish at once, and reading the published page cached or a
-// signed-in user's draft. Each page keeps its own fields, defaults and view model.
+// What the fixed pages' globals (Home, About, Sermons, Resources, Contact) share: saving drafts
+// without touching the website, showing a publish at once, and reading the published page cached
+// or a signed-in user's draft. Each page keeps its own fields, defaults and view model.
 import type {
   GlobalAfterChangeHook,
   GlobalBeforeOperationHook,
@@ -60,7 +60,7 @@ export const revalidatePageGlobal =
     return doc
   }
 
-type PageSlug = 'home-page' | 'about-page' | 'resources-page' | 'contact-page'
+type PageSlug = 'home-page' | 'about-page' | 'sermons-page' | 'resources-page' | 'contact-page'
 
 /**
  * A page global: what's published or, for a signed-in user previewing, their latest draft. Never

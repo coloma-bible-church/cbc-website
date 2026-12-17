@@ -27,8 +27,8 @@
 --     "{{name}}" <{{email}}>), with no address of its own outside them; otherwise it becomes nothing.
 --   - Where the Contact page's messages go (site_settings.contact_form_recipient): forms@staging.example.test.
 -- Kept as they are: everything the site shows (pages, sermons and their drafts and versions, speakers, series,
--- recordings' details, media's details, bulletins, hymns, the home, About, Resources and Contact pages, the
--- header, footer and site settings), the website template's posts, categories, forms, redirects and search
+-- recordings' details, media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages,
+-- the header, footer and site settings), the website template's posts, categories, forms, redirects and search
 -- until a later migration drops them, the old site's records and the migrations that have run.
 --
 -- It lists every table the migrations make, as emptied or kept, and stops first if the database has one it
@@ -97,6 +97,7 @@ declare
     '_posts_v_rels',
     '_posts_v_version_populated_authors',
     '_resources_page_v',
+    '_sermons_page_v',
     '_sermons_v',
     '_sermons_v_numbers',
     '_sermons_v_version_passages',
@@ -170,6 +171,7 @@ declare
     'sermon_audio',
     'sermons',
     'sermons_numbers',
+    'sermons_page',
     'sermons_passages',
     'site_settings',
     'site_settings_service_times',

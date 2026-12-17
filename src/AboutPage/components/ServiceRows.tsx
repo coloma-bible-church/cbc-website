@@ -8,10 +8,11 @@ import { cn } from '@/utilities/ui'
 import type { AboutContent } from '../types'
 
 /**
- * One service: its photo, then its name, time and what to say about it. One line is a paragraph;
- * two or three are a list. A page's own photo rows may have no time, and, until an editor
- * chooses another, no photo (it was taken out of Media): each is left out. Its name is a heading
- * under the big word, or, with no big word, a heading of its own.
+ * One service: its photo, then its name, day and time, and what to say about it. One line is a
+ * paragraph; two or three are a list. A service without a day and time (its Site settings service
+ * was deleted, or a page's own photo row with no detail) leaves that line out, and a page's own
+ * photo row may have no photo until an editor chooses another (it was taken out of Media). Its
+ * name is a heading under the big word, or, with no big word, a heading of its own.
  */
 const ServiceRow: React.FC<{
   service: AboutContent['services'][number]
@@ -27,8 +28,8 @@ const ServiceRow: React.FC<{
       <Heading className="font-sans text-lead leading-normal font-semibold text-band-heading">
         {service.name}
       </Heading>
-      {service.time && (
-        <p className="text-lead leading-normal font-semibold text-band-heading">{service.time}</p>
+      {service.when && (
+        <p className="text-lead leading-normal font-semibold text-band-heading">{service.when}</p>
       )}
       {service.lines.length === 1 && (
         <p className="mt-4 text-body-sm leading-[1.5] font-medium">{service.lines[0]}</p>

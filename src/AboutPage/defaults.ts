@@ -22,16 +22,17 @@ export const ABOUT_DEFAULTS = {
       'We are a multigenerational community of believers from all walks of life who love to live ' +
       'in community.',
   },
-  // Names and times as on colomabible.org/service-times (Site settings has the same four)
+  // Names as on colomabible.org/service-times. Each picks Site settings' default service of that
+  // name by its id (DEFAULT_SERVICE_TIMES in src/SiteSettings/format.ts), for its day and time.
   services: [
     {
       name: 'Sunday School',
-      time: '9:45 am',
+      service: 'sunday-school',
       lines: [{ text: 'Join us for thought-provoking conversation on the week’s Scripture.' }],
     },
     {
       name: 'Sunday Morning Worship',
-      time: '11:00 am',
+      service: 'sunday-morning-worship',
       lines: [
         { text: 'We sing together in praise of our Lord.' },
         { text: 'We pray together, depending on him.' },
@@ -40,12 +41,12 @@ export const ABOUT_DEFAULTS = {
     },
     {
       name: 'Sunday Evening Worship',
-      time: '6:00 pm',
+      service: 'sunday-evening-worship',
       lines: [{ text: 'Join us for songs, fellowship and prayer.' }],
     },
     {
       name: 'Wednesday Evening Bible Study and Prayer Meeting',
-      time: '6:30 pm',
+      service: 'wednesday-evening',
       lines: [{ text: 'Join us for Bible study and prayer.' }],
     },
   ],

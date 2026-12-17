@@ -1,12 +1,14 @@
-// What the About page shows: the About page global, made into the sections' view model (./types).
+// What the About page shows: the About page global, with its services' days and times from Site
+// settings, made into the sections' view model (./types).
 import type { Payload, TypedUser } from 'payload'
 
-import type { AboutPage, Media } from '@/payload-types'
-import { formatTime } from '@/SiteSettings/format'
+import type { AboutPage, Media, SiteSetting } from '@/payload-types'
+import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, paragraphsOf, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
 import { ABOUT_DEFAULTS } from './defaults'
+import { findSiteService, siteServicesOf } from './siteServices'
 import type { AboutContent, HomeLink } from './types'
 
 /** The About page global's own fields, as saved or as on a new site */
@@ -96,17 +98,23 @@ function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null 
   })
 }
 
-/** Everything the About page shows, from what was read */
+/**
+ * Everything the About page shows, from what was read. Each service's day and time are its Site
+ * settings service's; one that Site settings no longer has gets none.
+ */
 export function toAboutContent({
   about,
+  settings,
   photos,
 }: {
   about: AboutPageFields
+  settings: Partial<SiteSetting> | null | undefined
   photos: AboutBuiltInPhotos
 }): AboutContent {
   const { hero, beliefs, cta } = about
   const fullStatement = pdfHref(beliefs?.fullStatement)
   const services = about.services ?? []
+  const siteServices = siteServicesOf(settings)
   const builtIn = builtInServicePhotos(
     photos,
     services.map((service) => service.name),
@@ -121,7 +129,7 @@ export function toAboutContent({
     who: about.who?.text ?? '',
     services: services.map((service, index) => ({
       name: service.name ?? '',
-      time: formatTime(service.time),
+      when: findSiteService(siteServices, service.service)?.when ?? '',
       lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
       photo: mediaPhoto(service.photo) ?? builtIn[index],
     })),
@@ -139,7 +147,7 @@ export function toAboutContent({
 /**
  * What the About page shows: published, or for `previewUser` (a signed-in user in draft mode, from
  * getPreviewUser) their latest draft, uncached. `photos` are the built-in ones, used where an
- * editor hasn't chosen one.
+ * editor hasn't chosen one. Each part is read through its own cache, all at once.
  */
 export async function getAboutContent({
   previewUser = null,
@@ -148,8 +156,11 @@ export async function getAboutContent({
   previewUser?: TypedUser | null
   photos: AboutBuiltInPhotos
 }): Promise<AboutContent> {
-  const about = previewUser
-    ? await payloadClient().then((payload) => findAboutPage(payload, previewUser))
-    : await getAboutPage()
-  return toAboutContent({ about: withAboutDefaults(about), photos })
+  const [about, settings] = await Promise.all([
+    previewUser
+      ? payloadClient().then((payload) => findAboutPage(payload, previewUser))
+      : getAboutPage(),
+    getCachedGlobal('site-settings', 0)(),
+  ])
+  return toAboutContent({ about: withAboutDefaults(about), settings, photos })
 }

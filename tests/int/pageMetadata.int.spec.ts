@@ -117,9 +117,12 @@ describe('the fixed pages’ metadata', () => {
 
   // Each route brings its page's components, which take a while to load the first time
   beforeAll(async () => {
+    const sermons = (await import('@/app/(frontend)/sermons/page')).generateMetadata
     routes = {
       '/': (await import('@/app/(frontend)/page')).generateMetadata,
       '/about': (await import('@/app/(frontend)/about/page')).generateMetadata,
+      // The list's first page, without a search
+      '/sermons': () => sermons({ searchParams: Promise.resolve({}) }),
       '/contact': (await import('@/app/(frontend)/contact/page')).generateMetadata,
       '/resources': (await import('@/app/(frontend)/resources/page')).generateMetadata,
     }
@@ -137,6 +140,7 @@ describe('the fixed pages’ metadata', () => {
     expect(Object.values(pages).map(({ title }) => title)).toEqual([
       'Coloma Bible Church',
       'About Us | Coloma Bible Church',
+      'Sermons | Coloma Bible Church',
       'Contact Us | Coloma Bible Church',
       'Resources | Coloma Bible Church',
     ])
@@ -158,6 +162,7 @@ describe('the fixed pages’ metadata', () => {
     globals.docs = {
       'home-page': saved,
       'about-page': saved,
+      'sermons-page': saved,
       'contact-page': saved,
       'resources-page': saved,
     }

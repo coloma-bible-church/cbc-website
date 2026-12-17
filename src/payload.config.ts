@@ -23,6 +23,7 @@ import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { HomePage } from './HomePage/config'
 import { AboutPage } from './AboutPage/config'
+import { SermonsPage } from './SermonsPage/config'
 import { ResourcesPage } from './ResourcesPage/config'
 import { ContactPage } from './ContactPage/config'
 import { SiteSettings } from './SiteSettings/config'
@@ -180,7 +181,16 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
-  globals: [HomePage, AboutPage, ResourcesPage, ContactPage, Header, Footer, SiteSettings],
+  globals: [
+    HomePage,
+    AboutPage,
+    SermonsPage,
+    ResourcesPage,
+    ContactPage,
+    Header,
+    Footer,
+    SiteSettings,
+  ],
   i18n: {
     translations: {
       en: {
