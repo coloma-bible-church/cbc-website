@@ -1,4 +1,4 @@
-import type { TextFieldSingleValidation } from 'payload'
+import type { Field, TextFieldSingleValidation } from 'payload'
 import {
   BoldFeature,
   ItalicFeature,
@@ -6,9 +6,23 @@ import {
   ParagraphFeature,
   lexicalEditor,
   UnderlineFeature,
-  type LinkFields,
 } from '@payloadcms/richtext-lexical'
 
+// Any address, even one Payload's own check would turn down: links already in sermon outlines
+// came from the old site as they were
+const url: Field = {
+  name: 'url',
+  type: 'text',
+  label: ({ t }) => t('fields:enterURL'),
+  required: true,
+  validate: ((value) => (value ? true : 'URL is required')) as TextFieldSingleValidation,
+}
+
+/**
+ * Every rich text field's editor: paragraphs, bold, italic, underline and links. A link is an
+ * address an editor types (/about, https://…), as a button's is, never a document picked from a
+ * list, which would break once that document was unpublished.
+ */
 export const defaultLexical = lexicalEditor({
   features: [
     ParagraphFeature(),
@@ -16,32 +30,17 @@ export const defaultLexical = lexicalEditor({
     BoldFeature(),
     ItalicFeature(),
     LinkFeature({
-      enabledCollections: ['pages', 'posts'],
-      fields: ({ defaultFields }) => {
-        const defaultFieldsWithoutUrl = defaultFields.filter((field) => {
-          if ('name' in field && field.name === 'url') return false
-          return true
-        })
-
-        return [
-          ...defaultFieldsWithoutUrl,
-          {
-            name: 'url',
-            type: 'text',
-            admin: {
-              condition: (_data, siblingData) => siblingData?.linkType !== 'internal',
-            },
-            label: ({ t }) => t('fields:enterURL'),
-            required: true,
-            validate: ((value, options) => {
-              if ((options?.siblingData as LinkFields)?.linkType === 'internal') {
-                return true // no validation needed, as no url should exist for internal links
-              }
-              return value ? true : 'URL is required'
-            }) as TextFieldSingleValidation,
-          },
-        ]
-      },
+      enabledCollections: [],
+      fields: ({ defaultFields }) =>
+        defaultFields.map((field) => {
+          if (!('name' in field)) return field
+          if (field.name === 'url') return url
+          // Its only choice is an address: nothing to choose
+          if (field.name === 'linkType' && field.type === 'radio') {
+            return { ...field, admin: { ...field.admin, hidden: true } }
+          }
+          return field
+        }),
     }),
   ],
 })

@@ -23,6 +23,22 @@ vi.mock('payload', async (original) => ({
 }))
 vi.mock('@payload-config', () => ({ default: {} }))
 
+// A page in Pages, as the site reads it: set per test. Nobody is previewing a draft.
+const pages = vi.hoisted(() => ({ doc: null as Record<string, unknown> | null }))
+vi.mock('@/collections/Pages/queries', () => {
+  const find = async (...args: unknown[]) => {
+    const slug = args.find((arg) => typeof arg === 'string')
+    return pages.doc && pages.doc.slug === slug ? pages.doc : null
+  }
+  return { findPage: find, getPage: find, getPublishedPages: async () => [] }
+})
+vi.mock('next/headers', () => ({
+  draftMode: async () => ({ isEnabled: false }),
+  headers: async () => new Headers(),
+}))
+// Rich text loads the admin UI's stylesheets, which Node can't import
+vi.mock('@/components/RichText', () => ({ default: () => null }))
+
 const SITE = getServerSideURL()
 
 // A photo from Media, with the size made for shared links
@@ -156,5 +172,65 @@ describe('the fixed pages’ metadata', () => {
       expect(metadata.openGraph?.description).toBe('Coffee, then worship.')
       expect(ogImages(metadata)).toEqual([`${SITE}/api/media/file/lake-1200x630.jpg`])
     }
+  })
+})
+
+describe('a page in Pages’ metadata', () => {
+  let generateMetadata: (args: { params: Promise<{ slug: string }> }) => Promise<Metadata>
+  const missions = () => generateMetadata({ params: Promise.resolve({ slug: 'missions' }) })
+
+  beforeAll(async () => {
+    ;({ generateMetadata } = await import('@/app/(frontend)/[slug]/page'))
+  })
+
+  beforeEach(() => {
+    pages.doc = {
+      slug: 'missions',
+      title: 'Missions',
+      layout: [{ blockType: 'pageHeading', size: 'short', intro: '  Around the world.  ' }],
+      meta: {},
+    }
+  })
+
+  it('is titled and addressed as the fixed pages are', async () => {
+    const metadata = await missions()
+    expect(metadata).toMatchObject({
+      title: 'Missions | Coloma Bible Church',
+      alternates: { canonical: '/missions' },
+      openGraph: { title: 'Missions | Coloma Bible Church', url: '/missions' },
+    })
+    expect(ogImages(metadata)).toEqual([`${SITE}/og-image.png`])
+  })
+
+  it('is described by its own description, else the introduction under its heading', async () => {
+    expect(await missions()).toMatchObject({
+      description: 'Around the world.',
+      openGraph: { description: 'Around the world.' },
+    })
+    pages.doc!.meta = {
+      description: ' Who we send. ',
+      image: photo('/api/media/file/kenya.jpg', '/api/media/file/kenya-1200x630.jpg'),
+    }
+    const metadata = await missions()
+    expect(metadata).toMatchObject({
+      description: 'Who we send.',
+      openGraph: { description: 'Who we send.' },
+    })
+    expect(ogImages(metadata)).toEqual([`${SITE}/api/media/file/kenya-1200x630.jpg`])
+  })
+
+  it('says what the site is when shared, with neither', async () => {
+    pages.doc!.layout = [{ blockType: 'pageHeading', size: 'short' }]
+    const metadata = await missions()
+    expect(metadata.description).toBeUndefined()
+    expect(metadata.openGraph?.description).toBe(
+      (await import('@/utilities/mergeOpenGraph')).mergeOpenGraph()?.description,
+    )
+    expect(metadata.openGraph?.description).toBeTruthy()
+  })
+
+  it('is none for an address with no page', async () => {
+    pages.doc = null
+    expect(await missions()).toEqual({})
   })
 })

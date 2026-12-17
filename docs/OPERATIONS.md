@@ -9,13 +9,13 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | Resource                                         | What it is                                                                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `app-heedy36tgrl2q`                              | App Service web app running the site and the Payload admin                                                                       |
-| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: all pages, posts, users, form submissions and messages from the Contact page, in the `cbc` database (see [PostgreSQL](#postgresql)). |
+| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: all the site's content and accounts, and the messages sent from the Contact page, in the `cbc` database (see [PostgreSQL](#postgresql)). |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing, the bulletin's Sunday snapshot (see [Google](#google)) and any [bulletin previews](#bulletin-previews) still to make. To stop them all, see [Pausing the scheduled jobs](#pausing-the-scheduled-jobs) |
-| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset, form and Contact page message emails from, through the web app's managed identity |
+| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and Contact page message emails from, through the web app's managed identity |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 | Google Cloud project `coloma-bible-church-website` | Owned by `webmaster@colomabible.org`. Holds the keyless service account `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`, which the site acts as to read the bulletin Doc and the events calendar (see [Google](#google)). Free: no billing account. |
@@ -54,8 +54,8 @@ On PostgreSQL, Payload keeps each collection in a set of tables, made by the mig
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage pages, posts, sermons, hymns, media, categories, the **Home page**, **About page**, **Sermons page**, **Resources page** and **Contact page**, the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), post announcements to GroupMe, and read and answer the **Messages** sent from the Contact page. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
-- **Admins** can also add and remove accounts, change roles, manage forms and redirects, read form submissions, which hold visitors' personal details, and choose where Contact page messages are emailed (**Site settings → Contact form messages go to**). In the activity log they also see account changes and who signed in.
+- **Editors** manage sermons, hymns, bulletins, media, the **Home page**, **About page**, **Sermons page**, **Resources page** and **Contact page**, extra pages in [**Pages**](#pages), the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), post announcements to GroupMe, and read and answer the **Messages** sent from the Contact page. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
+- **Admins** can also add and remove accounts, change roles, and choose where Contact page messages are emailed (**Site settings → Contact form messages go to**). In the activity log they also see account changes and who signed in.
 
 To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
 
@@ -71,19 +71,18 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 
 What it records:
 
-- **Changes** to pages, posts, sermons, speakers, series, sermon audio, hymns, bulletins, media and its folders, categories, the home, About, Sermons, Resources and Contact pages, the header, footer and site settings, forms (a form's **Emails**, which say who receives its submissions, included), redirects, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, posts, sermons and the home, About, Sermons, Resources and Contact pages it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
+- **Changes** to pages, sermons, speakers, series, sermon audio, hymns, bulletins, media and its folders, the home, About, Sermons, Resources and Contact pages, the header, footer and site settings, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, sermons and the home, About, Sermons, Resources and Contact pages it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
 - **The speaker check:** an editor saying a recording is by its sermon's speaker (**The speaker is right**), or taking that back. The site taking it back by itself, when the sermon's speaker or the recording's file changes, isn't recorded.
-- **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (one of the site's forms), "scheduled publishing (set up by …)", a script such as "the sermon import", the weekly snapshot ("the Sunday bulletin snapshot"), or "the system."
+- **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (the Contact page's form), "scheduled publishing (set up by …)", a script such as "the sermon import", the weekly snapshot ("the Sunday bulletin snapshot"), or "the system."
 - **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
-- **Form submissions,** only as "A visitor submitted the form “Contact”".
 - **Messages from the Contact page,** only as "A visitor sent a message from the Contact page", and staff ticking **Replied** or deleting one, by the field's name only.
 
-Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in, form submissions and messages.
+Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in and messages.
 
 What it never records:
 
-- **What was in a field,** only which fields changed: never the words of a page, a password, a visitor's answers to a form, or who sent a message and what it said.
-- **Automatic draft saves** of pages, posts and the home, About, Sermons, Resources and Contact pages, which come every few seconds while someone types. The publish that follows says what changed.
+- **What was in a field,** only which fields changed: never the words of a page, a password, or who sent a message and what it said.
+- **Automatic draft saves** of pages and the home, About, Sermons, Resources and Contact pages, which come every few seconds while someone types. The publish that follows says what changed.
 - **Saves that change nothing.**
 - **Sign-in attempts the site turns away before checking them:** more than 10 in 15 minutes from one address are told "Too many attempts" (see [`src/proxy.ts`](../src/proxy.ts)).
 - **Changes made around the site's usual saving:** the old-site import's own records, and anything done straight in the database.
@@ -122,7 +121,7 @@ or, in the Azure portal, open `logic-jobs-heedy36tgrl2q` and choose **Disable**.
 
 - **It stays off through deploys.** Each deploy reads the timer's state first and keeps it ([`scripts/jobs-timer-state.sh`](../scripts/jobs-timer-state.sh), the `jobsTimerState` parameter in [`main.bicep`](../main.bicep)). Before December 2026 a deploy switched it back on.
 - **Switching it back on:** the same command with `properties.state=Enabled`, or **Enable** in the portal.
-- **What's missed meanwhile.** Posts scheduled while it's off publish at its first run after it's back on. A Sunday snapshot that falls while it's off isn't taken later: upload that week's PDF by hand (see [A missing or wrong week](#a-missing-or-wrong-week)). So switch it back on before Sunday at 10:30 AM Eastern.
+- **What's missed meanwhile.** Sermons scheduled to publish while it's off publish at its first run after it's back on. A Sunday snapshot that falls while it's off isn't taken later: upload that week's PDF by hand (see [A missing or wrong week](#a-missing-or-wrong-week)). So switch it back on before Sunday at 10:30 AM Eastern.
 
 ## Staging
 
@@ -164,7 +163,7 @@ What the sanitizing takes out, and what it keeps:
 
 - **Emptied:** every account, with its roles, sessions and saved preferences; the [activity log](#activity-log); form submissions and the Contact page's messages; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
 - **Changed,** so no staff address is in the copy: forms' email recipients become `forms@staging.example.test`, or nothing (a Reply-To or From stays only if it's nothing but placeholders for a visitor's answers, like `{{email}}`), and so does Site settings' "Contact form messages go to".
-- **Kept:** everything the site shows, with drafts and earlier versions (pages, posts, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages, header, footer and site settings), forms, redirects, search, the old site's records and the migrations that have run. A recording whose speaker someone confirmed keeps it, confirmed by "An editor".
+- **Kept:** everything the site shows, with drafts and earlier versions (pages, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages, header, footer and site settings), the website template's posts, categories, forms, redirects and search until a later migration drops them (see [Pages](#pages)), the old site's records and the migrations that have run. A recording whose speaker someone confirmed keeps it, confirmed by "An editor".
 
 The script lists every table the migrations make as emptied or kept, and stops if the database has one it doesn't know (a table newer than the dump, merged since the last nightly backup, has nothing to take out, so it's skipped). So a pull request that adds a collection must add its tables to one list or the other: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
 
@@ -283,7 +282,7 @@ PostgreSQL also keeps its own backups, for 35 days, from which Azure can make a 
 
 Azure watches too, in case GitHub stops running the workflow: every 6 hours the `logic-backup-check-heedy36tgrl2q` Logic App lists the daily dumps, and the "Backup late" alert emails when the newest is over 2 days old. It lists them with a link that can only list that container and lasts a year from the latest deploy, so if nothing has been deployed for a year, the alert fires until the next deploy renews it.
 
-The dumps contain password hashes, form submissions and messages, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
+The dumps contain password hashes and messages, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
 
 Everything in `stbakheedy36tgrl2q` is immutable for 120 days, and the policy is **locked** (since 2026-10-29): deleting or overwriting anything in it fails for its first 120 days, whoever tries, a subscription Owner or someone with the account's key included. So neither a mistake, the website, nor someone who takes over the Azure subscription or GitHub can destroy a recent backup. Files that were there before the lock had their own policies locked the same day. Locking can't be undone: the 120 days can only be lengthened, and Azure won't delete the account while it holds protected files, so retiring it means stopping the backups and waiting 121 days. The delete lock stops the account from being deleted by mistake meanwhile.
 
@@ -327,7 +326,7 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
    ```
    The first and last lines let your computer reach the server, and then stop it (see [PostgreSQL](#postgresql)). `$url` says `sslmode=verify-full`, so `PGSSLROOTCERT` must be set, as in [PostgreSQL](#postgresql). `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
 4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
-5. Delete `~/cbc-restore`: the dump holds password hashes, form submissions and messages.
+5. Delete `~/cbc-restore`: the dump holds password hashes and messages.
 
 **From PostgreSQL's own backups**, for a moment in the last 35 days that no dump has: `az postgres flexible-server restore -g rg-cbc-website -n pg-restore-<date> --source-server pg-heedy36tgrl2q --restore-time <UTC time, like 2026-12-01T09:00:00Z>` makes a new server, with the database as it was then and the same password. Dump it (with `PGSSLROOTCERT` set as in step 3, `pg_dump --format=custom --file=cbc.dump "<the site's $url, with pg-restore-<date> as the server>"`; if it can't connect, add a firewall rule for your address with `az postgres flexible-server firewall-rule create`), restore that dump as in steps 3 to 5, then delete the new server (`az postgres flexible-server delete -g rg-cbc-website -n pg-restore-<date>`), which costs money while it exists.
 
@@ -466,8 +465,6 @@ Screen readers say "Sermons:" before the heading at the top, so the page's main 
 
 The photo left empty uses one built into the site, from Pexels (credit in `src/ResourcesPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ResourcesPage/defaults.ts`. The page is refreshed when the Resources page is published, a photo in Media changes, or a hymn or bulletin changes, and at least hourly otherwise.
 
-**Pages and the site's own addresses:** a page in **Pages** can't be published at an address the site already uses for one of its own pages (`/about`, `/contact`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/search`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
-
 ## The Contact page
 
 **Contact page** in the admin holds the words and photo of `/contact`, in three tabs: **Top of the page** (the heading and photo), **Words on the page** (a short introduction and an optional note, shown in a highlighted box, such as how to reach the pastor; empty the note to show no box) and **Search engines and sharing**. Under the facts and the map is a form for sending the church a message (see [Messages from the Contact page](#messages-from-the-contact-page)); its words are fixed.
@@ -489,6 +486,28 @@ Anyone can send the church a message with the form on `/contact`: their name, em
   - one address can send at most 5 messages in 15 minutes ([`src/proxy.ts`](../src/proxy.ts)).
 - **Keeping messages.** A message is kept until someone deletes it, and after that in the database's backups for as long as they're kept: 121 days for the daily dumps, 3 years for the monthly ones (see [Backups](#backups)). Delete old ones you no longer need: open one, or tick several in the list, and **Delete**. The [activity log](#activity-log) records only that a visitor sent a message, never who or what, and the app's logs only its number.
 - **If the emails stop arriving,** nothing is lost: every message is still saved. A message whose email failed has **Emailed to the church** unticked (in the message, or in the list once that column is added with **Columns**), and the app's logs say "Couldn't email message …" with the reason. Answer those from the admin, then fix the email as in [Email](#email): usually the web app's identity lost its permission to send (`ErrorAccessDenied`), which `scripts/setup-email.ps1` restores. A message whose email went out but never arrived can be traced in Exchange's **Message trace**.
+
+## Pages
+
+**Pages** in the admin holds the site's extra pages, such as About the Pastor or Missions: anything that isn't one of the fixed pages (home, About, Resources, Contact) or about sermons. Each is at its own address: `/` and its **Address**, in the sidebar, which is made from the title until someone changes it (`missions` is `/missions`). Nothing links to a new page by itself: add it to the menu (**Header**) or the footer (**Footer**), or point a button at it.
+
+A page is made of sections, top to bottom, each drawn exactly as the part of a fixed page it comes from:
+
+- **Page heading**, always first, and only once: the page's heading in white, on navy or on a photo darkened with navy, with an optional introduction. **Short**, or **Tall** like the top of the About page, which suits a photo. Left empty, the heading is the page's title. A new page starts with one.
+- **Band**: navy, orange or off-white, with an optional heading and paragraphs (a blank line starts a new one), and, if wanted, a big thin word at the left, like WHY and WHO on the About page (a long one gets smaller on a phone, to fit). On orange the words are bold, so they stay easy to read.
+- **Photo and text**: a photo beside a heading, paragraphs and an optional button, like What to expect on the home page. The photo is on the left or right on a computer, and above the words on a phone.
+- **Photo rows**: rows of a photo beside a heading, an optional second line (a time or a role) and up to three lines, under an optional big word, like the About page's services.
+- **Questions and answers**: questions that each open to show their answer when clicked, like What we believe on the About page.
+- **Invitation**: a navy band with a heading and one button, like the bottom of the About page.
+- **Text**: paragraphs, with headings, lists, bold, italics and links, for a page that's mostly reading.
+
+**Add Section** adds one; drag a section to move it. Each section's bar shows its kind and its heading (or big word), so folded sections can be told apart. A button's or link's address starts with `/` for a page on the site (like `/about#services`) or `https://` for another site, as on the fixed pages. Only the fixed pages have sections with addresses of their own like `#services`: a link goes to a page in Pages as a whole, at its top. **Search engines and sharing** holds the page's description for search results (left empty, the introduction under the heading) and the picture shared links show. Photos are chosen from Media, whose **Alt text** describes each for people who can't see it; a page has no built-in photos.
+
+**Publishing** works as on the home page: changes are drafts until **Publish**, the live preview and **Preview** show the draft to people signed in, and visitors only ever see what's published. A page can't be published until it starts with its Page heading. A published page is cached, and refreshed when it's published again or a photo in Media changes, and at least hourly otherwise. The sitemap lists every published page.
+
+**The site's own addresses:** a page can't be published at an address the site already uses for one of its own pages (`/about`, `/contact`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/search`, and the admin's `/admin`, `/api` and `/next`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
+
+**What the template left, and why it went:** the site started from Payload's website template. Its posts, categories, redirects, search index and form builder, and Pages' own heros and layout blocks, were removed in December 2026: nothing on the site showed them, production held none of them, and each was more to secure, update and explain to editors. The Header's and Footer's links lost the template's choice between a page, a post and an address: each is now an address, as a button's is (migration `20261217_055430_pages_blocks` made a link to a published page its address). Pages stayed, rebuilt from the site's own sections, so an extra page looks like the rest of the site. Their tables and columns stay in the database, unused, until a later migration, `drop_template_tables`, removes them. It's deployed only once the build that stopped using them is live, so the build a failed deploy goes back to never reads a missing table (see [Changing the database's tables](#changing-the-databases-tables)).
 
 ## Hymns
 
@@ -605,7 +624,7 @@ For developers. The site runs on PostgreSQL: a `DATABASE_URL` starting `postgres
 
 When a change adds, removes or changes a field or a collection (a plugin's or an upgrade's included), in the same pull request:
 
-1. Make the change, then write its migration: `pnpm payload migrate:create <short-name>` with a `postgres://` `DATABASE_URL` set (any will do: it compares the code with the latest snapshot, `src/migrations/*.json`, and doesn't connect), then `pnpm exec prettier --write src/migrations`. It writes the migration, its snapshot and a new `src/migrations/index.ts`, which `src/payload.config.ts` hands to Payload.
+1. Make the change, then write its migration: `pnpm payload migrate:create <short-name>` with a `postgres://` `DATABASE_URL` set (any will do: it compares the code with the latest snapshot, `src/migrations/*.json`, and doesn't connect), then `pnpm exec prettier --write src/migrations`. It writes the migration, its snapshot and a new `src/migrations/index.ts`, which `src/payload.config.ts` hands to Payload. When a change removes some tables, columns or enums and adds others, it asks of each new one whether it's a removed one renamed: choose the first answer (create) unless it truly is the same thing under a new name, whose rows the migration would then keep.
 2. Read the SQL in the new file's `up`. It's what will run against the live database.
 3. **Add before you remove.** Since the build before is still live when the migration runs, a migration may only add: tables, columns, indexes. To rename or remove a field, first deploy code that no longer uses it, and drop the column in a later pull request. Changing a field's type is a removal too. A new field that's required needs a `defaultValue`, or the migration fails on a table that has rows; so does a new unique field when existing rows share a value.
 4. A new table must also go in one of the two lists in [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql): emptied, if it holds anything a visitor or an account typed about a person, or kept (see [Refreshing its data](#refreshing-its-data)).
@@ -618,12 +637,12 @@ To run the tests on PostgreSQL locally, set `TEST_DATABASE_URL` to a PostgreSQL 
 
 ## Email
 
-The site sends password-reset and form emails as the Microsoft 365 shared mailbox `no-reply@colomabible.org`, through Microsoft Graph:
+The site sends password-reset emails and the [Contact page's messages](#messages-from-the-contact-page) as the Microsoft 365 shared mailbox `no-reply@colomabible.org`, through Microsoft Graph:
 
 - The web app signs in with its managed identity, so there's no password, secret or API key to store, rotate or leak.
 - Exchange Online's "RBAC for Applications" lets that identity send only as `no-reply@colomabible.org`. It can't read mail or send as anyone else.
 - Nobody reads the mailbox. An inbox rule on it deletes everything that arrives, including bounces, without telling the sender.
-- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)), except form notifications and [messages from the Contact page](#messages-from-the-contact-page), whose reply-to is the visitor who filled in the form.
+- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)), except [messages from the Contact page](#messages-from-the-contact-page), whose reply-to is the visitor who sent the message.
 - Emails aren't kept in Sent Items. To check whether one was delivered or bounced, use **Exchange admin center → Mail flow → Message trace** (last 90 days).
 
 [`scripts/setup-email.ps1`](../scripts/setup-email.ps1) sets all of this up. Re-run it if the web app is ever recreated (that gives it a new identity), or to finish DKIM:

@@ -5,7 +5,7 @@ import { getCachedGlobal } from '@/utilities/getGlobals'
 import React from 'react'
 
 export async function Header() {
-  const headerData = await getCachedGlobal('header', 1)()
+  const headerData = await getCachedGlobal('header', 0)()
 
   return (
     <>

@@ -99,7 +99,7 @@ export const OWN_ACCOUNT_DELETED = 'activity:ownAccountDeleted'
 
 /**
  * Who made a change, for the log: a background job (and whoever set it up), else the signed-in
- * person, a script that named itself (ACTIVITY_ACTOR), a visitor using one of the site's forms, or
+ * person, a script that named itself (ACTIVITY_ACTOR), a visitor using the Contact page's form, or
  * the site itself. The entry links to the signed-in person's account too, unless the request is
  * deleting it: then it only names them (see recordActivity).
  */

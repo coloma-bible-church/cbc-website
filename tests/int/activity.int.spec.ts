@@ -64,7 +64,7 @@ afterAll(async () => {
   await stop?.()
 })
 
-// Payload's REST API, as the admin and the site's forms call it; null is someone not signed in
+// Payload's REST API, as the admin calls it; null is someone not signed in
 type Caller = keyof typeof tokens | null
 const api = (path: string, init: RequestInit = {}, as: Caller = null) =>
   handleEndpoints({
@@ -165,7 +165,7 @@ describe('the activity log', () => {
             children: [
               {
                 type: 'link',
-                fields: { linkType: 'internal', doc: { relationTo: 'posts', value } },
+                fields: { linkType: 'internal', doc: { relationTo: 'pages', value } },
                 children: [{ type: 'text', text: 'Read more' }],
               },
             ],
@@ -173,45 +173,39 @@ describe('the activity log', () => {
         ],
       },
     })
-    const page = (related: (id: number) => unknown, category = 3) => ({
-      title: 'Home',
-      hero: {
-        type: 'lowImpact',
-        media: related(4),
-        links: [
-          {
-            id: 'l1',
-            link: { type: 'reference', reference: { relationTo: 'pages', value: related(2) } },
-          },
-        ],
-      },
+    const page = (related: (id: number) => unknown, rowPhoto = 3) => ({
+      title: 'Missions',
       layout: [
+        { id: 'b1', blockType: 'pageHeading', size: 'tall', photo: related(4) },
         {
-          id: 'b1',
-          blockType: 'archive',
-          relationTo: 'posts',
-          categories: [related(1), related(category)],
-          selectedDocs: [{ relationTo: 'posts', value: related(5) }],
+          id: 'b2',
+          blockType: 'photoRows',
+          rows: [
+            { id: 'r1', heading: 'Kenya', photo: related(1) },
+            { id: 'r2', heading: 'Peru', photo: related(rowPhoto) },
+          ],
         },
-        { id: 'b2', blockType: 'content', columns: [{ id: 'c1', richText: linkTo(related(5)) }] },
+        { id: 'b3', blockType: 'text', text: linkTo(related(5)) },
       ],
-      meta: { title: 'Home', image: related(4) },
+      meta: { description: 'Where we serve', image: related(4) },
     })
     const bare = page((id) => id)
     expect(changedFields(fields, bare, page(filled))).toEqual([])
     expect(changedFields(fields, bare, page(filled, 6))).toEqual(['layout'])
     expect(
-      changedFields(fields, bare, { ...page(filled), meta: { title: 'Home', image: filled(7) } }),
+      changedFields(fields, bare, {
+        ...page(filled),
+        meta: { description: 'Where we serve', image: filled(7) },
+      }),
     ).toEqual(['meta'])
   })
 
-  it("names a field read access hides from some people when it changes, but not when it's hidden", () => {
-    const fields = payload.collections.forms.config.flattenedFields
-    const form = { title: 'Contact', emails: [{ id: 'e1', emailTo: 'office@example.test' }] }
-    const changed = { ...form, emails: [{ id: 'e1', emailTo: 'pastor@example.test' }] }
-    expect(changedFields(fields, form, changed)).toEqual(['emails'])
+  it('names a field that changed, but not one left out of the document as the saver reads it', () => {
+    const fields = payload.collections.users.config.flattenedFields
+    const user = { name: 'Ed Editor', roles: ['editor'] }
+    expect(changedFields(fields, user, { ...user, roles: ['admin'] })).toEqual(['roles'])
     // Left out of the document as someone who may not read it sees it: not known to have changed
-    expect(changedFields(fields, form, { title: 'Contact' })).toEqual([])
+    expect(changedFields(fields, user, { name: 'Ed Editor' })).toEqual([])
   })
 
   describe('on a sermon, which has drafts', () => {
@@ -288,10 +282,10 @@ describe('the activity log', () => {
       })
     })
 
-    it("leaves out autosaves, which come every few seconds while a post's edited", async () => {
-      const post = await payload.create({
-        collection: 'posts',
-        data: { title: 'Autosaved' },
+    it("leaves out autosaves, which come every few seconds while a page's edited", async () => {
+      const page = await payload.create({
+        collection: 'pages',
+        data: { title: 'Autosaved', layout: [{ blockType: 'pageHeading', size: 'short' }] },
         draft: true,
         context: quiet(),
         ...asEditor(),
@@ -299,8 +293,8 @@ describe('the activity log', () => {
       expect(await newest()).toMatchObject({ action: 'createdDraft', title: 'Autosaved' })
       const before = await count()
       await payload.update({
-        collection: 'posts',
-        id: post.id,
+        collection: 'pages',
+        id: page.id,
         data: { title: 'Autosaved again' },
         draft: true,
         autosave: true,
@@ -577,7 +571,7 @@ describe('the activity log', () => {
   it('records a change to the header, a global', async () => {
     await payload.updateGlobal({
       slug: 'header',
-      data: { navItems: [{ link: { type: 'custom', url: '/sermons', label: 'Sermons' } }] },
+      data: { navItems: [{ link: { url: '/sermons', label: 'Sermons' } }] },
       context: quiet(),
       ...asEditor(),
     })
@@ -652,70 +646,6 @@ describe('the activity log', () => {
       context: { [SKIP_ACTIVITY]: true },
     })
     expect(await count()).toBe(before)
-  })
-
-  it('records a form submission as "a visitor submitted" the form, without the answers', async () => {
-    const form = await payload.create({
-      collection: 'forms',
-      data: {
-        title: 'Prayer request',
-        confirmationType: 'redirect',
-        redirect: { url: '/thanks' },
-        fields: [{ blockType: 'textarea', name: 'request', label: 'Request' }],
-      },
-      user: admin,
-      overrideAccess: false,
-    })
-    const res = await send('POST', '/form-submissions', {
-      form: form.id,
-      submissionData: [
-        { field: 'request', value: 'Please pray for my neighbor Joan' },
-        { field: 'email', value: 'visitor@example.test' },
-      ],
-    })
-    expect(res.status).toBe(201)
-    const entry = await newest()
-    expect(entry).toMatchObject({
-      action: 'submitted',
-      who: 'a visitor',
-      user: null,
-      itemType: 'form-submissions',
-      title: 'Prayer request',
-      changedFields: [],
-      audience: 'admins',
-      summary: 'A visitor submitted the form “Prayer request”',
-    })
-    expect(JSON.stringify(entry)).not.toMatch(/Joan|visitor@example/)
-  })
-
-  it("names a change to a form's emails, which say who receives its submissions", async () => {
-    const form = await payload.create({
-      collection: 'forms',
-      data: {
-        title: 'Contact us',
-        confirmationType: 'redirect',
-        redirect: { url: '/thanks' },
-        fields: [{ blockType: 'textarea', name: 'message', label: 'Message' }],
-      },
-      user: admin,
-      overrideAccess: false,
-    })
-    const res = await send(
-      'PATCH',
-      `/forms/${form.id}`,
-      { emails: [{ emailTo: 'office@example.test', subject: 'A message from the website' }] },
-      'admin',
-    )
-    expect(res.status).toBe(200)
-    const entry = await newest()
-    expect(entry).toMatchObject({
-      action: 'updated',
-      itemType: 'forms',
-      docId: String(form.id),
-      changedFields: ['emails'],
-      who: ADA,
-    })
-    expect(JSON.stringify(entry)).not.toContain('office@example.test')
   })
 
   it('names the account beside the name, which anyone can give their account', async () => {
@@ -1095,7 +1025,6 @@ describe('the activity log', () => {
         'payload-locked-documents',
         'payload-migrations',
         'payload-preferences',
-        'search',
         'voiceprints',
       ].sort(),
     )

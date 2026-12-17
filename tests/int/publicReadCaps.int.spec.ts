@@ -24,8 +24,8 @@ beforeAll(async () => {
   })
   for (let i = 1; i <= 12; i++) {
     await payload.create({
-      collection: 'categories',
-      data: { title: `Category ${i}`, slug: `category-${i}` },
+      collection: 'hymns',
+      data: { title: `Hymn ${i}`, introduced: '2026-12-06T12:00:00.000Z' },
     })
   }
 })
@@ -40,12 +40,10 @@ const anonymousREST = () => ({ overrideAccess: false, req: { payloadAPI: 'REST' 
 describe('anonymous REST reads', () => {
   const collections: CollectionSlug[] = [
     'pages',
-    'posts',
     'media',
-    'categories',
-    'search',
-    'redirects',
-    'forms',
+    'sermons',
+    'speakers',
+    'series',
     'bulletins',
     'hymns',
   ]
@@ -59,7 +57,7 @@ describe('anonymous REST reads', () => {
 
   it('return a page of documents at a time', async () => {
     const { docs, totalDocs } = await payload.find({
-      collection: 'categories',
+      collection: 'hymns',
       limit: 0,
       ...anonymousREST(),
     })
@@ -69,14 +67,14 @@ describe('anonymous REST reads', () => {
 
   it('aren’t capped for signed-in users or the site’s own reads', async () => {
     const signedIn = await payload.find({
-      collection: 'categories',
+      collection: 'hymns',
       limit: 0,
       overrideAccess: false,
       user: admin,
       req: { payloadAPI: 'REST' },
     })
     expect(signedIn.docs).toHaveLength(12)
-    const local = await payload.find({ collection: 'categories', limit: 0 })
+    const local = await payload.find({ collection: 'hymns', limit: 0 })
     expect(local.docs).toHaveLength(12)
   })
 })

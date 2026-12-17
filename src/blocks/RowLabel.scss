@@ -1,0 +1,7 @@
+// A section's heading on its bar, cut short with … when it doesn't fit
+.section-row-label__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

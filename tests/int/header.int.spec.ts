@@ -1,44 +1,37 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import type { Field } from 'payload'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { validateSiteLink } from '@/fields/siteLink'
+import { Footer as FooterConfig } from '@/Footer/config'
 import { HeaderClient } from '@/Header/Component.client'
 import { Header as HeaderConfig } from '@/Header/config'
 import { isCurrentPage, navLinks } from '@/Header/navLinks'
 import { SCROLLED_KEY, scrollStateScript } from '@/Header/scrollState'
-import type { Header, Page } from '@/payload-types'
+import type { Header } from '@/payload-types'
 
 // The header asks Next.js' router which page it's on, and the router isn't running here
 const navigation = vi.hoisted(() => ({ pathname: '/sermons/grace-alone' }))
 vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }))
 
-// A published page, as a link's reference has it once filled in
-const page = (slug: string) => ({ id: slug.length, slug, title: slug }) as unknown as Page
-
 /** The Header global as the site reads it */
 const header: Pick<Header, 'navItems'> = {
   navItems: [
-    { link: { type: 'custom', url: '/about', label: 'About Us' } },
+    { link: { url: '/about', label: 'About Us' } },
+    { link: { url: '/sermons', label: 'Sermons' } },
+    { link: { url: '/resources', label: 'Resources' } },
+    // Half-written: saved before both were required, so left out
+    { link: { url: '  ', label: 'Draft' } },
     {
       link: {
-        type: 'reference',
-        label: 'Sermons',
-        reference: { relationTo: 'pages', value: page('sermons') },
-      },
-    },
-    { link: { type: 'custom', url: '/resources', label: 'Resources' } },
-    // A page that isn't published comes as its id alone, and can't be linked to
-    { link: { type: 'reference', label: 'Draft', reference: { relationTo: 'pages', value: 9 } } },
-    {
-      link: {
-        type: 'custom',
         url: 'https://calendar.google.com/calendar/embed?src=church',
         label: 'Events',
         newTab: true,
       },
     },
-    { link: { type: 'custom', url: '/contact', label: 'Contact' } },
-    { link: { type: 'custom', url: '/empty', label: '   ' } },
+    { link: { url: '/contact', label: 'Contact' } },
+    { link: { url: '/empty', label: '   ' } },
   ],
 }
 
@@ -82,13 +75,6 @@ describe("the header's links", () => {
     ])
   })
 
-  it('send a link to the Home page to the front page', () => {
-    const home = { relationTo: 'pages' as const, value: page('home') }
-    expect(navLinks([{ link: { type: 'reference', label: 'Home', reference: home } }])).toEqual([
-      { href: '/', label: 'Home', newTab: false },
-    ])
-  })
-
   it("start as the design's menu on a new site", () => {
     const navItems = HeaderConfig.fields.find((f) => 'name' in f && f.name === 'navItems')
     const defaults = navItems && 'defaultValue' in navItems ? navItems.defaultValue : undefined
@@ -101,6 +87,24 @@ describe("the header's links", () => {
         ['Contact', '/contact'],
       ].map(([label, href]) => ({ href, label, newTab: false })),
     )
+  })
+
+  it('go only where a button can, in the Header and the Footer alike', () => {
+    // The url field, wherever it is among a global's fields (in a group, in a row)
+    const urlField = (fields: Field[]): Field | undefined =>
+      fields.flatMap((field) =>
+        'name' in field && field.name === 'url'
+          ? [field]
+          : 'fields' in field
+            ? [urlField(field.fields)].filter((f): f is Field => Boolean(f))
+            : [],
+      )[0]
+    for (const config of [HeaderConfig, FooterConfig]) {
+      const url = urlField(config.fields)
+      expect(url && 'validate' in url ? url.validate : undefined, config.slug).toBe(
+        validateSiteLink,
+      )
+    }
   })
 
   it('know the page the visitor is on, and the pages within it', () => {

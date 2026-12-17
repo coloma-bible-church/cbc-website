@@ -1,8 +1,4 @@
-import {
-  DefaultNodeTypes,
-  SerializedLinkNode,
-  type DefaultTypedEditorState,
-} from '@payloadcms/richtext-lexical'
+import { DefaultNodeTypes, type DefaultTypedEditorState } from '@payloadcms/richtext-lexical'
 import {
   JSXConvertersFunction,
   LinkJSXConverter,
@@ -11,17 +7,10 @@ import {
 
 import { cn } from '@/utilities/ui'
 
-const internalDocToHref = ({ linkNode }: { linkNode: SerializedLinkNode }) => {
-  const { value, relationTo } = linkNode.fields.doc!
-  if (typeof value !== 'object') {
-    throw new Error('Expected value to be an object')
-  }
-  const slug = value.slug
-  return relationTo === 'posts' ? `/posts/${slug}` : `/${slug}`
-}
+// Links are addresses (src/fields/defaultLexical.ts): none can name a page or a post any more
+const internalDocToHref = () => '#'
 
-// Only Posts' editor can insert blocks, and the site shows no posts: the rest needs only the default
-// converters, and links
+// No editor can insert blocks: only the default converters, and links
 const jsxConverters: JSXConvertersFunction<DefaultNodeTypes> = ({ defaultConverters }) => ({
   ...defaultConverters,
   ...LinkJSXConverter({ internalDocToHref }),

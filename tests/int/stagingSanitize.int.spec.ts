@@ -7,8 +7,35 @@ import { describe, expect, it } from 'vitest'
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const sql = readFileSync(path.join(root, 'scripts/staging-sanitize.sql'), 'utf8')
 
-/** The tables the newest migration's snapshot says the database has */
+/**
+ * The tables the database has once every migration has run: those the migrations' up functions
+ * make, less those they drop. Not the newest migration's snapshot, which is what the code reads:
+ * a migration that only adds, leaving the drops to a later one (docs/OPERATIONS.md, "Changing the
+ * database's tables"), leaves tables in the database that the snapshot no longer has.
+ */
 function migrationTables(): string[] {
+  const dir = path.join(root, 'src/migrations')
+  const tables = new Set<string>()
+  for (const file of readdirSync(dir)
+    .filter((name) => /^\d{8}_\d{6}_.*\.ts$/.test(name))
+    .sort()) {
+    const source = readFileSync(path.join(dir, file), 'utf8')
+    const up = source.slice(
+      source.indexOf('export async function up'),
+      source.indexOf('export async function down'),
+    )
+    for (const [, verb, table] of up.matchAll(
+      /(CREATE|DROP) TABLE (?:IF (?:NOT )?EXISTS )?(?:"public"\.)?"([^"]+)"/g,
+    )) {
+      if (verb === 'CREATE') tables.add(table)
+      else tables.delete(table)
+    }
+  }
+  return [...tables].sort()
+}
+
+/** The tables the newest migration's snapshot says the code reads */
+function snapshotTables(): string[] {
   const dir = path.join(root, 'src/migrations')
   const newest = readdirSync(dir)
     .filter((file) => file.endsWith('.json'))
@@ -17,9 +44,7 @@ function migrationTables(): string[] {
   const snapshot = JSON.parse(readFileSync(path.join(dir, newest), 'utf8')) as {
     tables: Record<string, { name: string }>
   }
-  return Object.values(snapshot.tables)
-    .map((table) => table.name)
-    .sort()
+  return Object.values(snapshot.tables).map((table) => table.name)
 }
 
 /** One of the script's lists: `<name> constant text[] := array[ 'a', 'b' ];` */
@@ -37,6 +62,10 @@ describe('scripts/staging-sanitize.sql', () => {
     // A new collection fails here until someone decides whether its rows hold people's details
     expect([...emptied, ...kept].sort()).toEqual(migrationTables())
     expect(emptied.filter((table) => kept.includes(table))).toEqual([])
+  })
+
+  it('reads the migrations’ tables right: every one the code reads is among them', () => {
+    expect(migrationTables()).toEqual(expect.arrayContaining(snapshotTables()))
   })
 
   it('keeps its lists sorted, so they’re easy to check', () => {

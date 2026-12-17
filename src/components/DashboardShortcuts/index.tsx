@@ -17,6 +17,7 @@ export function DashboardShortcuts({ payload }: { payload: Payload }) {
     ['Change the Sermons page', '/globals/sermons-page'],
     ['Change the Resources page', '/globals/resources-page'],
     ['Change the Contact page', '/globals/contact-page'],
+    ['Add or change another page, such as Missions', '/collections/pages'],
     ['Read the messages sent from the Contact page', '/collections/messages'],
     ['Add a hymn', '/collections/hymns/create'],
     ['Change the service times, address, phone number or email', '/globals/site-settings'],

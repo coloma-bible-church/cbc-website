@@ -6,7 +6,7 @@ import { managedIdentityToken } from '@/utilities/managedIdentity'
 type Recipient = { emailAddress: { address: string; name?: string } }
 
 // Payload types these fields with nodemailer's types, which aren't installed, so spell out the
-// shapes Payload and the form builder actually pass
+// shapes it actually passes
 type Address = { address: string; name?: string }
 type Addresses = string | Address | Array<string | Address> | undefined
 type Attachment = { filename?: string; content?: unknown; contentType?: string; encoding?: string }
@@ -21,8 +21,8 @@ type Args = {
 
 const GRAPH = 'https://graph.microsoft.com'
 
-// Payload's own emails go to one address and a form's to a few staff. More would mean a form's
-// recipients came from what a visitor typed, making the church's mailbox a relay for spam.
+// Payload's own emails go to one address, and any the site sends to staff to a few. More would
+// mean the recipients came from what a visitor typed, making the church's mailbox a relay for spam.
 export const MAX_RECIPIENTS = 5
 
 /**

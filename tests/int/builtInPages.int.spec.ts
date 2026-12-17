@@ -43,10 +43,15 @@ describe('a page in Pages', () => {
     ({
       title,
       ...(slug ? { slug, generateSlug: false } : {}),
-      hero: { type: 'lowImpact' },
-      layout: [{ blockType: 'archive', populateBy: 'collection', relationTo: 'posts' }],
+      layout: [{ blockType: 'pageHeading', size: 'short' }],
       _status: 'published',
     }) as never
+
+  const errorsOf = (promise: Promise<unknown>) =>
+    promise.then(
+      () => null,
+      (err: { data?: { errors?: { message: string; path: string }[] } }) => err.data?.errors,
+    )
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('built-in-pages'))
@@ -62,11 +67,10 @@ describe('a page in Pages', () => {
       ['Resources', undefined],
       ['Our sermons', 'sermons'],
     ] as const) {
-      const error = (await payload.create({ collection: 'pages', data: page(title, slug) }).then(
-        () => null,
-        (err: unknown) => err,
-      )) as { data?: { errors?: { message: string; path: string }[] } } | null
-      expect(error?.data?.errors, title).toEqual([
+      const errors = await errorsOf(
+        payload.create({ collection: 'pages', data: page(title, slug) }),
+      )
+      expect(errors, title).toEqual([
         expect.objectContaining({
           path: 'slug',
           message: expect.stringContaining('one of the site’s own pages'),
@@ -80,5 +84,29 @@ describe('a page in Pages', () => {
     expect(about.slug).toBe('about-us')
     const contact = await payload.create({ collection: 'pages', data: page('Visit us') })
     expect(contact.slug).toBe('visit-us')
+  })
+
+  it('starts with its heading, and has only one', async () => {
+    const band = { blockType: 'band', color: 'navy', text: 'Words.' }
+    const heading = { blockType: 'pageHeading', size: 'short' }
+    for (const layout of [
+      [band, heading],
+      [heading, band, heading],
+    ]) {
+      const data = { ...(page('Missions') as object), layout } as never
+      expect(await errorsOf(payload.create({ collection: 'pages', data }))).toEqual([
+        expect.objectContaining({
+          path: 'layout',
+          message: expect.stringContaining('Start the page with a Page heading'),
+        }),
+      ])
+    }
+    // A draft can be in any order while it's being written
+    const draft = await payload.create({
+      collection: 'pages',
+      data: { title: 'Draft', layout: [band, heading], _status: 'draft' } as never,
+      draft: true,
+    })
+    expect(draft.layout.map((block) => block.blockType)).toEqual(['band', 'pageHeading'])
   })
 })

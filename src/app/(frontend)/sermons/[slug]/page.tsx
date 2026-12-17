@@ -3,12 +3,12 @@ import type { Metadata } from 'next'
 import configPromise from '@payload-config'
 import { draftMode } from 'next/headers'
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import React, { cache } from 'react'
 
 import { Hero } from '@/components/Hero'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
-import { PayloadRedirects } from '@/components/PayloadRedirects'
 import RichText from '@/components/RichText'
 import { Section } from '@/components/Section'
 import {
@@ -65,10 +65,9 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
   const { slug = '' } = await paramsPromise
   // Decode to support slugs with special characters
   const decodedSlug = decodeURIComponent(slug)
-  const url = '/sermons/' + decodedSlug
   const sermon = await querySermonBySlug(decodedSlug)
 
-  if (!sermon) return <PayloadRedirects url={url} />
+  if (!sermon) notFound()
 
   const speaker = typeof sermon.speaker === 'object' ? sermon.speaker : null
   const series = typeof sermon.series === 'object' ? sermon.series : null
@@ -77,9 +76,6 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
 
   return (
     <article>
-      {/* Allows redirects for valid pages too */}
-      <PayloadRedirects disableNotFound url={url} />
-
       {draft && <LivePreviewListener />}
 
       <Hero

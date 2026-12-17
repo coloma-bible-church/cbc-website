@@ -68,7 +68,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
 export const metadata: Metadata = {
   metadataBase: new URL(getServerSideURL()),
-  // Each page's own title already ends "| Coloma Bible Church" (see generateMeta)
+  // Each page's own title already ends "| Coloma Bible Church" (see pageTitle)
   title: SITE_NAME,
   openGraph: mergeOpenGraph(),
   twitter: {

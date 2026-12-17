@@ -6,7 +6,7 @@ Design work is in progress at https://www.figma.com/design/2IT4Lc1iTPImJCnFQwWJW
 
 The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**, hidden from search engines until it moves to colomabible.org.
 
-It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16. It started from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website), whose documentation covers the parts still left from it: the Pages collection with its layout builder, the form builder and redirects.
+It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16. It started from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website), whose posts, form builder, redirects and layout blocks have since given way to the church's own pages and sections (see [Pages in `docs/OPERATIONS.md`](docs/OPERATIONS.md#pages)).
 
 ## Local development
 
@@ -55,7 +55,7 @@ GitHub Actions signs in to Azure with OpenID Connect, so no Azure passwords are 
 
 Until `SITE_URL` is set, the site is built for its `azurewebsites.net` address, and [`next-sitemap.config.cjs`](next-sitemap.config.cjs) writes a `robots.txt` that disallows everything. Whatever `SITE_URL` says, [`next.config.ts`](next.config.ts) sends `X-Robots-Tag: noindex` from the `azurewebsites.net` hostname, so search engines only list the real domain.
 
-Password-reset and form emails are sent from the church's Microsoft 365 mailbox `no-reply@colomabible.org`. The web app signs in to Microsoft Graph with its managed identity, so no email password or API key is stored anywhere. When running locally, emails are written to the log instead.
+Password-reset emails and the Contact page's messages are sent from the church's Microsoft 365 mailbox `no-reply@colomabible.org`. The web app signs in to Microsoft Graph with its managed identity, so no email password or API key is stored anywhere. When running locally, emails are written to the log instead.
 
 The weekly bulletin and the events calendar come from the church's Google account, which the web app reads with the same managed identity, through Google's workload identity federation, so no Google key is stored anywhere either. Locally, Google is switched off: upload bulletins in the admin by hand.
 

@@ -26,10 +26,10 @@
 --     nothing. A Reply-To or From stays only if it's made of placeholders for a visitor's answers ({{email}},
 --     "{{name}}" <{{email}}>), with no address of its own outside them; otherwise it becomes nothing.
 --   - Where the Contact page's messages go (site_settings.contact_form_recipient): forms@staging.example.test.
--- Kept as they are: everything the site shows (pages, posts, sermons and their drafts and versions, speakers,
--- series, recordings' details, media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact
--- pages, the header, footer and site settings), forms, redirects, search, the old site's records and the
--- migrations that have run.
+-- Kept as they are: everything the site shows (pages, sermons and their drafts and versions, speakers, series,
+-- recordings' details, media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages,
+-- the header, footer and site settings), the website template's posts, categories, forms, redirects and search
+-- until a later migration drops them, the old site's records and the migrations that have run.
 --
 -- It lists every table the migrations make, as emptied or kept, and stops first if the database has one it
 -- doesn't know: a new collection must be sorted here before the staging site can take a copy
@@ -74,12 +74,23 @@ declare
     '_home_page_v_version_what_to_expect_items',
     '_pages_v',
     '_pages_v_blocks_archive',
+    '_pages_v_blocks_band',
     '_pages_v_blocks_content',
     '_pages_v_blocks_content_columns',
     '_pages_v_blocks_cta',
     '_pages_v_blocks_cta_links',
     '_pages_v_blocks_form_block',
+    '_pages_v_blocks_invitation',
     '_pages_v_blocks_media_block',
+    '_pages_v_blocks_page_heading',
+    '_pages_v_blocks_photo_and_text',
+    '_pages_v_blocks_photo_and_text_buttons',
+    '_pages_v_blocks_photo_rows',
+    '_pages_v_blocks_photo_rows_rows',
+    '_pages_v_blocks_photo_rows_rows_lines',
+    '_pages_v_blocks_questions',
+    '_pages_v_blocks_questions_items',
+    '_pages_v_blocks_text',
     '_pages_v_rels',
     '_pages_v_version_hero_links',
     '_posts_v',
@@ -125,12 +136,23 @@ declare
     'old_site_records',
     'pages',
     'pages_blocks_archive',
+    'pages_blocks_band',
     'pages_blocks_content',
     'pages_blocks_content_columns',
     'pages_blocks_cta',
     'pages_blocks_cta_links',
     'pages_blocks_form_block',
+    'pages_blocks_invitation',
     'pages_blocks_media_block',
+    'pages_blocks_page_heading',
+    'pages_blocks_photo_and_text',
+    'pages_blocks_photo_and_text_buttons',
+    'pages_blocks_photo_rows',
+    'pages_blocks_photo_rows_rows',
+    'pages_blocks_photo_rows_rows_lines',
+    'pages_blocks_questions',
+    'pages_blocks_questions_items',
+    'pages_blocks_text',
     'pages_hero_links',
     'pages_rels',
     'payload_folders',

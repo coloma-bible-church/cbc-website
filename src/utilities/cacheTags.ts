@@ -17,6 +17,13 @@ export const SERMONS_TAG = 'sermons'
  */
 export const VOICES_TAG = 'voices'
 
+/**
+ * The published pages in Pages, their addresses and the pages sitemap
+ * (src/collections/Pages/queries.ts). Expired by a page's publish, unpublish or delete
+ * (revalidatePage).
+ */
+export const PAGES_TAG = 'pages'
+
 /** The newest hymns (src/hymns/queries.ts) */
 export const HYMNS_TAG = 'hymns'
 

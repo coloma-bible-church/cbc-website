@@ -1,16 +1,15 @@
 import type { Footer, Header } from '@/payload-types'
-import { linkHref } from '@/utilities/linkHref'
 
 /** One link in the header's menu or the footer, as the site shows it */
 export type NavLink = { href: string; label: string; newTab: boolean }
 
 /**
- * The links an editor set in the Header or Footer, in their order. A link without a label, or to
- * a page that isn't published, is left out rather than shown broken.
+ * The links an editor set in the Header or Footer, in their order. A link without its words or
+ * its address is left out rather than shown broken.
  */
 export function navLinks(items: Header['navItems'] | Footer['navItems']): NavLink[] {
   return (items ?? []).flatMap(({ link }) => {
-    const href = linkHref(link)
+    const href = link.url?.trim()
     const label = link.label?.trim()
     return href && label ? [{ href, label, newTab: Boolean(link.newTab) }] : []
   })
@@ -45,4 +44,4 @@ export const DEFAULT_FOOTER_LINKS: [label: string, url: string][] = [
 
 /** Default rows for a Header or Footer links field */
 export const defaultNavItems = (links: [label: string, url: string][]) =>
-  links.map(([label, url]) => ({ link: { type: 'custom' as const, url, label, newTab: false } }))
+  links.map(([label, url]) => ({ link: { url, label, newTab: false } }))

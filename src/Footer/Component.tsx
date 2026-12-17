@@ -9,7 +9,7 @@ const yearFormat = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone:
 
 export async function Footer() {
   const [footer, settings] = await Promise.all([
-    getCachedGlobal('footer', 1)(),
+    getCachedGlobal('footer', 0)(),
     getCachedGlobal('site-settings', 0)(),
   ])
 

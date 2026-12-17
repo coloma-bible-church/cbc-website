@@ -1,51 +1,41 @@
-import React, { Fragment } from 'react'
+import React from 'react'
 
 import type { Page } from '@/payload-types'
 
-import { ArchiveBlock } from '@/blocks/ArchiveBlock/Component'
-import { CallToActionBlock } from '@/blocks/CallToAction/Component'
-import { ContentBlock } from '@/blocks/Content/Component'
-import { FormBlock } from '@/blocks/Form/Component'
-import { MediaBlock } from '@/blocks/MediaBlock/Component'
+import { BandBlock } from './Band/Component'
+import { InvitationBlock } from './Invitation/Component'
+import { PageHeadingBlock } from './PageHeading/Component'
+import { PhotoAndTextBlock } from './PhotoAndText/Component'
+import { PhotoRowsBlock } from './PhotoRows/Component'
+import { QuestionsBlock } from './Questions/Component'
+import { TextBlock } from './Text/Component'
 
-const blockComponents = {
-  archive: ArchiveBlock,
-  content: ContentBlock,
-  cta: CallToActionBlock,
-  formBlock: FormBlock,
-  mediaBlock: MediaBlock,
-}
-
-export const RenderBlocks: React.FC<{
-  blocks: Page['layout'][0][]
-}> = (props) => {
-  const { blocks } = props
-
-  const hasBlocks = blocks && Array.isArray(blocks) && blocks.length > 0
-
-  if (hasBlocks) {
-    return (
-      <Fragment>
-        {blocks.map((block, index) => {
-          const { blockType } = block
-
-          if (blockType && blockType in blockComponents) {
-            const Block = blockComponents[blockType]
-
-            if (Block) {
-              return (
-                <div className="my-16" key={index}>
-                  {/* @ts-expect-error there may be some mismatch between the expected types here */}
-                  <Block {...block} disableInnerContainer />
-                </div>
-              )
-            }
-          }
+/** A page's sections, top to bottom. Each section's anchor and headings' ids come from its id. */
+export const RenderBlocks: React.FC<{ blocks: Page['layout']; title: string }> = ({
+  blocks,
+  title,
+}) => (
+  <>
+    {(blocks ?? []).map((block, index) => {
+      const id = `section-${block.id ?? index}`
+      switch (block.blockType) {
+        case 'pageHeading':
+          return <PageHeadingBlock block={block} first={index === 0} key={id} title={title} />
+        case 'band':
+          return <BandBlock block={block} id={id} key={id} />
+        case 'photoAndText':
+          return <PhotoAndTextBlock block={block} id={id} key={id} />
+        case 'photoRows':
+          return <PhotoRowsBlock block={block} id={id} key={id} />
+        case 'questions':
+          return <QuestionsBlock block={block} id={id} key={id} />
+        case 'invitation':
+          return <InvitationBlock block={block} id={id} key={id} />
+        case 'text':
+          return <TextBlock block={block} key={id} />
+        default:
           return null
-        })}
-      </Fragment>
-    )
-  }
-
-  return null
-}
+      }
+    })}
+  </>
+)

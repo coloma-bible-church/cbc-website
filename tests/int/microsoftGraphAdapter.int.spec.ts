@@ -166,6 +166,19 @@ describe('microsoftGraphAdapter', () => {
     }
   })
 
+  it('refuses an email to more than 5 addresses, before calling Graph', async () => {
+    const six = 'a@x.test, b@x.test; c@x.test, d@x.test, e@x.test, f@x.test'
+    expect(() => toGraphMessage({ to: six }, ARGS)).toThrow('at most 5 addresses, not 6')
+    expect(() =>
+      toGraphMessage({ to: 'a@x.test', cc: 'b@x.test, c@x.test', bcc: 'd@x.test, e@x.test' }, ARGS),
+    ).not.toThrow()
+
+    await expect(sendEmail()({ to: six, subject: 'Hi', text: 'Hi' })).rejects.toThrow(
+      'at most 5 addresses',
+    )
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('fails clearly without a managed identity', async () => {
     vi.stubEnv('IDENTITY_ENDPOINT', '')
     await expect(sendEmail()({ to: 'ann@example.org', text: 'Hi' })).rejects.toThrow(
