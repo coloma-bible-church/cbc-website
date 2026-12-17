@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Search } from 'lucide-react'
+import { ChevronDownIcon, SearchIcon } from '@/components/Icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,8 +15,21 @@ import { SearchForm } from './SearchForm'
 // Native selects, so the form works without JavaScript.
 const fieldClass =
   'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none lg:h-7 lg:text-sm'
-const selectClass = cn(fieldClass, 'lg:h-7')
 const row2Class = 'lg:h-[1.875rem]'
+
+/**
+ * A native dropdown with the design's thin chevron in place of the browser's own arrow, so it looks
+ * the same in every browser. The chevron lets clicks through to the dropdown under it.
+ */
+const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
+  className,
+  ...props
+}) => (
+  <div className="relative">
+    <select className={cn(fieldClass, 'block appearance-none pr-8 lg:h-7', className)} {...props} />
+    <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 lg:right-2" />
+  </div>
+)
 
 const Field: React.FC<{
   children: React.ReactNode
@@ -69,10 +82,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
     >
       <Field className="md:col-span-2 lg:col-span-3" htmlFor="sermon-q" label="Search">
         <div className="relative">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-navy"
-          />
+          <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
           <Input
             className={cn(fieldClass, 'rounded-[3px] pl-9 placeholder:text-navy/75 lg:h-7')}
             defaultValue={query.q}
@@ -87,56 +97,41 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
 
       <FilterPanel activeCount={activeCount} defaultOpen={activeCount > 0}>
         <Field htmlFor="sermon-series" label="Series">
-          <select
-            className={selectClass}
-            defaultValue={query.series ?? ''}
-            id="sermon-series"
-            name="series"
-          >
+          <Select defaultValue={query.series ?? ''} id="sermon-series" name="series">
             <option value="">All series</option>
             {facets.series.map((series) => (
               <option key={series.id} value={series.slug}>
                 {series.title}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field htmlFor="sermon-speaker" label="Speaker">
-          <select
-            className={selectClass}
-            defaultValue={query.speaker ?? ''}
-            id="sermon-speaker"
-            name="speaker"
-          >
+          <Select defaultValue={query.speaker ?? ''} id="sermon-speaker" name="speaker">
             <option value="">All speakers</option>
             {facets.speakers.map((speaker) => (
               <option key={speaker.id} value={speaker.slug}>
                 {speaker.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field htmlFor="sermon-service" label="Service">
-          <select
-            className={selectClass}
-            defaultValue={query.service ?? ''}
-            id="sermon-service"
-            name="service"
-          >
+          <Select defaultValue={query.service ?? ''} id="sermon-service" name="service">
             <option value="">All services</option>
             {SERVICES.map(({ label, value }) => (
               <option key={value} value={value}>
                 {label}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <Field htmlFor="sermon-book" label="Book of the Bible">
-          <select
-            className={cn(selectClass, row2Class)}
+          <Select
+            className={row2Class}
             defaultValue={query.book ?? ''}
             id="sermon-book"
             name="book"
@@ -147,7 +142,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
                 {book.name}
               </option>
             ))}
-          </select>
+          </Select>
         </Field>
 
         <div className="grid grid-cols-2 gap-x-4 lg:grid-cols-[10.125rem_7.125rem] lg:gap-x-5">
@@ -169,8 +164,8 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
           </Field>
 
           <Field htmlFor="sermon-year" label="Year">
-            <select
-              className={cn(selectClass, row2Class)}
+            <Select
+              className={row2Class}
               defaultValue={query.year ?? ''}
               id="sermon-year"
               name="year"
@@ -181,7 +176,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
                   {year}
                 </option>
               ))}
-            </select>
+            </Select>
           </Field>
         </div>
 

@@ -37,7 +37,7 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
                 <BulletinPage
                   // The same box for each, picture or icon, so the Sundays under them line up
                   className="w-36"
-                  iconClassName="size-20"
+                  iconClassName="h-[4.0625rem] w-[3.25rem]"
                   preview={bulletin.preview}
                   sizes="9rem"
                 />

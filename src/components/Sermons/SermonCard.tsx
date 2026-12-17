@@ -1,7 +1,7 @@
-import { ArrowDown } from 'lucide-react'
 import Link from 'next/link'
 import React, { Fragment } from 'react'
 
+import { DownloadArrowIcon } from '@/components/Icons'
 import type { SermonListItem } from '@/sermons/queries'
 import {
   formatDuration,
@@ -106,7 +106,7 @@ export const SermonCard: React.FC<{
             download
             href={`${audioPath}?download`}
           >
-            <ArrowDown aria-hidden="true" className="size-3.5" />
+            <DownloadArrowIcon />
             Download Audio<span className="sr-only">: {sermon.title}</span>
           </a>
         )}
