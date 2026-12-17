@@ -9,6 +9,7 @@ import * as migration_20261212_073049_contact_page from './20261212_073049_conta
 import * as migration_20261215_001546_contact_messages from './20261215_001546_contact_messages'
 import * as migration_20261215_014230_bulletin_previews from './20261215_014230_bulletin_previews'
 import * as migration_20261217_042433_sermons_page from './20261217_042433_sermons_page'
+import * as migration_20261217_053325_about_services_from_settings from './20261217_053325_about_services_from_settings'
 
 export const migrations = [
   {
@@ -65,5 +66,10 @@ export const migrations = [
     up: migration_20261217_042433_sermons_page.up,
     down: migration_20261217_042433_sermons_page.down,
     name: '20261217_042433_sermons_page',
+  },
+  {
+    up: migration_20261217_053325_about_services_from_settings.up,
+    down: migration_20261217_053325_about_services_from_settings.down,
+    name: '20261217_053325_about_services_from_settings',
   },
 ]

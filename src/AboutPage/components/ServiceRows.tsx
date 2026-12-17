@@ -8,8 +8,9 @@ import { cn } from '@/utilities/ui'
 import type { AboutContent } from '../types'
 
 /**
- * One service: its photo, then its name, time and what to say about it. One line is a paragraph;
- * two or three are a list.
+ * One service: its photo, then its name, day and time, and what to say about it. One line is a
+ * paragraph; two or three are a list. A service without a day and time (its Site settings service
+ * was deleted) leaves that line out.
  */
 const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ service }) => (
   <li className="grid gap-6 lg:grid-cols-[32.8125rem_minmax(0,1fr)] lg:items-center lg:gap-[6.125rem]">
@@ -20,7 +21,9 @@ const ServiceRow: React.FC<{ service: AboutContent['services'][number] }> = ({ s
       <h3 className="font-sans text-lead leading-normal font-semibold text-band-heading">
         {service.name}
       </h3>
-      <p className="text-lead leading-normal font-semibold text-band-heading">{service.time}</p>
+      {service.when && (
+        <p className="text-lead leading-normal font-semibold text-band-heading">{service.when}</p>
+      )}
       {service.lines.length === 1 && (
         <p className="mt-4 text-body-sm leading-[1.5] font-medium">{service.lines[0]}</p>
       )}

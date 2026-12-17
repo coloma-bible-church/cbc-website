@@ -24,17 +24,17 @@ const constitution: NonNullable<AboutContent['constitution']> = {
 }
 
 const services: AboutContent['services'] = [
-  { name: 'Sunday School', time: '9:45 am', lines: ['One line.'], photo: photo('A') },
+  { name: 'Sunday School', when: 'Sunday, 9:45 am', lines: ['One line.'], photo: photo('A') },
   {
     name: 'Sunday Morning Worship',
-    time: '11:00 am',
+    when: 'Sunday, 11:00 am',
     lines: ['We sing.', 'We pray.', 'We read.'],
     photo: photo('B'),
   },
-  { name: 'Sunday Evening Worship', time: '6:00 pm', lines: ['Songs.'], photo: photo('C') },
+  { name: 'Sunday Evening Worship', when: 'Sunday, 6:00 pm', lines: ['Songs.'], photo: photo('C') },
   {
     name: 'Wednesday Bible Study',
-    time: '6:30 pm',
+    when: 'Wednesday, 6:30 pm',
     lines: ['Study.', 'Prayer.'],
     photo: photo(''),
   },
@@ -114,11 +114,21 @@ describe('the labeled bands', () => {
 })
 
 describe('the services', () => {
-  it('has an h3 for each, in order, with its time', () => {
+  it('has an h3 for each, in order, with its day and time', () => {
     render(createElement(ServiceRows, { services }))
     const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(names).toEqual(services.map((s) => s.name))
-    for (const service of services) expect(screen.getByText(service.time)).toBeTruthy()
+    for (const service of services) expect(screen.getByText(service.when)).toBeTruthy()
+  })
+
+  it('leaves out the day and time of a service that has none', () => {
+    const { container } = render(
+      createElement(ServiceRows, { services: [{ ...services[0], when: '' }] }),
+    )
+    const heading = screen.getByRole('heading', { level: 3, name: 'Sunday School' })
+    // Straight to its line: no empty line where the time was
+    expect(heading.nextElementSibling?.textContent).toBe('One line.')
+    expect(container.querySelectorAll('h3 + p')).toHaveLength(1)
   })
 
   it('shows one line as a paragraph and two or more as a list', () => {
