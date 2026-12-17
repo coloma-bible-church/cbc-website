@@ -1,7 +1,6 @@
 import { getServerSideSitemap } from 'next-sitemap'
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { unstable_cache } from 'next/cache'
 
 import { loadSermonFacets } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
@@ -15,8 +14,9 @@ import {
   speakerPath,
 } from '@/sermons/urls'
 import { SERMONS_TAG } from '@/utilities/cacheTags'
+import { cached } from '@/utilities/cache'
 
-const getSermonsSitemap = unstable_cache(
+const getSermonsSitemap = cached(
   async () => {
     const payload = await getPayload({ config })
     const SITE_URL =

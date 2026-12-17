@@ -1,13 +1,12 @@
 // What the site reads of Pages: a page at an address, and the published pages' addresses
 import type { Payload, TypedUser } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-
 import type { Page } from '@/payload-types'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
 import { MEDIA_TAG, PAGES_TAG } from '@/utilities/cacheTags'
 import { draftOptions } from '@/utilities/drafts'
 import { payloadClient } from '@/utilities/payloadClient'
+import { cached } from '@/utilities/cache'
 
 // Cached until a page is published or unpublished, or a photo in Media changes, or for an hour
 const cacheOptions = { tags: [PAGES_TAG, MEDIA_TAG], revalidate: 3600 }
@@ -35,7 +34,7 @@ export async function findPage(
 }
 
 /** The published pages' addresses, and when each last changed, for the sitemap */
-export const getPublishedPages = unstable_cache(
+export const getPublishedPages = cached(
   async (): Promise<{ slug: string; updatedAt: string }[]> => {
     const { docs } = await (
       await payloadClient()
@@ -57,7 +56,7 @@ export const getPublishedPages = unstable_cache(
   cacheOptions,
 )
 
-const getCachedPage = unstable_cache(
+const getCachedPage = cached(
   async (slug: string) => findPage(await payloadClient(), slug),
   ['page'],
   cacheOptions,

@@ -43,7 +43,8 @@ const { cacheCalls } = vi.hoisted(() => ({
 }))
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown, keys?: string[], opts?: unknown) => {
-    cacheCalls.push({ keys, opts })
+    // Without the build's id, which src/utilities/cache.ts puts first
+    cacheCalls.push({ keys: keys?.slice(1), opts })
     return fn
   },
   revalidatePath: vi.fn(),

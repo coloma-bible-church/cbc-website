@@ -1,4 +1,3 @@
-import { unstable_cache } from 'next/cache'
 import type { Payload } from 'payload'
 import { getPayload } from 'payload'
 
@@ -10,6 +9,7 @@ import { type Reference, voiceOf } from './match'
 import { VOICE_MODEL } from './model'
 import { fromBase64, toBase64 } from './vectors'
 import { canListenTo, readRangeFrom, SLICING, voiceprintSlices } from './voiceprint'
+import { cached } from '@/utilities/cache'
 
 export type Recording = Pick<
   SermonAudio,
@@ -187,7 +187,7 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
   }
 }
 
-const cachedReferences = unstable_cache(
+const cachedReferences = cached(
   async () =>
     loadReferences(await getPayload({ config: (await import('@payload-config')).default })),
   // A new shape of what's kept needs a new key, so a copy kept in the old shape is never read

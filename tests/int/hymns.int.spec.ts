@@ -210,7 +210,8 @@ describe('the Hymns collection', () => {
   it('caches the newest under the hymns tag, for an hour at most', async () => {
     await import('@/hymns/queries')
     expect(nextCache.cached).toContainEqual({
-      keyParts: ['newest-hymns'],
+      // After the build's id, which src/utilities/cache.ts puts first ("dev" in tests)
+      keyParts: ['dev', 'newest-hymns'],
       options: { tags: [HYMNS_TAG], revalidate: 3600 },
     })
   })
