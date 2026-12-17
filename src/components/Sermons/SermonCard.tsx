@@ -14,6 +14,7 @@ import {
 import { cn } from '@/utilities/ui'
 import { formatSermonDay, serviceLabel } from './format'
 import { SermonPlayButton } from './SermonPlayButton'
+import { SermonTimeLeft } from './SermonTimeLeft'
 
 /**
  * Joins the parts of a line with a dot that screen readers skip. A narrow line breaks after a dot,
@@ -33,7 +34,8 @@ export const dotted = (parts: React.ReactNode[]) => {
 
 /**
  * One sermon: a play button beside its title, speaker, when and what it's on, and a download link.
- * `featured` is the larger one on a navy band, as in "Latest Sermon".
+ * `featured` is the larger one on a navy band, as in "Latest Sermon". The play button and the time
+ * left follow how much of it this visitor has heard (./player.ts).
  */
 export const SermonCard: React.FC<{
   featured?: boolean
@@ -59,10 +61,20 @@ export const SermonCard: React.FC<{
         {serviceLabel(service)}
       </Link>
     ),
+    // Its length, or once started, the time left ("18:42 left", "18 min left · Resume", "Played")
     audio?.duration ? (
-      <span className="whitespace-nowrap" key="duration">
-        {formatDuration(audio.duration)}
-      </span>
+      audioPath ? (
+        <SermonTimeLeft
+          fallback={formatDuration(audio.duration)}
+          key="duration"
+          src={audioPath}
+          title={sermon.title}
+        />
+      ) : (
+        <span className="whitespace-nowrap" key="duration">
+          {formatDuration(audio.duration)}
+        </span>
+      )
     ) : undefined,
   ])
   const about = dotted([
@@ -75,8 +87,16 @@ export const SermonCard: React.FC<{
   ])
 
   return (
-    <div className={cn('flex items-start gap-4 md:gap-5', featured && 'text-left')}>
-      <SermonPlayButton href={sermonPath(sermon)} src={audioPath} title={sermon.title} />
+    <div
+      className={cn('flex items-start gap-4 md:gap-5', featured && 'text-left')}
+      data-sermon-card
+    >
+      <SermonPlayButton
+        duration={audio?.duration}
+        href={sermonPath(sermon)}
+        src={audioPath}
+        title={sermon.title}
+      />
       <div className="min-w-0">
         {/* In the lists, Manrope, as the Watch frame draws them; the featured one keeps the
             headings' Poppins */}

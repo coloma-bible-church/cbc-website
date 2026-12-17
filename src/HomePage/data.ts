@@ -111,6 +111,7 @@ export function toHomeSermon(sermon: SermonListItem | null | undefined): HomeSer
     day: formatSermonDay(sermon.date),
     date: sermon.date,
     ...(audioSrc ? { audioSrc } : {}),
+    ...(audioSrc && audio?.duration ? { duration: audio.duration } : {}),
   }
 }
 

@@ -1,68 +1,386 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { createElement } from 'react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { createElement, type ReactElement } from 'react'
+import { hydrateRoot, type Root } from 'react-dom/client'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { SermonPlayButton } from '@/components/Sermons/SermonPlayButton'
+import type { SermonListItem } from '@/sermons/queries'
 
-const button = (src?: string) =>
-  render(createElement(SermonPlayButton, { href: '/sermons/grace', src, title: 'Grace' }))
+const ID = '4f1c2b3a-1111-4222-8333-944455556666'
+const SRC = `/sermons/audio/${ID}.mp3`
+const TITLE = 'Babylon and the People of God'
+const STORAGE_KEY = 'cbc-sermon-progress'
 
-const fakeListeners: Record<string, () => void> = {}
+/** The browser's audio element, as far as the player uses it; the tests move it along by hand */
+class FakeAudio extends EventTarget {
+  static last: FakeAudio
+  preload = ''
+  paused = true
+  ended = false
+  error: { code: number } | null = null
+  duration = NaN
+  currentTime = 0
+  played: string[] = []
+  #src = ''
+  constructor() {
+    super()
+    FakeAudio.last = this
+  }
+  get src() {
+    return this.#src
+  }
+  // A new recording starts from nothing, as the browser's load does
+  set src(value: string) {
+    this.#src = value
+    Object.assign(this, { paused: true, ended: false, error: null, duration: NaN, currentTime: 0 })
+  }
+  play = vi.fn(() => {
+    this.paused = false
+    this.ended = false
+    this.played.push(this.#src)
+    this.fire('play')
+    return Promise.resolve()
+  })
+  pause = vi.fn(() => {
+    if (this.paused) return
+    this.paused = true
+    this.fire('pause')
+  })
+  fire(type: string) {
+    act(() => {
+      this.dispatchEvent(new Event(type))
+    })
+  }
+  /** Loads the recording's length, then plays on to `seconds` */
+  playTo(seconds: number, duration = 1500) {
+    if (Number.isNaN(this.duration)) {
+      this.duration = duration
+      this.fire('loadedmetadata')
+    }
+    this.currentTime = seconds
+    this.fire('timeupdate')
+  }
+  finish() {
+    this.currentTime = this.duration
+    this.paused = true
+    this.ended = true
+    this.fire('pause')
+    this.fire('ended')
+  }
+}
+
+// Each test starts with a fresh player, as a new visit would
+const load = async () => {
+  const [{ SermonPlayButton }, { SermonTimeLeft }, { SermonCard }, { SermonPanel }] =
+    await Promise.all([
+      import('@/components/Sermons/SermonPlayButton'),
+      import('@/components/Sermons/SermonTimeLeft'),
+      import('@/components/Sermons/SermonCard'),
+      import('@/HomePage/components/SermonPanel'),
+    ])
+  return { SermonPlayButton, SermonTimeLeft, SermonCard, SermonPanel }
+}
+let ui: Awaited<ReturnType<typeof load>>
+
+const sermon = (src = SRC, title = TITLE) =>
+  createElement(
+    'div',
+    { 'data-sermon-card': '', 'data-testid': title },
+    createElement(ui.SermonPlayButton, { duration: 1500, href: '/sermons/babylon', src, title }),
+    createElement('p', null, createElement(ui.SermonTimeLeft, { fallback: '25 min', src, title })),
+  )
+
+/** The words on the screen, without what only screen readers hear */
+const visible = (element: Element | null | undefined) => {
+  const copy = element?.cloneNode(true) as Element | undefined
+  copy?.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove())
+  return copy?.textContent?.replace(/\u00a0/g, ' ')
+}
+const card = (title = TITLE) => within(screen.getByTestId(title))
+/** The round play button (the only one on the page, or the one in the card) */
+const playButton = (title = TITLE) =>
+  (screen.queryByTestId(title) ?? document.body).querySelector<HTMLElement>('[data-play-button]')!
+/** Resume, among the details */
+const resume = () => screen.getByText('Resume', { selector: 'button' })
+const details = (title = TITLE) => visible(screen.getByTestId(title).querySelector('p'))
+const ring = () => document.querySelector('[data-ring]')?.getAttribute('stroke-dashoffset')
+const describedBy = (element: HTMLElement) =>
+  document.getElementById(element.getAttribute('aria-describedby') ?? '')?.textContent
+
+const remember = (value: unknown) =>
+  localStorage.setItem(STORAGE_KEY, typeof value === 'string' ? value : JSON.stringify(value))
+const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
 
 describe('a sermon’s play button', () => {
-  beforeEach(() => {
-    vi.stubGlobal(
-      'Audio',
-      class {
-        preload = ''
-        src = ''
-        addEventListener = (type: string, listener: () => void) => {
-          fakeListeners[type] = listener
-        }
-        pause = () => fakeListeners.pause?.()
-        play = vi.fn().mockResolvedValue(undefined)
-      },
-    )
+  beforeEach(async () => {
+    vi.resetModules()
+    localStorage.clear()
+    vi.stubGlobal('Audio', FakeAudio)
+    ui = await load()
   })
   afterEach(() => {
     cleanup()
+    hydrated.splice(0).forEach((root) => act(() => root.unmount()))
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
     vi.unstubAllGlobals()
+    vi.useRealTimers()
   })
 
   it('plays the sermon, named for it, and says Pause once it does', () => {
-    button('/sermons/audio/abc.mp3')
-    fireEvent.click(screen.getByRole('button', { name: 'Play Grace' }))
-    expect(screen.getByRole('button', { name: 'Pause Grace' })).toBeTruthy()
+    render(sermon())
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    expect(screen.getByRole('button', { name: `Pause ${TITLE}` })).toBeTruthy()
+    expect(FakeAudio.last.played).toEqual([SRC])
   })
 
   it('shows nothing that looks playable without a recording', () => {
-    const { container } = button()
+    const { container } = render(
+      createElement(ui.SermonPlayButton, { href: '/sermons/grace', title: 'Grace' }),
+    )
     expect(screen.queryByRole('button')).toBeNull()
     expect(container.querySelector('a')).toBeNull()
   })
 
   it('plays one sermon at a time, and goes back to Play when it ends', () => {
-    render(
-      createElement('div', null, [
-        createElement(SermonPlayButton, { href: '/a', key: 'a', src: '/a.mp3', title: 'A' }),
-        createElement(SermonPlayButton, { href: '/b', key: 'b', src: '/b.mp3', title: 'B' }),
-      ]),
-    )
+    render(createElement('div', null, sermon('/a.mp3', 'A'), sermon('/b.mp3', 'B')))
     fireEvent.click(screen.getByRole('button', { name: 'Play A' }))
     fireEvent.click(screen.getByRole('button', { name: 'Play B' }))
     expect(screen.getByRole('button', { name: 'Pause B' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Play A' })).toBeTruthy()
-    act(() => fakeListeners.ended?.())
+    FakeAudio.last.playTo(60)
+    FakeAudio.last.finish()
     expect(screen.getByRole('button', { name: 'Play A' })).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Play B' })).toBeTruthy()
+    expect(details('B')).toBe('Played')
   })
 
   it('is a link to the sermon’s player until the page is interactive', () => {
     const html = renderToString(
-      createElement(SermonPlayButton, { href: '/sermons/grace', src: '/a.mp3', title: 'Grace' }),
+      createElement(ui.SermonPlayButton, { href: '/sermons/grace', src: '/a.mp3', title: 'Grace' }),
     )
     expect(html).toContain('href="/sermons/grace#listen"')
     expect(html).toContain('Listen to Grace')
   })
+
+  it('says the time left in each state', () => {
+    render(createElement('div', null, sermon(), sermon('/b.mp3', 'B')))
+    // Not started: its length
+    expect(details()).toBe('25 min')
+
+    // Playing: to the second
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    expect(details()).toBe('25:00 left')
+    FakeAudio.last.playTo(378)
+    expect(details()).toBe('18:42 left')
+
+    // Paused partway
+    fireEvent.click(screen.getByRole('button', { name: `Pause ${TITLE}` }))
+    expect(details()).toBe('18:42 left')
+    expect(screen.getByRole('button', { name: `Resume ${TITLE} at 6:18` })).toBeTruthy()
+
+    // Another sermon started: this one was started before, and can be resumed
+    fireEvent.click(screen.getByRole('button', { name: 'Play B' }))
+    expect(details()).toBe('18 min left · Resume')
+
+    // Finished
+    fireEvent.click(resume())
+    FakeAudio.last.playTo(1400)
+    FakeAudio.last.finish()
+    expect(details()).toBe('Played')
+  })
+
+  it('draws the ring only when it has grown about half a pixel, not every second', () => {
+    render(sermon())
+    // Nothing until it's started
+    expect(ring()).toBeUndefined()
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    FakeAudio.last.playTo(0, 20 * 60)
+    const start = ring()
+    expect(start).toBeTruthy()
+
+    // A 20-minute sermon: the time left changes each second, the ring every 3.6 seconds or so
+    const drawn = new Set([start])
+    for (let time = 0.25; time <= 3.5; time += 0.25) {
+      FakeAudio.last.playTo(time)
+      drawn.add(ring())
+    }
+    expect(details()).toBe('19:57 left')
+    expect(drawn.size).toBe(1)
+    FakeAudio.last.playTo(3.75)
+    expect(ring()).not.toBe(start)
+
+    // Pausing draws it at once, where it stopped
+    FakeAudio.last.playTo(5)
+    const before = ring()
+    fireEvent.click(screen.getByRole('button', { name: `Pause ${TITLE}` }))
+    expect(ring()).not.toBe(before)
+  })
+
+  it('remembers where it was left, and resumes there on the next visit', async () => {
+    render(sermon())
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    FakeAudio.last.playTo(432.4)
+    fireEvent.click(screen.getByRole('button', { name: `Pause ${TITLE}` }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 432, 1500]] })
+
+    // The next visit
+    cleanup()
+    vi.resetModules()
+    ui = await load()
+    render(sermon())
+    // The play button and Resume say the same, as they do the same
+    const [button, link] = card().getAllByRole('button', { name: `Resume ${TITLE} at 7:12` })
+    expect(button).toBe(playButton())
+    expect(link).toBe(resume())
+    expect(describedBy(button)).toBe('7 of 25 minutes played')
+    expect(details()).toBe('17 min left · Resume')
+
+    // Resume, in the details, plays from there and puts the keyboard on the play button
+    fireEvent.click(link)
+    const audio = FakeAudio.last
+    expect(audio.src).toBe(SRC)
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: `Pause ${TITLE}` }))
+    audio.duration = 1500
+    audio.fire('loadedmetadata')
+    expect(audio.currentTime).toBe(432)
+    expect(details()).toBe('17:48 left')
+  })
+
+  it('marks it played in its last half minute, and starts it again from the top', async () => {
+    render(sermon())
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    FakeAudio.last.playTo(1475)
+    // Saved as it got there, in case the page is closed now
+    expect(stored()).toEqual({ v: 1, s: [[ID, 1475, 1500]] })
+
+    cleanup()
+    vi.resetModules()
+    ui = await load()
+    render(sermon())
+    const button = screen.getByRole('button', { name: `Play ${TITLE}` })
+    expect(describedBy(button)).toBe('Played')
+    expect(details()).toBe('Played')
+    // The whole ring
+    expect(ring()).toBe('0')
+    fireEvent.click(button)
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(0)
+  })
+
+  it('ignores a remembered place it can’t trust', async () => {
+    for (const value of [
+      { v: 1, s: [[ID, -5, 1500]] },
+      { v: 1, s: [[ID, 1600, 1500]] },
+      'not json',
+      { v: 9, s: [[ID, 432, 1500]] },
+      { v: 1, s: 'x' },
+    ]) {
+      remember(value)
+      vi.resetModules()
+      ui = await load()
+      render(sermon())
+      expect(screen.getByRole('button', { name: `Play ${TITLE}` })).toBeTruthy()
+      expect(details()).toBe('25 min')
+      cleanup()
+    }
+  })
+
+  it('keeps going when the browser won’t store anything', () => {
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('SecurityError')
+    })
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('QuotaExceededError')
+    })
+    render(sermon())
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    FakeAudio.last.playTo(432)
+    fireEvent.click(screen.getByRole('button', { name: `Pause ${TITLE}` }))
+    expect(screen.getByRole('button', { name: `Resume ${TITLE} at 7:12` })).toBeTruthy()
+  })
+
+  it('describes the progress, and tells screen readers only when something changes', () => {
+    vi.useFakeTimers()
+    render(sermon())
+    fireEvent.click(screen.getByRole('button', { name: `Play ${TITLE}` }))
+    const status = () => document.querySelector('[role="status"]')?.textContent
+    FakeAudio.last.playTo(420)
+    expect(describedBy(screen.getByRole('button', { name: `Pause ${TITLE}` }))).toBe(
+      '7 of 25 minutes played',
+    )
+    // Playing on says nothing
+    for (let time = 421; time < 480; time++) FakeAudio.last.playTo(time)
+    act(() => vi.advanceTimersByTime(1000))
+    expect(status()).toBe('')
+    FakeAudio.last.finish()
+    act(() => vi.advanceTimersByTime(1000))
+    expect(status()).toBe(`${TITLE} has finished.`)
+  })
+
+  it('sends every visitor the same HTML, and shows what’s remembered once interactive', async () => {
+    const element = createElement(ui.SermonCard, {
+      sermon: {
+        id: 1,
+        title: TITLE,
+        slug: 'babylon',
+        date: '2026-12-06T16:00:00.000Z',
+        audio: { id: 1, publicId: ID, filename: 'babylon.mp3', duration: 1500 },
+      } as SermonListItem,
+    })
+    const fresh = renderToString(element)
+    remember({ v: 1, s: [[ID, 432, 1500]] })
+    expect(renderToString(element)).toBe(fresh)
+    expect(fresh).toContain('25 min')
+
+    const errors = await hydrate(element, fresh)
+    expect(errors).toEqual([])
+    expect(playButton().getAttribute('aria-label')).toBe(`Resume ${TITLE} at 7:12`)
+    expect(visible(document.body)).toContain('17 min left · Resume')
+  })
+
+  it('says the same on the home page', async () => {
+    remember({ v: 1, s: [[ID, 432, 1500]] })
+    const element = createElement(ui.SermonPanel, {
+      content: {
+        heading: 'Most Recent Sermon',
+        sermon: {
+          title: TITLE,
+          href: '/sermons/babylon',
+          day: 'Sunday, December 6, 2026',
+          date: '2026-12-06',
+          audioSrc: SRC,
+          duration: 1500,
+        },
+      },
+    })
+    const html = renderToString(element)
+    // Nothing about the time left in the HTML: the design shows no length
+    expect(html).not.toMatch(/min left|Resume|Played/)
+    expect(await hydrate(element, html)).toEqual([])
+    expect(visible(document.body)).toContain('Sunday, December 6, 2026 · 17 min left · Resume')
+    expect(playButton().getAttribute('aria-label')).toBe(`Resume ${TITLE} at 7:12`)
+    fireEvent.click(resume())
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: `Pause ${TITLE}` }))
+  })
 })
+
+const hydrated: Root[] = []
+
+/** Hydrates the server's HTML as the browser would, and returns any mismatch React reports */
+async function hydrate(element: ReactElement, html: string) {
+  const container = document.createElement('div')
+  container.innerHTML = html
+  document.body.append(container)
+  const errors: unknown[] = []
+  const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
+    errors.push(args)
+  })
+  await act(async () => {
+    hydrated.push(
+      hydrateRoot(container, element, { onRecoverableError: (error) => errors.push(error) }),
+    )
+  })
+  consoleError.mockRestore()
+  return errors
+}

@@ -3,12 +3,16 @@ import React from 'react'
 
 import { Section } from '@/components/Section'
 import { SermonPlayButton } from '@/components/Sermons/SermonPlayButton'
+import { SermonTimeLeft } from '@/components/Sermons/SermonTimeLeft'
 import { Button } from '@/components/ui/button'
 
 import type { HomeContent } from '../types'
 import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
 
-/** The newest sermon: a play button, its title, speaker and day, and a button to all of them */
+/**
+ * The newest sermon: a play button, its title, speaker and day (and once started, the time left, as
+ * on the sermon cards), and a button to all of them
+ */
 export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }> = ({
   content,
 }) => {
@@ -24,10 +28,12 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
         {heading}
       </h2>
       {sermon ? (
-        <div className="mt-6 flex items-center justify-center gap-[1.375rem]">
+        <div className="mt-6 flex items-center justify-center gap-[1.375rem]" data-sermon-card>
           {sermon.audioSrc && (
             <SermonPlayButton
               className="md:size-[3.25rem]"
+              drawing="home"
+              duration={sermon.duration}
               href={sermon.href}
               src={sermon.audioSrc}
               title={sermon.title}
@@ -42,6 +48,8 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
             {sermon.speaker && <p className="text-[0.9375rem]">{sermon.speaker}</p>}
             <p className="text-sm">
               <time dateTime={sermon.date}>{sermon.day}</time>
+              {/* Once started, the time left, as on the sermon cards; the design shows no length */}
+              {sermon.audioSrc && <SermonTimeLeft dot src={sermon.audioSrc} title={sermon.title} />}
             </p>
           </div>
         </div>
