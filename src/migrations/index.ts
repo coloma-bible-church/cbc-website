@@ -11,6 +11,7 @@ import * as migration_20261215_014230_bulletin_previews from './20261215_014230_
 import * as migration_20261217_042433_sermons_page from './20261217_042433_sermons_page'
 import * as migration_20261217_053325_about_services_from_settings from './20261217_053325_about_services_from_settings'
 import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages_blocks'
+import * as migration_20261217_072631_drop_template_tables from './20261217_072631_drop_template_tables'
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261217_055430_pages_blocks.up,
     down: migration_20261217_055430_pages_blocks.down,
     name: '20261217_055430_pages_blocks',
+  },
+  {
+    up: migration_20261217_072631_drop_template_tables.up,
+    down: migration_20261217_072631_drop_template_tables.down,
+    name: '20261217_072631_drop_template_tables',
   },
 ]
