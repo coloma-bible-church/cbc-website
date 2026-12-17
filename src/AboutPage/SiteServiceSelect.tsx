@@ -3,7 +3,13 @@ import { SelectInput, useField } from '@payloadcms/ui'
 import type { TextFieldClientProps } from 'payload'
 import React from 'react'
 
-import { findSiteService, serviceNote, serviceOption, type SiteService } from './siteServices'
+import {
+  findSiteService,
+  serviceChoice,
+  serviceNote,
+  serviceOption,
+  type SiteService,
+} from './siteServices'
 
 /**
  * The list an About service picks its Site settings service from, by name with its day and time,
@@ -22,7 +28,7 @@ export const SiteServiceSelect: React.FC<TextFieldClientProps & { services: Site
   const options = services.map((service) => ({ label: serviceOption(service), value: service.id }))
   // A service since deleted from Site settings is named, rather than shown as its id
   if (value && !findSiteService(services, value)) {
-    options.push({ label: 'A service no longer in Site settings', value })
+    options.push({ label: serviceChoice(services, value), value })
   }
   return (
     <SelectInput

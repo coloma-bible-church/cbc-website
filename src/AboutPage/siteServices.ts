@@ -28,6 +28,16 @@ export const findSiteService = (services: SiteService[], id: string | null | und
 /** "Sunday School (Sunday, 9:45 am)", in the list a row picks from */
 export const serviceOption = ({ name, when }: SiteService) => (when ? `${name} (${when})` : name)
 
+/**
+ * A row's service as the admin names it, in the list and when comparing versions: its option, or
+ * that it's gone from Site settings, rather than its id; nothing if none was picked
+ */
+export function serviceChoice(services: SiteService[], id: string | null | undefined): string {
+  if (!id) return ''
+  const service = findSiteService(services, id)
+  return service ? serviceOption(service) : 'A service no longer in Site settings'
+}
+
 export const SERVICE_ERRORS = {
   none: 'Pick the service this row is about, from the services in Site settings.',
   gone: 'This service is no longer in Site settings. Pick one from the list.',

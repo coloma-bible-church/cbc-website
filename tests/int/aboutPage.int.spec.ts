@@ -8,6 +8,7 @@ import type { AboutBuiltInPhotos } from '@/AboutPage/data'
 import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
 import {
   SERVICE_ERRORS,
+  serviceChoice,
   serviceNote,
   serviceRowLabel,
   siteServicesOf,
@@ -99,7 +100,12 @@ describe('the About page global’s shape and defaults', () => {
     expect(configField('services.service')).toMatchObject({
       type: 'text',
       required: true,
-      admin: { components: { Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField' } },
+      admin: {
+        components: {
+          Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',
+          Diff: '@/AboutPage/SiteServiceAdmin#SiteServiceDiff',
+        },
+      },
     })
     // Kept, unread, until a later release drops its column
     const time = configField('services.time')
@@ -624,5 +630,14 @@ describe('picking a service in the admin', () => {
       'Prayer: no time, pick its service',
     )
     expect(serviceRowLabel({}, services, 2)).toBe('Service 2: no time, pick its service')
+  })
+
+  it('names a row’s service by name, not by id, in the list and when comparing versions', () => {
+    expect(serviceChoice(services, 'sunday-school')).toBe('Sunday School (Sunday, 9:45\u00a0am)')
+    expect(serviceChoice(services, '6b2363451c7f06758396ec39')).toBe(
+      'A service no longer in Site settings',
+    )
+    expect(serviceChoice(services, null)).toBe('')
+    expect(serviceChoice(services, '')).toBe('')
   })
 })

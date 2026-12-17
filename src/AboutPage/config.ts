@@ -149,7 +149,11 @@ export const AboutPage: GlobalConfig = {
                   required: true,
                   validate: validateService,
                   admin: {
-                    components: { Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField' },
+                    components: {
+                      Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',
+                      // Versions compare the services by name, not by id
+                      Diff: '@/AboutPage/SiteServiceAdmin#SiteServiceDiff',
+                    },
                   },
                 },
                 {
