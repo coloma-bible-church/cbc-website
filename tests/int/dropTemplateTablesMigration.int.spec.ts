@@ -76,6 +76,8 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
     ].sort()
 
   let before: Record<string, string>
+  // Each step changes dozens of tables at once
+  const slow = 30_000
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('drop-template-tables'))
@@ -86,57 +88,63 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
     await stop?.()
   })
 
-  it('has a down that puts back every table its up drops', async () => {
-    expect(dropped).toHaveLength(47)
-    await down(args())
-    const now = await schema()
-    expect(tables(now).filter((table) => !tables(before).includes(table))).toEqual(dropped)
-  })
+  it(
+    'has a down that puts back every table its up drops',
+    async () => {
+      expect(dropped).toHaveLength(47)
+      await down(args())
+      const now = await schema()
+      expect(tables(now).filter((table) => !tables(before).includes(table))).toEqual(dropped)
+    },
+    slow,
+  )
 
-  it('keeps editors’ links and the activity log, and removes locks on the template’s documents', async () => {
-    // As production might have them: pages and a post, a Header and Footer whose links pages_blocks
-    // left to a page or post (with no address), entries about the template's items, and locks
-    const pages = Object.fromEntries(
-      (
-        await rows(sql`
+  it(
+    'keeps editors’ links and the activity log, and removes locks on the template’s documents',
+    async () => {
+      // As production might have them: pages and a post, a Header and Footer whose links pages_blocks
+      // left to a page or post (with no address), entries about the template's items, and locks
+      const pages = Object.fromEntries(
+        (
+          await rows(sql`
           INSERT INTO "pages" ("title", "slug", "_status") VALUES
             ('Visit', 'visit', 'published'), ('Home', 'home', 'published'), ('Soon', 'soon', 'draft')
           RETURNING "id", "slug"`)
-      ).map(({ id, slug }) => [String(slug), Number(id)]),
-    )
-    const post = await id(sql`
+        ).map(({ id, slug }) => [String(slug), Number(id)]),
+      )
+      const post = await id(sql`
       INSERT INTO "posts" ("title", "slug", "_status") VALUES ('Hello', 'hello', 'published')
       RETURNING "id"`)
 
-    await db().execute(sql`DELETE FROM "header"`)
-    const header = await id(sql`INSERT INTO "header" DEFAULT VALUES RETURNING "id"`)
-    await db().execute(sql`
+      await db().execute(sql`DELETE FROM "header"`)
+      const header = await id(sql`INSERT INTO "header" DEFAULT VALUES RETURNING "id"`)
+      await db().execute(sql`
       INSERT INTO "header_nav_items" ("_order", "_parent_id", "id", "link_type", "link_label", "link_url")
       VALUES
         (1, ${header}, 'h1', 'custom', 'Sermons', '/sermons'),
         (2, ${header}, 'h2', 'reference', 'Visit', NULL),
         (3, ${header}, 'h3', 'reference', 'Home', NULL)`)
-    // A page published since pages_blocks ran, and the home page
-    await db().execute(sql`
+      // A page published since pages_blocks ran, and the home page
+      await db().execute(sql`
       INSERT INTO "header_rels" ("parent_id", "path", "pages_id") VALUES
         (${header}, 'navItems.1.link.reference', ${pages.visit}),
         (${header}, 'navItems.2.link.reference', ${pages.home})`)
 
-    await db().execute(sql`DELETE FROM "footer"`)
-    const footer = await id(sql`INSERT INTO "footer" DEFAULT VALUES RETURNING "id"`)
-    await db().execute(sql`
+      await db().execute(sql`DELETE FROM "footer"`)
+      const footer = await id(sql`INSERT INTO "footer" DEFAULT VALUES RETURNING "id"`)
+      await db().execute(sql`
       INSERT INTO "footer_nav_items" ("_order", "_parent_id", "id", "link_type", "link_label", "link_url")
       VALUES
         (1, ${footer}, 'f1', 'reference', 'Soon', NULL),
         (2, ${footer}, 'f2', 'reference', 'Hello', NULL),
         (3, ${footer}, 'f3', 'custom', 'Contact', '/contact')`)
-    // A draft, and a post: neither has an address to give
-    await db().execute(sql`
+      // A draft, and a post: neither has an address to give
+      await db().execute(sql`
       INSERT INTO "footer_rels" ("parent_id", "path", "pages_id", "posts_id") VALUES
         (${footer}, 'navItems.0.link.reference', ${pages.soon}, NULL),
         (${footer}, 'navItems.1.link.reference', NULL, ${post})`)
 
-    await db().execute(sql`
+      await db().execute(sql`
       INSERT INTO "activity" ("summary", "who", "action", "title", "item_type", "doc_id", "audience")
       VALUES
         ('A visitor submitted the form “Contact”', 'A visitor', 'submitted', 'Contact',
@@ -146,69 +154,73 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
         ('Ann Lee published “Visit” (Page)', 'Ann Lee', 'published', 'Visit', 'pages',
           ${String(pages.visit)}, 'editors')`)
 
-    const postLock = await id(
-      sql`INSERT INTO "payload_locked_documents" DEFAULT VALUES RETURNING "id"`,
-    )
-    const pageLock = await id(
-      sql`INSERT INTO "payload_locked_documents" DEFAULT VALUES RETURNING "id"`,
-    )
-    await db().execute(sql`
+      const postLock = await id(
+        sql`INSERT INTO "payload_locked_documents" DEFAULT VALUES RETURNING "id"`,
+      )
+      const pageLock = await id(
+        sql`INSERT INTO "payload_locked_documents" DEFAULT VALUES RETURNING "id"`,
+      )
+      await db().execute(sql`
       INSERT INTO "payload_locked_documents_rels" ("parent_id", "path", "posts_id")
       VALUES (${postLock}, 'document', ${post})`)
-    await db().execute(sql`
+      await db().execute(sql`
       INSERT INTO "payload_locked_documents_rels" ("parent_id", "path", "pages_id")
       VALUES (${pageLock}, 'document', ${pages.visit})`)
 
-    await up(args())
+      await up(args())
 
-    expect(
-      await rows(sql`
+      expect(
+        await rows(sql`
         SELECT "link_label" AS "label", "link_url" AS "url" FROM "header_nav_items" ORDER BY "_order"`),
-    ).toEqual([
-      { label: 'Sermons', url: '/sermons' },
-      { label: 'Visit', url: '/visit' },
-      { label: 'Home', url: '/' },
-    ])
-    expect(
-      await rows(sql`
+      ).toEqual([
+        { label: 'Sermons', url: '/sermons' },
+        { label: 'Visit', url: '/visit' },
+        { label: 'Home', url: '/' },
+      ])
+      expect(
+        await rows(sql`
         SELECT "link_label" AS "label", "link_url" AS "url" FROM "footer_nav_items" ORDER BY "_order"`),
-    ).toEqual([
-      { label: 'Soon', url: null },
-      { label: 'Hello', url: null },
-      { label: 'Contact', url: '/contact' },
-    ])
-    // Every Header link has an address, so it's required; two Footer links have none, so the
-    // column stays optional, and the deploy's log says so
-    expect(
-      await rows(sql`
+      ).toEqual([
+        { label: 'Soon', url: null },
+        { label: 'Hello', url: null },
+        { label: 'Contact', url: '/contact' },
+      ])
+      // Every Header link has an address, so it's required; two Footer links have none, so the
+      // column stays optional, and the deploy's log says so
+      expect(
+        await rows(sql`
         SELECT table_name AS "table", is_nullable AS "nullable" FROM information_schema.columns
         WHERE table_schema = 'public' AND column_name = 'link_url'
           AND table_name IN ('header_nav_items', 'footer_nav_items')
         ORDER BY table_name`),
-    ).toEqual([
-      { table: 'footer_nav_items', nullable: 'YES' },
-      { table: 'header_nav_items', nullable: 'NO' },
-    ])
-    expect(warn).toHaveBeenCalledTimes(1)
-    expect(warn.mock.calls[0][0]).toMatch(/^Links with no address in Footer → Footer links: 2\. /)
+      ).toEqual([
+        { table: 'footer_nav_items', nullable: 'YES' },
+        { table: 'header_nav_items', nullable: 'NO' },
+      ])
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0][0]).toMatch(/^Links with no address in Footer → Footer links: 2\. /)
 
-    // Every entry stays, with a kind and an action the site still has
-    expect(
-      await rows(
-        sql`SELECT "action", "item_type" AS "kind", "summary" FROM "activity" ORDER BY "id"`,
-      ),
-    ).toEqual([
-      { action: 'created', kind: null, summary: 'A visitor submitted the form “Contact”' },
-      { action: 'created', kind: null, summary: 'Ann Lee created “Hello” (Post)' },
-      { action: 'published', kind: 'pages', summary: 'Ann Lee published “Visit” (Page)' },
-    ])
+      // Every entry stays, with a kind and an action the site still has
+      expect(
+        await rows(
+          sql`SELECT "action", "item_type" AS "kind", "summary" FROM "activity" ORDER BY "id"`,
+        ),
+      ).toEqual([
+        { action: 'created', kind: null, summary: 'A visitor submitted the form “Contact”' },
+        { action: 'created', kind: null, summary: 'Ann Lee created “Hello” (Post)' },
+        { action: 'published', kind: 'pages', summary: 'Ann Lee published “Visit” (Page)' },
+      ])
 
-    // Only the lock on the post goes
-    expect(await rows(sql`SELECT "id" FROM "payload_locked_documents"`)).toEqual([{ id: pageLock }])
-    expect(
-      await rows(sql`SELECT "parent_id", "pages_id" FROM "payload_locked_documents_rels"`),
-    ).toEqual([{ parent_id: pageLock, pages_id: pages.visit }])
-  })
+      // Only the lock on the post goes
+      expect(await rows(sql`SELECT "id" FROM "payload_locked_documents"`)).toEqual([
+        { id: pageLock },
+      ])
+      expect(
+        await rows(sql`SELECT "parent_id", "pages_id" FROM "payload_locked_documents_rels"`),
+      ).toEqual([{ parent_id: pageLock, pages_id: pages.visit }])
+    },
+    slow,
+  )
 
   it('leaves the tables exactly as the code makes them', async () => {
     // But for the Footer's links, whose addresses stay optional while two have none
