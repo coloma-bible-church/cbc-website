@@ -8,6 +8,7 @@ import { ContactHero } from '@/ContactPage/components/ContactHero'
 import { Hero } from '@/components/Hero'
 import type { Media } from '@/payload-types'
 import { ResourcesHero } from '@/ResourcesPage/components/ResourcesHero'
+import { SermonsHero } from '@/SermonsPage/components/SermonsHero'
 import type { Photo } from '@/utilities/mediaPhoto'
 
 afterEach(cleanup)
@@ -100,7 +101,7 @@ describe('the hero', () => {
     expect(section.querySelector('.container')?.className).toContain('py-8')
   })
 
-  it('is the same short photo hero on Resources and Contact', () => {
+  it('is the same short photo hero on Sermons, Resources and Contact', () => {
     const hero = { heading: 'Resources', photo: { image: picture, alt: '' } }
     const short = renderHero({
       align: 'center',
@@ -108,12 +109,24 @@ describe('the hero', () => {
       photo: hero.photo,
       short: true,
     })
+    const sermons = render(createElement(SermonsHero, { hero }))
     const resources = render(createElement(ResourcesHero, { hero }))
     const contact = render(createElement(ContactHero, { hero }))
-    for (const { container } of [resources, contact]) {
+    for (const { container } of [sermons, resources, contact]) {
       const section = container.querySelector('section')!
       expect(section.className).toBe(short.section.className)
       expect(section.querySelector('div[aria-hidden]')?.className).toBe(short.overlay.className)
     }
+  })
+
+  it('names the Sermons page to screen readers, whatever its heading says', () => {
+    const { container } = render(
+      createElement(SermonsHero, {
+        hero: { heading: 'Hear the Word', photo: { image: picture, alt: '' } },
+      }),
+    )
+    const h1 = container.querySelector('h1')!
+    expect(h1.innerHTML).toBe('<span class="sr-only">Sermons: </span>Hear the Word')
+    expect(h1.textContent).toBe('Sermons: Hear the Word')
   })
 })

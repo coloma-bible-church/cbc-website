@@ -7,7 +7,7 @@ import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
 import {
   fillServices,
   matchServices,
-} from '@/migrations/20261217_042958_about_services_from_settings'
+} from '@/migrations/20261217_053325_about_services_from_settings'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
