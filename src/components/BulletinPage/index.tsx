@@ -21,9 +21,9 @@ export const BulletinPage: React.FC<{
    */
   className: string
   /**
-   * The icon's height and width, when there's no picture (h-[4.0625rem] w-[3.25rem]: 65 x 52). By
-   * default the design's two: 54 x 43 on a phone and 65 x 52 from the lg breakpoint, which a size
-   * without lg: leaves as it is.
+   * The icon's height and width, when there's no picture (h-[4.0625rem] w-[3.25rem]: 65 x 52), at
+   * every screen width. Without it, the design's two: 54 x 43 on a phone and 65 x 52 from the lg
+   * breakpoint.
    */
   iconClassName?: string
   /** How wide the page shows at most, for the browser's choice of size (next/image's `sizes`) */
@@ -52,8 +52,9 @@ export const BulletinPage: React.FC<{
         width={preview.width}
       />
     ) : (
+      // In place of the default, not merged with it: its lg: size would otherwise win from lg up
       <BulletinIcon
-        className={cn('h-[3.35rem] w-[2.68rem] lg:h-[4.0625rem] lg:w-[3.25rem]', iconClassName)}
+        className={iconClassName ?? 'h-[3.35rem] w-[2.68rem] lg:h-[4.0625rem] lg:w-[3.25rem]'}
       />
     )}
   </span>

@@ -22,8 +22,10 @@ What's here, once exported:
 - `icons/*.svg` and `icons/manifest.json` (committed): Josh's icons (menu, search, arrows, chevrons,
   plus, the bulletin and the play button) as drawn, taken from an SVG export of the page rather than
   by `export.mjs`, and for each its Figma layer, where the design uses it and what on the site it
-  replaces. The site draws them from `src/components/Icons/` (all but the play button's, which
-  `SermonPlayButton` draws), without the fixed colors, so a change to one goes there too.
+  replaces. The site draws them from `src/components/Icons/`, without the fixed colors, so a change
+  to one goes there too; where the design draws one icon a few slightly different ways (the
+  chevrons, the link arrow), the site uses one of them everywhere. The play button's aren't used
+  yet: `SermonPlayButton` still draws its own.
 - `manifest.json` (committed): which Figma layer each file is (node ids, names, sizes), and when it was
   exported.
 
