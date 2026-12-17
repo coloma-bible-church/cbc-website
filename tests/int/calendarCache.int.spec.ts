@@ -59,26 +59,33 @@ describe('a month’s events', () => {
     return () => vi.useRealTimers()
   })
 
-  it('are kept a day for a past month, and 15 minutes for this month and those to come', () => {
-    expect(cached('google-calendar-past-month').options).toEqual({
-      tags: ['google-calendar'],
-      revalidate: 24 * 60 * 60,
-    })
+  it('are kept 15 minutes, past months as well as this month and those to come', () => {
     expect(cached('google-calendar-month').options).toEqual({
       tags: ['google-calendar'],
       revalidate: 15 * 60,
     })
+    expect(nextCache.byName.has('google-calendar-past-month')).toBe(false)
   })
 
-  it('come from the past months’ cache for a past month, read hours ago', async () => {
-    cached('google-calendar-past-month').read.mockResolvedValue({
+  it('come from the cache for a past month read minutes ago', async () => {
+    cached('google-calendar-month').read.mockResolvedValue({
       value: read('2026-11', 'Thanksgiving dinner'),
-      at: Date.now() - 5 * HOUR,
+      at: Date.now() - 5 * MINUTE,
     })
     expect(titles(await calendar.getMonthEvents('2026-11'))).toEqual(['Thanksgiving dinner'])
-    expect(cached('google-calendar-past-month').read).toHaveBeenCalledWith('2026-11')
-    expect(cached('google-calendar-month').read).not.toHaveBeenCalled()
+    expect(cached('google-calendar-month').read).toHaveBeenCalledWith('2026-11')
     expect(google.fetchMonthEvents).not.toHaveBeenCalled()
+  })
+
+  it('are read afresh for a past month once the cache’s copy is over 15 minutes old', async () => {
+    // As when an editor moved the weekly services' start back, and November still had the old read
+    cached('google-calendar-month').read.mockResolvedValue({
+      value: read('2026-11', 'Old'),
+      at: Date.now() - 5 * HOUR,
+    })
+    google.fetchMonthEvents.mockResolvedValue(read('2026-11', 'Thanksgiving dinner'))
+    expect(titles(await calendar.getMonthEvents('2026-11'))).toEqual(['Thanksgiving dinner'])
+    expect(google.fetchMonthEvents).toHaveBeenCalledWith('2026-11')
   })
 
   it('are read afresh for this month once the cache’s copy is over 15 minutes old', async () => {
@@ -98,7 +105,7 @@ describe('a month’s events', () => {
   })
 
   it('try Google again a minute after a past month couldn’t be read, not a day', async () => {
-    const pastMonths = cached('google-calendar-past-month').read
+    const pastMonths = cached('google-calendar-month').read
     pastMonths.mockResolvedValue({ value: null, at: Date.now() - 30_000 })
     await expect(calendar.getMonthEvents('2026-10')).resolves.toBeNull()
     expect(google.fetchMonthEvents).not.toHaveBeenCalled()
@@ -131,7 +138,7 @@ describe('the years the events pages cover', () => {
   it('start with the calendar’s first event, and end next year', async () => {
     google.fetchFirstEventYear.mockResolvedValue(2025)
     await expect(calendar.getEventYears()).resolves.toEqual({ first: 2025, last: 2027 })
-    expect(cached('google-calendar-first-year').options.revalidate).toBe(24 * 60 * 60)
+    expect(cached('google-calendar-first-year').options.revalidate).toBe(15 * 60)
   })
 
   it('start this year when Google can’t say', async () => {
