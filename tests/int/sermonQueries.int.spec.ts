@@ -65,7 +65,7 @@ vi.mock('next/cache', async () => {
       keyParts: string[],
       options: object,
     ) => {
-      const name = keyParts.join(',')
+      const name = keyParts.slice(1).join(',') /* after the build's id (src/utilities/cache.ts) */
       dataCache.functions.push({ name, options })
       return async (...args: unknown[]) => {
         const outer = running.getStore()
@@ -597,9 +597,9 @@ describe('isCachedList', () => {
 
 describe('cached queries', () => {
   it('fail when one is called inside another, which Next.js would run afresh every time', async () => {
-    const { unstable_cache } = await import('next/cache')
-    const inner = unstable_cache(async () => 1, ['test-inner'], {})
-    const outer = unstable_cache(async () => inner(), ['test-outer'], {})
+    const { cached } = await import('@/utilities/cache')
+    const inner = cached(async () => 1, ['test-inner'], {})
+    const outer = cached(async () => inner(), ['test-outer'], {})
     await expect(outer()).rejects.toThrow('test-inner is called inside test-outer')
     expect(await inner()).toBe(1)
   })

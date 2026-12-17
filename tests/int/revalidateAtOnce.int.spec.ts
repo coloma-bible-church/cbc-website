@@ -22,7 +22,10 @@ vi.mock('next/cache', () => ({
   revalidateTag: nextCache.revalidateTag,
   revalidatePath: nextCache.revalidatePath,
   unstable_cache: (fn: unknown, keyParts: string[], options: { tags?: string[] }) => {
-    nextCache.cached.set(keyParts.join(','), options)
+    nextCache.cached.set(
+      keyParts.slice(1).join(',') /* after the build's id (src/utilities/cache.ts) */,
+      options,
+    )
     return fn
   },
 }))

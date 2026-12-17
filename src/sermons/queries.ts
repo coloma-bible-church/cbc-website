@@ -1,7 +1,5 @@
 import type { Payload, TypedUser, Where } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-
 import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
 import type { Sermon, Series, Speaker } from '@/payload-types'
 import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
@@ -19,6 +17,7 @@ import {
   type Passage,
 } from './bible'
 import { SERVICES, fromLocal, localDate, type Service } from './services'
+import { cached } from '@/utilities/cache'
 
 export const SERMONS_PER_PAGE = 20
 
@@ -562,14 +561,14 @@ const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
 // A cached function never calls another: Next.js skips the cache for the inner one, so it would
 // run every time the outer one does.
 
-export const getSermonFacets = unstable_cache(
+export const getSermonFacets = cached(
   async () => loadSermonFacets(await payloadClient()),
   ['sermon-facets'],
   cacheOptions,
 )
 
 /** The home page's newest sermon with a recording (findLatestSermon) */
-export const getLatestSermon = unstable_cache(
+export const getLatestSermon = cached(
   async () => findLatestSermon(await payloadClient()),
   ['latest-sermon'],
   cacheOptions,
@@ -589,7 +588,7 @@ const listKey = ({ page, book, chapter, speaker, series, service, year, sort }: 
 })
 
 // Takes the speaker's and series' ids rather than the filter choices, so they're part of the key
-const getCachedSermons = unstable_cache(
+const getCachedSermons = cached(
   async (query: ReturnType<typeof listKey>, ids: RelatedIds) =>
     findSermons(await payloadClient(), query, ids),
   ['sermon-list'],
@@ -625,17 +624,17 @@ function publishedLookup<T>(
   find: (payload: Payload, slug: string) => Promise<T | null>,
   { tags = [] }: { tags?: string[] } = {},
 ) {
-  const slugs = unstable_cache(
+  const slugs = cached(
     async () => loadSlugs(await payloadClient(), collection),
     [`${name}-slugs`],
     cacheOptions,
   )
-  const cached = unstable_cache(async (slug: string) => find(await payloadClient(), slug), [name], {
+  const cachedFind = cached(async (slug: string) => find(await payloadClient(), slug), [name], {
     ...cacheOptions,
     tags: [...cacheOptions.tags, ...tags],
   })
   return async (slug: string): Promise<T | null> =>
-    (await slugs()).includes(slug) ? cached(slug) : find(await payloadClient(), slug)
+    (await slugs()).includes(slug) ? cachedFind(slug) : find(await payloadClient(), slug)
 }
 
 export const getSermon = publishedLookup('sermons', 'sermon', (payload, slug) =>
