@@ -1,6 +1,6 @@
 // Reading the church calendar for pages: cached, and never failing a page
-import { unstable_cache } from 'next/cache'
 import { getPayload } from 'payload'
+import { cached } from '@/utilities/cache'
 
 /** The calendar's reads are cached under this tag; revalidateTag(CALENDAR_TAG) refreshes them */
 export const CALENDAR_TAG = 'google-calendar'
@@ -55,14 +55,14 @@ export function cachedCalendarRead<T>(
   }
 
   // Notes when it read, since the cache hands back an old read as it refreshes (below)
-  const cached = unstable_cache(
+  const cachedRead = cached(
     async (key: string) => ({ value: await readSafely(key), at: Date.now() }),
     [name],
     { tags: [CALENDAR_TAG], revalidate: seconds },
   )
 
   return async (key) => {
-    const hit = await cached(key)
+    const hit = await cachedRead(key)
     if (Date.now() - hit.at <= maxAge(hit.value)) return hit.value
     // Past its time, the cache hands back what it read last, however old, and refreshes behind
     // the scenes for the next visitor. On a quiet site that can be days old, so read afresh now,

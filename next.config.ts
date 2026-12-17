@@ -44,6 +44,11 @@ const buildsStaging = () => {
 const nextConfig: NextConfig = {
   // Self-contained server.js for App Service (see .github/workflows/deploy.yml)
   output: 'standalone',
+  env: {
+    // Each build's own id, in front of every data cache key (src/utilities/cache.ts): the commit
+    // and the time it was built, since a redeploy of one commit is a build of its own
+    CACHE_GENERATION: `${(process.env.GITHUB_SHA ?? 'local').slice(0, 12)}-${Date.now().toString(36)}`,
+  },
   poweredByHeader: false,
   // Loaded by Node as they are: the speaker model's native runtime, an MP3 decoder whose
   // WebAssembly is inside its JavaScript, and what draws the bulletins' previews: pdf.js and the

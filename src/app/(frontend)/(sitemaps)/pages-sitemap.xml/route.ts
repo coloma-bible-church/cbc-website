@@ -1,12 +1,12 @@
 import { getServerSideSitemap } from 'next-sitemap'
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { unstable_cache } from 'next/cache'
 
 import { eventsSitemapPaths } from '@/events/month'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
+import { cached } from '@/utilities/cache'
 
-const getPagesSitemap = unstable_cache(
+const getPagesSitemap = cached(
   async () => {
     const payload = await getPayload({ config })
     const SITE_URL =

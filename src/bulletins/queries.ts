@@ -1,6 +1,5 @@
 // Bulletins for the site's pages, cached. The collection, the snapshot and the PDF address use
 // ./find instead.
-import { unstable_cache } from 'next/cache'
 
 import type { Bulletin } from '@/payload-types'
 import { BULLETINS_TAG, MEDIA_TAG } from '@/utilities/cacheTags'
@@ -9,6 +8,7 @@ import { payloadClient } from '@/utilities/payloadClient'
 
 import { bulletinPdfPath } from './paths'
 import { sundayDay, sundayValue } from './sunday'
+import { cached } from '@/utilities/cache'
 
 /** A picture of a bulletin's first page, as pages show it in place of the PDF icon */
 export type BulletinPreview = {
@@ -93,7 +93,7 @@ async function loadBulletins(page: number): Promise<BulletinPage> {
   }
 }
 
-const cachedBulletins = unstable_cache(loadBulletins, ['bulletin-list'], cacheOptions)
+const cachedBulletins = cached(loadBulletins, ['bulletin-list'], cacheOptions)
 
 /**
  * One page of bulletins, newest Sunday first, 12 to a page. Pages past the last are empty, and
@@ -130,11 +130,7 @@ async function loadEarlierBulletins(before: string, page: number): Promise<Bulle
   }
 }
 
-const cachedEarlierBulletins = unstable_cache(
-  loadEarlierBulletins,
-  ['bulletin-list-earlier'],
-  cacheOptions,
-)
+const cachedEarlierBulletins = cached(loadEarlierBulletins, ['bulletin-list-earlier'], cacheOptions)
 
 /**
  * The bulletins before the newest one, 12 to a page, for the Bulletins page: it shows the newest on

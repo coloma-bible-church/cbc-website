@@ -9,12 +9,13 @@ import type {
   TypedUser,
 } from 'payload'
 
-import { revalidatePath, revalidateTag, unstable_cache } from 'next/cache'
+import { revalidatePath, revalidateTag } from 'next/cache'
 
 import type { Config } from '@/payload-types'
 import { globalTag, MEDIA_TAG } from './cacheTags'
 import { draftOptions } from './drafts'
 import { payloadClient } from './payloadClient'
+import { cached } from '@/utilities/cache'
 
 /**
  * Drafts for the live preview (autosaving often enough to follow typing), and the last 50
@@ -78,7 +79,7 @@ export function findPageGlobal<S extends PageSlug>(
 
 /** The published global, cached until it's published again or Media changes, or for an hour */
 export const cachedPageGlobal = <S extends PageSlug>(slug: S) =>
-  unstable_cache(async () => findPageGlobal(await payloadClient(), slug), [`page-global:${slug}`], {
+  cached(async () => findPageGlobal(await payloadClient(), slug), [`page-global:${slug}`], {
     tags: [globalTag(slug), MEDIA_TAG],
     revalidate: 3600,
   })

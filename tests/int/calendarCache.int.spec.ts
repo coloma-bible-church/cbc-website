@@ -13,7 +13,10 @@ vi.mock('next/cache', () => ({
     options: Cached['options'],
   ) => {
     const read = vi.fn((...args: unknown[]) => fn(...args))
-    nextCache.byName.set(keyParts.join(','), { options, read })
+    // By its name, after the build's id that src/utilities/cache.ts puts first ("dev" here)
+    if (keyParts[0] !== 'dev')
+      throw new Error(`The key doesn't start with the build's id: ${keyParts}`)
+    nextCache.byName.set(keyParts.slice(1).join(','), { options, read })
     return read
   },
 }))

@@ -24,7 +24,7 @@ vi.mock('next/cache', async () => {
   const running = new AsyncLocalStorage<string>()
   return {
     unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>, keyParts: string[]) => {
-      const name = keyParts.join(',')
+      const name = keyParts.slice(1).join(',') /* after the build's id (src/utilities/cache.ts) */
       return async (...args: unknown[]) => {
         const outer = running.getStore()
         if (outer) throw new Error(`${name} is called inside ${outer}, which Next.js won't cache`)
