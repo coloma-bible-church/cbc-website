@@ -65,7 +65,8 @@ export const SermonsPage: GlobalConfig = {
           label: 'Latest sermon',
           description:
             'The navy band under the photo, with the newest published sermon in Sermons. It shows ' +
-            'only on the first page of the list, newest first, when nobody is searching.',
+            'only on the first page of the list, newest first, when nobody is searching or ' +
+            'filtering.',
           fields: [
             {
               name: 'heading',
@@ -107,12 +108,12 @@ export const SermonsPage: GlobalConfig = {
             {
               name: 'intro',
               type: 'textarea',
-              label: 'Introduction',
+              label: 'Introduction (optional)',
               maxLength: 300,
               admin: {
                 description:
-                  'Optional: a sentence or two under the heading, above the “Browse by” links. A ' +
-                  'blank line starts a new paragraph. Leave empty to show none.',
+                  'A sentence or two under the heading, above the “Browse by” links. A blank line ' +
+                  'starts a new paragraph. Leave empty to show none.',
               },
             },
           ],

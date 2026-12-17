@@ -2620,7 +2620,7 @@ export interface SermonsPage {
   archive: {
     heading: string;
     /**
-     * Optional: a sentence or two under the heading, above the “Browse by” links. A blank line starts a new paragraph. Leave empty to show none.
+     * A sentence or two under the heading, above the “Browse by” links. A blank line starts a new paragraph. Leave empty to show none.
      */
     intro?: string | null;
   };
