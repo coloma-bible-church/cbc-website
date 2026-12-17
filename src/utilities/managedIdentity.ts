@@ -5,7 +5,16 @@ import { errorText } from './errorText'
 // A token is renewed this long before it expires, so one never runs out mid-request
 const RENEW_BEFORE_MS = 5 * 60 * 1000
 // The endpoint is on the same machine, so anything slower has gone wrong
-const TIMEOUT_MS = 15_000
+const TIMEOUT_MS = 8_000
+/**
+ * The pause before each retry. The endpoint can be briefly unready, as while the site restarts
+ * after a deploy, so a request that gets no answer, or a 404, 429 or 5xx, is tried again, waiting
+ * longer each time, as Microsoft advises for it.
+ */
+export const RETRY_DELAYS_MS = [1_000, 3_000]
+
+const worthRetrying = (status: number) => status === 404 || status === 429 || status >= 500
+const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * Whether the App Service managed identity can be reached. App Service sets these for a web app
@@ -33,20 +42,28 @@ export function managedIdentityToken(resource: string, purpose: string): () => P
         500,
       )
     }
-    let res: Response
-    try {
-      res = await fetch(
-        `${IDENTITY_ENDPOINT}?api-version=2019-08-01&resource=${encodeURIComponent(resource)}`,
-        {
+    const url = `${IDENTITY_ENDPOINT}?api-version=2019-08-01&resource=${encodeURIComponent(resource)}`
+    let res: Response | undefined
+    for (let attempt = 0; ; attempt++) {
+      const last = attempt === RETRY_DELAYS_MS.length
+      try {
+        res = await fetch(url, {
           headers: { 'X-IDENTITY-HEADER': IDENTITY_HEADER },
           signal: AbortSignal.timeout(TIMEOUT_MS),
-        },
-      )
-    } catch (err) {
-      throw new APIError(
-        `Error getting a token for ${purpose}: the managed identity endpoint didn’t answer (${describe(err)})`,
-        500,
-      )
+        })
+      } catch (err) {
+        if (last) {
+          throw new APIError(
+            `Error getting a token for ${purpose}: the managed identity endpoint didn’t answer (${describe(err)})`,
+            500,
+          )
+        }
+        await pause(RETRY_DELAYS_MS[attempt])
+        continue
+      }
+      if (res.ok || last || !worthRetrying(res.status)) break
+      await res.body?.cancel()
+      await pause(RETRY_DELAYS_MS[attempt])
     }
     if (!res.ok) {
       // 500 keeps the identity endpoint's error out of API responses; Payload still logs it

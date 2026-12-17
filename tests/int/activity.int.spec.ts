@@ -11,7 +11,7 @@ import { changedFields } from '@/activity/changes'
 import { ACTIVITY_ACTOR, SKIP_ACTIVITY } from '@/activity/context'
 import { RecentActivity } from '@/activity/RecentActivity'
 import type { ActivityEntry, Sermon, User } from '@/payload-types'
-import { IMPORT_CONTEXT } from '@/sermons/importMapping'
+import { importContext } from '@/sermons/importMapping'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Uploads stored by Payload itself, in a folder of the test's own: none may reach Azure
@@ -624,7 +624,7 @@ describe('the activity log', () => {
     await payload.create({
       collection: 'series',
       data: { title: 'Imported', slug: 'imported' },
-      context: IMPORT_CONTEXT,
+      context: importContext(),
     })
     expect(await newest()).toMatchObject({ who: 'the sermon import', user: null })
 
@@ -701,6 +701,60 @@ describe('the activity log', () => {
     const changed = await newest()
     expect(changed).toMatchObject({ action: 'updated', changedFields: ['password'] })
     expect(JSON.stringify(changed)).not.toContain('a-brand-new-password')
+  })
+
+  // An entry linking to the account would fail: on PostgreSQL that rolls back the whole delete,
+  // while the admin is told it worked. CI runs these on PostgreSQL too.
+  describe('when an admin deletes their own account', () => {
+    // Ada stays an admin, so the site keeps one when these go
+    const anAdmin = (name: string, email: string) =>
+      payload.create({ collection: 'users', data: { email, password, name, roles: ['admin'] } })
+    const gone = async (id: number) =>
+      !(await payload.findByID({ collection: 'users', id, disableErrors: true }))
+
+    it('deletes it, and names them without linking to it', async () => {
+      const lee = await anAdmin('Lee Leaving', 'lee@example.test')
+      await payload.delete({ collection: 'users', id: lee.id, user: lee, overrideAccess: false })
+      expect(await gone(lee.id)).toBe(true)
+      expect((await about('users', lee.id)).at(-1)).toMatchObject({
+        action: 'deleted',
+        who: 'Lee Leaving (lee@example.test)',
+        user: null,
+        title: 'Lee Leaving',
+        audience: 'admins',
+      })
+
+      // Someone else's still links to the admin who deleted it
+      const otto = await anAdmin('Otto Other', 'otto@example.test')
+      await payload.delete({ collection: 'users', id: otto.id, user: admin, overrideAccess: false })
+      expect(await gone(otto.id)).toBe(true)
+      expect((await about('users', otto.id)).at(-1)).toMatchObject({
+        action: 'deleted',
+        who: ADA,
+        user: admin.id,
+      })
+    })
+
+    it('deletes it along with others, naming them in every entry', async () => {
+      const max = await anAdmin('Max Many', 'max@example.test')
+      const mo = await anAdmin('Mo More', 'mo@example.test')
+      // As the list view deletes the accounts ticked, each one's hooks side by side
+      const { errors } = await payload.delete({
+        collection: 'users',
+        where: { id: { in: [max.id, mo.id] } },
+        user: max,
+        overrideAccess: false,
+      })
+      expect(errors).toEqual([])
+      expect([await gone(max.id), await gone(mo.id)]).toEqual([true, true])
+      for (const { id } of [max, mo]) {
+        expect((await about('users', id)).at(-1)).toMatchObject({
+          action: 'deleted',
+          who: 'Max Many (max@example.test)',
+          user: null,
+        })
+      }
+    })
   })
 
   describe('signing in', () => {

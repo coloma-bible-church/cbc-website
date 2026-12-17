@@ -15,7 +15,6 @@ import {
   formatSermonDate,
   formatSermonDay,
   serviceLabel,
-  sermonMetadata,
   summarize,
 } from '@/components/Sermons/format'
 import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
@@ -24,6 +23,7 @@ import { formatPassage } from '@/sermons/bible'
 import { getSermon, getSermonDraft, sermonListPath } from '@/sermons/queries'
 import { seriesPath, servicePath, speakerPath } from '@/sermons/urls'
 import { getPreviewUser } from '@/utilities/drafts'
+import { pageMetadata } from '@/utilities/pageMetadata'
 
 // The newest sermons are built ahead of time; older ones are built when first visited
 const PREBUILT = 100
@@ -173,10 +173,15 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
 
           {sermon.outline && hasContent(sermon.outline) && (
             <section aria-labelledby="sermon-outline" className="mt-12">
-              <h2 className="mb-4 text-2xl font-semibold" id="sermon-outline">
+              <h2 className="mb-4 text-h3 font-semibold" id="sermon-outline">
                 Outline
               </h2>
-              <RichText data={sermon.outline} enableGutter={false} />
+              {/* At the size of the rest of the page's text, with its bold and links in navy */}
+              <RichText
+                className="text-body [--tw-prose-bold:currentColor] [--tw-prose-links:currentColor]"
+                data={sermon.outline}
+                enableGutter={false}
+              />
             </section>
           )}
         </div>
@@ -193,8 +198,11 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
   if (!sermon) return {}
 
   const speaker = typeof sermon.speaker === 'object' ? sermon.speaker : null
-  return sermonMetadata({
-    title: sermon.title,
+  return pageMetadata({
+    // Search results and browser tabs tell apart sermons with the same title by their date
+    title: (await sharesTitle(sermon))
+      ? `${sermon.title}, ${formatSermonDate(sermon.date)}`
+      : sermon.title,
     description: sermon.description
       ? summarize(sermon.description)
       : [speaker?.name, formatSermonDate(sermon.date), sermon.passageLabel]
@@ -202,6 +210,22 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
           .join(' · '),
     path: `/sermons/${sermon.slug}`,
   })
+}
+
+/**
+ * Whether another published sermon has this one's title, as many of the old site's do ("Sermon on
+ * the Mount Cont."). Counted as the page is built. The page reads the sermon through the cache
+ * that saving any sermon expires (revalidateSermon), so each page is built again after a save.
+ */
+async function sharesTitle({ id, title }: Pick<Sermon, 'id' | 'title'>): Promise<boolean> {
+  const payload = await getPayload({ config: configPromise })
+  const { totalDocs } = await payload.count({
+    collection: 'sermons',
+    // As a visitor sees them: published sermons only
+    overrideAccess: false,
+    where: { title: { equals: title }, id: { not_equals: id } },
+  })
+  return totalDocs > 0
 }
 
 // Published sermons come from the cache; a signed-in user previewing reads the latest draft

@@ -17,6 +17,7 @@ import { Voiceprints } from './collections/Voiceprints'
 import { GroupMePosts } from './collections/GroupMePosts'
 import { Bulletins } from './collections/Bulletins'
 import { Hymns } from './collections/Hymns'
+import { Messages } from './collections/Messages'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
@@ -31,10 +32,11 @@ import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
 import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
 import { SITE_NAME } from './utilities/siteName'
-import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from './utilities/email'
-import { microsoftGraphAdapter } from './email/microsoftGraphAdapter'
+import { emailAdapter } from './email/adapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
+import { bulletinPreviewsTask } from './bulletins/preview/backfill'
 import { googleStatusEndpoint } from './google/statusEndpoint'
+import { contactEndpoint } from './messages/endpoint'
 import { migrations } from './migrations'
 
 const filename = fileURLToPath(import.meta.url)
@@ -87,6 +89,8 @@ export default buildConfig({
     components: {
       // A line above the sign-in form
       beforeLogin: ['@/components/BeforeLogin'],
+      // Above every page once signed in: on the staging site only, a band saying so
+      header: ['@/components/StagingBanner/Admin#AdminStagingBanner'],
       beforeDashboard: [
         '@/components/VoiceCheck#VoiceCheck',
         '@/activity/RecentActivity#RecentActivity',
@@ -160,21 +164,18 @@ export default buildConfig({
     GroupMePosts,
     Bulletins,
     Hymns,
+    Messages,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
   csrf: [getServerSideURL(), appServiceOrigin].filter(Boolean),
-  // GET /api/google-status, for editors (src/google/statusEndpoint.ts)
-  endpoints: [googleStatusEndpoint],
-  // On App Service, send through Microsoft 365 with the managed identity. Elsewhere (local
-  // development), Payload writes emails, including password-reset links, to the log.
-  email: process.env.IDENTITY_ENDPOINT
-    ? microsoftGraphAdapter({
-        defaultFromAddress: EMAIL_FROM_ADDRESS,
-        defaultFromName: EMAIL_FROM_NAME,
-        defaultReplyTo: EMAIL_REPLY_TO,
-      })
-    : undefined,
+  // GET /api/google-status, for editors (src/google/statusEndpoint.ts), and POST /api/contact, the
+  // Contact page's message form (src/messages/endpoint.ts)
+  endpoints: [googleStatusEndpoint, contactEndpoint],
+  // On App Service, send through Microsoft 365 with the managed identity; on the staging site,
+  // never (src/email/adapter.ts). Elsewhere (local development), Payload logs each email's
+  // address and subject.
+  email: emailAdapter(),
   // The site and the admin use the REST and Local APIs; GraphQL is unused
   graphQL: {
     disable: true,
@@ -220,9 +221,9 @@ export default buildConfig({
         return authHeader === `Bearer ${secret}`
       },
     },
-    // Scheduled publishing adds its own task. The snapshot's schedule makes each call to
-    // /api/payload-jobs/run (every 5 minutes, from the Logic App) queue it; see
-    // src/bulletins/snapshot.ts.
-    tasks: [snapshotBulletinTask],
+    // Scheduled publishing adds its own task. The snapshot's and the previews' schedules make each
+    // call to /api/payload-jobs/run (every 5 minutes, from the Logic App) queue them; see
+    // src/bulletins/snapshot.ts and src/bulletins/preview/backfill.ts.
+    tasks: [snapshotBulletinTask, bulletinPreviewsTask],
   },
 })

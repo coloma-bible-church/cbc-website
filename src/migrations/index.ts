@@ -6,7 +6,8 @@ import * as migration_20261212_050601_bulletins from './20261212_050601_bulletin
 import * as migration_20261212_053826_home_page_and_hymns from './20261212_053826_home_page_and_hymns'
 import * as migration_20261212_063954_about_and_resources_pages from './20261212_063954_about_and_resources_pages'
 import * as migration_20261212_073049_contact_page from './20261212_073049_contact_page'
-import * as migration_20261215_002847_pages_blocks from './20261215_002847_pages_blocks'
+import * as migration_20261215_001546_contact_messages from './20261215_001546_contact_messages'
+import * as migration_20261215_014230_bulletin_previews from './20261215_014230_bulletin_previews'
 
 export const migrations = [
   {
@@ -50,8 +51,13 @@ export const migrations = [
     name: '20261212_073049_contact_page',
   },
   {
-    up: migration_20261215_002847_pages_blocks.up,
-    down: migration_20261215_002847_pages_blocks.down,
-    name: '20261215_002847_pages_blocks',
+    up: migration_20261215_001546_contact_messages.up,
+    down: migration_20261215_001546_contact_messages.down,
+    name: '20261215_001546_contact_messages',
+  },
+  {
+    up: migration_20261215_014230_bulletin_previews.up,
+    down: migration_20261215_014230_bulletin_previews.down,
+    name: '20261215_014230_bulletin_previews',
   },
 ]

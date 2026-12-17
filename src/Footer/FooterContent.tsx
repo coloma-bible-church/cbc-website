@@ -102,10 +102,11 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
           )}
 
           {directions && (
-            <div className="-mt-5 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0">
+            // The map and its link, which a page with its own map hides together (globals.css)
+            <div className="footer-map -mt-5 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0">
               <iframe
                 allowFullScreen
-                className="footer-map block aspect-[281/268] w-full border-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
+                className="block aspect-[281/268] w-full border-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
                 loading="lazy"
                 referrerPolicy="strict-origin-when-cross-origin"
                 src={MAP_EMBED_URL}

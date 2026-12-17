@@ -79,6 +79,7 @@ export interface Config {
     'groupme-posts': GroupMePost;
     bulletins: Bulletin;
     hymns: Hymn;
+    messages: Message;
     activity: ActivityEntry;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -105,6 +106,7 @@ export interface Config {
     'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
     hymns: HymnsSelect<false> | HymnsSelect<true>;
+    messages: MessagesSelect<false> | MessagesSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -145,6 +147,7 @@ export interface Config {
   jobs: {
     tasks: {
       snapshotBulletin: TaskSnapshotBulletin;
+      bulletinPreviews: TaskBulletinPreviews;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -534,7 +537,7 @@ export interface User {
    */
   name: string;
   /**
-   * Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, and post to GroupMe. Admins can also manage accounts.
+   * Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, post to GroupMe and answer the Contact page’s messages. Admins can also manage accounts and choose where those messages are emailed.
    */
   roles?: ('admin' | 'editor')[] | null;
   updatedAt: string;
@@ -873,6 +876,13 @@ export interface Bulletin {
    * Weekly snapshot: saved from the Google Doc on Sunday morning. Uploaded by an editor: someone uploaded the PDF here. Restored from version history: made later from the Doc’s past versions.
    */
   source: 'snapshot' | 'uploaded' | 'history';
+  /**
+   * A picture of the PDF’s first page, which the website shows with this bulletin. The website makes it by itself a minute or so after a PDF is saved, so there’s nothing to do here. Until it’s ready, the website shows a PDF icon instead.
+   */
+  preview?: (number | null) | Media;
+  previewDue?: boolean | null;
+  previewTries?: number | null;
+  previewRetryAt?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -906,6 +916,33 @@ export interface Hymn {
   createdAt: string;
 }
 /**
+ * Messages sent from the Contact page. Each is also emailed to info@colomabible.org (or the address an admin chose in Site settings). Tick Replied once someone has answered. Messages are kept until someone deletes them: delete old ones you no longer need.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages".
+ */
+export interface Message {
+  id: number;
+  createdAt: string;
+  name: string;
+  /**
+   * Reply to the visitor at this address.
+   */
+  email: string;
+  phone?: string | null;
+  message: string;
+  /**
+   * Tick this once someone has answered, so nobody answers twice.
+   */
+  replied?: boolean | null;
+  /**
+   * Ticked by the website once the email went out. If it isn’t, the email failed: nobody has seen this message yet except here.
+   */
+  emailed?: boolean | null;
+  page?: string | null;
+  updatedAt: string;
+}
+/**
  * Who changed what on the website, and when. Use Filters to see one person, one kind of item or one sort of change. It says which fields changed, never what was in them.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -916,7 +953,7 @@ export interface ActivityEntry {
   createdAt: string;
   summary?: string | null;
   /**
-   * Their name and email at the time, so they stay when an account is renamed or removed. Anyone can give their account any name, but no two accounts share an email. A change nobody signed in made says what made it: a script or scheduled publishing.
+   * Their name and email at the time, so they stay when an account is renamed or removed. Anyone can give their account any name, but no two accounts share an email. A change nobody signed in made says what made it: a visitor, a script or scheduled publishing.
    */
   who?: string | null;
   user?: (number | null) | User;
@@ -932,6 +969,7 @@ export interface ActivityEntry {
     | 'restoredDraft'
     | 'restoredUnpublished'
     | 'deleted'
+    | 'messageSent'
     | 'speakerConfirmed'
     | 'speakerUnconfirmed'
     | 'signedIn'
@@ -956,6 +994,7 @@ export interface ActivityEntry {
         | 'groupme-posts'
         | 'bulletins'
         | 'hymns'
+        | 'messages'
         | 'payload-folders'
         | 'home-page'
         | 'about-page'
@@ -1048,7 +1087,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'snapshotBulletin' | 'schedulePublish';
+        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1081,7 +1120,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'snapshotBulletin' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -1151,6 +1190,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'hymns';
         value: number | Hymn;
+      } | null)
+    | ({
+        relationTo: 'messages';
+        value: number | Message;
       } | null)
     | ({
         relationTo: 'payload-folders';
@@ -1599,6 +1642,10 @@ export interface BulletinsSelect<T extends boolean = true> {
   sunday?: T;
   title?: T;
   source?: T;
+  preview?: T;
+  previewDue?: T;
+  previewTries?: T;
+  previewRetryAt?: T;
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;
@@ -1621,6 +1668,21 @@ export interface HymnsSelect<T extends boolean = true> {
   introduced?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages_select".
+ */
+export interface MessagesSelect<T extends boolean = true> {
+  createdAt?: T;
+  name?: T;
+  email?: T;
+  phone?: T;
+  message?: T;
+  replied?: T;
+  emailed?: T;
+  page?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2099,6 +2161,10 @@ export interface SiteSetting {
    * Where visitors can write to the church.
    */
   email?: string | null;
+  /**
+   * The one email address that each message sent from the Contact page’s form is emailed to. Leave empty to use info@colomabible.org. Every message is also kept under Messages. Only admins see this.
+   */
+  contactFormRecipient?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2386,6 +2452,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
       };
   phone?: T;
   email?: T;
+  contactFormRecipient?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -2418,6 +2485,17 @@ export interface TaskSnapshotBulletin {
   input?: unknown;
   output: {
     result?: string | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskBulletinPreviews".
+ */
+export interface TaskBulletinPreviews {
+  input?: unknown;
+  output: {
+    made?: number | null;
+    failed?: number | null;
   };
 }
 /**

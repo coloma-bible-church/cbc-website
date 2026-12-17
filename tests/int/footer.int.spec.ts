@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -31,13 +33,14 @@ const DIRECTIONS =
 afterEach(cleanup)
 
 describe('the footer', () => {
-  it("starts with the design's links on a new site", () => {
+  // The design's links, but Events as in the header's menu (the design's footer says Events Calendar)
+  it('starts with the site’s own links on a new site', () => {
     expect(defaultLinks().map(({ label, href }) => [label, href])).toEqual([
       ['Home', '/'],
       ['About Us', '/about'],
       ['Sermons', '/sermons'],
       ['Resources', '/resources'],
-      ['Events Calendar', '/events'],
+      ['Events', '/events'],
       ['Contact', '/contact'],
     ])
   })
@@ -54,7 +57,7 @@ describe('the footer', () => {
       ['About Us', '/about'],
       ['Sermons', '/sermons'],
       ['Resources', '/resources'],
-      ['Events Calendar', '/events'],
+      ['Events', '/events'],
       ['Contact', '/contact'],
     ])
   })
@@ -87,6 +90,19 @@ describe('the footer', () => {
     expect(map?.getAttribute('src')).toMatch(/^https:\/\/www\.google\.com\/maps\/embed\?pb=/)
     expect(map?.getAttribute('title')).toBe('Map of Coloma Bible Church, 211 Wilson St, Coloma')
     expect(map?.getAttribute('loading')).toBe('lazy')
+  })
+
+  // On the Contact page, which has its own map, the link isn't left alone at the top right
+  it('keeps the map and its link together, for a page with its own map to hide', () => {
+    renderFooter()
+    const footer = screen.getByRole('contentinfo')
+    const box = footer.querySelector('.footer-map')
+    expect(box?.querySelector('iframe')).toBeTruthy()
+    expect(within(box as HTMLElement).getByRole('link', { name: /Get directions/ })).toBeTruthy()
+    // The address, a directions link of its own, stays
+    expect(box?.contains(footer.querySelector('address'))).toBe(false)
+    const css = readFileSync(path.resolve(process.cwd(), 'src/app/(frontend)/globals.css'), 'utf8')
+    expect(css).toMatch(/:root:has\(\[data-page-map\]\) \.footer-map \{\s*display: none;/)
   })
 
   it('has the navy logo going home, and the year', () => {

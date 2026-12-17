@@ -2,6 +2,7 @@ import { azureStorage } from '@payloadcms/storage-azure'
 import { Endpoint, Plugin, type TextField } from 'payload'
 
 import { activityLog } from '@/activity/plugin'
+import { keepUploadsApart } from '@/plugins/uploads'
 import { assertAudioFile } from '@/collections/SermonAudio'
 
 // Without a trailing slash: the storage plugin adds its own before the container's name
@@ -108,6 +109,8 @@ export const plugins: Plugin[] = [
     clientUploads: true,
   }),
   keepStorageFields(['media', 'sermon-audio', 'bulletins'], STORAGE_PREFIXES),
+  // After the storage plugins, whose hooks keep a save's file where another save can find it
+  keepUploadsApart(['media', 'sermon-audio', 'bulletins']),
   onlyAudioClientUploads,
   // Last, so it sees the collections as the plugins above leave them
   activityLog(),

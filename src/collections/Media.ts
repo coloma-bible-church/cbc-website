@@ -12,16 +12,10 @@ import { fileURLToPath } from 'url'
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
 import { capPublicReads } from '../hooks/capPublicReads'
-import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
+import { MEDIA_TAG } from '../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
-
-/**
- * Cached pages that hold photos from Media filled in, with their alt text and focal point, are
- * also cached under this tag, so a changed photo shows on them: the home page, for one.
- */
-export const MEDIA_TAG = 'media'
 
 const revalidateMedia = ({
   doc,
@@ -61,9 +55,12 @@ export const Media: CollectionConfig = {
   ],
   hooks: {
     beforeOperation: [capPublicReads()],
-    // Series images and speaker photos appear on cached sermon pages, and photos on the home page
-    afterChange: [revalidateSermonLists, revalidateMedia],
-    afterDelete: [revalidateSermonLists, revalidateMedia],
+    // Every cache that holds a photo filled in is kept under MEDIA_TAG too: the Home, About,
+    // Contact and Resources pages (cachedPageGlobal), the pages in Pages (getPage), bulletin
+    // previews, and series' and speakers' own pages (getSeries, getSpeaker). Sermon lists and the
+    // voice references hold none, so a photo upload or a bulletin preview leaves them be.
+    afterChange: [revalidateMedia],
+    afterDelete: [revalidateMedia],
   },
   upload: {
     // Upload to the public/media directory in Next.js making them publicly accessible even outside of Payload

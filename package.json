@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@azure/storage-blob": "12.34.0",
+    "@napi-rs/canvas": "1.2.1",
     "@payloadcms/admin-bar": "3.96.0",
     "@payloadcms/db-postgres": "3.96.0",
     "@payloadcms/db-sqlite": "3.96.0",
@@ -47,6 +48,7 @@
     "next-sitemap": "^4.2.3",
     "onnxruntime-node": "1.31.1",
     "payload": "3.96.0",
+    "pdfjs-dist": "6.5.438",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "sharp": "0.35.6",

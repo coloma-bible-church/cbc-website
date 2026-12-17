@@ -3,12 +3,11 @@ import type { Payload, TypedUser } from 'payload'
 
 import { unstable_cache } from 'next/cache'
 
-import { MEDIA_TAG } from '@/collections/Media'
 import type { Page } from '@/payload-types'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
+import { MEDIA_TAG, PAGES_TAG } from '@/utilities/cacheTags'
 import { draftOptions } from '@/utilities/drafts'
 import { payloadClient } from '@/utilities/payloadClient'
-import { PAGES_TAG } from './hooks/revalidatePage'
 
 // Cached until a page is published or unpublished, or a photo in Media changes, or for an hour
 const cacheOptions = { tags: [PAGES_TAG, MEDIA_TAG], revalidate: 3600 }

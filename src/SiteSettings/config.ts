@@ -11,6 +11,8 @@ import {
   phoneDigits,
 } from './format'
 import { revalidateSiteSettings } from './hooks/revalidateSiteSettings'
+import { adminsFieldLevel } from '../access/admins'
+import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
 
 /** Turns down a time the site couldn't read, saying how to write one */
 export const validateTime: TextFieldSingleValidation = (value, options) => {
@@ -204,6 +206,21 @@ export const SiteSettings: GlobalConfig = {
           },
         },
       ],
+    },
+    {
+      // Only admins see or change it: it decides who receives what visitors write, and the
+      // public's copy of Site settings must not show it
+      name: 'contactFormRecipient',
+      type: 'email',
+      label: 'Contact form messages go to',
+      defaultValue: DEFAULT_MESSAGE_RECIPIENT,
+      access: { read: adminsFieldLevel, update: adminsFieldLevel },
+      admin: {
+        description:
+          'The one email address that each message sent from the Contact page’s form is ' +
+          `emailed to. Leave empty to use ${DEFAULT_MESSAGE_RECIPIENT}. Every message is also ` +
+          'kept under Messages. Only admins see this.',
+      },
     },
   ],
   hooks: {

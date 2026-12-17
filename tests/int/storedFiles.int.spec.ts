@@ -1,0 +1,189 @@
+// @vitest-environment node
+// Saves with Azure storage on, as on the site: the real cloud storage plugin that
+// @payloadcms/storage-azure is built on, with an adapter that keeps the files in memory. The other
+// tests run without storage, where files go to folders and the plugin isn't there at all.
+//
+// The plugin keeps a save's file in the request's `context` and never clears it, and a Local API
+// call given no `req` uses the `context` object it's passed as its own. One object passed to two
+// saves once carried a preview's picture into its bulletin's save, which stored the picture as the
+// bulletin's PDF (December 2026).
+import path from 'path'
+import type { Payload, Plugin } from 'payload'
+import sharp from 'sharp'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { bulletinFileResponse } from '@/bulletins/file'
+import { makeBulletinPreview } from '@/bulletins/preview/make'
+import { samplePdf } from '@/bulletins/preview/samplePdf'
+import { sundayValue } from '@/bulletins/sunday'
+import { STORAGE_CONTEXT_KEY } from '@/plugins/uploads'
+import { startTestPayload } from '../helpers/testPayload'
+
+// Drawing a page takes a second or so
+vi.setConfig({ testTimeout: 60_000 })
+
+vi.mock('next/cache', () => ({
+  unstable_cache: (fn: unknown) => fn,
+  revalidatePath: vi.fn(),
+  revalidateTag: vi.fn(),
+}))
+
+// The previews a save schedules are made by the tests themselves, when they say
+vi.mock('next/server', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/server')>()),
+  after: () => {},
+}))
+
+/** The stored files, by their path in the container, as Azure would keep them */
+const stored = vi.hoisted(() => new Map<string, { data: Buffer; type: string }>())
+
+// The site's two azureStorage() calls become the cloud storage plugin with the in-memory adapter,
+// for the same collections, with the same options
+vi.mock('@payloadcms/storage-azure', async () => {
+  const { createRequire } = await import('module')
+  const { pathToFileURL } = await import('url')
+  // Not a dependency of the site's own, so found from @payloadcms/storage-azure, which uses it
+  const azure = createRequire(import.meta.url).resolve('@payloadcms/storage-azure')
+  const pluginPath = createRequire(azure).resolve('@payloadcms/plugin-cloud-storage')
+  const { cloudStoragePlugin } = (await import(pathToFileURL(pluginPath).href)) as {
+    cloudStoragePlugin: (options: { collections: Record<string, unknown> }) => Plugin
+  }
+
+  type Options = { collections: Record<string, true | Record<string, unknown>> }
+  const keyOf = (prefix: string | undefined, filename: string) =>
+    prefix ? path.posix.join(prefix, filename) : filename
+
+  const adapter = ({ prefix }: { prefix?: string }) => ({
+    name: 'memory',
+    handleUpload: ({
+      file,
+      storageFilePath,
+    }: {
+      file: { buffer: Buffer; mimeType: string }
+      storageFilePath: string
+    }) => {
+      stored.set(storageFilePath, { data: Buffer.from(file.buffer), type: file.mimeType })
+    },
+    handleDelete: ({ storageFilePath }: { storageFilePath: string }) => {
+      stored.delete(storageFilePath)
+    },
+    staticHandler: (_req: unknown, { params }: { params: { filename: string } }) => {
+      const file = stored.get(keyOf(prefix, params.filename))
+      if (!file) return new Response(null, { status: 404 })
+      return new Response(new Uint8Array(file.data), {
+        headers: { 'Content-Type': file.type, 'Content-Length': String(file.data.length) },
+      })
+    },
+  })
+
+  return {
+    azureStorage: ({ collections }: Options) =>
+      cloudStoragePlugin({
+        collections: Object.fromEntries(
+          Object.entries(collections).map(([slug, options]) => [
+            slug,
+            { ...(options === true ? {} : options), adapter },
+          ]),
+        ),
+      }),
+  }
+})
+
+let payload: Payload
+let stop: () => Promise<void>
+let pdf: Uint8Array
+let otherPdf: Uint8Array
+let png: Buffer
+
+beforeAll(async () => {
+  pdf = samplePdf({ heading: 'Sunday, December 13, 2026' })
+  otherPdf = samplePdf({ heading: 'Sunday, December 13, 2026, corrected' })
+  png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#c87533' } })
+    .png()
+    .toBuffer()
+  ;({ payload, stop } = await startTestPayload('stored-files'))
+})
+
+afterAll(async () => {
+  await stop?.()
+})
+
+beforeEach(async () => {
+  stored.clear()
+  await payload.db.deleteMany({ collection: 'bulletins', where: {} })
+  await payload.db.deleteMany({ collection: 'media', where: {} })
+})
+
+const pdfFile = (data: Uint8Array) => ({
+  data: Buffer.from(data),
+  mimetype: 'application/pdf',
+  name: 'bulletin.pdf',
+  size: data.length,
+})
+
+const addBulletin = (day = '2026-12-13') =>
+  payload.create({
+    collection: 'bulletins',
+    data: { sunday: sundayValue(day), source: 'uploaded' },
+    file: pdfFile(pdf),
+  })
+
+/** A bulletin's PDF, as the site serves it */
+async function pdfOf(filename: string): Promise<Buffer> {
+  const response = await bulletinFileResponse({ config: payload.config, filename })
+  expect(response.status).toBe(200)
+  return Buffer.from(await response.arrayBuffer())
+}
+
+describe('with Azure storage', () => {
+  it('stores a bulletin’s PDF in the bulletins folder', async () => {
+    const doc = await addBulletin()
+    expect(stored.get(`bulletins/${doc.filename}`)?.type).toBe('application/pdf')
+    expect(await pdfOf(doc.filename!)).toEqual(Buffer.from(pdf))
+  })
+
+  it('keeps the bulletin’s PDF as it was when its preview is made', async () => {
+    const doc = await addBulletin()
+    expect(await makeBulletinPreview(payload, doc.id)).toBe('made')
+
+    expect(await pdfOf(doc.filename!)).toEqual(Buffer.from(pdf))
+    const now = await payload.findByID({ collection: 'bulletins', id: doc.id, depth: 1 })
+    const preview = now.preview as { filename: string }
+    expect(stored.get(preview.filename)?.type).toBe('image/webp')
+  })
+
+  it('keeps a replaced PDF as chosen when its new preview takes the old one’s place', async () => {
+    const doc = await addBulletin()
+    expect(await makeBulletinPreview(payload, doc.id)).toBe('made')
+    const replaced = await payload.update({
+      collection: 'bulletins',
+      id: doc.id,
+      data: {},
+      file: pdfFile(otherPdf),
+    })
+    expect(await makeBulletinPreview(payload, doc.id)).toBe('made')
+
+    expect(await pdfOf(replaced.filename!)).toEqual(Buffer.from(otherPdf))
+  })
+
+  it('stores nothing of one save’s file for another save given the same context', async () => {
+    const shared = {}
+    await payload.create({
+      collection: 'media',
+      data: { alt: 'A photo' },
+      file: { data: png, mimetype: 'image/png', name: 'photo.png', size: png.length },
+      context: shared,
+    })
+    // The plugin keeps the photo in the context it was given
+    expect(shared).toHaveProperty(STORAGE_CONTEXT_KEY)
+
+    const doc = await addBulletin()
+    await payload.update({
+      collection: 'bulletins',
+      id: doc.id,
+      data: { title: 'Sunday, December 13, 2026' },
+      context: shared,
+    })
+    expect(await pdfOf(doc.filename!)).toEqual(Buffer.from(pdf))
+  })
+})

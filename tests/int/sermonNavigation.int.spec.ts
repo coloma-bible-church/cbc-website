@@ -190,7 +190,8 @@ describe('sermon navigation', () => {
     await sermon('God So Loved the World', '2025-01-05T23:00:00.000Z', 'evening', beth)
     await sermon('Saved by Grace', '2024-01-01T03:00:00.000Z', 'sunday-school', beth)
     await sermon('Secret Draft', '2025-03-01T16:00:00.000Z', 'other', carl, hidden, true)
-  })
+    // Starting Payload and making these records can pass a minute when the whole suite runs at once
+  }, 180_000)
 
   afterAll(async () => {
     await stop?.()
@@ -331,9 +332,12 @@ describe('sermon navigation', () => {
       expect(series.metadata.robots).toBeUndefined()
     })
 
-    it('are linked from the sermon list', async () => {
+    it('are linked from the sermon list, whose heading names the page to screen readers', async () => {
       const { default: SermonsPage } = await import('@/app/(frontend)/sermons/page')
-      expect(links(await html(SermonsPage(searchParams({}))))).toEqual(
+      const markup = await html(SermonsPage(searchParams({})))
+      // Looks as designed ("Listen Now"), and reads as "Sermons: Listen Now"
+      expect(markup).toMatch(/<h1[^>]*><span class="sr-only">Sermons: <\/span>Listen Now<\/h1>/)
+      expect(links(markup)).toEqual(
         expect.arrayContaining([
           ['/sermons/series', 'series'],
           ['/sermons/speakers', 'speaker'],
@@ -422,12 +426,15 @@ describe('sermon navigation', () => {
       const metadata = await generateMetadata(pageArgs({ service: 'sunday-school' }))
       expect(metadata).toMatchObject({
         title: 'Service: Sunday School | Coloma Bible Church',
+        description: 'Sunday School sermons at Coloma Bible Church, newest first.',
         alternates: { canonical: '/sermons/services/sunday-school' },
       })
       expect(metadata.robots).toBeUndefined()
 
+      // Each page past the first says which it is, as Bulletins' do
       const second = await generateMetadata(pageArgs({ service: 'morning' }, { page: '2' }))
       expect(second).toMatchObject({
+        title: 'Service: Morning worship, page 2 | Coloma Bible Church',
         alternates: { canonical: '/sermons/services/morning?page=2' },
       })
       expect(second.robots).toBeUndefined()
@@ -586,18 +593,22 @@ describe('sermon navigation', () => {
       const metadata = await series.generateMetadata(pageArgs({ slug }))
       expect(metadata).toMatchObject({
         title: 'Sermon series: Songs of Ascents | Coloma Bible Church',
-        description: 'A sermon series at Coloma Bible Church',
+        description: 'A sermon series at Coloma Bible Church.',
         alternates: { canonical: `/sermons/series/${slug}` },
       })
       expect(metadata.robots).toBeUndefined()
       const beth = slugs['Beth Brown']
       expect(await speaker.generateMetadata(pageArgs({ slug: beth }, { page: '2' }))).toMatchObject(
         {
-          title: 'Speaker: Beth Brown | Coloma Bible Church',
+          title: 'Speaker: Beth Brown, page 2 | Coloma Bible Church',
           description: BIO,
           alternates: { canonical: `/sermons/speakers/${beth}?page=2` },
         },
       )
+      // A speaker without a bio is described in a sentence
+      expect(
+        await speaker.generateMetadata(pageArgs({ slug: slugs['Andrew Adams'] })),
+      ).toMatchObject({ description: 'Sermons by Andrew Adams at Coloma Bible Church.' })
       // Oldest first lists the same sermons as the pages newest first
       expect(await series.generateMetadata(pageArgs({ slug }, { sort: 'oldest' }))).toMatchObject({
         alternates: { canonical: `/sermons/series/${slug}?sort=oldest` },
@@ -625,6 +636,44 @@ describe('sermon navigation', () => {
     })
   })
 
+  describe('a sermon’s page', () => {
+    const sermonPage = () => import('@/app/(frontend)/sermons/[slug]/page')
+
+    it('is titled by its sermon, with the date when another on the site has the same title', async () => {
+      const { generateMetadata } = await sermonPage()
+      const title = async (slug: string) => (await generateMetadata(params({ slug }))).title
+      expect(await title(slugs['Born Again'])).toBe('Born Again | Coloma Bible Church')
+
+      // Another "Born Again", first as a draft, which isn't on the site
+      const data = {
+        title: 'Born Again',
+        slug: sermonSlug('2023-04-09T15:00:00.000Z', 'Born Again'),
+        date: '2023-04-09T15:00:00.000Z',
+        service: 'evening' as const,
+        _status: 'draft' as const,
+      }
+      const again = await payload.create({ collection: 'sermons', data, draft: true, context })
+      try {
+        expect(await title(slugs['Born Again'])).toBe('Born Again | Coloma Bible Church')
+
+        await payload.update({
+          collection: 'sermons',
+          id: again.id,
+          data: { _status: 'published' },
+          context,
+        })
+        expect(await title(slugs['Born Again'])).toBe(
+          'Born Again, March 10, 2024 | Coloma Bible Church',
+        )
+        expect(await title(again.slug)).toBe('Born Again, April 9, 2023 | Coloma Bible Church')
+        // The others keep their titles alone
+        expect(await title(slugs['Living Water'])).toBe('Living Water | Coloma Bible Church')
+      } finally {
+        await payload.delete({ collection: 'sermons', id: again.id, context })
+      }
+    })
+  })
+
   describe('the sermon list’s address', () => {
     const sermonsPage = () => import('@/app/(frontend)/sermons/page')
 
@@ -648,9 +697,12 @@ describe('sermon navigation', () => {
         'God So Loved the World',
       )
       expect(await generateMetadata(searchParams({}))).toMatchObject({
+        title: 'Sermons | Coloma Bible Church',
         alternates: { canonical: '/sermons' },
       })
+      // Each page has its own title too
       expect(await generateMetadata(searchParams({ page: '2' }))).toMatchObject({
+        title: 'Sermons, page 2 | Coloma Bible Church',
         alternates: { canonical: '/sermons?page=2' },
       })
       expect(

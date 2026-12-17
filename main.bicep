@@ -39,10 +39,30 @@ param postgresAdminPassword string
 param drill bool = false
 @description('For a drill copy: the IPv4 addresses that may reach its web app and database')
 param allowedIpAddresses array = []
+@allowed([
+  'production'
+  'staging'
+])
+@description('Which copy of the site this is, given to it as its SITE_ENVIRONMENT setting (src/utilities/siteEnvironment.ts). staging is the staging site (docs/OPERATIONS.md, "Staging"), in a resource group of its own: a web app and database like the live site\'s, with names that say staging, but no alerts, backup account or log archive, no managed identity (so no email or Google), and no GroupMe or Google settings. Not with drill.')
+param siteEnvironment string = 'production'
+@allowed([
+  'Enabled'
+  'Disabled'
+])
+@description('The jobs timer\'s state. The deploys pass the state it has now (scripts/jobs-timer-state.sh), so a timer switched off in an emergency stays off through deploys until someone switches it back on (docs/OPERATIONS.md, "Pausing the scheduled jobs").')
+param jobsTimerState string = 'Enabled'
 @description('When this deploy runs; each deploy renews the backup check\'s link for a year from then')
 param now string = utcNow('u')
 
 var dbName = 'cbc'
+
+var staging = siteEnvironment == 'staging'
+// What only the live site has: the backup account, the log archive and the alerts. A drill's copy and the
+// staging site are copies, whose data comes from the live site's backups.
+var live = !drill && !staging
+// Names that say which copy a resource belongs to, where a name may have a hyphen. scripts/pg-firewall.sh
+// finds the database server from the web app's name (app-<x> and pg-<x>), so the two keep the same ending.
+var namePrefix = staging ? 'staging-' : ''
 
 var postgresAdmin = 'cbcadmin'
 
@@ -51,7 +71,7 @@ var postgresAdmin = 'cbcadmin'
 // faster when busy; the alerts below say when they run out. Payload makes its tables only from src/migrations, as
 // the site starts, but never the database itself, so that's here.
 resource postgresServer 'Microsoft.DBforPostgreSQL/flexibleServers@2025-08-01' = {
-  name: 'pg-${unique}'
+  name: 'pg-${namePrefix}${unique}'
   location: location
   sku: {
     name: 'Standard_B1ms'
@@ -338,7 +358,7 @@ resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
 // Database dumps, nightly copies of the media and recordings, and the app's logs. The website never gets this
 // account's key. Version-level immutability, locked, stops anyone, an Owner or someone with the key included, from
 // deleting or overwriting anything in it for 120 days. Geo-redundant, so the backups outlive the loss of the region.
-resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (!drill) {
+resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (live) {
   name: 'stbak${unique}'
   location: location
   kind: 'StorageV2'
@@ -477,7 +497,7 @@ resource backupStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = if (!dri
 }
 
 resource appServicePlan 'Microsoft.Web/serverfarms@2025-03-01' = {
-  name: 'service-plan-${unique}'
+  name: 'service-plan-${namePrefix}${unique}'
   location: location
   properties: {
     reserved: true
@@ -489,12 +509,13 @@ resource appServicePlan 'Microsoft.Web/serverfarms@2025-03-01' = {
 }
 
 resource appService 'Microsoft.Web/sites@2025-03-01' = {
-  name: 'app-${unique}'
+  name: 'app-${namePrefix}${unique}'
   location: location
   kind: 'app,linux'
-  // Sends email through Microsoft Graph. Exchange Online limits it to one mailbox (docs/OPERATIONS.md).
+  // Sends email through Microsoft Graph. Exchange Online limits it to one mailbox (docs/OPERATIONS.md). Google
+  // trusts it too. The staging site has none, so it can't sign in to anything as the site.
   identity: {
-    type: 'SystemAssigned'
+    type: staging ? 'None' : 'SystemAssigned'
   }
   properties: {
     serverFarmId: appServicePlan.id
@@ -556,12 +577,14 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     PAYLOAD_SECRET: payloadSecret
     PREVIEW_SECRET: previewSecret
     CRON_SECRET: cronSecret
-    GROUPME_BOT_ID: groupmeBotId
-    GOOGLE_AUDIENCE: googleAudience
-    GOOGLE_WORKLOAD_PROVIDER: googleWorkloadProvider
-    GOOGLE_SERVICE_ACCOUNT: googleServiceAccount
-    GOOGLE_BULLETIN_DOC: googleBulletinDoc
-    GOOGLE_CALENDAR_ID: googleCalendarId
+    // Never on the staging site, whatever it's given; it switches them off in its code too
+    GROUPME_BOT_ID: staging ? '' : groupmeBotId
+    GOOGLE_AUDIENCE: staging ? '' : googleAudience
+    GOOGLE_WORKLOAD_PROVIDER: staging ? '' : googleWorkloadProvider
+    GOOGLE_SERVICE_ACCOUNT: staging ? '' : googleServiceAccount
+    GOOGLE_BULLETIN_DOC: staging ? '' : googleBulletinDoc
+    GOOGLE_CALENDAR_ID: staging ? '' : googleCalendarId
+    SITE_ENVIRONMENT: siteEnvironment
     NEXT_PUBLIC_SERVER_URL: publicUrl
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
@@ -600,7 +623,7 @@ resource appLogs 'Microsoft.Web/sites/config@2025-03-01' = {
 }
 
 // Keeps request, console and platform logs for 121 days in the backup account, for investigating incidents
-resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (!drill) {
+resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview' = if (live) {
   name: 'archive-logs'
   scope: appService
   properties: {
@@ -620,12 +643,13 @@ resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview
   }
 }
 
-// Runs Payload's job queue (scheduled publishing, and the bulletin's Sunday snapshot) every 5 minutes
+// Runs Payload's job queue (scheduled publishing, and the bulletin's Sunday snapshot) every 5 minutes. The
+// staging site has one too, so scheduled publishing works there; its snapshot does nothing, with Google off.
 resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
-  name: 'logic-jobs-${unique}'
+  name: 'logic-jobs-${namePrefix}${unique}'
   location: location
   properties: {
-    state: 'Enabled'
+    state: jobsTimerState
     parameters: {
       cronSecret: {
         value: cronSecret
@@ -664,7 +688,7 @@ resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
   }
 }
 
-resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = if (!drill) {
+resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = if (live) {
   name: 'ag-cbc-website'
   location: 'global'
   properties: {
@@ -682,7 +706,7 @@ resource alertEmails 'Microsoft.Insights/actionGroups@2023-01-01' = if (!drill) 
 
 // The jobs timer calls the site every 5 minutes, so failed runs mean the site or its database is down.
 // Two failures in 15 minutes avoids paging for a single restart.
-resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live) {
   name: 'alert-site-down-${unique}'
   location: 'global'
   properties: {
@@ -715,7 +739,7 @@ resource siteDownAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill
   }
 }
 
-resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live) {
   name: 'alert-http5xx-${unique}'
   location: 'global'
   properties: {
@@ -750,7 +774,7 @@ resource serverErrorsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!d
 
 // A Burstable server banks CPU credits while it's quiet and spends them when busy; without any, it runs at a fifth
 // of its processor. A new server starts with few, so this waits for an hour without even 10.
-resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live) {
   name: 'alert-pg-cpu-credits-${unique}'
   location: 'global'
   properties: {
@@ -784,7 +808,7 @@ resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
 }
 
 // Before auto-grow doubles the disk at 90%, after which main.bicep's storageSizeGB must be raised to match
-resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live) {
   name: 'alert-pg-storage-${unique}'
   location: 'global'
   properties: {
@@ -818,7 +842,7 @@ resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
 }
 
 // The site or a workflow with a wrong password, or someone trying passwords from the internet
-resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live) {
   name: 'alert-pg-failed-connections-${unique}'
   location: 'global'
   properties: {
@@ -852,7 +876,7 @@ resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03
 }
 
 // Azure reports one of this resource group's resources as unavailable or degraded
-resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = if (!drill) {
+resource resourceHealthAlert 'Microsoft.Insights/activityLogAlerts@2020-10-01' = if (live) {
   name: 'alert-resource-health-${unique}'
   location: 'global'
   properties: {
@@ -902,7 +926,7 @@ var dumpListSas = backupStorage!.listServiceSas('2025-06-01', {
   signedExpiry: dateTimeAdd(now, 'P1Y', 'yyyy-MM-ddTHH:mm:ssZ')
 }).serviceSasToken
 
-resource backupCheck 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
+resource backupCheck 'Microsoft.Logic/workflows@2019-05-01' = if (live) {
   name: 'logic-backup-check-${unique}'
   location: location
   properties: {
@@ -980,7 +1004,7 @@ resource backupCheck 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
   }
 }
 
-resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (!drill) {
+resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live) {
   name: 'alert-backup-late-${unique}'
   location: 'global'
   properties: {
@@ -1017,5 +1041,7 @@ output webAppName string = appService.name
 output siteUrl string = publicUrl
 output postgresServerName string = postgresServer.name
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
-output webAppPrincipalId string = appService.identity.principalId
+// The staging site's web app has no identity, and Azure then leaves `identity` out of the web app
+// altogether, so reading it at all would fail the deploy. ARM's if() reads only the branch it takes.
+output webAppPrincipalId string = staging ? '' : appService.identity.principalId
 output releasesAccount string = releaseStorage.name

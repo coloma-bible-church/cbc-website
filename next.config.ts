@@ -30,16 +30,45 @@ const securityHeaders = [
   },
 ]
 
+/**
+ * Whether this is a build of the staging site: SITE_ENVIRONMENT set to anything but production, as
+ * src/utilities/siteEnvironment.ts reads it at run time (the same rule, here so that the config loads
+ * nothing from src). Next.js fixes the headers below when it builds, so the staging deploy builds
+ * with SITE_ENVIRONMENT=staging.
+ */
+const buildsStaging = () => {
+  const value = process.env.SITE_ENVIRONMENT?.trim().toLowerCase()
+  return Boolean(value) && value !== 'production'
+}
+
 const nextConfig: NextConfig = {
   // Self-contained server.js for App Service (see .github/workflows/deploy.yml)
   output: 'standalone',
   poweredByHeader: false,
-  // Loaded by Node as they are: the speaker model's native runtime, and an MP3 decoder whose
-  // WebAssembly is inside its JavaScript. The deploy copies the runtime's Linux binaries in.
-  serverExternalPackages: ['onnxruntime-node', 'mpg123-decoder'],
+  // Loaded by Node as they are: the speaker model's native runtime, an MP3 decoder whose
+  // WebAssembly is inside its JavaScript, and what draws the bulletins' previews: pdf.js and the
+  // canvas it draws on, with its native binary. The deploy copies the voice runtime's Linux
+  // binaries in, and checks that previews can be drawn (scripts/check-preview-runtime.mjs).
+  serverExternalPackages: ['onnxruntime-node', 'mpg123-decoder', 'pdfjs-dist', '@napi-rs/canvas'],
+  // Previews are drawn by a script run in a process of its own (src/bulletins/preview/render.ts),
+  // which tracing can't see: the script itself, and pdf.js's files that it reads as a PDF needs
+  // them (its standard fonts, character maps, WebAssembly decoders and color profile). The
+  // packages it loads are named in render.ts, which tracing follows. Every route that saves or
+  // runs jobs may draw a preview: Payload's API, and the check.
+  outputFileTracingIncludes: {
+    '/api/**': [
+      './src/bulletins/preview/drawFirstPage.mjs',
+      './node_modules/pdfjs-dist/{standard_fonts,cmaps,wasm,iccs}/**/*',
+    ],
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // The staging site stays out of search results whatever its hostname (docs/OPERATIONS.md,
+      // "Staging")
+      ...(buildsStaging()
+        ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]
+        : []),
       {
         // App Service's own hostname serves the same pages as the real domain, so keep it out of
         // search results. Next matches the whole hostname, without its port.
@@ -88,6 +117,25 @@ const nextConfig: NextConfig = {
   turbopack: {
     root: path.resolve(dirname),
   },
+  experimental: {
+    // An address no route matches gets the site's own 404 (src/app/global-not-found.tsx), not
+    // Next's bare page: with two root layouts, the site's and the admin's, Next has none to put it in
+    globalNotFound: true,
+  },
 }
 
-export default withPayload(nextConfig, { devBundleServerPackages: false })
+const config = withPayload(nextConfig, { devBundleServerPackages: false })
+
+// withPayload asks for the visitor's light or dark preference on every path, as a critical client
+// hint (Critical-CH), and Chrome loads a new visitor's first page twice to send it. Only the admin
+// reads it, to pick its theme (the site has one color scheme), so the admin alone asks for it.
+// tests/int/securityHeaders.int.spec.ts fails if a Payload upgrade changes the rule.
+const payloadHeaders = config.headers
+config.headers = async () =>
+  ((await payloadHeaders?.()) ?? []).map((rule) =>
+    rule.source === '/:path*' && rule.headers.some(({ key }) => key === 'Critical-CH')
+      ? { ...rule, source: '/admin/:path*' }
+      : rule,
+  )
+
+export default config

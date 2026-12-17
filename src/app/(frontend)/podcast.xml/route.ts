@@ -3,7 +3,6 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 import { unstable_cache } from 'next/cache'
 
-import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import {
   buildPodcastFeed,
   feedLastModified,
@@ -12,6 +11,7 @@ import {
   releasedEpisodes,
 } from '@/sermons/podcast'
 import { PODCAST } from '@/sermons/podcastConfig'
+import { SERMONS_TAG } from '@/utilities/cacheTags'
 import { getServerSideURL } from '@/utilities/getURL'
 
 // Cached a page of sermons at a time: Next.js doesn't cache entries over 2 MB, which the whole

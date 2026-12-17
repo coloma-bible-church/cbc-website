@@ -2,6 +2,7 @@
  * Site settings' facts, as the site shows them: service times, the address and its map link, and
  * the phone number as a link to call. No Payload here, so the frontend and the tests can use it.
  */
+import { formatClock } from '@/utilities/clock'
 import { SITE_NAME } from '@/utilities/siteName'
 
 export const DAYS = [
@@ -18,9 +19,6 @@ export type Day = (typeof DAYS)[number]['value']
 
 /** "Sunday" */
 export const dayName = (day?: string | null) => DAYS.find(({ value }) => value === day)?.label
-
-/** "Sun" */
-export const shortDayName = (day?: string | null) => dayName(day)?.slice(0, 3)
 
 /**
  * A time as an editor might type it: "9:45 am", "9:45am", "6 PM", "6:30 p.m.", "noon" or "18:30".
@@ -49,13 +47,13 @@ export function parseTime(value?: string | null): { hour: number; minute: number
   return null
 }
 
-/** "9:45 am", "6:00 pm", however it was typed; as typed if it isn't a time */
+/**
+ * "9:45 am", "6:00 pm", however it was typed, as the site writes every time (src/utilities/clock.ts);
+ * as typed if it isn't a time
+ */
 export function formatTime(value?: string | null): string {
   const time = parseTime(value)
-  if (!time) return (value ?? '').trim()
-  const hour = time.hour % 12 || 12
-  const minute = String(time.minute).padStart(2, '0')
-  return `${hour}:${minute} ${time.hour < 12 ? 'am' : 'pm'}`
+  return time ? formatClock(time) : (value ?? '').trim()
 }
 
 export type ServiceTime = {

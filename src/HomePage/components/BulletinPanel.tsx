@@ -2,15 +2,15 @@ import Link from 'next/link'
 import React from 'react'
 
 import { BULLETINS_PATH } from '@/bulletins/paths'
-import { BulletinIcon } from '@/components/BulletinIcon'
+import { BulletinPage } from '@/components/BulletinPage'
 import { Section } from '@/components/Section'
 
 import type { HomeContent } from '../types'
 import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
 
 /**
- * The newest bulletin: its Sunday and a PDF icon, both one link to the PDF, and a link to the
- * earlier ones
+ * The newest bulletin: its Sunday and a picture of its first page (the PDF icon until the site has
+ * made one), both one link to the PDF, and a link to the earlier ones
  */
 export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'] }> = ({
   content,
@@ -25,10 +25,14 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
         <>
           <a className="group mt-3 inline-flex flex-col items-center gap-3" href={bulletin.href}>
             <span className="text-[0.9375rem] group-hover:underline">{bulletin.title}</span>
-            <BulletinIcon /> <span className="sr-only">bulletin (PDF)</span>
+            <BulletinPage className="w-32 lg:w-36" preview={bulletin.preview} sizes="9rem" />{' '}
+            <span className="sr-only">bulletin (PDF)</span>
           </a>
           <p className="text-sm">
-            <Link className="inline-block py-3 underline underline-offset-4" href={BULLETINS_PATH}>
+            <Link
+              className="inline-block py-3 underline underline-offset-4 lg:py-1"
+              href={BULLETINS_PATH}
+            >
               Earlier bulletins
             </Link>
           </p>

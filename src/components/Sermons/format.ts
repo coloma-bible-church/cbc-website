@@ -1,9 +1,8 @@
-import type { Metadata } from 'next'
-
 import { SERVICES, TIME_ZONE } from '@/sermons/services'
-import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 
-const SITE_NAME = 'Coloma Bible Church'
+// The site's one metadata helper, under its old name for the pages that still import it from here
+// (bulletins, events, search and the sermon lists) until they use pageMetadata themselves
+export { pageMetadata as sermonMetadata } from '@/utilities/pageMetadata'
 
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: TIME_ZONE })
 
@@ -31,28 +30,6 @@ export function summarize(text: string, length = 160): string {
   const flat = text.replace(/\s+/g, ' ').trim()
   if (flat.length <= length) return flat
   return `${flat.slice(0, length).replace(/\s+\S*$/, '')}…`
-}
-
-/** Title, description, canonical address and Open Graph tags for a sermon page */
-export function sermonMetadata({
-  title,
-  description,
-  path,
-  noindex,
-}: {
-  title: string
-  description?: string | null
-  path: string
-  noindex?: boolean
-}): Metadata {
-  const fullTitle = `${title} | ${SITE_NAME}`
-  return {
-    title: fullTitle,
-    description: description || undefined,
-    alternates: { canonical: path },
-    openGraph: mergeOpenGraph({ title: fullTitle, description: description || '', url: path }),
-    ...(noindex ? { robots: { index: false, follow: true } } : {}),
-  }
 }
 
 const longDateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: TIME_ZONE })

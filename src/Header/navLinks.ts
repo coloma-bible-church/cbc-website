@@ -38,7 +38,7 @@ export const DEFAULT_FOOTER_LINKS: [label: string, url: string][] = [
   ['About Us', '/about'],
   ['Sermons', '/sermons'],
   ['Resources', '/resources'],
-  ['Events Calendar', '/events'],
+  ['Events', '/events'],
   ['Contact', '/contact'],
 ]
 

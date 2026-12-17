@@ -30,7 +30,14 @@ type Outcome = { ok: boolean; message: string }
  * go out as, signed with their name, and posts it once they've confirmed. The website posts it;
  * the browser never learns the bot's id.
  */
-export function PostToGroupMeForm({ configured }: { configured: boolean }) {
+export function PostToGroupMeForm({
+  configured,
+  staging = false,
+}: {
+  configured: boolean
+  /** The staging site, where posting is always switched off */
+  staging?: boolean
+}) {
   const {
     config: {
       routes: { api: apiRoute },
@@ -93,8 +100,11 @@ export function PostToGroupMeForm({ configured }: { configured: boolean }) {
         </p>
         {!configured && (
           <Banner type="info">
-            GroupMe isn’t set up yet, so posting is switched off. An admin can set it up as “GroupMe
-            announcements” in docs/OPERATIONS.md describes.
+            {staging
+              ? 'This is the staging site, so posting to GroupMe is switched off: nothing written ' +
+                'here reaches the church’s group.'
+              : 'GroupMe isn’t set up yet, so posting is switched off. An admin can set it up as ' +
+                '“GroupMe announcements” in docs/OPERATIONS.md describes.'}
           </Banner>
         )}
 

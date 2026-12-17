@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Starts a release on the deploy's runner against the live database, with the web app's own
-# settings, and checks that it answers (scripts/check-site.sh) before the deploy puts it on the
-# live site. A release that can't start, as when its migrations fail, is never
-# deployed, and the site keeps the build it has.
+# settings, and checks that it answers (scripts/check-site.sh) and can draw bulletin previews
+# (/api/health/previews) before the deploy puts it on the live site. A release that can't start, as
+# when its migrations fail, or can't draw previews, is never deployed, and the site keeps the
+# build it has.
 #
 # The release runs in a container that sees only its own folder and the app's settings: not the
 # runner's files (the job's Azure sign-in, GitHub tokens, the tools later steps run), processes or
@@ -40,8 +41,9 @@ secrets=$(node -e '
     console.error("The app settings could not be read as JSON")
     process.exit(1)
   }
-  // Settings known to be public; every other value is masked, so a new secret is masked too
-  const PUBLIC = /^(NEXT_PUBLIC_SERVER_URL|NEXT_TELEMETRY_DISABLED|ALLOW_FIRST_USER|AZURE_\w+_CONTAINER_NAME|AZURE_\w+_BASEURL)$/
+  // Settings known to be public; every other value is masked, so a new secret is masked too.
+  // (Masking SITE_ENVIRONMENT would hide the words "production" and "staging" all through the log.)
+  const PUBLIC = /^(NEXT_PUBLIC_SERVER_URL|NEXT_TELEMETRY_DISABLED|ALLOW_FIRST_USER|SITE_ENVIRONMENT|AZURE_\w+_CONTAINER_NAME|AZURE_\w+_BASEURL)$/
   const found = new Set()
   const env = {}
   for (const { name, value } of settings) {
@@ -90,7 +92,19 @@ docker run --detach --name preflight \
 # Its first start connects to the database and runs any new migrations, so give it a few minutes
 if bash "$(dirname "$0")/check-site.sh" http://127.0.0.1:3000 "${PREFLIGHT_SECONDS:-300}"; then
   echo "The new build started against the live database and answered."
-  exit 0
+  # Bulletin previews need pdf.js and a native canvas, which only show they work in the packaged
+  # build, on App Service's own Node image: the build draws a small made-up page
+  previews=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 \
+    http://127.0.0.1:3000/api/health/previews || true)
+  if [ "$previews" = 200 ]; then
+    echo "It can draw bulletin previews."
+    exit 0
+  fi
+  echo "::error::The new build can't draw bulletin previews (/api/health/previews answered" \
+    "$previews), so it won't be deployed; the site keeps the build it has. Its output follows," \
+    "with secrets masked."
+  docker logs --tail 100 preflight 2>&1 || true
+  exit 1
 fi
 echo "::error::The new build didn't start properly against the live database, so it won't be" \
   "deployed; the site keeps the build it has. Its output follows, with secrets masked."

@@ -3,9 +3,7 @@ import type { CollectionAfterChangeHook, CollectionAfterDeleteHook } from 'paylo
 import { revalidatePath, revalidateTag } from 'next/cache'
 
 import type { Page } from '@/payload-types'
-
-/** The published pages, their addresses and the sitemap are cached under this tag */
-export const PAGES_TAG = 'pages'
+import { PAGES_TAG } from '@/utilities/cacheTags'
 
 // Expired at once, so a page just published shows on the next look, not the one after
 const expirePages = () => revalidateTag(PAGES_TAG, { expire: 0 })

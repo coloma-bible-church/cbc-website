@@ -58,6 +58,28 @@ describe('proxy rate limiting', () => {
     }
   })
 
+  it('limits the Contact page’s messages to 5, sending a browser without JavaScript back to the page', async () => {
+    const from = { 'x-forwarded-for': '198.51.100.40:1' }
+    const json = { ...from, accept: 'application/json' }
+    for (let i = 0; i < 5; i++) {
+      expect(proxy(post(i % 2 ? '/api/contact' : '/api/Contact/', json))).toBeUndefined()
+    }
+    // The form's JavaScript gets the usual 429, and says to wait
+    const blocked = proxy(post('/api/contact', json))
+    expect(blocked?.status).toBe(429)
+    expect(Number(blocked?.headers.get('retry-after'))).toBeGreaterThan(14 * 60)
+
+    // A plain form post goes back to the page, which says why
+    const plain = proxy(post('/api/contact', { ...from, accept: 'text/html,*/*' }))
+    expect(plain?.status).toBe(303)
+    expect(plain?.headers.get('location')).toBe(
+      'http://localhost:3000/contact?error=busy#send-a-message',
+    )
+
+    // Another address still gets through
+    expect(proxy(post('/api/contact', { 'x-forwarded-for': '198.51.100.41:1' }))).toBeUndefined()
+  })
+
   it('leaves other methods and paths alone', () => {
     const from = { 'x-forwarded-for': '203.0.113.30:1' }
     for (let i = 0; i < 20; i++) {
@@ -79,6 +101,7 @@ describe('proxy rate limiting', () => {
     for (const url of [
       '/api/users/login',
       '/api/users/LOGIN',
+      '/api/contact',
       '/api/pages',
       '/api/payload-jobs/run',
       '/admin',

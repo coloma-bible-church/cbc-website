@@ -14,8 +14,11 @@
 # Temporary, from what App Service has been seen to do:
 #   - Kudu (the deploy service) behind a gateway error: HTTP 502, 503 or 504, or a dropped connection.
 #   - HTTP 409: an earlier try, or a canceled deploy, is still finishing; App Service takes one at a time.
-#   - A ContainerStartupFailure, once: a stale one has been reported against a deploy that was fine. Tried
-#     a second time only, since a build that really can't start would fail the same way again.
+#   - A ContainerStartupFailure, or "the site failed to start within 10 mins", once: a stale one has been
+#     reported against a deploy that was fine. On a web app made minutes before (the staging site's first
+#     deploy, 2026-12-16), the container had failed to start with nothing to run, and App Service reported
+#     that against the first deploy, whose site had started minutes earlier. Tried a second time only, since a
+#     build that really can't start would fail the same way again.
 # DEPLOY_ATTEMPTS and DEPLOY_WAIT (seconds between tries) override the defaults, for the test.
 set -uo pipefail
 rg=${1:?usage: zip-deploy.sh <resource group> <app> <release.zip>}
@@ -30,7 +33,7 @@ trap 'rm -f "$log"' EXIT
 transient() {
   if grep -Eiq '(status code|http|error)[^0-9]{0,12}(502|503|504|409)\b|bad gateway|service unavailable|gateway time-?out|conflict.*deployment|deployment.*in progress|ConnectionError|Connection (aborted|reset)|RemoteDisconnected|Max retries exceeded|Read timed out' "$log"; then
     echo "a gateway or connection error from the deploy service"
-  elif [ "$1" = 1 ] && grep -Eiq 'ContainerStartupFailure' "$log"; then
+  elif [ "$1" = 1 ] && grep -Eiq 'ContainerStartupFailure|site failed to start within|failed to start within the allotted time' "$log"; then
     echo "a container start failure, which can be stale"
   fi
 }

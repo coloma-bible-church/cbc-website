@@ -86,7 +86,7 @@ export const Users: CollectionConfig = {
       },
       admin: {
         description:
-          'Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, and post to GroupMe. Admins can also manage accounts.',
+          'Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, post to GroupMe and answer the Contact page’s messages. Admins can also manage accounts and choose where those messages are emailed.',
       },
     },
   ],

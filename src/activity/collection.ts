@@ -72,7 +72,8 @@ export const activityCollection = (
         description:
           'Their name and email at the time, so they stay when an account is renamed or ' +
           'removed. Anyone can give their account any name, but no two accounts share an email. ' +
-          'A change nobody signed in made says what made it: a script or scheduled publishing.',
+          'A change nobody signed in made says what made it: a visitor, a script or scheduled ' +
+          'publishing.',
       },
     },
     {

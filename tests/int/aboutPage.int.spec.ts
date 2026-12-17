@@ -350,11 +350,12 @@ describe('the About page global on a database', () => {
     })
     // Four built-in photos, in order, for the four default services
     expect(content.services.map((s) => s.photo)).toEqual(BUILT_IN.services)
+    // As the site writes times, with a no-break space before am or pm
     expect(content.services.map((s) => s.time)).toEqual([
-      '9:45 am',
-      '11:00 am',
-      '6:00 pm',
-      '6:30 pm',
+      '9:45\u00a0am',
+      '11:00\u00a0am',
+      '6:00\u00a0pm',
+      '6:30\u00a0pm',
     ])
     expect(content.beliefs.articles).toHaveLength(8)
     expect(content.beliefs.articles[0].paragraphs).toHaveLength(3)
@@ -405,7 +406,7 @@ describe('the sections’ content from plain data', () => {
     })
     expect(content.services).toHaveLength(5)
     expect(content.services[4].photo).toBe(BUILT_IN.services[0])
-    expect(content.services[4].time).toBe('7:00 pm')
+    expect(content.services[4].time).toBe('7:00\u00a0pm')
     // Reordered or removed rows keep their own photos
     const moved = data.toAboutContent({
       about: {

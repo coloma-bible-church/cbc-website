@@ -94,19 +94,28 @@ export function attributeJobs(payload: Payload) {
   }
 }
 
+/** In req.context once a request is deleting the signed-in person's own account */
+export const OWN_ACCOUNT_DELETED = 'activity:ownAccountDeleted'
+
 /**
  * Who made a change, for the log: a background job (and whoever set it up), else the signed-in
- * person, a script that named itself (ACTIVITY_ACTOR), or the site itself.
+ * person, a script that named itself (ACTIVITY_ACTOR), a visitor using the Contact page's form, or
+ * the site itself. The entry links to the signed-in person's account too, unless the request is
+ * deleting it: then it only names them (see recordActivity).
  */
-export function actorOf(req: PayloadRequest): { who: string; user: ID | null } {
+export function actorOf(
+  req: PayloadRequest,
+  { visitor = false }: { visitor?: boolean } = {},
+): { who: string; user: ID | null } {
   const job = jobRuns.getStore()
-  const user = req.user ? req.user.id : null
+  const user = req.user && !req.context[OWN_ACCOUNT_DELETED] ? req.user.id : null
   if (job) {
     return { who: req.user ? `${job} (set up by ${nameAndEmail(req.user).join(', ')})` : job, user }
   }
   if (req.user) return { who: personOf(req.user), user }
   const script = req.context[ACTIVITY_ACTOR]
   if (typeof script === 'string' && script.trim()) return { who: clip(script)!, user: null }
+  if (visitor) return { who: 'a visitor', user: null }
   // Through the API without signing in, e.g. making the site's first account
   return { who: req.payloadAPI === 'local' ? 'the system' : 'someone not signed in', user: null }
 }
@@ -133,6 +142,12 @@ const failed = (req: PayloadRequest, entry: Entry, err: unknown) =>
  * rolled back. Without one it can't be: the change is saved already. A database that throttles a
  * write may retry it for up to a minute, which the person saving would spend waiting, so the save
  * waits a moment for its entry, then finishes while the entry is still being written.
+ *
+ * On PostgreSQL, though, catching a failure doesn't keep the change: a statement that fails aborts
+ * the whole transaction, and the commit that follows quietly rolls it all back, while the person
+ * is told it worked. So an entry must never fail there for a reason that can be foreseen, such as
+ * linking to a row the same transaction removed: the account of someone deleting their own (see
+ * noteOwnAccountDeleted).
  */
 export async function recordActivity(req: PayloadRequest, entry: Entry): Promise<void> {
   let write: Promise<void>

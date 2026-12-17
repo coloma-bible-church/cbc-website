@@ -51,7 +51,7 @@ export async function generateMetadata({ params, searchParams }: Args): Promise<
   return sermonGroupMetadata({
     description: speaker.bio
       ? summarize(speaker.bio)
-      : `Sermons by ${speaker.name} at Coloma Bible Church`,
+      : `Sermons by ${speaker.name} at Coloma Bible Church.`,
     filter: { speaker: speaker.slug },
     label: LABEL,
     name: speaker.name,

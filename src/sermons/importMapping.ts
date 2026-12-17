@@ -2,6 +2,7 @@ import {
   convertHTMLToLexical,
   type SanitizedServerEditorConfig,
 } from '@payloadcms/richtext-lexical'
+import type { RequestContext } from 'payload'
 
 import { ACTIVITY_ACTOR } from '@/activity/context'
 import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
@@ -284,12 +285,16 @@ export function unusedRecordings(
  * The context the import writes with. Revalidation needs Next.js; the site picks up imported
  * sermons when it's next built or revalidated. The duplicate checks would turn away the old site's
  * duplicates, which the import keeps so editors can see and settle them. The activity log names it.
+ *
+ * A new one for each write: a Local API call given no req uses the context object it's passed as
+ * its own, and the write's hooks note things in it, which a later write given the same object
+ * would take as its own (see src/plugins/uploads.ts).
  */
-export const IMPORT_CONTEXT = {
+export const importContext = (): RequestContext => ({
   disableRevalidate: true,
   [SKIP_DUPLICATE_CHECKS]: true,
   [ACTIVITY_ACTOR]: 'the sermon import',
-} as const
+})
 
 export const serviceTime = (service: Service) =>
   SERVICES.find((s) => s.value === service)?.time ?? '12:00'

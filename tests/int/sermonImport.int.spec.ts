@@ -5,6 +5,8 @@ import type { Payload, RichTextField } from 'payload'
 import { getVersionsMax } from 'payload/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { ACTIVITY_ACTOR } from '@/activity/context'
+import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
 import {
@@ -16,7 +18,7 @@ import {
   cleanText,
   existingSermonWrite,
   idRanges,
-  IMPORT_CONTEXT,
+  importContext,
   isThrottled,
   keepsDeletedIds,
   mapPassage,
@@ -1198,6 +1200,17 @@ describe('re-runs and failures', () => {
     expect(isThrottled(undefined)).toBe(false)
   })
 
+  it('writes with a new context each time, so what one write’s hooks note in it can’t reach the next', () => {
+    const first = importContext()
+    // As a hook notes something in its request's context: the very object the write was given
+    first.noted = true
+    expect(importContext()).toEqual({
+      disableRevalidate: true,
+      [SKIP_DUPLICATE_CHECKS]: true,
+      [ACTIVITY_ACTOR]: 'the sermon import',
+    })
+  })
+
   it('links recordings whose copy failed to the document they have, and only skips writing it', () => {
     const recordings = ['a.mp3', 'b.mp3', 'c.mp3', 'd.mp3'].map((fileName) => ({ fileName }))
     const docs = new Map([
@@ -1249,7 +1262,7 @@ describe('with Payload', () => {
   }
   const plan = planImport(EXPORT, (id) => AUDIO[id], NO_OVERRIDES)
   // As the import writes
-  const WRITE = { overrideAccess: true, depth: 0, context: IMPORT_CONTEXT } as const
+  const asImport = () => ({ overrideAccess: true, depth: 0, context: importContext() }) as const
   let editorConfig: ReturnType<typeof editorConfigFactory.fromField>
 
   beforeAll(async () => {
@@ -1280,13 +1293,13 @@ describe('with Payload', () => {
   })
   // As the import creates and saves sermons
   const create = (d: SermonData, slug = sermonSlug(d.date, d.title), published = true) =>
-    payload.create({ collection: 'sermons', data: newSermon(d, slug, published), ...WRITE })
+    payload.create({ collection: 'sermons', data: newSermon(d, slug, published), ...asImport() })
   const save = (existing: Sermon, d?: SermonData) =>
     payload.update({
       collection: 'sermons',
       id: existing.id,
       data: sermonUpdate(existing, d),
-      ...WRITE,
+      ...asImport(),
     })
   const reread = (id: number) => payload.findByID({ collection: 'sermons', id, depth: 0 })
   const versionsOf = async (id: number) =>
@@ -1338,7 +1351,7 @@ describe('with Payload', () => {
       await historyOf(id),
     )
     if (write.action !== 'none') {
-      await payload.update({ collection: 'sermons', id, data: write.data, ...WRITE })
+      await payload.update({ collection: 'sermons', id, data: write.data, ...asImport() })
     }
     return write
   }
@@ -1348,7 +1361,7 @@ describe('with Payload', () => {
       collection: 'sermons',
       id,
       data: { audio: null, _status: 'published' },
-      ...WRITE,
+      ...asImport(),
     })
   const latestOf = async (id: number) => (await versionsOf(id)).find((v) => v.latest)!
   const recording = (filename: string) =>
@@ -1397,7 +1410,7 @@ describe('with Payload', () => {
     const speaker = await payload.create({
       collection: 'speakers',
       data: { name: 'William Brown', slug: 'william-brown' },
-      ...WRITE,
+      ...asImport(),
     })
 
     const first = toData(planned(15), { audio: audio.id })
@@ -1454,7 +1467,7 @@ describe('with Payload', () => {
       id: doc.id,
       data: { title: 'An editor’s draft' },
       draft: true,
-      ...WRITE,
+      ...asImport(),
     })
     const main = await reread(doc.id)
     // A newer draft isn't a missing version
@@ -1502,7 +1515,7 @@ describe('with Payload', () => {
     const speaker = await payload.create({
       collection: 'speakers',
       data: { name: 'Mike Sortwell', slug: 'mike-sortwell' },
-      ...WRITE,
+      ...asImport(),
     })
     const drafted = toData(planned(510), { speaker: speaker.id })
     const untouched = toData(planned(509), { speaker: speaker.id })
@@ -1513,7 +1526,7 @@ describe('with Payload', () => {
       id: doc.id,
       data: { title: 'An editor’s draft' },
       draft: true,
-      ...WRITE,
+      ...asImport(),
     })
     const versions = [(await versionsOf(doc.id)).length, (await versionsOf(other.id)).length]
     const updated = [(await reread(doc.id)).updatedAt, (await reread(other.id)).updatedAt]
@@ -1525,7 +1538,7 @@ describe('with Payload', () => {
       collection: 'speakers',
       id: speaker.id,
       data: { name: 'Michael Sortwell' },
-      ...WRITE,
+      ...asImport(),
     })
     const main = await reread(doc.id)
     expect(main.searchText).toContain('michael sortwell')
@@ -1611,7 +1624,7 @@ describe('with Payload', () => {
       id: doc.id,
       data: { title: 'An editor’s draft' },
       draft: true,
-      ...WRITE,
+      ...asImport(),
     })
     const audio = await recording('2018-8-19-p-m.mp3')
     const versions = (await versionsOf(doc.id)).length
@@ -1627,7 +1640,12 @@ describe('with Payload', () => {
 
     // Why: Payload starts an update from the latest version, so sending only the recording would
     // make the editor's draft the sermon and unpublish it
-    await payload.update({ collection: 'sermons', id: doc.id, data: { audio: audio.id }, ...WRITE })
+    await payload.update({
+      collection: 'sermons',
+      id: doc.id,
+      data: { audio: audio.id },
+      ...asImport(),
+    })
     expect(await reread(doc.id)).toMatchObject({ title: 'An editor’s draft', _status: 'draft' })
     expect(await isPublic(388)).toBe(false)
   })
@@ -1674,7 +1692,7 @@ describe('with Payload', () => {
     const doc = await create(d)
     await takeOff(doc.id)
     // As OPERATIONS.md tells editors to, to remove it completely
-    await payload.delete({ collection: 'sermon-audio', id: audio.id, ...WRITE })
+    await payload.delete({ collection: 'sermon-audio', id: audio.id, ...asImport() })
     const versions = (await versionsOf(doc.id)).length
 
     // SQLite clears the deleted recording from every version, so they can't show the removal;
@@ -1715,7 +1733,7 @@ describe('with Payload', () => {
             collection: 'sermons',
             id,
             data: { audio: null, description: 'Edited', _status: 'published' },
-            ...WRITE,
+            ...asImport(),
           }),
       ],
       [
@@ -1725,7 +1743,7 @@ describe('with Payload', () => {
             collection: 'sermons',
             id,
             data: { audio: null, title: 'Retitled', _status: 'published' },
-            ...WRITE,
+            ...asImport(),
           }),
       ],
       [
@@ -1736,7 +1754,7 @@ describe('with Payload', () => {
             id,
             data: { title: 'A draft' },
             draft: true,
-            ...WRITE,
+            ...asImport(),
           })
           await takeOff(id)
         },
@@ -1749,7 +1767,7 @@ describe('with Payload', () => {
       const d = toData(planned(666), { title: `Edited ${i}`, legacyId, audio: audio.id })
       const doc = await create(d)
       await edit(doc.id)
-      await payload.delete({ collection: 'sermon-audio', id: audio.id, ...WRITE })
+      await payload.delete({ collection: 'sermon-audio', id: audio.id, ...asImport() })
       const versions = (await versionsOf(doc.id)).length
 
       // No version shows it any more, but the sermon's been saved since the import created it
@@ -1778,7 +1796,7 @@ describe('with Payload', () => {
       id: doc.id,
       data: { _status: 'draft' },
       unpublishAllLocales: true,
-      ...WRITE,
+      ...asImport(),
     })
     await deletePastTheCheck(audio.id)
     // Unpublishing rewrote the one version in place, and SQLite cleared the recording from it
@@ -1814,7 +1832,7 @@ describe('with Payload', () => {
         collection: 'sermons',
         id: doc.id,
         data: { description: `Edit ${i}` },
-        ...WRITE,
+        ...asImport(),
       })
     }
     expect(await versionsOf(doc.id)).toHaveLength(10)

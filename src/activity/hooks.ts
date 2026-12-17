@@ -7,6 +7,7 @@ import {
   type CollectionAfterLoginHook,
   type CollectionAfterOperationHook,
   type CollectionBeforeChangeHook,
+  type CollectionBeforeDeleteHook,
   type CollectionBeforeOperationHook,
   type CollectionSlug,
   type GlobalAfterChangeHook,
@@ -19,7 +20,15 @@ import {
 
 import type { Action, Audience } from './actions'
 import { changedFields, fileChanged } from './changes'
-import { actorOf, type Entry, nameOf, personOf, recordActivity, skipped } from './record'
+import {
+  actorOf,
+  type Entry,
+  nameOf,
+  OWN_ACCOUNT_DELETED,
+  personOf,
+  recordActivity,
+  skipped,
+} from './record'
 
 type ID = number | string
 type Doc = Record<string, unknown> & { id?: ID }
@@ -163,8 +172,20 @@ export const noteSave: CollectionBeforeChangeHook = async ({
   return data
 }
 
-/** What an item was called at the time: its title field, or its email, title, name or file */
+/**
+ * What a visitor adding one of these is recorded as. Their fields are the visitor's details and
+ * words, which the log never keeps: it says only that one was sent.
+ */
+const FROM_VISITORS: Record<string, Action> = {
+  messages: 'messageSent',
+}
+
+/**
+ * What an item was called at the time: its title field, or its email, title, name or file. None
+ * for a message, whose title is its sender's name.
+ */
 function titleOf(collection: SanitizedCollectionConfig, doc: Doc): string | null {
+  if (collection.slug === 'messages') return null
   const field = collection.admin?.useAsTitle
   const value = field && field !== 'id' ? doc[field] : undefined
   if ((typeof value === 'string' && value.trim()) || typeof value === 'number') return String(value)
@@ -192,6 +213,7 @@ function describeSave({
 }): { action: Action; changedFields?: string[] } | null {
   const drafts = hasDrafts(collection)
   if (operation === 'create') {
+    if (FROM_VISITORS[collection.slug]) return { action: FROM_VISITORS[collection.slug] }
     if (!drafts) return { action: 'created' }
     return { action: doc._status === 'published' ? 'createdPublished' : 'createdDraft' }
   }
@@ -249,7 +271,7 @@ export const logChange =
       const what = describeSave({ collection, doc, operation, previousDoc, save, restoring })
       if (!what) return doc
       await recordActivity(req, {
-        ...actorOf(req),
+        ...actorOf(req, { visitor: Boolean(FROM_VISITORS[collection.slug]) }),
         ...what,
         audience: item.audience,
         itemType: item.slug,
@@ -262,6 +284,17 @@ export const logChange =
     }
     return doc
   }
+
+/**
+ * Notes someone deleting their own account, before it goes. The entries the request adds after
+ * that, this delete's among them, name the person without linking to the account, which would
+ * fail on PostgreSQL and undo the delete (see recordActivity). Before the delete, not after:
+ * deleting several accounts at once runs their hooks side by side, so another account's entry can
+ * be written once this account has gone but before this delete's afterDelete hooks run.
+ */
+export const noteOwnAccountDeleted: CollectionBeforeDeleteHook = ({ id, req }) => {
+  if (req.user && String(req.user.id) === String(id)) req.context[OWN_ACCOUNT_DELETED] = true
+}
 
 export const logDelete =
   (item: ItemType): CollectionAfterDeleteHook =>

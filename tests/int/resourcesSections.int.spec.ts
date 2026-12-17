@@ -30,9 +30,19 @@ const hymns = (list: ResourcesHymn[]): ResourcesContent['hymns'] => ({
   heading: 'New Hymns',
   hymns: list,
 })
-const bulletins = (titles: string[]): ResourcesContent['bulletins'] => ({
+// A bulletin's first page, as Media serves it: a Letter page on its side, as the church's are
+const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 618 }
+
+const bulletins = (
+  titles: string[],
+  previews: (typeof PREVIEW | null)[] = [],
+): ResourcesContent['bulletins'] => ({
   heading: 'Latest Bulletins',
-  bulletins: titles.map((title, i) => ({ title, href: `/api/bulletins/file/b${i}.pdf` })),
+  bulletins: titles.map((title, i) => ({
+    title,
+    href: `/bulletins/2026-12-${String(13 - 7 * i).padStart(2, '0')}.pdf`,
+    preview: previews[i] ?? null,
+  })),
 })
 
 describe('ResourcesHero', () => {
@@ -129,13 +139,49 @@ describe('BulletinsBand', () => {
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Latest Bulletins')
     const items = screen.getAllByRole('link', { name: /bulletin \(PDF\)/ })
     expect(items.map((a) => a.getAttribute('href'))).toEqual([
-      '/api/bulletins/file/b0.pdf',
-      '/api/bulletins/file/b1.pdf',
+      '/bulletins/2026-12-13.pdf',
+      '/bulletins/2026-12-06.pdf',
     ])
     expect(items[0].textContent).toContain('Sunday, December 13, 2026')
     expect(screen.getByRole('link', { name: 'See All Bulletins' }).getAttribute('href')).toBe(
       '/bulletins',
     )
+  })
+
+  it('shows each bulletin’s first page, or the icon for one without a preview yet', () => {
+    const { container } = render(
+      createElement(BulletinsBand, {
+        content: bulletins(['Sunday, December 13, 2026', 'Sunday, December 6, 2026'], [PREVIEW]),
+      }),
+    )
+    const [withPreview, withIcon] = screen.getAllByRole('link', { name: /bulletin \(PDF\)/ })
+    // Named by the Sunday alone: the picture is decorative
+    expect(withPreview.textContent).toBe('Sunday, December 13, 2026 bulletin (PDF)')
+    expect(withPreview.querySelector('img')?.getAttribute('alt')).toBe('')
+    expect(withPreview.querySelector('svg')).toBeNull()
+    expect(withIcon.querySelector('img')).toBeNull()
+    expect(withIcon.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
+    // The same landscape box for both, so the Sundays under them line up
+    const boxes = [...container.querySelectorAll('[data-bulletin-page]')]
+    expect(boxes.map((box) => box.getAttribute('data-bulletin-page'))).toEqual(['preview', 'icon'])
+    for (const box of boxes) {
+      expect(box.className).toContain('aspect-[11/8.5]')
+      expect(box.className).toContain('w-36')
+    }
+  })
+
+  it('keeps that box with no pictures yet, so the band doesn’t change height when one comes', () => {
+    const { container } = render(
+      createElement(BulletinsBand, {
+        content: bulletins(['Sunday, December 13, 2026', 'Sunday, December 6, 2026']),
+      }),
+    )
+    const boxes = [...container.querySelectorAll('[data-bulletin-page="icon"]')]
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) {
+      expect(box.className).toContain('aspect-[11/8.5]')
+      expect(box.className).toContain('w-36')
+    }
   })
 
   it('has the quiet line and the button with none', () => {
