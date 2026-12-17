@@ -55,6 +55,16 @@ jobs:
         run: pnpm lint:spelling
       - name: Prettier
         run: pnpm exec prettier --check .
+      # Payload writes these two from the config. Pull requests don't build the site, so an import map left
+      # out of date (an admin part it lists that's gone, or one it misses) would first fail the deploy's build
+      - name: Generated files are up to date
+        run: |
+          pnpm generate:importmap && pnpm generate:types
+          pnpm exec prettier --write 'src/app/(payload)/admin/importMap.js'
+          if ! git diff --exit-code -- src/payload-types.ts 'src/app/(payload)/admin/importMap.js'; then
+            echo "::error::src/payload-types.ts or the admin's importMap.js is out of date: run pnpm generate:importmap and pnpm generate:types, then commit them"
+            exit 1
+          fi
       - name: Type-check
         run: pnpm exec next typegen && pnpm exec tsc --noEmit
       # The deploy's preflight on a stand-in release, in its container, on this runner
