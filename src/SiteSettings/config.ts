@@ -53,8 +53,7 @@ export const SiteSettings: GlobalConfig = {
   label: 'Site settings',
   admin: {
     description:
-      'The church’s service times, address, phone number and email address. Change them here and the home page, the Contact page and the footer change too. ' +
-      'The About page lists the services with their own times: if a time changes, change it there too (About page > Services).',
+      'The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.',
   },
   access: {
     read: () => true,
@@ -70,7 +69,7 @@ export const SiteSettings: GlobalConfig = {
       admin: {
         description:
           'Every regular service or meeting, in the order the website lists them. Drag one to move it. ' +
-          'These times show on the home page and the Contact page. The About page has its own times: if a time changes, change it there too (About page > Services).',
+          'These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).',
         components: {
           RowLabel: '@/SiteSettings/RowLabel#ServiceRowLabel',
         },

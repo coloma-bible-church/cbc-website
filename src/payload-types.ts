@@ -2480,7 +2480,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -2514,10 +2514,8 @@ export interface AboutPage {
    */
   services: {
     name: string;
-    /**
-     * When it starts, like 9:45 am.
-     */
-    time: string;
+    service: string;
+    time?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
@@ -2628,7 +2626,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. The About page’s Services have their own times: change a time there too. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".
@@ -2738,7 +2736,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the Contact page and the footer change too. The About page lists the services with their own times: if a time changes, change it there too (About page > Services).
+ * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2746,7 +2744,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page and the Contact page. The About page has its own times: if a time changes, change it there too (About page > Services).
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).
    */
   serviceTimes?:
     | {
@@ -2893,6 +2891,7 @@ export interface AboutPageSelect<T extends boolean = true> {
     | T
     | {
         name?: T;
+        service?: T;
         time?: T;
         lines?:
           | T

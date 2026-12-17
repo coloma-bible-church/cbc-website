@@ -5,10 +5,10 @@ import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
 import { isSiteLink, siteLink } from '@/fields/siteLink'
 import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
-import { validateTime } from '@/SiteSettings/config'
 import { previewPath } from '@/utilities/generatePreviewPath'
 import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
 import { ABOUT_DEFAULTS } from './defaults'
+import { validateService } from './siteServices'
 
 const preview = () => previewPath('/about')
 
@@ -22,18 +22,18 @@ export const validateConstitutionUrl: TextFieldSingleValidation = (value, option
 
 /**
  * What the About page says, and its photos, in tabs in the order the page shows them. The design
- * is a fixed page, so editors fill in words and choose photos. The church's address and phone
- * number at the bottom of the page come from Site settings.
+ * is a fixed page, so editors fill in words and choose photos. The services' days and times, and
+ * the church's address and phone number at the bottom of the page, come from Site settings.
  */
 export const AboutPage: GlobalConfig = {
   slug: 'about-page',
   label: 'About page',
   admin: {
     description:
-      'What the About page says, with its photos. The church’s address and phone number at the ' +
-      'bottom of the page come from Site settings. To go back to an older version, restore one ' +
-      'marked Previously Published. Restoring a Draft or Autosave takes the page off the site ' +
-      'until you publish again.',
+      'What the About page says, with its photos. The services’ days and times, and the ' +
+      'church’s address and phone number at the bottom of the page, come from Site settings. ' +
+      'To go back to an older version, restore one marked Previously Published. Restoring a ' +
+      'Draft or Autosave takes the page off the site until you publish again.',
     livePreview: { url: preview },
     preview,
   },
@@ -115,9 +115,9 @@ export const AboutPage: GlobalConfig = {
         {
           label: 'Services',
           description:
-            'One row for each regular service, with a photo. People see them in this order. The ' +
-            'times also appear at the top of the home page and on the Contact page; those come from ' +
-            'Site settings, so if a time changes, change it in both places.',
+            'One row for each regular service, with a photo. People see them in this order. Each ' +
+            'row picks one of the services in Site settings, and the page shows that service’s ' +
+            'day and time, so a time is only ever changed in Site settings.',
           fields: [
             {
               name: 'services',
@@ -130,7 +130,7 @@ export const AboutPage: GlobalConfig = {
               defaultValue: ABOUT_DEFAULTS.services,
               admin: {
                 description: 'Drag a row to move it.',
-                components: { RowLabel: '@/AboutPage/RowLabel#ServiceRowLabel' },
+                components: { RowLabel: '@/AboutPage/SiteServiceAdmin#SiteServiceRowLabel' },
               },
               fields: [
                 {
@@ -141,15 +141,23 @@ export const AboutPage: GlobalConfig = {
                   maxLength: 80,
                 },
                 {
+                  // The id of a row of Site settings' services, which keeps it through a rename
+                  // (./siteServices)
+                  name: 'service',
+                  type: 'text',
+                  label: 'Service in Site settings',
+                  required: true,
+                  validate: validateService,
+                  admin: {
+                    components: { Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField' },
+                  },
+                },
+                {
+                  // No longer read or shown: the time comes from Site settings. A later release
+                  // drops its column, once no live build reads it.
                   name: 'time',
                   type: 'text',
-                  label: 'Time',
-                  required: true,
-                  validate: validateTime,
-                  admin: {
-                    description: 'When it starts, like 9:45 am.',
-                    placeholder: '9:45 am',
-                  },
+                  admin: { hidden: true },
                 },
                 {
                   name: 'lines',
