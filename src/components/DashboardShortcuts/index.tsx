@@ -14,6 +14,7 @@ export function DashboardShortcuts({ payload }: { payload: Payload }) {
     ['Upload a bulletin', '/collections/bulletins'],
     ['Change the home page', '/globals/home-page'],
     ['Change the About page', '/globals/about-page'],
+    ['Change the Sermons page', '/globals/sermons-page'],
     ['Change the Resources page', '/globals/resources-page'],
     ['Change the Contact page', '/globals/contact-page'],
     ['Read the messages sent from the Contact page', '/collections/messages'],
