@@ -54,6 +54,7 @@ describe('the church for search engines', () => {
 
 describe('the home page description', () => {
   it('names the church, where it is and its services, by day', () => {
+    // With plain spaces, though the times on pages have a no-break space before am or pm
     expect(homeDescription(settings)).toBe(
       'Coloma Bible Church, 211 Wilson St, Coloma, MI. Sundays 9:45 am, 11:00 am and 6:00 pm; ' +
         'Wednesdays 6:30 pm.',
@@ -67,7 +68,7 @@ describe('the home page description', () => {
         { day: 'sunday', time: '11am' },
         { day: 'saturday', time: '' },
       ]),
-    ).toBe('Sundays 11:00 am; Wednesdays 6:30 pm')
+    ).toBe('Sundays 11:00\u00a0am; Wednesdays 6:30\u00a0pm')
   })
 
   it('still says something without an address or services', () => {

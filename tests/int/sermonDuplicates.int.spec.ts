@@ -14,7 +14,7 @@ import {
   similarTitles,
   type PossibleDuplicate,
 } from '@/sermons/duplicates'
-import { IMPORT_CONTEXT } from '@/sermons/importMapping'
+import { importContext } from '@/sermons/importMapping'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Recordings stored by Payload itself, whatever .env says: the upload test mustn't reach a real
@@ -385,17 +385,17 @@ describe('with Payload', () => {
     const twice = async (date: string) => {
       const audio = await recording(`${date}-twice.mp3`)
       const entry = { date, service: 'morning', audio } as const
-      const first = await sermon({ title: 'Entered Twice', ...entry }, { as: IMPORT_CONTEXT })
+      const first = await sermon({ title: 'Entered Twice', ...entry }, { as: importContext() })
       // The import gives the second the slug of its own that it plans
       const second = await sermon(
         { title: 'Entered Twice', ...entry, slug: `${first.slug}-2`, generateSlug: false },
-        { as: IMPORT_CONTEXT },
+        { as: importContext() },
       )
       return { audio, first, second }
     }
 
     it('are saved by the import, whose context skips both checks', async () => {
-      expect(IMPORT_CONTEXT).toMatchObject({
+      expect(importContext()).toMatchObject({
         disableRevalidate: true,
         [SKIP_DUPLICATE_CHECKS]: true,
       })
@@ -414,13 +414,13 @@ describe('with Payload', () => {
         collection: 'sermons',
         id: second.id,
         data: { audio: await recording('2025-04-06-relinked.mp3') },
-        context: IMPORT_CONTEXT,
+        context: importContext(),
       })
       await payload.update({
         collection: 'sermons',
         id: second.id,
         data: { audio },
-        context: IMPORT_CONTEXT,
+        context: importContext(),
       })
     })
 
@@ -486,7 +486,7 @@ describe('with Payload', () => {
         ['The Lord Is My Shepherd', '2025-08-24T22:00:00Z', { service: 'evening' }],
         ['The Lord Is My Shepherd', '2025-08-25T15:00:00Z', { service: 'other' }],
         // The same recording, years apart
-        ['Shared Recording', '2023-03-05T16:00:00Z', { audio }, IMPORT_CONTEXT],
+        ['Shared Recording', '2023-03-05T16:00:00Z', { audio }, importContext()],
         // Recordings that may be it uploaded again: listed only for sermons near this one, and
         // not once an editor has said they're different
         ['Uploaded First', '2025-08-06T22:00:00Z', { service: 'other', audio: uploadedFirst }],

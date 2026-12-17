@@ -1,9 +1,7 @@
 import { createHash } from 'crypto'
 import { getPayload } from 'payload'
 import config from '@payload-config'
-import { unstable_cache } from 'next/cache'
 
-import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import {
   buildPodcastFeed,
   feedLastModified,
@@ -12,12 +10,14 @@ import {
   releasedEpisodes,
 } from '@/sermons/podcast'
 import { PODCAST } from '@/sermons/podcastConfig'
+import { SERMONS_TAG } from '@/utilities/cacheTags'
 import { getServerSideURL } from '@/utilities/getURL'
+import { cached } from '@/utilities/cache'
 
 // Cached a page of sermons at a time: Next.js doesn't cache entries over 2 MB, which the whole
 // list of about a thousand could reach. Changes clear it by tag; the hourly refresh catches any
 // that don't, such as the importer's, which turns revalidation off.
-const getEpisodePage = unstable_cache(
+const getEpisodePage = cached(
   async (page: number) => findPodcastEpisodes(await getPayload({ config }), { page }),
   ['podcast-episodes'],
   { tags: [SERMONS_TAG], revalidate: 3600 },

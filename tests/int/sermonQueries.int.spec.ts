@@ -12,7 +12,6 @@ import {
   type MockInstance,
 } from 'vitest'
 
-import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import type { Sermon, User } from '@/payload-types'
 import type { Passage } from '@/sermons/bible'
 import { kebab, sermonSlug } from '@/sermons/services'
@@ -45,6 +44,7 @@ import {
   withoutEmptyParams,
   type SermonFacets,
 } from '@/sermons/queries'
+import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Stands in for Next.js' data cache, which isn't running here: one entry per function and
@@ -65,7 +65,7 @@ vi.mock('next/cache', async () => {
       keyParts: string[],
       options: object,
     ) => {
-      const name = keyParts.join(',')
+      const name = keyParts.slice(1).join(',') /* after the build's id (src/utilities/cache.ts) */
       dataCache.functions.push({ name, options })
       return async (...args: unknown[]) => {
         const outer = running.getStore()
@@ -597,9 +597,9 @@ describe('isCachedList', () => {
 
 describe('cached queries', () => {
   it('fail when one is called inside another, which Next.js would run afresh every time', async () => {
-    const { unstable_cache } = await import('next/cache')
-    const inner = unstable_cache(async () => 1, ['test-inner'], {})
-    const outer = unstable_cache(async () => inner(), ['test-outer'], {})
+    const { cached } = await import('@/utilities/cache')
+    const inner = cached(async () => 1, ['test-inner'], {})
+    const outer = cached(async () => inner(), ['test-outer'], {})
     await expect(outer()).rejects.toThrow('test-inner is called inside test-outer')
     expect(await inner()).toBe(1)
   })
@@ -616,8 +616,13 @@ describe('cached queries', () => {
       'sermon-speaker',
       'sermon-speaker-slugs',
     ])
-    for (const { options } of caches) {
-      expect(options).toEqual({ tags: [SERMONS_TAG], revalidate: 3600 })
+    for (const { name, options } of caches) {
+      // A series' image and a speaker's photo come from Media, so a change there shows on their pages
+      const media = name === 'sermon-series' || name === 'sermon-speaker'
+      expect(options).toEqual({
+        tags: media ? [SERMONS_TAG, MEDIA_TAG] : [SERMONS_TAG],
+        revalidate: 3600,
+      })
     }
     // The home page's newest sermon too
     expect(dataCache.functions.find(({ name }) => name === 'latest-sermon')?.options).toEqual({

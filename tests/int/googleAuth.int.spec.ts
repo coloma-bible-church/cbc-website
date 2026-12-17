@@ -224,6 +224,40 @@ describe('googleAccessToken', () => {
     expect(error.message).toContain(
       'Error getting a token for Google: 400 invalid_resource - No app',
     )
+    // A request the endpoint turns down isn't tried again
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('asks the Azure endpoint again when it’s briefly unready, as while the site restarts', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const { auth } = await load()
+    const timedOut = Object.assign(new Error('The operation was aborted due to timeout'), {
+      name: 'TimeoutError',
+    })
+    fetchMock
+      .mockRejectedValueOnce(timedOut)
+      .mockResolvedValueOnce(new Response('Service Unavailable', { status: 503 }))
+    signInWorks()
+    const token = auth.googleAccessToken()
+    await vi.advanceTimersByTimeAsync(4_000)
+    await expect(token).resolves.toBe(GOOGLE_TOKEN)
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+    for (const n of [0, 1, 2]) expect(call(n).url).toContain(SETTINGS.IDENTITY_ENDPOINT)
+  })
+
+  it('gives up on the Azure endpoint after three tries', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] })
+    const { auth } = await load()
+    const timedOut = Object.assign(new Error('The operation was aborted due to timeout'), {
+      name: 'TimeoutError',
+    })
+    fetchMock.mockRejectedValue(timedOut)
+    const token = auth.googleAccessToken().catch((err: unknown) => err)
+    await vi.advanceTimersByTimeAsync(4_000)
+    const error = (await token) as Error
+    expect(error).toMatchObject({ step: 'azure-token' })
+    expect(error.message).toContain('the managed identity endpoint didn’t answer (it timed out)')
+    expect(fetchMock).toHaveBeenCalledTimes(3)
   })
 
   it('reports Google not answering', async () => {

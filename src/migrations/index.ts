@@ -6,8 +6,11 @@ import * as migration_20261212_050601_bulletins from './20261212_050601_bulletin
 import * as migration_20261212_053826_home_page_and_hymns from './20261212_053826_home_page_and_hymns'
 import * as migration_20261212_063954_about_and_resources_pages from './20261212_063954_about_and_resources_pages'
 import * as migration_20261212_073049_contact_page from './20261212_073049_contact_page'
-import * as migration_20261215_002847_pages_blocks from './20261215_002847_pages_blocks'
-import * as migration_20261215_012824_drop_template_tables from './20261215_012824_drop_template_tables'
+import * as migration_20261215_001546_contact_messages from './20261215_001546_contact_messages'
+import * as migration_20261215_014230_bulletin_previews from './20261215_014230_bulletin_previews'
+import * as migration_20261217_042433_sermons_page from './20261217_042433_sermons_page'
+import * as migration_20261217_053325_about_services_from_settings from './20261217_053325_about_services_from_settings'
+import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages_blocks'
 
 export const migrations = [
   {
@@ -51,13 +54,28 @@ export const migrations = [
     name: '20261212_073049_contact_page',
   },
   {
-    up: migration_20261215_002847_pages_blocks.up,
-    down: migration_20261215_002847_pages_blocks.down,
-    name: '20261215_002847_pages_blocks',
+    up: migration_20261215_001546_contact_messages.up,
+    down: migration_20261215_001546_contact_messages.down,
+    name: '20261215_001546_contact_messages',
   },
   {
-    up: migration_20261215_012824_drop_template_tables.up,
-    down: migration_20261215_012824_drop_template_tables.down,
-    name: '20261215_012824_drop_template_tables',
+    up: migration_20261215_014230_bulletin_previews.up,
+    down: migration_20261215_014230_bulletin_previews.down,
+    name: '20261215_014230_bulletin_previews',
+  },
+  {
+    up: migration_20261217_042433_sermons_page.up,
+    down: migration_20261217_042433_sermons_page.down,
+    name: '20261217_042433_sermons_page',
+  },
+  {
+    up: migration_20261217_053325_about_services_from_settings.up,
+    down: migration_20261217_053325_about_services_from_settings.down,
+    name: '20261217_053325_about_services_from_settings',
+  },
+  {
+    up: migration_20261217_055430_pages_blocks.up,
+    down: migration_20261217_055430_pages_blocks.down,
+    name: '20261217_055430_pages_blocks',
   },
 ]

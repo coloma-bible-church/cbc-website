@@ -26,6 +26,7 @@ export const SermonSort: React.FC<{
           className={current ? 'font-semibold' : 'underline hover:no-underline'}
           href={sermonListPath({ ...query, sort }, 1, path)}
           key={label}
+          scroll={false}
         >
           {label}
         </Link>

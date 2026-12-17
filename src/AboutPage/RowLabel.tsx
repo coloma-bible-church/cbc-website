@@ -1,12 +1,19 @@
 'use client'
 import { RowLabelProps, useRowLabel } from '@payloadcms/ui'
 
-/** "Sunday School, 9:45 am" for each service */
-export const ServiceRowLabel: React.FC<RowLabelProps> = () => {
-  const { data, rowNumber } = useRowLabel<{ name?: string | null; time?: string | null }>()
-  const number = rowNumber !== undefined ? ` ${rowNumber + 1}` : ''
-  if (!data?.name) return <div>{`Service${number}`}</div>
-  return <div>{data.time ? `${data.name}, ${data.time}` : data.name}</div>
+import { serviceRowLabel, type SiteService } from './siteServices'
+
+/**
+ * "Sunday School: Sunday, 9:45 am" for each service, with the day and time from Site settings
+ * (`services`, from ./SiteServiceAdmin); a row without one says to pick its service
+ */
+export const ServiceRowLabel: React.FC<{ services: SiteService[] }> = ({ services }) => {
+  const { data, rowNumber } = useRowLabel<{ name?: string | null; service?: string | null }>()
+  return (
+    <div>
+      {serviceRowLabel(data, services, rowNumber !== undefined ? rowNumber + 1 : undefined)}
+    </div>
+  )
 }
 
 /** The section's title, for each part of "What we believe" */

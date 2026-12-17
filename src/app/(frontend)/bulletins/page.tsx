@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { permanentRedirect } from 'next/navigation'
 import React from 'react'
 
-import { getBulletins } from '@/bulletins/queries'
+import { getEarlierBulletins } from '@/bulletins/queries'
 import { BULLETINS_PATH, bulletinsPath, parseBulletinPage } from '@/bulletins/paths'
 import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinList'
 import { BulletinPagination } from '@/components/Bulletins/BulletinPagination'
@@ -24,9 +24,10 @@ export default async function BulletinsPage({ searchParams }: Args) {
     permanentRedirect(bulletinsPath(page))
   }
 
-  const results = await getBulletins(page)
-  const featured = page === 1 ? results.docs[0] : undefined
-  const rest = featured ? results.docs.slice(1) : results.docs
+  // The newest Sunday on its own on page 1, then the earlier ones in full rows of the grid
+  const results = await getEarlierBulletins(page)
+  const featured = page === 1 ? (results.latest ?? undefined) : undefined
+  const rest = results.docs
 
   return (
     <>
@@ -36,7 +37,7 @@ export default async function BulletinsPage({ searchParams }: Args) {
 
       <Section band="off-white" className="pt-12 pb-14" spaced={false}>
         <div className="mx-auto max-w-[48rem]">
-          {results.totalDocs === 0 && (
+          {!results.latest && (
             <p role="status">
               There are no bulletins here yet. Please check back after Sunday morning.
             </p>
@@ -46,23 +47,23 @@ export default async function BulletinsPage({ searchParams }: Args) {
 
           {rest.length > 0 && (
             <section aria-labelledby="earlier-bulletins">
-              <h2 className="mb-2 text-2xl font-semibold" id="earlier-bulletins">
+              <h2 className="mb-6 text-h3 font-semibold" id="earlier-bulletins">
                 {featured ? 'Earlier bulletins' : 'Bulletins'}
               </h2>
               <BulletinList bulletins={rest} />
             </section>
           )}
 
-          {results.docs.length === 0 && results.totalDocs > 0 && (
+          {page > 1 && results.docs.length === 0 && results.latest && (
             <p>
-              There are no more bulletins after page {results.totalPages}.{' '}
+              There are no more bulletins after page {Math.max(1, results.totalPages)}.{' '}
               <Link className="underline" href={BULLETINS_PATH}>
                 Back to the first page
               </Link>
             </p>
           )}
 
-          <BulletinPagination page={results.page} totalPages={results.totalPages} />
+          <BulletinPagination page={results.page} totalPages={Math.max(1, results.totalPages)} />
         </div>
       </Section>
     </>

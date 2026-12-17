@@ -15,7 +15,6 @@ export const PageHeadingBlock: React.FC<{
   /** Whether it's the page's h1, which only the first section is */
   first: boolean
 }> = ({ block, title, first }) => {
-  const photo = mediaPhoto(block.photo)
   const intro = block.intro?.trim()
   return (
     <Hero
@@ -23,13 +22,9 @@ export const PageHeadingBlock: React.FC<{
       compact={block.size !== 'tall'}
       heading={block.heading?.trim() || title}
       headingLevel={first ? 'h1' : 'h2'}
-      imageAlt=""
-      imagePosition={photo?.position}
-      imageQuality={75}
-      media={photo?.media}
-      // Multiplied into a photo, as on the fixed pages; without one, navy multiplied into navy
-      // would be darker than the design's
-      overlay={photo ? 'multiply' : 'normal'}
+      // As on the fixed pages: at its focal point, with no alt text, since the heading says what
+      // the page is, and the navy multiplied into it. Without one, plain navy.
+      photo={mediaPhoto(block.photo)}
     >
       {intro && <p>{intro}</p>}
     </Hero>

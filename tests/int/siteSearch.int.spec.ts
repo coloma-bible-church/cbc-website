@@ -24,7 +24,7 @@ vi.mock('next/cache', async () => {
   const running = new AsyncLocalStorage<string>()
   return {
     unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>, keyParts: string[]) => {
-      const name = keyParts.join(',')
+      const name = keyParts.slice(1).join(',') /* after the build's id (src/utilities/cache.ts) */
       return async (...args: unknown[]) => {
         const outer = running.getStore()
         if (outer) throw new Error(`${name} is called inside ${outer}, which Next.js won't cache`)
@@ -244,8 +244,15 @@ describe('the site search', () => {
       const { default: SearchPage } = await import('@/app/(frontend)/search/page')
       return renderToStaticMarkup(await SearchPage({ searchParams: Promise.resolve({ q }) }))
     }
-    const headings = (html: string) =>
-      [...html.matchAll(/<h2[^>]*>(.*?)<\/h2>/g)].map(([, text]) => text)
+    const metadata = async (q?: string | string[]) => {
+      const { generateMetadata } = await import('@/app/(frontend)/search/page')
+      return generateMetadata({ searchParams: Promise.resolve({ q }) })
+    }
+    const headings = (html: string, level = 2) =>
+      [...html.matchAll(new RegExp(`<h${level}[^>]*>(.*?)</h${level}>`, 'g'))].map(
+        ([, text]) => text,
+      )
+    const NOTHING_FOUND = 'No sermons, speakers or series match'
     const links = (html: string) =>
       [...html.matchAll(/<a [^>]*href="([^"]*)"[^>]*>(.*?)<\/a>/g)].map(([, href, text]) => ({
         href: href.replace(/&amp;/g, '&'),
@@ -261,7 +268,27 @@ describe('the site search', () => {
           { href: `/sermons/series/${slugs.grace}`, text: 'Amazing Grace' },
         ]),
       )
-      expect(html).not.toContain('No results found.')
+      expect(html).not.toContain(NOTHING_FOUND)
+    })
+
+    it('has the site’s page heading, as the other pages do', async () => {
+      for (const q of [undefined, 'grace', 'zzzz']) {
+        const html = await searchPage(q)
+        expect(html).toContain('data-header-overlay')
+        expect(headings(html, 1)).toEqual(['Search'])
+      }
+    })
+
+    it('lists the speakers and series it finds as their own pages do, with their sermons', async () => {
+      const html = await searchPage('grace')
+      // Six sermons in the series, the latest in June 2023
+      expect(headings(html, 3)).toContain(
+        `<a class="hover:underline" href="/sermons/series/${slugs.grace}">Amazing Grace</a>`,
+      )
+      expect(html).toMatch(/Amazing Grace<\/a><\/h3><p[^>]*>6 sermons.*most recent.*June 5, 2023/)
+
+      const speakers = await searchPage('álvarez')
+      expect(speakers).toMatch(/José Álvarez<\/a><\/h3><p[^>]*>2 sermons.*February 2, 2025/)
     })
 
     it('links to the speakers it finds, and to sermons on a passage', async () => {
@@ -286,7 +313,7 @@ describe('the site search', () => {
           const html = await searchPage(q)
           expect(headings(html)).toEqual([])
           expect(html).toMatch(/<input[^>]*name="q"/)
-          expect(html).not.toContain('No results found.')
+          expect(html).not.toContain(NOTHING_FOUND)
         }
         expect(find).not.toHaveBeenCalled()
       } finally {
@@ -295,14 +322,54 @@ describe('the site search', () => {
       expect(cachedNames()).toEqual([])
     })
 
-    it('says when nothing is found', async () => {
+    it('leaves the box the site’s own focus outline', async () => {
+      const box = /<input[^>]*name="q"[^>]*>/.exec(await searchPage())?.[0] ?? ''
+      const classes = /class="([^"]*)"/.exec(box)?.[1].split(' ') ?? []
+      expect(classes).toContain('border-navy')
+      // An outline or ring of its own would replace globals.css' 3px one, as it once did
+      expect(classes.filter((name) => /(^|:)(outline|ring)(-|$)/.test(name))).toEqual([])
+    })
+
+    it('says when nothing is found, and links to all the sermons', async () => {
       const html = await searchPage('zzzz')
       expect(headings(html)).toEqual([])
-      expect(html).toContain('No results found.')
+      expect(html).toContain(`${NOTHING_FOUND} “zzzz”.`)
+      expect(links(html)).toContainEqual({ href: '/sermons', text: 'see all sermons' })
+
+      // It repeats the search, which may be one long word or a pasted address: that wraps, rather
+      // than widening the page past a phone's screen
+      const long = await searchPage(`https://example.com/${'z'.repeat(80)}`)
+      expect(long).toMatch(
+        new RegExp(`<p class="[^"]*\\[overflow-wrap:anywhere\\][^"]*">${NOTHING_FOUND}`),
+      )
     })
 
     it('shows what was searched for in the box', async () => {
       expect(await searchPage('  living   water ')).toMatch(/<input[^>]*value="living water"/)
+      // As the sermon search reads it: the first one, at most 100 characters
+      expect(await searchPage(['zzzz', 'grace'])).toContain(`${NOTHING_FOUND} “zzzz”.`)
+      const long = await searchPage(`zzzz ${'y'.repeat(200)}`)
+      expect(long).toMatch(new RegExp(`<input[^>]*value="zzzz ${'y'.repeat(95)}"`))
+      expect(long).toContain(`“zzzz ${'y'.repeat(95)}”`)
+    })
+
+    it('keeps searches out of search engines, under the search page’s own address', async () => {
+      const page = await metadata()
+      expect(page).toMatchObject({
+        title: 'Search | Coloma Bible Church',
+        description: expect.stringContaining('sermons'),
+        alternates: { canonical: '/search' },
+      })
+      expect(page.robots).toBeUndefined()
+      // Nothing to search for is the page itself
+      expect((await metadata('   ')).robots).toBeUndefined()
+
+      for (const q of ['grace', ['grace'], 'zzzz']) {
+        expect(await metadata(q)).toMatchObject({
+          alternates: { canonical: '/search' },
+          robots: { index: false, follow: true },
+        })
+      }
     })
 
     it('searches sermons for the shortened words', async () => {

@@ -13,6 +13,7 @@ import {
   logResetRequest,
   logSignIn,
   noteGlobalSave,
+  noteOwnAccountDeleted,
   noteSave,
   notePending,
   noteSignIn,
@@ -20,7 +21,7 @@ import {
 import { attributeJobs } from './record'
 
 type Logged = {
-  /** Who may read its entries; editors unless it's about accounts */
+  /** Who may read its entries; editors unless it's about accounts or visitors' details */
   audience?: Audience
   /** Whether updates are recorded, not only creates and deletes */
   updates?: boolean
@@ -50,18 +51,22 @@ const LOGGED: Record<string, Logged> = {
   // The weekly snapshot adds one each Sunday, as "the Sunday bulletin snapshot"
   bulletins: {},
   hymns: {},
+  // Messages from the Contact page hold visitors' details: only "a visitor sent a message" is
+  // recorded, and which fields staff changed (Replied)
+  messages: { audience: 'admins' },
 }
 
 // Media folders, which Payload adds after the plugins have run, and only edits in a drawer
 const FOLDERS: Logged = { historyLink: false, labels: { singular: 'Folder', plural: 'Folders' } }
 
-/** The header, footer, site settings, and the home, About, Resources and Contact pages */
+/** The header, footer, site settings, and the home, About, Sermons, Resources and Contact pages */
 const LOGGED_GLOBALS = [
   'header',
   'footer',
   'site-settings',
   'home-page',
   'about-page',
+  'sermons-page',
   'resources-page',
   'contact-page',
 ]
@@ -135,6 +140,8 @@ function withActivity(collection: CollectionConfig, options: Logged): Collection
       afterDelete: [...(hooks.afterDelete ?? []), logDelete(item)],
       ...(auth
         ? {
+            // Last, once the collection's own hooks have let the delete go ahead
+            beforeDelete: [...(hooks.beforeDelete ?? []), noteOwnAccountDeleted],
             afterLogin: [...(hooks.afterLogin ?? []), logSignIn(item)],
             afterError: [...(hooks.afterError ?? []), logFailedSignIn(item)],
             afterForgotPassword: [...(hooks.afterForgotPassword ?? []), logResetRequest(item)],

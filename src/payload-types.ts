@@ -79,6 +79,7 @@ export interface Config {
     'groupme-posts': GroupMePost;
     bulletins: Bulletin;
     hymns: Hymn;
+    messages: Message;
     activity: ActivityEntry;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
@@ -105,6 +106,7 @@ export interface Config {
     'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
     hymns: HymnsSelect<false> | HymnsSelect<true>;
+    messages: MessagesSelect<false> | MessagesSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
@@ -120,6 +122,7 @@ export interface Config {
   globals: {
     'home-page': HomePage;
     'about-page': AboutPage;
+    'sermons-page': SermonsPage;
     'resources-page': ResourcesPage;
     'contact-page': ContactPage;
     header: Header;
@@ -130,6 +133,7 @@ export interface Config {
   globalsSelect: {
     'home-page': HomePageSelect<false> | HomePageSelect<true>;
     'about-page': AboutPageSelect<false> | AboutPageSelect<true>;
+    'sermons-page': SermonsPageSelect<false> | SermonsPageSelect<true>;
     'resources-page': ResourcesPageSelect<false> | ResourcesPageSelect<true>;
     'contact-page': ContactPageSelect<false> | ContactPageSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
@@ -145,6 +149,7 @@ export interface Config {
   jobs: {
     tasks: {
       snapshotBulletin: TaskSnapshotBulletin;
+      bulletinPreviews: TaskBulletinPreviews;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -534,7 +539,7 @@ export interface User {
    */
   name: string;
   /**
-   * Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, and post to GroupMe. Admins can also manage accounts.
+   * Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, post to GroupMe and answer the Contact page’s messages. Admins can also manage accounts and choose where those messages are emailed.
    */
   roles?: ('admin' | 'editor')[] | null;
   updatedAt: string;
@@ -873,6 +878,13 @@ export interface Bulletin {
    * Weekly snapshot: saved from the Google Doc on Sunday morning. Uploaded by an editor: someone uploaded the PDF here. Restored from version history: made later from the Doc’s past versions.
    */
   source: 'snapshot' | 'uploaded' | 'history';
+  /**
+   * A picture of the PDF’s first page, which the website shows with this bulletin. The website makes it by itself a minute or so after a PDF is saved, so there’s nothing to do here. Until it’s ready, the website shows a PDF icon instead.
+   */
+  preview?: (number | null) | Media;
+  previewDue?: boolean | null;
+  previewTries?: number | null;
+  previewRetryAt?: string | null;
   prefix?: string | null;
   _objectKey?: string | null;
   updatedAt: string;
@@ -906,6 +918,33 @@ export interface Hymn {
   createdAt: string;
 }
 /**
+ * Messages sent from the Contact page. Each is also emailed to info@colomabible.org (or the address an admin chose in Site settings). Tick Replied once someone has answered. Messages are kept until someone deletes them: delete old ones you no longer need.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages".
+ */
+export interface Message {
+  id: number;
+  createdAt: string;
+  name: string;
+  /**
+   * Reply to the visitor at this address.
+   */
+  email: string;
+  phone?: string | null;
+  message: string;
+  /**
+   * Tick this once someone has answered, so nobody answers twice.
+   */
+  replied?: boolean | null;
+  /**
+   * Ticked by the website once the email went out. If it isn’t, the email failed: nobody has seen this message yet except here.
+   */
+  emailed?: boolean | null;
+  page?: string | null;
+  updatedAt: string;
+}
+/**
  * Who changed what on the website, and when. Use Filters to see one person, one kind of item or one sort of change. It says which fields changed, never what was in them.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -916,7 +955,7 @@ export interface ActivityEntry {
   createdAt: string;
   summary?: string | null;
   /**
-   * Their name and email at the time, so they stay when an account is renamed or removed. Anyone can give their account any name, but no two accounts share an email. A change nobody signed in made says what made it: a script or scheduled publishing.
+   * Their name and email at the time, so they stay when an account is renamed or removed. Anyone can give their account any name, but no two accounts share an email. A change nobody signed in made says what made it: a visitor, a script or scheduled publishing.
    */
   who?: string | null;
   user?: (number | null) | User;
@@ -932,6 +971,7 @@ export interface ActivityEntry {
     | 'restoredDraft'
     | 'restoredUnpublished'
     | 'deleted'
+    | 'messageSent'
     | 'speakerConfirmed'
     | 'speakerUnconfirmed'
     | 'signedIn'
@@ -956,9 +996,11 @@ export interface ActivityEntry {
         | 'groupme-posts'
         | 'bulletins'
         | 'hymns'
+        | 'messages'
         | 'payload-folders'
         | 'home-page'
         | 'about-page'
+        | 'sermons-page'
         | 'resources-page'
         | 'contact-page'
         | 'header'
@@ -1048,7 +1090,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'snapshotBulletin' | 'schedulePublish';
+        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1081,7 +1123,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'snapshotBulletin' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -1151,6 +1193,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'hymns';
         value: number | Hymn;
+      } | null)
+    | ({
+        relationTo: 'messages';
+        value: number | Message;
       } | null)
     | ({
         relationTo: 'payload-folders';
@@ -1599,6 +1645,10 @@ export interface BulletinsSelect<T extends boolean = true> {
   sunday?: T;
   title?: T;
   source?: T;
+  preview?: T;
+  previewDue?: T;
+  previewTries?: T;
+  previewRetryAt?: T;
   prefix?: T;
   _objectKey?: T;
   updatedAt?: T;
@@ -1621,6 +1671,21 @@ export interface HymnsSelect<T extends boolean = true> {
   introduced?: T;
   updatedAt?: T;
   createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "messages_select".
+ */
+export interface MessagesSelect<T extends boolean = true> {
+  createdAt?: T;
+  name?: T;
+  email?: T;
+  phone?: T;
+  message?: T;
+  replied?: T;
+  emailed?: T;
+  page?: T;
+  updatedAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1813,7 +1878,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -1847,10 +1912,8 @@ export interface AboutPage {
    */
   services: {
     name: string;
-    /**
-     * When it starts, like 9:45 am.
-     */
-    time: string;
+    service: string;
+    time?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
@@ -1923,6 +1986,52 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons (in the left menu). They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermons-page".
+ */
+export interface SermonsPage {
+  id: number;
+  hero: {
+    /**
+     * A word or two in large type over the photo. Screen readers say “Sermons:” before it, so it names the page for people who can’t see it.
+     */
+    heading: string;
+    /**
+     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    photo?: (number | null) | Media;
+  };
+  latest: {
+    heading: string;
+    /**
+     * A sentence under the heading. A blank line starts a new paragraph. Leave empty to show none.
+     */
+    intro?: string | null;
+  };
+  archive: {
+    heading: string;
+    /**
+     * A sentence or two under the heading, above the “Browse by” links. A blank line starts a new paragraph. Leave empty to show none.
+     */
+    intro?: string | null;
+  };
+  meta?: {
+    /**
+     * What search results and shared links show under the church’s name. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
+     */
+    description?: string | null;
+    /**
+     * Shown when someone shares the Sermons page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     */
+    image?: (number | null) | Media;
+  };
+  _status?: ('draft' | 'published') | null;
+  updatedAt?: string | null;
+  createdAt?: string | null;
+}
+/**
  * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1961,7 +2070,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. The About page’s Services have their own times: change a time there too. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".
@@ -2057,7 +2166,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the Contact page and the footer change too. The About page lists the services with their own times: if a time changes, change it there too (About page > Services).
+ * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2065,7 +2174,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page and the Contact page. The About page has its own times: if a time changes, change it there too (About page > Services).
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).
    */
   serviceTimes?:
     | {
@@ -2099,6 +2208,10 @@ export interface SiteSetting {
    * Where visitors can write to the church.
    */
   email?: string | null;
+  /**
+   * The one email address that each message sent from the Contact page’s form is emailed to. Leave empty to use info@colomabible.org. Every message is also kept under Messages. Only admins see this.
+   */
+  contactFormRecipient?: string | null;
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -2208,6 +2321,7 @@ export interface AboutPageSelect<T extends boolean = true> {
     | T
     | {
         name?: T;
+        service?: T;
         time?: T;
         lines?:
           | T
@@ -2248,6 +2362,40 @@ export interface AboutPageSelect<T extends boolean = true> {
               label?: T;
               url?: T;
             };
+      };
+  meta?:
+    | T
+    | {
+        description?: T;
+        image?: T;
+      };
+  _status?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  globalType?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "sermons-page_select".
+ */
+export interface SermonsPageSelect<T extends boolean = true> {
+  hero?:
+    | T
+    | {
+        heading?: T;
+        photo?: T;
+      };
+  latest?:
+    | T
+    | {
+        heading?: T;
+        intro?: T;
+      };
+  archive?:
+    | T
+    | {
+        heading?: T;
+        intro?: T;
       };
   meta?:
     | T
@@ -2386,6 +2534,7 @@ export interface SiteSettingsSelect<T extends boolean = true> {
       };
   phone?: T;
   email?: T;
+  contactFormRecipient?: T;
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;
@@ -2418,6 +2567,17 @@ export interface TaskSnapshotBulletin {
   input?: unknown;
   output: {
     result?: string | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskBulletinPreviews".
+ */
+export interface TaskBulletinPreviews {
+  input?: unknown;
+  output: {
+    made?: number | null;
+    failed?: number | null;
   };
 }
 /**

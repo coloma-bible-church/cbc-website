@@ -2,9 +2,13 @@
 import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { DUPLICATE_WINDOW_MS, NOT_SET_UP } from '@/collections/GroupMePosts/endpoints/post'
+import {
+  DUPLICATE_WINDOW_MS,
+  NOT_SET_UP,
+  OFF_ON_STAGING,
+} from '@/collections/GroupMePosts/endpoints/post'
 import { MESSAGE_LIMIT, signature } from '@/groupme/announcement'
-import { GROUPME_POST_URL } from '@/groupme/bot'
+import { GROUPME_POST_URL, sendToGroupMe } from '@/groupme/bot'
 import type { GroupMePost, User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -459,5 +463,24 @@ describe('before GroupMe is set up', () => {
   it('still turns away anyone who couldn’t post anyway', async () => {
     vi.stubEnv('GROUPME_BOT_ID', undefined)
     expect((await post('Hello', null)).status).toBe(403)
+  })
+})
+
+describe('on the staging site', () => {
+  beforeEach(() => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+  })
+
+  it('says posting is switched off, and posts and records nothing, even with a bot id', async () => {
+    const res = await post('Hello')
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ message: OFF_ON_STAGING })
+    expect(groupMe).not.toHaveBeenCalled()
+    expect(await records()).toEqual([])
+  })
+
+  it('never reaches GroupMe, whatever the caller', async () => {
+    expect(await sendToGroupMe(BOT_ID, 'Hello')).toMatchObject({ outcome: 'failed' })
+    expect(groupMe).not.toHaveBeenCalled()
   })
 })

@@ -8,10 +8,8 @@ import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { findPage, getPage, getPublishedPages } from '@/collections/Pages/queries'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { getPreviewUser } from '@/utilities/drafts'
-import { getServerSideURL } from '@/utilities/getURL'
-import { DEFAULT_OG_IMAGE, mergeOpenGraph } from '@/utilities/mergeOpenGraph'
+import { pageMetadata } from '@/utilities/pageMetadata'
 import { payloadClient } from '@/utilities/payloadClient'
-import { pageTitle } from '@/utilities/siteName'
 
 // A page is cached and refreshed when it's published or a photo in Media changes
 // (src/collections/Pages/queries.ts); this is only the safety net
@@ -63,21 +61,11 @@ export async function generateMetadata({ params }: Args): Promise<Metadata> {
   if (!page) return {}
 
   const heading = page.layout?.find((block) => block.blockType === 'pageHeading')
-  const description = page.meta?.description?.trim() || heading?.intro?.trim() || undefined
-  const picture = typeof page.meta?.image === 'object' ? page.meta.image : undefined
-  const imagePath = picture?.sizes?.og?.url || picture?.url || DEFAULT_OG_IMAGE
-  const imageUrl = /^https?:\/\//.test(imagePath) ? imagePath : `${getServerSideURL()}${imagePath}`
-  const path = `/${page.slug}`
-
-  return {
-    title: pageTitle(page.title),
-    description,
-    alternates: { canonical: path },
-    openGraph: mergeOpenGraph({
-      title: pageTitle(page.title),
-      description,
-      url: path,
-      images: [{ url: imageUrl }],
-    }),
-  }
+  return pageMetadata({
+    title: page.title,
+    // Without one of its own, the introduction under its heading
+    description: page.meta?.description?.trim() || heading?.intro?.trim(),
+    path: `/${page.slug}`,
+    image: page.meta?.image,
+  })
 }

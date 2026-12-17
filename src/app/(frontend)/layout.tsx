@@ -7,12 +7,14 @@ import React from 'react'
 import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/Footer/Component'
 import { Header } from '@/Header/Component'
+import { StagingBanner } from '@/components/StagingBanner'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { SITE_NAME } from '@/utilities/siteName'
 import { draftMode } from 'next/headers'
 
 import './globals.css'
 import { getServerSideURL } from '@/utilities/getURL'
+import { isStaging } from '@/utilities/siteEnvironment'
 
 // Headings, the menu and buttons: SemiBold, and Thin for the big section words
 const poppins = Poppins({
@@ -47,6 +49,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to main content
         </a>
+        <StagingBanner />
         <AdminBar
           adminBarProps={{
             preview: isEnabled,
@@ -71,4 +74,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
   },
+  // The staging site's pages ask search engines to leave them alone, besides its X-Robots-Tag
+  // header and robots.txt, which its build sets (next.config.ts, next-sitemap.config.cjs)
+  ...(isStaging() ? { robots: { index: false, follow: false } } : {}),
 }

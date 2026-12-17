@@ -30,11 +30,20 @@ describe('the sermon player', () => {
     )
     // Made from the recording's public id, never its id
     const download = '/sermons/audio/0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e.mp3?download'
-    expect(screen.getByRole('link', { name: 'Download MP3' }).getAttribute('href')).toBe(download)
+    expect(screen.getByRole('link', { name: 'Download Audio' }).getAttribute('href')).toBe(download)
     expect([...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
       download,
       download,
     ])
+  })
+
+  it('says “Download Audio”, as the sermon lists do, then what the file is', () => {
+    expect(player(recording).querySelector('p')?.textContent).toBe(
+      'Download Audio (MP3, 45 min, 40 MB)',
+    )
+    // The format is all there is to say of a file without its length or size
+    const m4a = { ...recording, filename: 'Sermon 3.m4a', duration: null, filesize: null }
+    expect(player(m4a).querySelector('p')?.textContent).toBe('Download Audio (M4A)')
   })
 
   it('only plays a recording that has no public id yet, which has no address', () => {

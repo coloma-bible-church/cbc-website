@@ -1,10 +1,9 @@
 import type { Payload } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-
-import { HYMNS_TAG } from '@/collections/Hymns/hooks/revalidateHymns'
 import type { Hymn } from '@/payload-types'
+import { HYMNS_TAG } from '@/utilities/cacheTags'
 import { payloadClient } from '@/utilities/payloadClient'
+import { cached } from '@/utilities/cache'
 
 export type NewHymn = Pick<Hymn, 'id' | 'title' | 'youtubeUrl'>
 
@@ -23,7 +22,7 @@ export async function findNewestHymns(payload: Payload, limit = 3): Promise<NewH
 }
 
 /** The three newest hymns, cached until a hymn changes (see revalidateHymns) or for an hour */
-export const getNewestHymns = unstable_cache(
+export const getNewestHymns = cached(
   async () => findNewestHymns(await payloadClient()),
   ['newest-hymns'],
   { tags: [HYMNS_TAG], revalidate: 3600 },

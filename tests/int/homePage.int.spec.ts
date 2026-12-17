@@ -441,8 +441,8 @@ describe('the Home page global on a database', () => {
     })
     expect(content.hero.photo.media?.id).toBe(photo.id)
     expect(content.serviceTimes).toEqual([
-      { name: 'Sun. Morning', time: '11:00 am' },
-      { name: 'Prayer Meeting', time: '6:30 pm' },
+      { name: 'Sun. Morning', time: '11:00\u00a0am' },
+      { name: 'Prayer Meeting', time: '6:30\u00a0pm' },
     ])
     expect(content.mission).toBe('Typing a new mission…')
     expect(content.whatToExpect).toEqual({
@@ -481,14 +481,15 @@ describe('the Home page global on a database', () => {
         id: 1,
         sunday: '2026-12-13',
         title: 'Sunday, December 13, 2026',
-        url: '/api/bulletins/file/2026-12-13-bulletin.pdf',
+        url: '/bulletins/2026-12-13.pdf',
         filesize: 120_000,
       }),
     ).toEqual({
       title: 'Sunday, December 13, 2026',
       sunday: '2026-12-13',
-      href: '/api/bulletins/file/2026-12-13-bulletin.pdf',
+      href: '/bulletins/2026-12-13.pdf',
       filesize: 120_000,
+      preview: null,
     })
     // Nothing to link to
     expect(

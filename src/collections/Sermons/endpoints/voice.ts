@@ -10,7 +10,8 @@ import {
   strengthOf,
   suggestSpeakers,
 } from '@/sermons/voice/match'
-import { getReferences, VOICES_TAG, voiceOfRecording } from '@/sermons/voice/recordings'
+import { getReferences, voiceOfRecording } from '@/sermons/voice/recordings'
+import { VOICES_TAG } from '@/utilities/cacheTags'
 
 const isId = (value: unknown): value is number | string =>
   (typeof value === 'number' && Number.isSafeInteger(value)) ||

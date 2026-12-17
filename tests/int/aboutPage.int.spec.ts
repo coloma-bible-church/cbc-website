@@ -6,7 +6,14 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AboutPage as AboutPageConfig } from '@/AboutPage/config'
 import type { AboutBuiltInPhotos } from '@/AboutPage/data'
 import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
-import type { AboutPage, ActivityEntry, Media, User } from '@/payload-types'
+import {
+  SERVICE_ERRORS,
+  serviceChoice,
+  serviceNote,
+  serviceRowLabel,
+  siteServicesOf,
+} from '@/AboutPage/siteServices'
+import type { AboutPage, ActivityEntry, Media, SiteSetting, User } from '@/payload-types'
 import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
 import { paragraphsOf } from '@/utilities/mediaPhoto'
 import { startTestPayload } from '../helpers/testPayload'
@@ -76,11 +83,35 @@ describe('the About page global’s shape and defaults', () => {
     expect(defaultOf('beliefs.articles')).toBe(ABOUT_DEFAULTS.beliefs.articles)
   })
 
-  it('has the four services of Site settings, with the same names and times', () => {
-    expect(ABOUT_DEFAULTS.services.map(({ name, time }) => ({ name, time }))).toEqual(
-      DEFAULT_SERVICE_TIMES.map(({ name, time }) => ({ name, time })),
+  it('has the four services of Site settings, each picked by its id, with the same names', () => {
+    expect(ABOUT_DEFAULTS.services.map(({ name, service }) => ({ name, service }))).toEqual(
+      DEFAULT_SERVICE_TIMES.map(({ name, id }) => ({ name, service: id })),
     )
-    expect(ABOUT_DEFAULTS.services[3]).toMatchObject({ time: '6:30 pm' })
+    // What the About page's rows (and the migration that linked them) point at: never changed
+    expect(DEFAULT_SERVICE_TIMES.map(({ id }) => id)).toEqual([
+      'sunday-school',
+      'sunday-morning-worship',
+      'sunday-evening-worship',
+      'wednesday-evening',
+    ])
+  })
+
+  it('picks each service from Site settings, and no longer asks for a time of its own', () => {
+    expect(configField('services.service')).toMatchObject({
+      type: 'text',
+      required: true,
+      admin: {
+        components: {
+          Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',
+          Diff: '@/AboutPage/SiteServiceAdmin#SiteServiceDiff',
+        },
+      },
+    })
+    // Kept, unread, until a later release drops its column
+    const time = configField('services.time')
+    expect(time).toMatchObject({ type: 'text', admin: { hidden: true } })
+    expect(time).not.toHaveProperty('required')
+    expect(time).not.toHaveProperty('validate')
   })
 
   it('gives each service one to three lines, and Sunday morning three', () => {
@@ -210,13 +241,33 @@ describe('the About page global on a database', () => {
     expect(data.withAboutDefaults(await data.getAboutPage())).toEqual(ABOUT_DEFAULTS)
   })
 
-  it('turns down a service with no name, a bad time, or the wrong number of lines', async () => {
+  // Also before anything is saved: Site settings too shows its defaults
+  it('shows each service’s day and time from Site settings, before either is first saved', async () => {
+    const content = await data.getAboutContent({ photos: BUILT_IN })
+    expect(content.services.map(({ name, when }) => [name, when])).toEqual([
+      ['Sunday School', 'Sunday, 9:45\u00a0am'],
+      ['Sunday Morning Worship', 'Sunday, 11:00\u00a0am'],
+      ['Sunday Evening Worship', 'Sunday, 6:00\u00a0pm'],
+      ['Wednesday Evening Bible Study and Prayer Meeting', 'Wednesday, 6:30\u00a0pm'],
+    ])
+  })
+
+  it('turns down a service with no name, no service, or the wrong number of lines', async () => {
     const service = ABOUT_DEFAULTS.services[0]
     expect(await errorsOf(publish({ services: [{ ...service, name: '' }] }))).toEqual([
       expect.objectContaining({ path: 'services.0.name' }),
     ])
-    expect(await errorsOf(publish({ services: [{ ...service, time: 'soon' }] }))).toEqual([
-      expect.objectContaining({ path: 'services.0.time' }),
+    for (const missing of ['', null]) {
+      expect(
+        await errorsOf(publish({ services: [{ ...service, service: missing as string }] })),
+      ).toEqual([
+        expect.objectContaining({ path: 'services.0.service', message: SERVICE_ERRORS.none }),
+      ])
+    }
+    expect(
+      await errorsOf(publish({ services: [{ ...service, service: 'no-such-service' }] })),
+    ).toEqual([
+      expect.objectContaining({ path: 'services.0.service', message: SERVICE_ERRORS.gone }),
     ])
     expect(await errorsOf(publish({ services: [{ ...service, lines: [] }] }))).toEqual([
       expect.objectContaining({ path: 'services.0.lines' }),
@@ -350,11 +401,12 @@ describe('the About page global on a database', () => {
     })
     // Four built-in photos, in order, for the four default services
     expect(content.services.map((s) => s.photo)).toEqual(BUILT_IN.services)
-    expect(content.services.map((s) => s.time)).toEqual([
-      '9:45 am',
-      '11:00 am',
-      '6:00 pm',
-      '6:30 pm',
+    // Site settings' days and times, as the site writes them, with a no-break space before am or pm
+    expect(content.services.map((s) => s.when)).toEqual([
+      'Sunday, 9:45\u00a0am',
+      'Sunday, 11:00\u00a0am',
+      'Sunday, 6:00\u00a0pm',
+      'Wednesday, 6:30\u00a0pm',
     ])
     expect(content.beliefs.articles).toHaveLength(8)
     expect(content.beliefs.articles[0].paragraphs).toHaveLength(3)
@@ -379,6 +431,62 @@ describe('the About page global on a database', () => {
     expect(content.constitution).toBeNull()
   })
 
+  it('keeps each service through a rename in Site settings, and leaves out a deleted one’s time', async () => {
+    const settings = { slug: 'site-settings', context: { disableRevalidate: true } } as const
+    // Site settings as the admin first saves it: the defaults keep their ids
+    const unsaved = await payload.findGlobal({ slug: 'site-settings' })
+    await payload.updateGlobal({ ...settings, data: { serviceTimes: unsaved.serviceTimes } })
+    const saved = (await payload.findGlobal({ slug: 'site-settings' })).serviceTimes!
+    expect(saved.map(({ id }) => id)).toEqual(DEFAULT_SERVICE_TIMES.map(({ id }) => id))
+
+    // Sunday School renamed and moved, and the Wednesday service deleted
+    const [school, morning, evening] = saved
+    await payload.updateGlobal({
+      ...settings,
+      data: {
+        serviceTimes: [
+          { ...school, name: 'Sunday Bible Classes', time: '9:30 am' },
+          morning,
+          evening,
+        ],
+      },
+    })
+    const content = await data.getAboutContent({ photos: BUILT_IN })
+    expect(content.services.map(({ name, when }) => [name, when])).toEqual([
+      ['Sunday School', 'Sunday, 9:30\u00a0am'],
+      ['Sunday Morning Worship', 'Sunday, 11:00\u00a0am'],
+      ['Sunday Evening Worship', 'Sunday, 6:00\u00a0pm'],
+      // Its time left out, and the rest of the page as it was
+      ['Wednesday Evening Bible Study and Prayer Meeting', ''],
+    ])
+    expect(content.services[3].lines).toEqual(['Join us for Bible study and prayer.'])
+
+    // The admin says so, and publishing the page again asks for another service
+    const services = siteServicesOf(await payload.findGlobal({ slug: 'site-settings' }))
+    const rows = (await read()).services!
+    expect(rows.map((row) => serviceRowLabel(row, services))).toEqual([
+      'Sunday School: Sunday, 9:30\u00a0am',
+      'Sunday Morning Worship: Sunday, 11:00\u00a0am',
+      'Sunday Evening Worship: Sunday, 6:00\u00a0pm',
+      'Wednesday Evening Bible Study and Prayer Meeting: no time, pick its service',
+    ])
+    expect(serviceNote(services, rows[0].service)).toBe(
+      'Time on the site: Sunday, 9:30\u00a0am, from Site settings. To change it, change the service there.',
+    )
+    expect(serviceNote(services, rows[3].service)).toMatch(/^This row’s service is no longer in/)
+    expect(await errorsOf(publish({ services: rows }))).toEqual([
+      expect.objectContaining({ path: 'services.3.service', message: SERVICE_ERRORS.gone }),
+    ])
+    await publish({ services: [...rows.slice(0, 3), { ...rows[3], service: evening.id! }] })
+    expect((await data.getAboutContent({ photos: BUILT_IN })).services[3].when).toBe(
+      'Sunday, 6:00\u00a0pm',
+    )
+
+    // Back as they were, for the tests after this one
+    await payload.updateGlobal({ ...settings, data: { serviceTimes: saved } })
+    await publish({ services: ABOUT_DEFAULTS.services })
+  })
+
   it('can be unpublished, which puts the defaults back on the site', async () => {
     const unpublish = await api(
       '/globals/about-page',
@@ -393,25 +501,35 @@ describe('the About page global on a database', () => {
 })
 
 describe('the sections’ content from plain data', () => {
+  // Site settings' services as an editor saved them: one added, with an id Payload made up
+  const settings: Pick<SiteSetting, 'serviceTimes'> = {
+    serviceTimes: [
+      ...DEFAULT_SERVICE_TIMES,
+      { id: '6b2363451c7f06758396ec39', name: 'Prayer', day: 'thursday', time: '7 pm' },
+    ],
+  }
+
   it('cycles the built-in photos for a fifth service, and breaks paragraphs at blank lines', async () => {
     const data = await import('@/AboutPage/data')
     const five = [
       ...ABOUT_DEFAULTS.services,
-      { name: 'Prayer', time: '7 pm', lines: [{ text: 'Pray.' }] },
+      { name: 'Prayer', service: '6b2363451c7f06758396ec39', lines: [{ text: 'Pray.' }] },
     ]
     const content = data.toAboutContent({
       about: { ...ABOUT_DEFAULTS, services: five },
+      settings,
       photos: BUILT_IN,
     })
     expect(content.services).toHaveLength(5)
     expect(content.services[4].photo).toBe(BUILT_IN.services[0])
-    expect(content.services[4].time).toBe('7:00 pm')
+    expect(content.services[4].when).toBe('Thursday, 7:00\u00a0pm')
     // Reordered or removed rows keep their own photos
     const moved = data.toAboutContent({
       about: {
         ...ABOUT_DEFAULTS,
         services: [ABOUT_DEFAULTS.services[3], ABOUT_DEFAULTS.services[1]],
       },
+      settings,
       photos: BUILT_IN,
     })
     expect(moved.services.map((service) => service.photo)).toEqual([
@@ -426,9 +544,10 @@ describe('the sections’ content from plain data', () => {
           ABOUT_DEFAULTS.services[0],
           ABOUT_DEFAULTS.services[1],
           ABOUT_DEFAULTS.services[3],
-          { name: 'Youth Group', time: '7 pm', lines: [] },
+          { name: 'Youth Group', service: '6b2363451c7f06758396ec39', lines: [] },
         ],
       },
+      settings,
       photos: BUILT_IN,
     })
     expect(swapped.services.map((service) => service.photo)).toEqual([
@@ -442,5 +561,83 @@ describe('the sections’ content from plain data', () => {
       'Two lines.',
       'Three.',
     ])
+  })
+
+  it('gives each service its Site settings service’s day and time, by id, and none without one', async () => {
+    const data = await import('@/AboutPage/data')
+    const [school] = ABOUT_DEFAULTS.services
+    const whens = (services: AboutPage['services'], saved: typeof settings | null = settings) =>
+      data
+        .toAboutContent({
+          about: { ...ABOUT_DEFAULTS, services },
+          settings: saved,
+          photos: BUILT_IN,
+        })
+        .services.map(({ when }) => when)
+    expect(whens([school, { ...school, service: '6b2363451c7f06758396ec39' }])).toEqual([
+      'Sunday, 9:45\u00a0am',
+      'Thursday, 7:00\u00a0pm',
+    ])
+    // Its own name doesn't matter: the id does
+    expect(whens([{ ...school, name: 'Prayer' }])).toEqual(['Sunday, 9:45\u00a0am'])
+    // Not picked, or no longer in Site settings, or no Site settings to read
+    expect(
+      whens([
+        { ...school, service: '' },
+        { ...school, service: 'gone' },
+      ]),
+    ).toEqual(['', ''])
+    expect(whens([school], null)).toEqual([''])
+  })
+})
+
+describe('picking a service in the admin', () => {
+  const services = siteServicesOf({ serviceTimes: DEFAULT_SERVICE_TIMES })
+
+  it('lists Site settings’ services with their days and times, leaving out any without a name', () => {
+    expect(services.map(({ id, name, when }) => [id, name, when])).toEqual([
+      ['sunday-school', 'Sunday School', 'Sunday, 9:45\u00a0am'],
+      ['sunday-morning-worship', 'Sunday Morning Worship', 'Sunday, 11:00\u00a0am'],
+      ['sunday-evening-worship', 'Sunday Evening Worship', 'Sunday, 6:00\u00a0pm'],
+      [
+        'wednesday-evening',
+        'Wednesday Evening Bible Study and Prayer Meeting',
+        'Wednesday, 6:30\u00a0pm',
+      ],
+    ])
+    expect(
+      siteServicesOf({ serviceTimes: [{ id: 'a', name: ' ', day: 'sunday', time: '9 am' }] }),
+    ).toEqual([])
+    expect(siteServicesOf(null)).toEqual([])
+  })
+
+  it('says under the list, and in the row’s label, what time the page shows, or what to do', () => {
+    expect(serviceNote(services, 'sunday-school')).toBe(
+      'Time on the site: Sunday, 9:45\u00a0am, from Site settings. To change it, change the service there.',
+    )
+    expect(serviceNote(services, null)).toBe(
+      'Pick the service this row is about. The page shows its day and time from Site settings.',
+    )
+    expect(serviceNote(services, 'gone')).toBe(
+      'This row’s service is no longer in Site settings, so the page shows no time for it. Pick one from the list.',
+    )
+    expect(serviceNote([], null)).toMatch(/^Site settings has no services yet/)
+
+    expect(serviceRowLabel({ name: 'Sunday School', service: 'sunday-school' }, services)).toBe(
+      'Sunday School: Sunday, 9:45\u00a0am',
+    )
+    expect(serviceRowLabel({ name: 'Prayer', service: null }, services)).toBe(
+      'Prayer: no time, pick its service',
+    )
+    expect(serviceRowLabel({}, services, 2)).toBe('Service 2: no time, pick its service')
+  })
+
+  it('names a row’s service by name, not by id, in the list and when comparing versions', () => {
+    expect(serviceChoice(services, 'sunday-school')).toBe('Sunday School (Sunday, 9:45\u00a0am)')
+    expect(serviceChoice(services, '6b2363451c7f06758396ec39')).toBe(
+      'A service no longer in Site settings',
+    )
+    expect(serviceChoice(services, null)).toBe('')
+    expect(serviceChoice(services, '')).toBe('')
   })
 })

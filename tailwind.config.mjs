@@ -9,7 +9,8 @@ const config = {
               '--tw-prose-body': 'var(--text)',
               '--tw-prose-headings': 'var(--text)',
               h1: {
-                fontWeight: 'normal',
+                // Poppins is loaded at 100 and 600 only, so a normal weight would come out Thin
+                fontWeight: 600,
                 marginBottom: '0.25em',
               },
             },

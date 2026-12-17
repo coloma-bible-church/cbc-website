@@ -8,6 +8,11 @@ const SITE_URL =
 const onAppServiceHost =
   URL.canParse(SITE_URL) && new URL(SITE_URL).hostname.endsWith('.azurewebsites.net')
 
+// The staging site, whatever its address: SITE_ENVIRONMENT set to anything but production, as
+// src/utilities/siteEnvironment.ts reads it (docs/OPERATIONS.md, "Staging")
+const siteEnvironment = process.env.SITE_ENVIRONMENT?.trim().toLowerCase()
+const buildsStaging = Boolean(siteEnvironment) && siteEnvironment !== 'production'
+
 /** @type {import('next-sitemap').IConfig} */
 module.exports = {
   siteUrl: SITE_URL,
@@ -23,6 +28,6 @@ module.exports = {
     additionalSitemaps: [`${SITE_URL}/pages-sitemap.xml`, `${SITE_URL}/sermons-sitemap.xml`],
     // Replaces the whole file, so it doesn't point crawlers at the sitemaps either
     transformRobotsTxt: async (_config, robotsTxt) =>
-      onAppServiceHost ? 'User-agent: *\nDisallow: /\n' : robotsTxt,
+      onAppServiceHost || buildsStaging ? 'User-agent: *\nDisallow: /\n' : robotsTxt,
   },
 }

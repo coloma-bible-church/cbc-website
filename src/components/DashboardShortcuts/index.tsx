@@ -14,14 +14,13 @@ export function DashboardShortcuts({ payload }: { payload: Payload }) {
     ['Upload a bulletin', '/collections/bulletins'],
     ['Change the home page', '/globals/home-page'],
     ['Change the About page', '/globals/about-page'],
+    ['Change the Sermons page', '/globals/sermons-page'],
     ['Change the Resources page', '/globals/resources-page'],
     ['Change the Contact page', '/globals/contact-page'],
     ['Add or change another page, such as Missions', '/collections/pages'],
+    ['Read the messages sent from the Contact page', '/collections/messages'],
     ['Add a hymn', '/collections/hymns/create'],
-    [
-      'Change the service times, address, phone number or email (the About page has its own copy of the times)',
-      '/globals/site-settings',
-    ],
+    ['Change the service times, address, phone number or email', '/globals/site-settings'],
     ['Change the menu at the top of the website', '/globals/header'],
     ['Change the links at the bottom of the website', '/globals/footer'],
   ]

@@ -11,7 +11,8 @@ export type AboutContent = {
   constitution: { label: string; href: string; isFile: boolean } | null
   why: string
   who: string
-  services: { name: string; time: string; lines: string[]; photo: Photo }[]
+  /** `when` is its Site settings service's day and time, "Sunday, 9:45 am"; empty without one */
+  services: { name: string; when: string; lines: string[]; photo: Photo }[]
   beliefs: {
     summary: string
     articles: { title: string; paragraphs: string[] }[]

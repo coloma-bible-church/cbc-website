@@ -83,29 +83,33 @@ type BeforeSchedule = NonNullable<
   NonNullable<NonNullable<TaskConfig['schedule']>[number]['hooks']>['beforeSchedule']
 >
 
-// A run takes seconds; one still "processing" after this long was cut off
+// A run takes seconds, or a minute at most; one still "processing" after this long was cut off
 const STUCK_AFTER_MS = 30 * 60 * 1000
 
 /**
- * Payload queues the next run only when none is waiting or processing. A run cut off by a restart
- * (a deploy, say) would stay "processing" for good, and no snapshot would ever be queued again, so
- * such a run is cleared away first.
+ * Payload queues a scheduled task's next run only when none is waiting or processing. A run cut
+ * off by a restart (a deploy, say) would stay "processing" for good, and the task would never be
+ * queued again, so such a run is cleared away first.
  */
-export const clearStuckSnapshots: BeforeSchedule = async (args) => {
-  const { defaultBeforeSchedule, req } = args
-  await req.payload.db.deleteMany({
-    collection: 'payload-jobs',
-    where: {
-      and: [
-        { taskSlug: { equals: 'snapshotBulletin' } },
-        { processing: { equals: true } },
-        { updatedAt: { less_than: new Date(Date.now() - STUCK_AFTER_MS).toISOString() } },
-      ],
-    },
-    req,
-  })
-  return defaultBeforeSchedule(args)
-}
+export const clearStuckJobs =
+  (taskSlug: string): BeforeSchedule =>
+  async (args) => {
+    const { defaultBeforeSchedule, req } = args
+    await req.payload.db.deleteMany({
+      collection: 'payload-jobs',
+      where: {
+        and: [
+          { taskSlug: { equals: taskSlug } },
+          { processing: { equals: true } },
+          { updatedAt: { less_than: new Date(Date.now() - STUCK_AFTER_MS).toISOString() } },
+        ],
+      },
+      req,
+    })
+    return defaultBeforeSchedule(args)
+  }
+
+export const clearStuckSnapshots = clearStuckJobs('snapshotBulletin')
 
 /**
  * The Payload job that takes the snapshot. The Logic App calls /api/payload-jobs/run every 5

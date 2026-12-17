@@ -9,18 +9,18 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | Resource                                         | What it is                                                                                                                       |
 | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | `app-heedy36tgrl2q`                              | App Service web app running the site and the Payload admin                                                                       |
-| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: all the site's content and accounts, in the `cbc` database (see [PostgreSQL](#postgresql)). |
+| `pg-heedy36tgrl2q`                               | Azure Database for PostgreSQL flexible server: all the site's content and accounts, and the messages sent from the Contact page, in the `cbc` database (see [PostgreSQL](#postgresql)). |
 | `stheedy36tgrl2q`                                | Storage account for media uploads. The website holds its key.                                                                    |
 | `staudheedy36tgrl2q`                             | Public storage account for sermon recordings. Anyone can download a recording whose address they know, but nobody can list them. The website holds its key. |
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
-| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing and the bulletin's Sunday snapshot (see [Google](#google)) |
-| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset emails from, through the web app's managed identity                                 |
+| `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing, the bulletin's Sunday snapshot (see [Google](#google)) and any [bulletin previews](#bulletin-previews) still to make. To stop them all, see [Pausing the scheduled jobs](#pausing-the-scheduled-jobs) |
+| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and Contact page message emails from, through the web app's managed identity |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 | Google Cloud project `coloma-bible-church-website` | Owned by `webmaster@colomabible.org`. Holds the keyless service account `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`, which the site acts as to read the bulletin Doc and the events calendar (see [Google](#google)). Free: no billing account. |
 
-The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)).
+The deploy identity `id-cbc-website-github` (resource group `rg-cbc-website-identity`) lets GitHub Actions sign in to Azure. It's a Contributor on `rg-cbc-website` only. The restore drill has its own, `id-cbc-website-drill`, and its own resource group, `rg-cbc-website-drill`, which is empty between drills (see [The restore drill](#the-restore-drill)). The staging site, a test copy of the website for trying out branches, is in `rg-cbc-website-staging`, which its own identity, `id-cbc-website-staging`, deploys to (see [Staging](#staging)).
 
 The PostgreSQL server and the media, recordings and backup storage accounts are protected by delete locks (`az lock list -g rg-cbc-website`). Remove a lock only to delete that resource on purpose. The PostgreSQL server's lock covers its firewall rules and its database too: they can be changed, but not deleted. The releases account has none: losing it loses only the build a failed deploy would go back to, and the next good deploy keeps a new one.
 
@@ -54,8 +54,8 @@ On PostgreSQL, Payload keeps each collection in a set of tables, made by the mig
 
 Every account on `/admin` is an editor or an admin:
 
-- **Editors** manage sermons, hymns, bulletins, media, the **Home page**, **About page**, **Resources page** and **Contact page**, extra pages in [**Pages**](#pages), the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), and post announcements to GroupMe. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
-- **Admins** can also add and remove accounts and change roles. In the activity log they also see account changes and who signed in.
+- **Editors** manage sermons, hymns, bulletins, media, the **Home page**, **About page**, **Sermons page**, **Resources page** and **Contact page**, extra pages in [**Pages**](#pages), the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), post announcements to GroupMe, and read and answer the **Messages** sent from the Contact page. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
+- **Admins** can also add and remove accounts, change roles, and choose where Contact page messages are emailed (**Site settings → Contact form messages go to**). In the activity log they also see account changes and who signed in.
 
 To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
 
@@ -71,17 +71,18 @@ On an empty database, the first account made on `/admin` becomes an admin. In pr
 
 What it records:
 
-- **Changes** to pages, sermons, speakers, series, sermon audio, hymns, bulletins, media and its folders, the home, About, Resources and Contact pages, the header, footer and site settings, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, sermons and the home, About, Resources and Contact pages it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
+- **Changes** to pages, sermons, speakers, series, sermon audio, hymns, bulletins, media and its folders, the home, About, Sermons, Resources and Contact pages, the header, footer and site settings, GroupMe posts and accounts: creating, changing and deleting them, replacing an upload's file (listed as `file`), and restoring an earlier version. For pages, sermons and the home, About, Sermons, Resources and Contact pages it tells **Saved a draft**, **Published** and **Unpublished** apart, whether one item is published or many at once. A publish lists the fields that changed on the website since it was last published; a first publish lists none, since all of it is new. Restoring an earlier draft over a published item, other than with **Restore as draft**, takes the item off the website, and says so.
 - **The speaker check:** an editor saying a recording is by its sermon's speaker (**The speaker is right**), or taking that back. The site taking it back by itself, when the sermon's speaker or the recording's file changes, isn't recorded.
-- **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "scheduled publishing (set up by …)", a script such as "the sermon import", the weekly snapshot ("the Sunday bulletin snapshot"), or "the system."
+- **Who did it**, by their name and email at the time, which stay if the account is later renamed or removed. Anyone can give their account any name, someone else's included, but no two accounts share an email, so the email in **Who** is what tells people apart (the **Account** column links to the account, under its current name). A change nobody signed in made says what made it: "a visitor" (the Contact page's form), "scheduled publishing (set up by …)", a script such as "the sermon import", the weekly snapshot ("the Sunday bulletin snapshot"), or "the system."
 - **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
+- **Messages from the Contact page,** only as "A visitor sent a message from the Contact page", and staff ticking **Replied** or deleting one, by the field's name only.
 
-Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts) and signing in.
+Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in and messages.
 
 What it never records:
 
-- **What was in a field,** only which fields changed: never the words of a page or a password.
-- **Automatic draft saves** of pages and the home, About, Resources and Contact pages, which come every few seconds while someone types. The publish that follows says what changed.
+- **What was in a field,** only which fields changed: never the words of a page, a password, or who sent a message and what it said.
+- **Automatic draft saves** of pages and the home, About, Sermons, Resources and Contact pages, which come every few seconds while someone types. The publish that follows says what changed.
 - **Saves that change nothing.**
 - **Sign-in attempts the site turns away before checking them:** more than 10 in 15 minutes from one address are told "Too many attempts" (see [`src/proxy.ts`](../src/proxy.ts)).
 - **Changes made around the site's usual saving:** the old-site import's own records, and anything done straight in the database.
@@ -93,7 +94,8 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 ## Deploying and rolling back
 
 - **Deploy:** push to `main`. The "Deploy to Azure" workflow runs checks, applies `main.bicep`, builds and deploys. Pushes that only change Markdown files don't deploy. Pull requests only run the checks.
-- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database (which lets the runner in only while the job runs: see [PostgreSQL](#postgresql)), and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)). A build that can't start is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked.
+- **A fresh cache.** Each build keeps its own copy of what pages read (Next.js' data cache), so a deploy starts with nothing cached: pages read the database and Google afresh. The old build keeps running for some seconds after the new one starts, and both write the same cache folder; each build's entries are filed under its own id ([`src/utilities/cache.ts`](../src/utilities/cache.ts)), so neither reads the other's. Before December 2026 the new build could read what the old one had just cached, which once left the home page and the staging About page with stale Site settings.
+- **Preflight.** Before the new build replaces the live site, the deploy starts it on GitHub's runner with the web app's own settings, against the live database (which lets the runner in only while the job runs: see [PostgreSQL](#postgresql)), and requires `/api/health`, `/admin/login` (followed through its redirects) and `/` to answer 200 ([`scripts/preflight.sh`](../scripts/preflight.sh), [`scripts/check-site.sh`](../scripts/check-site.sh)), then `/api/health/previews`, which has the build draw a small made-up bulletin page (see [Bulletin previews](#bulletin-previews)). A build that can't start, or can't draw previews, is never deployed, and the site keeps the build it has: the run fails at **Preflight** with the build's output, secrets masked. Before that, the build job checks the assembled package has what drawing previews needs and draws a page with it ([`scripts/check-preview-runtime.mjs`](../scripts/check-preview-runtime.mjs)).
   - **Time:** a minute or two when the build is good; up to about 5 minutes before it gives up on one that isn't.
   - **In a container.** The build runs in a Docker container (a pinned Node 24 image) that sees only its own folder and the app's settings: not the runner's files, processes or environment. So its code, every npm package in it, can't reach the job's Azure sign-in, its GitHub tokens or the tools later steps run: it gets what it gets on App Service. (A separate Linux user isn't enough, since the runner image leaves the Azure CLI's and Node's folders writable by everyone.) CI tests this on a stand-in release ([`scripts/test-preflight.sh`](../scripts/test-preflight.sh)).
   - **What it does to the database** is what the deploy would have done: Payload runs any new migrations and runs `onInit`. Jobs and email don't run on the runner. These stay even when the build is blocked, so a blocked build's new collections and indexes may need removing by hand if the fix renames or drops them. As with any deploy, a change must still work with the build before it, which the live site runs until the deploy.
@@ -106,6 +108,140 @@ Recording never gets in the way of a change: if an entry can't be written, the c
 - **Redeploy without code changes** (for example after changing a GitHub secret or variable): `gh workflow run "Deploy to Azure"`
 - **Roll back by hand:** `git revert <bad commit>` and push. This keeps the current infrastructure and restores the old code. The automatic rollback doesn't change `main`, so after it, revert too, or the next deploy brings the bad code back (its preflight stops a build that can't start). If the rollback said the old build failed too, check the database and Azure before reverting anything: the code may be fine.
 - **Never** use "Re-run all jobs" on an older workflow run. It re-applies that commit's `main.bicep`, including its app settings.
+
+## Pausing the scheduled jobs
+
+The jobs timer (`logic-jobs-heedy36tgrl2q`) runs everything the site does on a schedule: scheduled publishing, the Sunday bulletin snapshot, and the bulletin previews. To stop them all at once, say because a job is doing damage, switch it off:
+
+```sh
+az resource update -g rg-cbc-website -n logic-jobs-heedy36tgrl2q --resource-type Microsoft.Logic/workflows --set properties.state=Disabled --query properties.state -o tsv
+```
+
+or, in the Azure portal, open `logic-jobs-heedy36tgrl2q` and choose **Disable**. A run already going finishes (a few seconds). Check the timer's **Run history**: no new runs should start.
+
+- **It stays off through deploys.** Each deploy reads the timer's state first and keeps it ([`scripts/jobs-timer-state.sh`](../scripts/jobs-timer-state.sh), the `jobsTimerState` parameter in [`main.bicep`](../main.bicep)). Before December 2026 a deploy switched it back on.
+- **Switching it back on:** the same command with `properties.state=Enabled`, or **Enable** in the portal.
+- **What's missed meanwhile.** Sermons scheduled to publish while it's off publish at its first run after it's back on. A Sunday snapshot that falls while it's off isn't taken later: upload that week's PDF by hand (see [A missing or wrong week](#a-missing-or-wrong-week)). So switch it back on before Sunday at 10:30 AM Eastern.
+
+## Staging
+
+The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at `https://app-staging-<unique>.azurewebsites.net` (the address is in each "Deploy to staging" run's summary), every page says it's the staging site, and search engines are kept away.
+
+- **What it is.** Everything in the `rg-cbc-website-staging` resource group, made by the same [`main.bicep`](../main.bicep) as the live site, with `siteEnvironment=staging`: a B1 web app (`app-staging-<unique>`), a Burstable B1ms PostgreSQL server (`pg-staging-<unique>`) of its own, its own media and recordings storage accounts, its own secrets, and a jobs timer, so scheduled publishing works there too. It has none of the live site's alerts, backup account, backup check or log archive: it's refreshed from the live site's backups instead.
+- **Cost:** about $30 a month: about $13 for the web app and $16 for the PostgreSQL server with its storage, plus the storage accounts, which cost about 2 cents a month for each GB of media and recordings copied into them.
+- **It runs the last build that passed its preflight,** with no rollback. A ref that fails to build, or fails its preflight, never replaces what the staging site has; one that fails after the zip deploy stays, for looking into, until the next deploy. After a refresh, until a build passes, the site answers only "being refreshed" (see [Refreshing its data](#refreshing-its-data)). Nothing done on it reaches the live site, and it can't reach the live site's resources.
+
+### Deploying a branch
+
+```bash
+gh workflow run "Deploy to staging" --ref main -f ref=<branch>
+gh workflow run "Deploy to staging" --ref main -f ref=refs/pull/<number>/head   # a pull request
+gh workflow run "Deploy to staging" --ref main -f ref=<branch> -f refresh_data=true   # with fresh data first
+```
+
+Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/deploy-staging.yml)), the scripts and `main.bicep` always come from `main`, and only `main` may use the GitHub environment `staging` and its secrets. `-f ref=` names the code to deploy: a branch, a tag, a full commit SHA, or `refs/pull/<number>/head` for a pull request. It takes about 10 minutes; the first run, which builds the site and adds the database's firewall rules, about 45. One run goes at a time: a run started while another is in progress waits for it, but only one can wait, so starting a third cancels the one that was waiting.
+
+It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address (assembled by the ref's own [`scripts/assemble-release.sh`](../scripts/assemble-release.sh), or `main`'s for a ref from before it), gives the [test accounts](#test-accounts) their passwords, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s. When the ref is `main`, it also checks that the test admin can sign in; no other ref is sent a test account's password.
+
+A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
+
+**If a run fails, start a new one** with the same command, not **Re-run failed jobs**: the build holds the staging site’s draft-mode and Server Actions keys, so each run deletes it as it ends, and a re-run of the deploy alone finds no build (“Artifact not found for name: staging-webapp”). A run whose data refresh already finished needs no `refresh_data=true` again.
+
+Deploy only code you've read, a fork's pull request above all: it runs with the staging site's secrets and database. The job that builds it can sign in to nothing, and the deploy takes only the build's zip from it, so the ref's code runs only in the preflight's container and on the staging site itself.
+
+### Refreshing its data
+
+`-f refresh_data=true` replaces everything in the staging database with the live site's newest nightly dump, with people's details taken out, before deploying. Do it before trying out a migration, and to undo what a branch's migrations did to the staging database. The live site and its database aren't touched: the refresh reads only the backups.
+
+1. It downloads the newest dump from the backup account and restores it into a throwaway PostgreSQL on GitHub's runner, never the staging site's.
+2. There, [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql) takes people's details out, in one transaction that checks itself and stops at anything unexpected (below).
+3. Once the ref has built (a ref that can't build leaves the staging site as it was), it replaces the staging site's build with a placeholder that answers "being refreshed", so no branch's code runs against the database while it's replaced, nor makes its migrations again afterwards, then empties the staging database ([`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql)) and restores the result into it. It refuses any database but a `pg-staging-…` server's.
+4. It makes the staging site's own storage accounts hold just the media (the bulletins' PDFs among them) and recordings that the sanitized data names, copied from the backups: never a file the live site has deleted, which the backups keep, and nothing from before the refresh that the data no longer names (files the live site has deleted since, or that were uploaded on the staging site). Only what's missing or has changed is copied, so after the first refresh it's quick. Then the speaker model. The run's summary gives counts only. The live site's storage is never written to; the staging site has no key to it.
+5. The deploy then gives the [test accounts](#test-accounts) their passwords before the ref's build first starts. If the deploy fails, the next one, refreshed or not, adds them.
+
+What the sanitizing takes out, and what it keeps:
+
+- **Emptied:** every account, with its roles, sessions and saved preferences; the [activity log](#activity-log); form submissions and the Contact page's messages; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
+- **Changed,** so no staff address is in the copy: forms' email recipients become `forms@staging.example.test`, or nothing (a Reply-To or From stays only if it's nothing but placeholders for a visitor's answers, like `{{email}}`), and so does Site settings' "Contact form messages go to".
+- **Kept:** everything the site shows, with drafts and earlier versions (pages, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages, header, footer and site settings), the website template's posts, categories, forms, redirects and search until a later migration drops them (see [Pages](#pages)), the old site's records and the migrations that have run. A recording whose speaker someone confirmed keeps it, confirmed by "An editor".
+
+The script lists every table the migrations make as emptied or kept, and stops if the database has one it doesn't know (a table newer than the dump, merged since the last nightly backup, has nothing to take out, so it's skipped). So a pull request that adds a collection must add its tables to one list or the other: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
+
+### Test accounts
+
+A refresh leaves two accounts, and no others, which every deploy to staging puts back as they should be:
+
+| Account                       | Role   |
+| ----------------------------- | ------ |
+| `staging-admin@example.test`  | Admin  |
+| `staging-editor@example.test` | Editor |
+
+Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each deploy gives the accounts those passwords and their one role, unlocks them and signs them out ([`scripts/staging-accounts.sh`](../scripts/staging-accounts.sh)), before the ref's build starts. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request. Anyone signing in to a branch's build hands it the password they type, so sign in only to code you've read.
+
+- **New passwords** (if they've been shared too widely, or the file is lost): `scripts/setup-staging.sh --new-passwords`, then deploy to staging. The old ones work until then.
+- **Forgot password** sends nothing on the staging site: use the passwords above.
+- Accounts made on the staging site last until the next refresh.
+
+### What's switched off
+
+The web app's `SITE_ENVIRONMENT` setting is `staging` ([`src/utilities/siteEnvironment.ts`](../src/utilities/siteEnvironment.ts)), which switches these off in the code, and `main.bicep` withholds what they'd need anyway:
+
+- **Email.** It never sends any: a stand-in logs "Email not sent: the staging site sends no email", with the number of addresses and the subject. The web app has no managed identity, so it couldn't sign in to Microsoft 365 anyway. The Contact page's form still keeps what's sent under **Messages**.
+- **GroupMe.** It has no bot id, and the admin's form says posting is switched off.
+- **Google.** It has no Google settings or identity: no Sunday snapshot (upload bulletins by hand to try them out), and the Events page shows its fallback. The admin says Google is switched off.
+- **Search engines.** `robots.txt` disallows everything, every response has `X-Robots-Tag: noindex`, and every page a `noindex` meta tag. The workflow writes the `robots.txt` itself, so even a branch from before the staging site can't change it; such a branch sends the header only from the `azurewebsites.net` address (see [Deploying a branch](#deploying-a-branch)).
+- **Saying so.** A yellow band at the top of every page, above the admin, and on the admin's sign-in page says it's the staging site.
+
+### Who can do what
+
+- **`id-cbc-website-staging`** (in `rg-cbc-website-identity`) applies `main.bicep` and deploys. It's a Contributor on `rg-cbc-website-staging` only, and GitHub can sign in as it only from a job in the `staging` environment, which only `main` may deploy to. The deploy's preflight runs the ref's build on a runner signed in as it, but in a container that can't reach the sign-in, as in the live site's deploy. That job takes only `release.zip` from the build's artifact, downloaded away from `main`'s scripts and checked for links and paths outside its folder, and holds no token that can change workflow runs: a last job of its own, which signs in to nothing, deletes the artifact.
+- **`id-cbc-website-drill`**, the restore drill's identity, refreshes the data: it reads the backups' `database`, `media`, `sermons` and `voice-models` containers, and is a Contributor on `rg-cbc-website-staging` and `rg-cbc-website-drill`. The refresh job runs only `main`'s scripts and pinned tools, none of the ref's code.
+- **The staging web app** has no identity and holds only its own storage accounts' keys and database password: no key to the live site's storage or the backups.
+- **Its secrets** are the staging environment's, all starting `STAGING_` (`STAGING_PAYLOAD_SECRET`, `STAGING_PREVIEW_SECRET`, `STAGING_CRON_SECRET`, `STAGING_POSTGRES_ADMIN_PASSWORD`, `STAGING_ADMIN_PASSWORD`, `STAGING_EDITOR_PASSWORD`), with the identity's client id as `AZURE_STAGING_CLIENT_ID`. Their names differ from the live site's, so a missing one stops the workflow rather than falling back to the live site's secret. The resource group is the `STAGING_RESOURCE_GROUP` repository variable.
+
+### Setting it up
+
+Once, by an Owner of the Azure subscription and admin of the repository, after [`scripts/setup-azure.sh`](../scripts/setup-azure.sh):
+
+```bash
+scripts/setup-staging.sh --dry-run   # what it would do
+scripts/setup-staging.sh
+gh workflow run "Deploy to staging" --ref main -f ref=main -f refresh_data=true
+```
+
+The script makes no resources that cost money: the resource group, the identity and its access, the `staging` environment with its secrets (made on your computer, handed to `gh` on its standard input, never shown), and the test accounts' passwords. It's safe to run again. The workflow's first run builds the site.
+
+### A domain of its own (optional)
+
+To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
+
+1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), so Azure can check it and issue its certificate, and a `TXT` record `asuid.staging` with the web app's verification id: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`.
+2. Add the name and a free certificate managed by App Service:
+   ```bash
+   az webapp config hostname add -g rg-cbc-website-staging --webapp-name app-staging-<unique> --hostname staging.colomabible.org
+   az webapp config ssl create -g rg-cbc-website-staging -n app-staging-<unique> --hostname staging.colomabible.org
+   az webapp config ssl bind -g rg-cbc-website-staging -n app-staging-<unique> --ssl-type SNI --certificate-thumbprint <thumbprint from the last command>
+   ```
+3. `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the build has its new address.
+
+Search engines stay away whatever its address, from any ref with the staging site's code; see [Deploying a branch](#deploying-a-branch) for older ones.
+
+### Taking it down
+
+There's no cheaper pause: the web app's plan costs the same stopped or running. To stop paying for it, delete it, and `scripts/setup-staging.sh` can bring it back later:
+
+```bash
+az group delete -n rg-cbc-website-staging
+az identity delete -g rg-cbc-website-identity -n id-cbc-website-staging
+gh api -X DELETE "repos/{owner}/{repo}/environments/staging"
+gh variable delete STAGING_RESOURCE_GROUP
+```
+
+Then remove the drill identity's read access to the backups' `voice-models` container (`az role assignment list --all --assignee <the drill identity's principal id> -o table` lists it), the `staging` DNS records if there are any, and the accounts file.
+
+### Approving production deploys (optional, later)
+
+The live site's deploy could also wait for someone's approval in GitHub before it changes anything: a GitHub environment `production` with required reviewers, and `environment: production` on `deploy.yml`'s `infra` and `deploy` jobs. A job in an environment signs in to Azure with a different subject (`...:environment:production`), so `id-cbc-website-github` would need a second federated credential for it, keeping `github-main` for the nightly backup, which runs outside any environment. Not set up.
 
 ## Alerts
 
@@ -146,7 +282,7 @@ PostgreSQL also keeps its own backups, for 35 days, from which Azure can make a 
 
 Azure watches too, in case GitHub stops running the workflow: every 6 hours the `logic-backup-check-heedy36tgrl2q` Logic App lists the daily dumps, and the "Backup late" alert emails when the newest is over 2 days old. It lists them with a link that can only list that container and lasts a year from the latest deploy, so if nothing has been deployed for a year, the alert fires until the next deploy renews it.
 
-The dumps contain password hashes, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
+The dumps contain password hashes and messages, so they're kept only in the backup account. Never attach them to workflow runs or commit them: this repository may become public. Don't share download links to the backup account.
 
 Everything in `stbakheedy36tgrl2q` is immutable for 120 days, and the policy is **locked** (since 2026-10-29): deleting or overwriting anything in it fails for its first 120 days, whoever tries, a subscription Owner or someone with the account's key included. So neither a mistake, the website, nor someone who takes over the Azure subscription or GitHub can destroy a recent backup. Files that were there before the lock had their own policies locked the same day. Locking can't be undone: the 120 days can only be lengthened, and Azure won't delete the account while it holds protected files, so retiring it means stopping the backups and waiting 121 days. The delete lock stops the account from being deleted by mistake meanwhile.
 
@@ -190,7 +326,7 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
    ```
    The first and last lines let your computer reach the server, and then stop it (see [PostgreSQL](#postgresql)). `$url` says `sslmode=verify-full`, so `PGSSLROOTCERT` must be set, as in [PostgreSQL](#postgresql). `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
 4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
-5. Delete `~/cbc-restore`: the dump holds password hashes.
+5. Delete `~/cbc-restore`: the dump holds password hashes and messages.
 
 **From PostgreSQL's own backups**, for a moment in the last 35 days that no dump has: `az postgres flexible-server restore -g rg-cbc-website -n pg-restore-<date> --source-server pg-heedy36tgrl2q --restore-time <UTC time, like 2026-12-01T09:00:00Z>` makes a new server, with the database as it was then and the same password. Dump it (with `PGSSLROOTCERT` set as in step 3, `pg_dump --format=custom --file=cbc.dump "<the site's $url, with pg-restore-<date> as the server>"`; if it can't connect, add a firewall rule for your address with `az postgres flexible-server firewall-rule create`), restore that dump as in steps 3 to 5, then delete the new server (`az postgres flexible-server delete -g rg-cbc-website -n pg-restore-<date>`), which costs money while it exists.
 
@@ -239,7 +375,7 @@ On the 3rd of every month, the "Restore drill" workflow ([`restore-drill.yml`](.
 
 It takes about an hour, and the copy's database, billed by the hour, costs a few cents for it. The run's summary says which dump it restored and what it checked, with counts only. GitHub emails whoever last changed the workflow when a scheduled run fails. To run it by hand: `gh workflow run "Restore drill"`.
 
-It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
+It signs in to Azure as `id-cbc-website-drill`, which can manage only `rg-cbc-website-drill` and read the backup account's `database`, `media` and `sermons` containers (not its logs). [`scripts/setup-azure.sh`](../scripts/setup-azure.sh) sets it up. It also refreshes the [staging site](#staging)'s data, for which [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) lets it manage `rg-cbc-website-staging` and read the backups' `voice-models` container too. Like the deploy identity, it trusts any workflow run on `main`, so the jobs that sign in run no third-party JavaScript: the site is built in a job that can't sign in, as in the deploy. The deploy's preflight runs the built site, but in a container with only the app's settings, which can't reach the job's sign-in.
 
 If the "Delete the copy" step fails, delete what's left by hand (`az resource list -g rg-cbc-website-drill`): a copy's PostgreSQL server costs about 60 cents a day.
 
@@ -276,6 +412,8 @@ gh workflow run "Deploy to Azure"
 
 The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing the bot id](#changing-the-bot-id).
 
+The [staging site](#staging)'s secrets are its own: to renew one, delete it (`gh secret delete STAGING_PAYLOAD_SECRET --env staging`, say) and run `scripts/setup-staging.sh`, which makes any that's missing, then deploy to staging. Its storage keys renew as above, in `rg-cbc-website-staging`.
+
 ## The home page
 
 **Home page** in the admin holds what the home page says, and its photos, in tabs in the order the page shows them: the top of the page, the mission, What to expect, Our community, and the headings of the three colored boxes near the bottom. Editors change the words and choose photos; they can't remove, add or reorder the page's sections, which the design fixes.
@@ -283,7 +421,7 @@ The GroupMe bot's id can't be renewed this way: replace the bot as in [Changing 
 What comes from elsewhere, by itself:
 
 - **The service times** at the top: from **Site settings**, in their order, each by its **Short name** ("Sun. Morning"), or its name if it has none, and its time. The migration that added short names gave the saved services the defaults' ("Sun. Morning", "Sun. Evening", "Wed. Evening"); a service without one shows its full name, wrapped onto more lines.
-- **This Week's Bulletin:** the newest Sunday in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), linked to its PDF, with a link to the earlier ones.
+- **This Week's Bulletin:** the newest Sunday in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), a picture of its first page (see [Bulletin previews](#bulletin-previews)) linked to its PDF, with a link to the earlier ones.
 - **Most Recent Sermon:** the newest published sermon that has a recording, with a play button. Until a new sermon's recording is uploaded, the one before it shows.
 - **New Hymns:** the three newest in [Hymns](#hymns).
 
@@ -297,30 +435,57 @@ The page is cached. It's refreshed when the Home page is published, a photo in M
 
 **About page** in the admin holds what `/about` says, and its photos, in tabs in the order the page shows them: the top of the page, Why and who (the navy and orange bands), Services, What we believe, Constitution, the Invitation band at the bottom, and Search engines and sharing. As on the home page, editors change the words and photos, not the page's sections. The big words WHY, WHO, SERVICES and WHAT are part of the design and fixed. The Home page's buttons link to its **Services** (`/about#services`) and **What we believe** (`/about#beliefs`) sections.
 
-- **Services:** one row for each regular service, with a name, a time, one to three short lines and a photo. One line shows as a sentence, two or three as a list. A service's name and time here are separate from **Site settings**, which the home page's corner and the Contact page use: if a time changes, change it in both places.
+- **Services:** one row for each regular service, with a name, its service in **Site settings**, one to three short lines and a photo. One line shows as a sentence, two or three as a list. The day and time under the name ("Sunday, 9:45 am", written as on the Contact page) come only from Site settings, so a time is changed there, once, and the home page, this page and the Contact page all follow.
+  - **Service in Site settings** is a list of Site settings' services, each by name with its day and time. The row keeps the service's id, not its name, so renaming a service in Site settings keeps the link. Under the list, the row says the time the page shows ("Time on the site: Sunday, 9:45 am, from Site settings"), and so does the row's label. Comparing versions names each row's service the same way, not by its id.
+  - A row must pick a service before the page can be published. If its service is deleted from Site settings, the page leaves that row's time off (it doesn't break), and the row and its label say to pick another.
+  - Site settings' four starting services have fixed ids (`DEFAULT_SERVICE_TIMES` in `src/SiteSettings/format.ts`), which the About page's starting rows (`src/AboutPage/defaults.ts`) point at, so the two match before either is first saved. Never change those ids.
+  - The migration that added the link (`20261217_053325_about_services_from_settings`) pointed each saved row, published and in every version, at the Site settings service with the same name, whatever its case or spaces at either end. A row it couldn't match asks for a service when it's next opened. The rows' old time column is no longer read; a later release removes it.
 - **What we believe:** a short summary, then the church's statement of faith in sections that each open when someone clicks its title (the eight articles from the old site, word for word). A blank line in a section's text starts a new paragraph. A PDF of the whole statement is optional; with one, a link to it shows under the sections.
 - **Constitution:** where the two **Read Our Constitution** buttons (at the top and under the statement of faith) go, in a new tab. A PDF chosen or uploaded here wins; without one, the address of a document (it starts with `https://`; today, the Google Doc the old site links to); with neither, both buttons disappear. Only PDFs can be chosen. Uploading the constitution as a PDF takes it off one person's Google account.
 - **Photos:** each photo left empty uses one built into the site, from Pexels (free under the Pexels License; who took each is in `src/AboutPage/images/credits.ts`). A fifth or sixth service reuses them in order. Choosing a photo from Media replaces it, as on the home page.
 - **The address and phone number** at the bottom are the footer's, from **Site settings**.
 
-**Publishing** works as on the home page: changes are drafts until **Publish**, the live preview and **Preview** show the draft to people signed in, and a publish shows on the site at once. Until it's first published, the site shows the words it started with (`src/AboutPage/defaults.ts`). To go back to an earlier version, open **Versions** at the top of the form, choose one marked **Previously Published**, and **Restore this version**: it's on the site at once. Restoring one marked **Draft** takes the page off the site (it shows the words it started with) until it's published again. The same holds for the home, Resources and Contact pages. The page is cached, and refreshed when the About page is published or a photo in Media changes, and at least hourly otherwise.
+**Publishing** works as on the home page: changes are drafts until **Publish**, the live preview and **Preview** show the draft to people signed in, and a publish shows on the site at once. Until it's first published, the site shows the words it started with (`src/AboutPage/defaults.ts`). To go back to an earlier version, open **Versions** at the top of the form, choose one marked **Previously Published**, and **Restore this version**: it's on the site at once. Restoring one marked **Draft** takes the page off the site (it shows the words it started with) until it's published again. The same holds for the home, Sermons, Resources and Contact pages. The page is cached, and refreshed when the About page is published, Site settings change or a photo in Media changes, and at least hourly otherwise.
+
+## The Sermons page
+
+**Sermons page** in the admin holds the words and photo of `/sermons`, in tabs in the order the page shows them: **Top of the page** (the heading and photo), **Latest sermon** (the navy band's heading and a short introduction), **Sermon archive** (the heading over the list of all sermons, and an introduction under it, which the design doesn't have, so it starts empty and shows nothing until someone writes one) and **Search engines and sharing**, whose description and picture serve every page of the list, searches included. The rest fills itself in from [Sermons](#sermons):
+
+- **The latest sermon:** the newest published sermon, with a play button. It shows only on the first page of the list, newest first, when nobody is searching or filtering.
+- **The sermon archive:** every published sermon, a page at a time, with the search, the filters and the **Browse by series, speaker or service** links, whose words are fixed.
+
+Screen readers say "Sermons:" before the heading at the top, so the page's main heading names the page whatever it says ("Sermons: Listen Now"); that's fixed in `src/SermonsPage/components/SermonsHero.tsx`. The photo left empty uses one built into the site, from Pexels (credit in `src/SermonsPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/SermonsPage/defaults.ts`. The page is made for each visit, since its address carries the search; what it shows is cached, and refreshed when the Sermons page is published, a photo in Media changes, or a sermon changes, and at least hourly otherwise.
 
 ## The Resources page
 
 **Resources page** in the admin holds only the words and photo of `/resources`: the heading and photo at the top, the headings of the **New Hymns** and **Latest Bulletins** bands, and what search engines and shared links show. The rest fills itself in:
 
 - **New Hymns:** the three newest in [Hymns](#hymns). A hymn with a YouTube link shows its video's picture with a play button; one without shows its title in a plain box. Nothing from YouTube loads until a visitor clicks play: the site's server fetches the pictures from YouTube (`i.ytimg.com`, allowed in `next.config.ts`), and the player is YouTube's privacy-enhanced one (`youtube-nocookie.com`), with a **Watch on YouTube** link beside it. If a Content-Security-Policy `frame-src` is ever added, it must allow `https://www.youtube-nocookie.com`.
-- **Latest Bulletins:** the three newest Sundays in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), newest first, each linked to its PDF, and a **See All Bulletins** button to `/bulletins`.
+- **Latest Bulletins:** the three newest Sundays in **Bulletins** (see [the Sunday snapshot](#the-sunday-snapshot)), newest first, each a picture of its first page (see [Bulletin previews](#bulletin-previews)) linked to its PDF, and a **See All Bulletins** button to `/bulletins`.
 
 The photo left empty uses one built into the site, from Pexels (credit in `src/ResourcesPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ResourcesPage/defaults.ts`. The page is refreshed when the Resources page is published, a photo in Media changes, or a hymn or bulletin changes, and at least hourly otherwise.
 
 ## The Contact page
 
-**Contact page** in the admin holds the words and photo of `/contact`, in three tabs: **Top of the page** (the heading and photo), **Words on the page** (a short introduction and an optional note, shown in a highlighted box, such as how to reach the pastor; empty the note to show no box) and **Search engines and sharing**. The page is information only: there's no contact form, and the layout leaves room to add one later.
+**Contact page** in the admin holds the words and photo of `/contact`, in three tabs: **Top of the page** (the heading and photo), **Words on the page** (a short introduction and an optional note, shown in a highlighted box, such as how to reach the pastor; empty the note to show no box) and **Search engines and sharing**. Under the facts and the map is a form for sending the church a message (see [Messages from the Contact page](#messages-from-the-contact-page)); its words are fixed.
 
 The facts on the page aren't in the Contact page: the **address** (with a **Get directions** link to Google Maps), **phone number** (tapping it calls), **email address** (tapping it writes) and **service times** come from **Site settings**, so they're changed in one place, and the map is Google's keyless embed, the same as the footer's (`MAP_EMBED_URL` in `src/Footer/FooterContent.tsx`). A fact left empty in Site settings is left out of the page.
 
-The photo left empty uses one built into the site: the chapel picture from the About page (credit in `src/AboutPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ContactPage/defaults.ts`. The page is refreshed when the Contact page is published, when Site settings or a photo in Media changes, and at least hourly otherwise.
+The photo left empty uses one built into the site: the chapel picture from the About page (credit in `src/AboutPage/images/credits.ts`). **Publishing** works as on the home page, with the words it started with in `src/ContactPage/defaults.ts`. The page is made afresh for each visit, since its form carries the time it was made; what it shows is cached, and refreshed when the Contact page is published, when Site settings or a photo in Media changes, and at least hourly otherwise.
+
+### Messages from the Contact page
+
+Anyone can send the church a message with the form on `/contact`: their name, email address, phone number (optional) and the message, up to 5,000 characters. The form says their details are used only to reply. It works without JavaScript too: the page reloads and says the message was sent, or why it wasn't (in that case, a message that's turned away has to be typed again).
+
+- **Where messages go.** Each message is saved under **Messages** in the admin, then emailed to `info@colomabible.org` from `no-reply@colomabible.org`, with the subject "Website message from" and the visitor's name. Replying to the email goes to the visitor, not to the website. An admin can send them to another address with **Site settings → Contact form messages go to** (one address; empty means `info@colomabible.org`); only admins see that setting. The code's default is `DEFAULT_MESSAGE_RECIPIENT` in [`src/messages/email.ts`](../src/messages/email.ts).
+- **The Messages list** shows when each came, the name, the email address and whether it's been answered, newest first; **Search** finds a name, address or words in a message. Editors and admins can read them; Nobody who isn't signed in as an editor or admin can read or list one, and nobody can add one except through the form. Open one and tick **Replied** once someone has answered, so nobody answers twice. What the visitor sent can't be changed. The dashboard links to the list under **Common tasks**.
+- **Spam protection,** which real people never notice ([`src/messages/endpoint.ts`](../src/messages/endpoint.ts)):
+  - a hidden field that only robots fill in: such a message is dropped, though the robot is told it was sent;
+  - the page signs the time it was made (with `PAYLOAD_SECRET`), and a message sent within 3 seconds of that, or from a page open over a day, or without the page's signature, is turned away with a request to send it again (with JavaScript, pressing **Send message** again works);
+  - a name can't contain a link, and a message can have at most 3;
+  - one address can send at most 5 messages in 15 minutes ([`src/proxy.ts`](../src/proxy.ts)).
+- **Keeping messages.** A message is kept until someone deletes it, and after that in the database's backups for as long as they're kept: 121 days for the daily dumps, 3 years for the monthly ones (see [Backups](#backups)). Delete old ones you no longer need: open one, or tick several in the list, and **Delete**. The [activity log](#activity-log) records only that a visitor sent a message, never who or what, and the app's logs only its number.
+- **If the emails stop arriving,** nothing is lost: every message is still saved. A message whose email failed has **Emailed to the church** unticked (in the message, or in the list once that column is added with **Columns**), and the app's logs say "Couldn't email message …" with the reason. Answer those from the admin, then fix the email as in [Email](#email): usually the web app's identity lost its permission to send (`ErrorAccessDenied`), which `scripts/setup-email.ps1` restores. A message whose email went out but never arrived can be traced in Exchange's **Message trace**.
 
 ## Pages
 
@@ -342,7 +507,7 @@ A page is made of sections, top to bottom, each drawn exactly as the part of a f
 
 **The site's own addresses:** a page can't be published at an address the site already uses for one of its own pages (`/about`, `/contact`, `/resources`, `/sermons`, `/bulletins`, `/events`, `/search`, and the admin's `/admin`, `/api` and `/next`), since it would never show; the list is in `src/utilities/builtInPages.ts`.
 
-**What the template left, and why it went:** the site started from Payload's website template. Its posts, categories, redirects, search index and form builder, and Pages' own heros and layout blocks, were removed in December 2026: nothing on the site showed them, production held none of them, and each was more to secure, update and explain to editors. The Header's and Footer's links lost the template's choice between a page, a post and an address: each is now an address, as a button's is (migration `20261215_002847_pages_blocks` made a link to a published page its address). Pages stayed, rebuilt from the site's own sections, so an extra page looks like the rest of the site. Their tables and columns went in a second migration, `20261215_012824_drop_template_tables`, deployed only once the build that stopped using them was live, so the build a failed deploy goes back to never read a missing table (see [Changing the database's tables](#changing-the-databases-tables)).
+**What the template left, and why it went:** the site started from Payload's website template. Its posts, categories, redirects, search index and form builder, and Pages' own heros and layout blocks, were removed in December 2026: nothing on the site showed them, production held none of them, and each was more to secure, update and explain to editors. The Header's and Footer's links lost the template's choice between a page, a post and an address: each is now an address, as a button's is (migration `20261217_055430_pages_blocks` made a link to a published page its address). Pages stayed, rebuilt from the site's own sections, so an extra page looks like the rest of the site. Their tables and columns stay in the database, unused, until a later migration, `drop_template_tables`, removes them. It's deployed only once the build that stopped using them is live, so the build a failed deploy goes back to never reads a missing table (see [Changing the database's tables](#changing-the-databases-tables)).
 
 ## Hymns
 
@@ -350,7 +515,7 @@ A page is made of sections, top to bottom, each drawn exactly as the part of a f
 
 ## Sermons
 
-Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and **Sermon audio** beside them.
+Sermons live under **Sermons** in the admin, with **Speakers**, **Series** and **Sermon audio** beside them. The words and photo of the `/sermons` page itself are in the **Sermons page** (see [The Sermons page](#the-sermons-page)).
 
 - **Adding one:** create the sermon, then upload its recording (MP3 or M4A) from the **Audio** field. The file goes straight from the browser to `staudheedy36tgrl2q`, and the site reads its length a few seconds after the upload. Add the Bible passages as book, chapter and verses; they drive the passage search. Publish it, or schedule it to publish later.
 - **Two sermons with the same date and title** (a morning and an evening message): the second one's slug clashes. Choose **Unlock** next to the slug in the sidebar and add `-pm` to the end.
@@ -462,7 +627,9 @@ When a change adds, removes or changes a field or a collection (a plugin's or an
 1. Make the change, then write its migration: `pnpm payload migrate:create <short-name>` with a `postgres://` `DATABASE_URL` set (any will do: it compares the code with the latest snapshot, `src/migrations/*.json`, and doesn't connect), then `pnpm exec prettier --write src/migrations`. It writes the migration, its snapshot and a new `src/migrations/index.ts`, which `src/payload.config.ts` hands to Payload. When a change removes some tables, columns or enums and adds others, it asks of each new one whether it's a removed one renamed: choose the first answer (create) unless it truly is the same thing under a new name, whose rows the migration would then keep.
 2. Read the SQL in the new file's `up`. It's what will run against the live database.
 3. **Add before you remove.** Since the build before is still live when the migration runs, a migration may only add: tables, columns, indexes. To rename or remove a field, first deploy code that no longer uses it, and drop the column in a later pull request. Changing a field's type is a removal too. A new field that's required needs a `defaultValue`, or the migration fails on a table that has rows; so does a new unique field when existing rows share a value.
-4. Commit all of it. The **Tests on PostgreSQL** check fails while the code and `src/migrations` disagree, runs every migration on an empty database, and runs the tests on PostgreSQL. Never edit a migration that has been deployed; write a new one.
+4. A new table must also go in one of the two lists in [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql): emptied, if it holds anything a visitor or an account typed about a person, or kept (see [Refreshing its data](#refreshing-its-data)).
+5. Commit all of it. The **Tests on PostgreSQL** check fails while the code and `src/migrations` disagree, runs every migration on an empty database, and runs the tests on PostgreSQL. Never edit a migration that has been deployed; write a new one.
+6. Try it on real data before merging: deploy the branch to the [staging site](#staging) with fresh data (`gh workflow run "Deploy to staging" --ref main -f ref=<branch> -f refresh_data=true`), where its migration runs on a copy of the live database. Refresh again to undo it.
 
 The code must have the same fields wherever it runs, or a migration made on your computer lacks columns that production writes. The Azure storage plugins add fields only when they're switched on, which is only in production, so `keepStorageFields` in [`src/plugins/index.ts`](../src/plugins/index.ts) adds the same ones when they're off: `prefix` and `_objectKey`, the folder a recording uploaded from the browser is kept in. The check compares the code with `src/migrations` both ways, with the storage plugins off and on.
 
@@ -470,12 +637,12 @@ To run the tests on PostgreSQL locally, set `TEST_DATABASE_URL` to a PostgreSQL 
 
 ## Email
 
-The site sends password-reset emails as the Microsoft 365 shared mailbox `no-reply@colomabible.org`, through Microsoft Graph:
+The site sends password-reset emails and the [Contact page's messages](#messages-from-the-contact-page) as the Microsoft 365 shared mailbox `no-reply@colomabible.org`, through Microsoft Graph:
 
 - The web app signs in with its managed identity, so there's no password, secret or API key to store, rotate or leak.
 - Exchange Online's "RBAC for Applications" lets that identity send only as `no-reply@colomabible.org`. It can't read mail or send as anyone else.
 - Nobody reads the mailbox. An inbox rule on it deletes everything that arrives, including bounces, without telling the sender.
-- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)).
+- Replies go to `webmaster@colomabible.org` (`EMAIL_REPLY_TO` in [`src/utilities/email.ts`](../src/utilities/email.ts)), except [messages from the Contact page](#messages-from-the-contact-page), whose reply-to is the visitor who sent the message.
 - Emails aren't kept in Sent Items. To check whether one was delivered or bounced, use **Exchange admin center → Mail flow → Message trace** (last 90 days).
 
 [`scripts/setup-email.ps1`](../scripts/setup-email.ps1) sets all of this up. Re-run it if the web app is ever recreated (that gives it a new identity), or to finish DKIM:
@@ -483,6 +650,8 @@ The site sends password-reset emails as the Microsoft 365 shared mailbox `no-rep
 ```powershell
 pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
 ```
+
+The [staging site](#staging) never sends email: it has no identity, and its code logs "Email not sent" instead.
 
 If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
 
@@ -494,7 +663,7 @@ Editors and admins post announcements to the church's GroupMe group from **Group
 - **One message, up to 1,000 characters.** Each announcement goes out as one GroupMe message. GroupMe's [API documentation](https://dev.groupme.com/docs/v3) limits a message to 1,000 characters (it gives no separate limit for bots, so the website assumes the same). The form counts the characters as you type, the line with your name included: most emoji count as two, and some (flags, skin tones, families) as more. It won't post more than 1,000, and neither will the website: shorten a longer announcement, or post it in two parts. Members read every message in the GroupMe app or on groupme.com, since GroupMe [stopped sending group messages by text](https://groupme.com/blog/goodbye-sms-mode) from August 2026.
 - **Double posts.** The same text can't be posted again until 10 minutes after the first time, so a double click or a second editor doesn't send it twice. That goes for a post GroupMe gave no clear answer to as well (it didn't answer within 10 seconds, the connection broke, or GroupMe had a problem of its own, a 5xx): the message may have reached the group anyway. The editor is told to check the group, and the list shows the post as **Maybe posted: check the group**. If it isn't there, post it again once the 10 minutes are up. A post GroupMe clearly turned away (with a 4xx), or that never left because the website couldn't reach GroupMe at all, can be tried again straight away.
 - **When GroupMe doesn't take it,** the editor sees why, and the record keeps GroupMe's HTTP status. A 400 means GroupMe didn't accept the message's text: try shortening it, and if a short test message fails too, an admin can check the bot (see [Changing the bot id](#changing-the-bot-id)). A 429 means wait a few minutes. A 5xx is GroupMe's own problem, and the message may have arrived anyway (see **Double posts**). Any other 4xx, such as 401, 403 or 404, usually means the bot was deleted or `GROUPME_BOT_ID` is wrong (see [Changing the bot id](#changing-the-bot-id)). The app's logs say "GroupMe didn't take an announcement", or "GroupMe didn't say whether it took an announcement", with the status.
-- **Until it's set up,** or when `GROUPME_BOT_ID` is empty, the form says GroupMe isn't set up and won't post. That's normal for local development. Don't put the real bot id in a local `.env`: anything posted goes to the whole group. Copies made by [the restore drill](#the-restore-drill) never get it either, so they can't post.
+- **Until it's set up,** or when `GROUPME_BOT_ID` is empty, the form says GroupMe isn't set up and won't post. That's normal for local development. Don't put the real bot id in a local `.env`: anything posted goes to the whole group. Copies made by [the restore drill](#the-restore-drill) and the [staging site](#staging) never get it either, so they can't post; the staging site refuses to post even with one.
 
 ### Setting it up
 
@@ -539,7 +708,7 @@ There's no key, password or secret anywhere. The web app already has an Azure id
 
 [`scripts/setup-google.sh`](../scripts/setup-google.sh) set all of this up on 2026-12-11: the Google project `coloma-bible-church-website`, the service account, the trust (a workload identity pool, `azure`, with a provider, `church-tenant`), and a Microsoft app registration, "Coloma Bible Church website: Google access", which only names the tokens the web app gets for Google. It has no permissions and no secret. Run the script again after the web app is made again (that gives it a new identity), or to check that everything is still there: it changes only what's missing. `--dry-run` shows what it would do.
 
-The trust accepts only the live web app's identity. So on your own computer and in copies made by [the restore drill](#the-restore-drill), Google is switched off: the admin says so, no snapshot is taken, and pages show their fallback instead of events. That's expected.
+The trust accepts only the live web app's identity. So on your own computer, in copies made by [the restore drill](#the-restore-drill) and on the [staging site](#staging), which switches it off in its code too, Google is switched off: the admin says so, no snapshot is taken, and pages show their fallback instead of events. That's expected.
 
 ### The settings
 
@@ -562,9 +731,22 @@ To change the Doc's id: run `gh secret set GOOGLE_BULLETIN_DOC` and paste it whe
 Share from Google, signed in as the account that owns each one, with the service account's address:
 
 - **The bulletin Doc**, as a **Viewer**, with **Notify people** unticked. Share the Doc only, never its folder: the folder holds prayer sheets and other papers that aren't for the website.
-- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), canceled or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
+- **The calendar**, with **See all event details**. The site reads every event's details that way, so it leaves out itself any event marked **Private** (or confidential), deleted or untitled events, and anything that isn't an ordinary event, such as out of office, focus time, birthdays or reservations Gmail added: those never reach the website. Mark an event Private in Google Calendar to keep it off the site.
 
-Changes in Google Calendar reach the site within 15 minutes. It lists the next 120 days, and if Google can't be reached it keeps showing the last list it read, for up to a day.
+Changes in Google Calendar reach the site within 15 minutes: a page reads the calendar again once its copy is that old, so the first visitor after a quiet spell sees it as it is now. `/events` lists the next 120 days, however many events they hold: Google gives them up to 250 at a time, and the site reads on, up to ten such pages. Should it ever stop there, it logs a warning, since the later events would be missing. Each month has its own page, `/events/2027/01`, and each year one listing its months, `/events/2027`, from the calendar's first year with events through next year. Every month's page, past or to come, and the list of years, are read again within 15 minutes too. If Google can’t be reached, a page keeps showing the last list it read, for up to a day, and otherwise says it can’t show the calendar right now. Then it tries again a minute later, rather than after 15. Signing in to Google starts with a token from the web app’s own Azure identity, which can be briefly unready (as just after a deploy), so the site asks for it up to three times, a few seconds apart.
+
+### Weekly services and cancellations
+
+The site finds the weekly services itself, with nothing for editors to mark: a repeating event that falls on the same day of the week at the same time at least three weeks running is a weekly service. Each events page says them once, a day at a time ("Every Sunday: Sunday School 9:45 am, Sunday Morning Worship 11:00 am, …", using the events’ own titles and times, written the way the rest of the site writes times). `/events`, each year’s page and each month’s page say them the same way, in the same **Every week** box. When one stops within what’s shown, it says "through" that date ("Every Wednesday through May 26: …"). When one began isn’t said: a series’ first date is when someone put it on the calendar, not when the church began meeting. Everything else is listed by date, and only those dates get a dot on a month's calendar. So a class that meets every other week, or once a month, is listed date by date.
+
+**To cancel one week of a weekly service**, in Google Calendar either:
+
+- delete that one date (open it, **Delete**, then **This event**), or
+- rename that one date so it starts with "Canceled", such as "Canceled: Wednesday Evening Bible Study" (**This event** when asked). Anything written in its description shows too, such as why.
+
+Either way the site shows it plainly: under the weekly services ("Not meeting Wednesday, December 23"), in that day's list with a **Canceled** label and the title struck through, with a cross on the month's calendar, and at the top of `/events` for the next three weeks. Only a weekly service's deleted date is shown: any other deleted event simply disappears, so to keep a one-off event on the site marked canceled, rename it "Canceled: …" instead of deleting it. Delete dates in Google Calendar itself (on the web or in its app); another calendar app may leave no trace of a deleted date for the site to find.
+
+Other changes to one date of a weekly service are listed on that day: a date moved to another day or time says "Moved from …", and a date given its own title (say "Sunday Morning Worship: Missions Sunday") is listed under that title. Changing "this and following events" is fine: the site still sees one service.
 
 To stop the site reading either one, remove the service account from its sharing.
 
@@ -585,6 +767,30 @@ Any editor can fix it, from **Bulletins** in the admin:
 2. **A missing Sunday:** choose **Create New**, pick the Sunday, upload the PDF and save. **A wrong one:** open that Sunday's bulletin, choose a new file and save.
 
 The site uses the PDF as uploaded, and marks it **Uploaded by an editor**. A Sunday can have only one bulletin, and only a Sunday can have one: the admin says so if you pick another day.
+
+### The bulletins' addresses
+
+Each Sunday's PDF is at `/bulletins/<date>.pdf`, such as `/bulletins/2026-12-13.pdf`, and every page links there. The address stays the same when an editor replaces the PDF. It's served by [`src/app/(frontend)/bulletins/[file]/route.ts`](<../src/app/(frontend)/bulletins/[file]/route.ts>), which finds that Sunday's bulletin and passes the file on from Payload's own file route, with the same access rules (anyone may read bulletins), the file's ETag and ranges (which PDF viewers ask for), opening in the browser and saved as "Coloma Bible Church bulletin 2026-12-13.pdf". Browsers keep it for 5 minutes.
+
+Payload's own addresses, `/api/bulletins/file/2026-12-13-bulletin.pdf?prefix=bulletins`, keep working, so links shared before still open. The `?prefix=bulletins` was only Payload's way of naming the folder in the `media` container that bulletins are kept in: the Azure storage plugin adds it to the address of every file stored in a folder, and the file route finds the file without it.
+
+### Bulletin previews
+
+The website shows each bulletin as a small picture of its PDF's first page: on the home page, under **Latest Bulletins** on Resources, and on `/bulletins`, where this week's is larger and the earlier ones are a grid. Until a bulletin's picture is made, it shows a PDF icon instead.
+
+- **Made by the site.** A minute or so after a PDF is saved (the Sunday snapshot, an editor's upload, or a new file chosen), the site draws the first page, 800 pixels wide, with [pdf.js](https://mozilla.github.io/pdf.js/) and a canvas ([`@napi-rs/canvas`](https://github.com/Brooooooklyn/canvas), which brings its own prebuilt binary, so the server needs nothing installed), and saves it as a WebP in **Media**, in a folder called **Bulletin previews** ([`src/bulletins/preview`](../src/bulletins/preview)). The bulletin's **Preview** field, in the admin's sidebar, shows it. Nobody edits these: a new PDF gets a new picture in place of the old one, and deleting a bulletin deletes its picture.
+- **Never part of the save.** It's drawn after the save has answered, so a PDF that can't be drawn never stops one: the page shows the icon, the log says "Couldn’t make the preview of the bulletin for …" with the reason, and the site tries again later.
+- **In a process of its own.** The page is drawn by a separate Node process ([`drawFirstPage.mjs`](../src/bulletins/preview/drawFirstPage.mjs)), one at a time, so the site goes on answering while it draws, and a PDF that's too much to draw stops only that process, never the site. The site stops it at 30 seconds, or (on the server's Linux) above 768 MB of memory, and Node stops it above 384 MB for JavaScript; Linux stops it before the site if the server runs short of memory. PDFs over 50 MB aren't drawn, and a picture in a PDF over 25 megapixels (the most Google Docs takes) is left off the page. A long, narrow page is shown by its top, at most twice as tall as it's wide. These limits are `DRAW_LIMITS` in [`render.ts`](../src/bulletins/preview/render.ts). Before drawing, the site notes the try on the bulletin as if it would fail, so if the site itself stops meanwhile (restarted, say), that bulletin waits its turn like any failure rather than being tried again at once.
+- **The job that catches up.** Each call to the jobs endpoint (every 5 minutes) runs the **Bulletin previews** job ([`src/bulletins/preview/backfill.ts`](../src/bulletins/preview/backfill.ts)): it makes up to 5 missing previews, newest Sunday first, so after the deploy that brought previews, the bulletins already saved get pictures within about 40 minutes, with nothing for anyone to do. With none missing, it costs one small query. After a failure it waits 10 minutes before trying that bulletin again, then twice as long each time, up to a day.
+- **Checked before each deploy.** The build job checks its package can draw a page, and the preflight asks the build to draw one in App Service's own Node image (`/api/health/previews`, which draws once per server and is otherwise instant). A build that can't is never deployed.
+
+**If previews stop appearing** (new bulletins keep the icon):
+
+1. Search the logs ([Logs](#logs)) for `make the preview of the bulletin` (the message itself has a curly apostrophe, "Couldn’t", which a search typed with a straight one misses). Each try also logs "Making the preview of the bulletin for … (try N)" before it draws. One bulletin failing again and again is usually its PDF: the reason says so ("took over 30 seconds", "needed over 768 MB of memory", "over the 50 MB a preview is drawn from", or pdf.js's own, such as "Invalid PDF structure"). Open it, and if it's broken or unusually heavy, upload it again from Google Docs (**File → Download → PDF Document**); a new file is tried at once. Every bulletin failing is the site: `GET /api/health/previews` answers with `"status": "ok"` when the site can draw pages, and HTTP 503 when it can't, with the reason in the log.
+2. Check the jobs still run: the **Site down** alert would say if the Logic App's calls fail.
+3. A preview deleted from Media by mistake is made again by the next run of the job. To make one again for any other reason, choose the bulletin's PDF again and save.
+
+Drawing a bulletin's page takes a second or two and 100–300 MB, in its own process, one at a time; a 25-megapixel picture in it takes about 600 MB. The pictures are about 20–100 KB each, kept with the rest of Media (with the smaller copies Media makes of every picture), so the nightly backup copies them.
 
 ### Checking the connection
 

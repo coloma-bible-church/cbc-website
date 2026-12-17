@@ -2,10 +2,10 @@
 import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { HYMNS_TAG } from '@/collections/Hymns/hooks/revalidateHymns'
 import { findNewestHymns } from '@/hymns/queries'
 import { isYouTubeUrl, YOUTUBE_URL_ERROR, youtubeId } from '@/hymns/youtube'
 import type { ActivityEntry, User } from '@/payload-types'
+import { HYMNS_TAG } from '@/utilities/cacheTags'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
@@ -210,7 +210,8 @@ describe('the Hymns collection', () => {
   it('caches the newest under the hymns tag, for an hour at most', async () => {
     await import('@/hymns/queries')
     expect(nextCache.cached).toContainEqual({
-      keyParts: ['newest-hymns'],
+      // After the build's id, which src/utilities/cache.ts puts first ("dev" in tests)
+      keyParts: ['dev', 'newest-hymns'],
       options: { tags: [HYMNS_TAG], revalidate: 3600 },
     })
   })

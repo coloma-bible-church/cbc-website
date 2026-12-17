@@ -8,8 +8,9 @@ const requireCjs = createRequire(import.meta.url)
 const configPath = fileURLToPath(new URL('../../next-sitemap.config.cjs', import.meta.url))
 
 /** next-sitemap's config as a build with this NEXT_PUBLIC_SERVER_URL would load it */
-function loadSitemapConfig(serverUrl: string): IConfig {
+function loadSitemapConfig(serverUrl: string, siteEnvironment?: string): IConfig {
   vi.stubEnv('NEXT_PUBLIC_SERVER_URL', serverUrl)
+  vi.stubEnv('SITE_ENVIRONMENT', siteEnvironment)
   // It reads the variable when it loads
   delete requireCjs.cache[configPath]
   return requireCjs(configPath) as IConfig
@@ -27,8 +28,8 @@ Host: https://example.org
 Sitemap: https://example.org/sitemap.xml
 `
 
-async function robotsTxtFor(serverUrl: string): Promise<string> {
-  const config = loadSitemapConfig(serverUrl)
+async function robotsTxtFor(serverUrl: string, siteEnvironment?: string): Promise<string> {
+  const config = loadSitemapConfig(serverUrl, siteEnvironment)
   const transform = config.robotsTxtOptions?.transformRobotsTxt
   return transform ? transform(config, generatedRobotsTxt) : generatedRobotsTxt
 }
@@ -59,4 +60,21 @@ describe('robots.txt', () => {
       `${serverUrl}/sermons-sitemap.xml`,
     ])
   })
+})
+
+describe('robots.txt on the staging site', () => {
+  it.each([
+    ['https://staging.colomabible.org', 'staging'],
+    ['https://staging.colomabible.org', 'STAGING'],
+    ['https://app-staging-x.azurewebsites.net', 'staging'],
+  ])('disallows everything for a build on %s with SITE_ENVIRONMENT=%s', async (serverUrl, env) => {
+    expect(await robotsTxtFor(serverUrl, env)).toBe('User-agent: *\nDisallow: /\n')
+  })
+
+  it.each([undefined, 'production'])(
+    'keeps the real domain open with SITE_ENVIRONMENT=%j',
+    async (env) => {
+      expect(await robotsTxtFor('https://colomabible.org', env)).toBe(generatedRobotsTxt)
+    },
+  )
 })

@@ -2,6 +2,7 @@
  * Site settings' facts, as the site shows them: service times, the address and its map link, and
  * the phone number as a link to call. No Payload here, so the frontend and the tests can use it.
  */
+import { formatClock } from '@/utilities/clock'
 import { SITE_NAME } from '@/utilities/siteName'
 
 export const DAYS = [
@@ -18,9 +19,6 @@ export type Day = (typeof DAYS)[number]['value']
 
 /** "Sunday" */
 export const dayName = (day?: string | null) => DAYS.find(({ value }) => value === day)?.label
-
-/** "Sun" */
-export const shortDayName = (day?: string | null) => dayName(day)?.slice(0, 3)
 
 /**
  * A time as an editor might type it: "9:45 am", "9:45am", "6 PM", "6:30 p.m.", "noon" or "18:30".
@@ -49,38 +47,70 @@ export function parseTime(value?: string | null): { hour: number; minute: number
   return null
 }
 
-/** "9:45 am", "6:00 pm", however it was typed; as typed if it isn't a time */
+/**
+ * "9:45 am", "6:00 pm", however it was typed, as the site writes every time (src/utilities/clock.ts);
+ * as typed if it isn't a time
+ */
 export function formatTime(value?: string | null): string {
   const time = parseTime(value)
-  if (!time) return (value ?? '').trim()
-  const hour = time.hour % 12 || 12
-  const minute = String(time.minute).padStart(2, '0')
-  return `${hour}:${minute} ${time.hour < 12 ? 'am' : 'pm'}`
+  return time ? formatClock(time) : (value ?? '').trim()
 }
 
 export type ServiceTime = {
+  id?: string | null
   name?: string | null
   shortName?: string | null
   day?: string | null
   time?: string | null
 }
 
+/** "Sunday, 9:45 am": a service's day and time, as the site writes them; what's blank is left out */
+export const serviceWhen = (service: Pick<ServiceTime, 'day' | 'time'>): string =>
+  [dayName(service.day), service.time ? formatTime(service.time) : ''].filter(Boolean).join(', ')
+
 /**
  * The church's services on a new site, from https://www.colomabible.org/service-times, with the
- * short names the top of the home page uses
+ * short names the top of the home page uses. Each has an id of its own, which it keeps when Site
+ * settings is first saved: the About page's services point at them by id (src/AboutPage/defaults.ts),
+ * and without one Payload would make up a new id each time the unsaved settings are read. Never
+ * change them.
  */
-export const DEFAULT_SERVICE_TIMES: { name: string; shortName: string; day: Day; time: string }[] =
-  [
-    { name: 'Sunday School', shortName: 'Sunday School', day: 'sunday', time: '9:45 am' },
-    { name: 'Sunday Morning Worship', shortName: 'Sun. Morning', day: 'sunday', time: '11:00 am' },
-    { name: 'Sunday Evening Worship', shortName: 'Sun. Evening', day: 'sunday', time: '6:00 pm' },
-    {
-      name: 'Wednesday Evening Bible Study and Prayer Meeting',
-      shortName: 'Wed. Evening',
-      day: 'wednesday',
-      time: '6:30 pm',
-    },
-  ]
+export const DEFAULT_SERVICE_TIMES: {
+  id: string
+  name: string
+  shortName: string
+  day: Day
+  time: string
+}[] = [
+  {
+    id: 'sunday-school',
+    name: 'Sunday School',
+    shortName: 'Sunday School',
+    day: 'sunday',
+    time: '9:45 am',
+  },
+  {
+    id: 'sunday-morning-worship',
+    name: 'Sunday Morning Worship',
+    shortName: 'Sun. Morning',
+    day: 'sunday',
+    time: '11:00 am',
+  },
+  {
+    id: 'sunday-evening-worship',
+    name: 'Sunday Evening Worship',
+    shortName: 'Sun. Evening',
+    day: 'sunday',
+    time: '6:00 pm',
+  },
+  {
+    id: 'wednesday-evening',
+    name: 'Wednesday Evening Bible Study and Prayer Meeting',
+    shortName: 'Wed. Evening',
+    day: 'wednesday',
+    time: '6:30 pm',
+  },
+]
 
 /**
  * A service's name for small spaces: its short name; for one of the default services saved before

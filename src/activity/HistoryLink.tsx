@@ -26,9 +26,13 @@ function ActivityLink({ query, children }: { query: Record<string, string>; chil
   )
 }
 
+// Whose entries only admins see (their audience in ./plugin.ts): accounts, and Contact page
+// messages, which editors can read but whose entries they can't
+const FOR_ADMINS = ['users', 'messages']
+
 /**
  * A link from an item's sidebar to its entries in the activity log. Shows nothing for an item not
- * yet saved, nor on an account to anyone but an admin: only admins see account changes.
+ * yet saved, nor on an account or a message to anyone but an admin, who alone sees their entries.
  */
 export function HistoryLink() {
   const { id, collectionSlug, globalSlug } = useDocumentInfo()
@@ -41,7 +45,7 @@ export function HistoryLink() {
     )
   }
   if (!collectionSlug || id == null) return null
-  if (collectionSlug === 'users' && !isAdmin(user)) return null
+  if (FOR_ADMINS.includes(collectionSlug) && !isAdmin(user)) return null
   return (
     <ActivityLink
       query={{

@@ -1,6 +1,7 @@
 // What the home page shows, as its sections take it. getHomeContent (./data) makes it from the
 // Home page global, Site settings, Bulletins, Sermons and Hymns; the sections in ./components only
 // ever see this, never Payload.
+import type { BulletinPreview } from '@/bulletins/queries'
 import type { Photo } from '@/utilities/mediaPhoto'
 
 export type HomeLink = { label: string; href: string }
@@ -18,6 +19,8 @@ export type HomeBulletin = {
   href: string
   /** The PDF's size in bytes, if known */
   filesize: number | null
+  /** Its first page, once the site has made the picture; the PDF icon until then */
+  preview: BulletinPreview | null
 } | null
 
 /** The newest published sermon with a recording, or null if there are none yet */

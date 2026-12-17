@@ -11,7 +11,7 @@ export const PhotoRowsBlock: React.FC<{ block: PhotoRowsFields; id: string }> = 
     id={id}
     services={(block.rows ?? []).map((row) => ({
       name: row.heading,
-      time: row.detail?.trim() ?? '',
+      when: row.detail?.trim() ?? '',
       lines: (row.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
       // A photo taken out of Media leaves its row without one until another is chosen
       photo: mediaPhoto(row.photo) ?? { alt: '' },

@@ -192,6 +192,29 @@ describe('checkGoogleStatus', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('says Google is switched off on the staging site, with every setting there, and asks nothing', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    const result = await status.checkGoogleStatus(now)
+    expect(result).toMatchObject({
+      configured: false,
+      serviceAccount: null,
+      signIn: { state: 'not-set-up' },
+      bulletinDoc: { state: 'not-set-up' },
+      calendar: { state: 'not-set-up' },
+    })
+    expect(result.signIn.summary).toBe(
+      'Google is switched off on the staging site, a test copy of the website: it never reads ' +
+        'the church’s bulletin Doc or calendar.',
+    )
+    const { googleAccessToken } = await import('@/google/auth')
+    const { bulletinConfigured, calendarConfigured, googleSignIn } = await import('@/google/config')
+    expect(googleSignIn()).toBeUndefined()
+    expect(bulletinConfigured()).toBe(false)
+    expect(calendarConfigured()).toBe(false)
+    await expect(googleAccessToken()).rejects.toThrow(/switched off on the staging site/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('is kept for a few minutes', async () => {
     await status.getGoogleStatus()
     const calls = fetchMock.mock.calls.length

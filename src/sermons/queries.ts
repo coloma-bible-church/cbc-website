@@ -1,10 +1,8 @@
 import type { Payload, TypedUser, Where } from 'payload'
 
-import { unstable_cache } from 'next/cache'
-
 import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
-import { SERMONS_TAG } from '@/collections/Sermons/hooks/revalidateSermon'
 import type { Sermon, Series, Speaker } from '@/payload-types'
+import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
 import { draftOptions } from '@/utilities/drafts'
 import { payloadClient } from '@/utilities/payloadClient'
 import {
@@ -19,6 +17,7 @@ import {
   type Passage,
 } from './bible'
 import { SERVICES, fromLocal, localDate, type Service } from './services'
+import { cached } from '@/utilities/cache'
 
 export const SERMONS_PER_PAGE = 20
 
@@ -292,13 +291,14 @@ const listOptions = {
 
 /**
  * One page of the sermons matching a search, newest first unless it asks for the oldest. `ids` are
- * from relatedIds.
+ * from relatedIds. `also` narrows the search further, as the site search does to find titles.
  */
 export async function findSermons(
   payload: Payload,
   query: SermonQuery,
   ids: RelatedIds = {},
   limit = SERMONS_PER_PAGE,
+  also?: Where,
 ): Promise<SermonResults> {
   const page = query.page
   const sort = query.sort === 'oldest' ? 'date' : '-date'
@@ -314,6 +314,7 @@ export async function findSermons(
     return results([], 0)
   }
   const where = sermonWhere(query, ids)
+  if (also) where.and = [...(where.and ?? []), also]
   const reference = query.reference
 
   if (reference?.startVerse == null) {
@@ -560,14 +561,14 @@ const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
 // A cached function never calls another: Next.js skips the cache for the inner one, so it would
 // run every time the outer one does.
 
-export const getSermonFacets = unstable_cache(
+export const getSermonFacets = cached(
   async () => loadSermonFacets(await payloadClient()),
   ['sermon-facets'],
   cacheOptions,
 )
 
 /** The home page's newest sermon with a recording (findLatestSermon) */
-export const getLatestSermon = unstable_cache(
+export const getLatestSermon = cached(
   async () => findLatestSermon(await payloadClient()),
   ['latest-sermon'],
   cacheOptions,
@@ -587,7 +588,7 @@ const listKey = ({ page, book, chapter, speaker, series, service, year, sort }: 
 })
 
 // Takes the speaker's and series' ids rather than the filter choices, so they're part of the key
-const getCachedSermons = unstable_cache(
+const getCachedSermons = cached(
   async (query: ReturnType<typeof listKey>, ids: RelatedIds) =>
     findSermons(await payloadClient(), query, ids),
   ['sermon-list'],
@@ -614,34 +615,40 @@ export async function getSermons(query: SermonQuery): Promise<SermonResults> {
 
 /**
  * Looks up a published slug through the cache. Any other slug is looked up afresh: it's usually
- * made up, but it may be one published a moment ago that the cached slugs don't list yet.
+ * made up, but it may be one published a moment ago that the cached slugs don't list yet. What it
+ * finds is also kept under `tags`, for what it holds besides sermon data.
  */
 function publishedLookup<T>(
   collection: Published,
   name: string,
   find: (payload: Payload, slug: string) => Promise<T | null>,
+  { tags = [] }: { tags?: string[] } = {},
 ) {
-  const slugs = unstable_cache(
+  const slugs = cached(
     async () => loadSlugs(await payloadClient(), collection),
     [`${name}-slugs`],
     cacheOptions,
   )
-  const cached = unstable_cache(
-    async (slug: string) => find(await payloadClient(), slug),
-    [name],
-    cacheOptions,
-  )
+  const cachedFind = cached(async (slug: string) => find(await payloadClient(), slug), [name], {
+    ...cacheOptions,
+    tags: [...cacheOptions.tags, ...tags],
+  })
   return async (slug: string): Promise<T | null> =>
-    (await slugs()).includes(slug) ? cached(slug) : find(await payloadClient(), slug)
+    (await slugs()).includes(slug) ? cachedFind(slug) : find(await payloadClient(), slug)
 }
 
 export const getSermon = publishedLookup('sermons', 'sermon', (payload, slug) =>
   findSermonBySlug(payload, slug),
 )
 
-export const getSeries = publishedLookup('series', 'sermon-series', findSeries)
+// A series' image and a speaker's photo are filled in, so a change to either in Media shows
+export const getSeries = publishedLookup('series', 'sermon-series', findSeries, {
+  tags: [MEDIA_TAG],
+})
 
-export const getSpeaker = publishedLookup('speakers', 'sermon-speaker', findSpeaker)
+export const getSpeaker = publishedLookup('speakers', 'sermon-speaker', findSpeaker, {
+  tags: [MEDIA_TAG],
+})
 
 /** Uncached, for a signed-in user's preview of unpublished changes */
 export const getSermonDraft = async (slug: string, user: TypedUser) =>
