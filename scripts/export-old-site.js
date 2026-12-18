@@ -5,19 +5,30 @@
  *
  * Sign in at https://cms.churchplantmedia.com/admin, open the browser's console (F12), paste this
  * file and press Enter. It takes a few minutes (about 2,100 pages, four at a time), logs its
- * progress, and then downloads cms-old-site.json.
+ * progress, and then downloads cms-old-site.json. A page that fails to load stops it, so it can be
+ * run again. An id the lists left out (withUnlisted) that the old admin answers with an error, as
+ * it answers sermon 1 with a 500, is skipped with a warning instead.
  */
 ;(async () => {
   const CONCURRENCY = 4
   const parse = (html) => new DOMParser().parseFromString(html, 'text/html')
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  async function get(url) {
+  // Error answers that don't say a page is missing, but that the old admin is busy or the browser
+  // is signed out, so they're always tried again
+  const TRY_AGAIN = new Set([401, 403, 408, 429, 502, 503, 504])
+
+  /**
+   * A page of the old admin. A request that fails, or that the old admin answers with an error, is
+   * tried again, up to four times in all, and then stops the export. With `once`, any other error
+   * answer is returned after the first try, for the caller to skip.
+   */
+  async function get(url, { once = false } = {}) {
     for (let attempt = 1; ; attempt++) {
       try {
         const res = await fetch(url, { credentials: 'same-origin' })
-        if (!res.ok) throw new Error(`${res.status} ${url}`)
-        return res
+        if (res.ok || (once && !TRY_AGAIN.has(res.status))) return res
+        throw new Error(`${res.status} ${url}`)
       } catch (err) {
         if (attempt >= 4) throw err
         await sleep(2000 * attempt)
@@ -91,7 +102,13 @@
       Array.from({ length: CONCURRENCY }, async () => {
         while (next < rows.length) {
           const row = rows[next++]
-          const doc = parse(await (await get(`/admin/${kind}/edit/${row.id}`)).text())
+          const res = await get(`/admin/${kind}/edit/${row.id}`, { once: row.unlisted })
+          if (!res.ok) {
+            // An id the lists left out that the old admin can't open: nothing of it to save
+            console.warn(`${kind} ${row.id} isn't in the list and answered ${res.status}: skipped`)
+            continue
+          }
+          const doc = parse(await res.text())
           const form = formOf(doc)
           if (!form.some((f) => f.name === 'id' && f.value === row.id)) {
             // Signed out partway, the old admin answers with its login page instead

@@ -598,7 +598,7 @@ Then again without `--dry-run`. Don't pass `--overwrite`: sermons have been corr
 
 #### Keeping everything the old site knew
 
-[`scripts/export-old-site.js`](../scripts/export-old-site.js) saves every sermon's and file's page in the old admin as `cms-old-site.json`: every field (video, notes, featured and tags included), and what a file's page shows, such as who uploaded it and when. Sign in to the old admin, paste the script into the browser's console, and wait a few minutes for the download. It only reads. The old admin's lists skip some sermons that share a date with another, so the script also opens every id the lists left out.
+[`scripts/export-old-site.js`](../scripts/export-old-site.js) saves every sermon's and file's page in the old admin as `cms-old-site.json`: every field (video, notes, featured and tags included), and what a file's page shows, such as who uploaded it and when. Sign in to the old admin, paste the script into the browser's console, and wait a few minutes for the download. It only reads. The old admin's lists skip some sermons that share a date with another, so the script also opens every id the lists left out. One of those that the old admin answers with an error (it answers sermon 1 with a 500) is skipped after one try and named in a warning in the console. Any other page that won't load, after four tries, stops the script with an error: sign in again if it says so, and run it again.
 
 Passing that file to the import as `--old-site` then:
 
