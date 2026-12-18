@@ -24,6 +24,7 @@ import { getSermon, getSermonDraft, sermonListPath } from '@/sermons/queries'
 import { seriesPath, servicePath, speakerPath } from '@/sermons/urls'
 import { getPreviewUser } from '@/utilities/drafts'
 import { pageMetadata } from '@/utilities/pageMetadata'
+import { curlyQuotes } from '@/utilities/typography'
 
 // The newest sermons are built ahead of time; older ones are built when first visited
 const PREBUILT = 100
@@ -73,6 +74,7 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
   const series = typeof sermon.series === 'object' ? sermon.series : null
   const service = serviceLabel(sermon.service)
   const passages = sermon.passages ?? []
+  const title = curlyQuotes(sermon.title)
 
   return (
     <article>
@@ -90,19 +92,19 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
               <>
                 <span aria-hidden="true"> / </span>
                 <Link className="hover:underline" href={seriesPath(series)}>
-                  {series.title}
+                  {curlyQuotes(series.title)}
                 </Link>
               </>
             )}
           </nav>
         }
-        heading={sermon.title}
+        heading={title}
       >
         <p className="text-body">
           {speaker && (
             <>
               <Link className="hover:underline" href={speakerPath(speaker)}>
-                {speaker.name}
+                {curlyQuotes(speaker.name)}
               </Link>{' '}
               ·{' '}
             </>
@@ -132,7 +134,7 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
                 <dt className="text-muted-foreground">Series</dt>
                 <dd>
                   <Link className="underline" href={seriesPath(series)}>
-                    {series.title}
+                    {curlyQuotes(series.title)}
                   </Link>
                 </dd>
               </>
@@ -166,7 +168,7 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
           </dl>
 
           <div className="scroll-mt-header" id="listen">
-            <SermonPlayer audio={sermon.audio} className="mt-8" title={sermon.title} />
+            <SermonPlayer audio={sermon.audio} className="mt-8" title={title} />
           </div>
 
           {sermon.description && <p className="mt-8 whitespace-pre-line">{sermon.description}</p>}
@@ -198,14 +200,13 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
   if (!sermon) return {}
 
   const speaker = typeof sermon.speaker === 'object' ? sermon.speaker : null
+  const title = curlyQuotes(sermon.title)
   return pageMetadata({
     // Search results and browser tabs tell apart sermons with the same title by their date
-    title: (await sharesTitle(sermon))
-      ? `${sermon.title}, ${formatSermonDate(sermon.date)}`
-      : sermon.title,
+    title: (await sharesTitle(sermon)) ? `${title}, ${formatSermonDate(sermon.date)}` : title,
     description: sermon.description
       ? summarize(sermon.description)
-      : [speaker?.name, formatSermonDate(sermon.date), sermon.passageLabel]
+      : [speaker && curlyQuotes(speaker.name), formatSermonDate(sermon.date), sermon.passageLabel]
           .filter(Boolean)
           .join(' · '),
     path: `/sermons/${sermon.slug}`,
@@ -214,18 +215,28 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
 
 /**
  * Whether another published sermon has this one's title, as many of the old site's do ("Sermon on
- * the Mount Cont."). Counted as the page is built. The page reads the sermon through the cache
- * that saving any sermon expires (revalidateSermon), so each page is built again after a save.
+ * the Mount Cont."), as visitors see it: "God's Love" and "God’s Love" are both “God’s Love”.
+ * Looked up as the page is built. The page reads the sermon through the cache that saving any
+ * sermon expires (revalidateSermon), so each page is built again after a save.
  */
 async function sharesTitle({ id, title }: Pick<Sermon, 'id' | 'title'>): Promise<boolean> {
   const payload = await getPayload({ config: configPromise })
-  const { totalDocs } = await payload.count({
+  const { docs } = await payload.find({
     collection: 'sermons',
+    depth: 0,
     // As a visitor sees them: published sermons only
     overrideAccess: false,
-    where: { title: { equals: title }, id: { not_equals: id } },
+    pagination: false,
+    select: { title: true },
+    where: {
+      // With quotes, each one matches any one character (as in the site search), which finds the
+      // titles with the other kind too; they're compared as shown below
+      title: /['"‘’“”]/.test(title) ? { like: title.replace(/['"‘’“”]/g, '_') } : { equals: title },
+      id: { not_equals: id },
+    },
   })
-  return totalDocs > 0
+  const shown = curlyQuotes(title)
+  return docs.some((doc) => curlyQuotes(doc.title) === shown)
 }
 
 // Published sermons come from the cache; a signed-in user previewing reads the latest draft

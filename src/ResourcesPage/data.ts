@@ -9,6 +9,7 @@ import type { ResourcesPage } from '@/payload-types'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
+import { curlyQuotes } from '@/utilities/typography'
 import { RESOURCES_DEFAULTS } from './defaults'
 import type { ResourcesBulletin, ResourcesContent, ResourcesHymn } from './types'
 
@@ -45,7 +46,8 @@ export function withResourcesDefaults(
 
 /** The newest hymns; a video only where the link is a YouTube video's */
 export const toResourcesHymns = (hymns: NewHymn[] | null | undefined): ResourcesHymn[] =>
-  (hymns ?? []).map(({ title, youtubeUrl }) => {
+  (hymns ?? []).map(({ title: typed, youtubeUrl }) => {
+    const title = curlyQuotes(typed)
     const id = youtubeId(youtubeUrl)
     const thumbnailUrl = id ? youtubeThumbnailUrl(id) : null
     return id && thumbnailUrl && youtubeUrl

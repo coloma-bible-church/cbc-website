@@ -15,6 +15,7 @@ import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
+import { curlyQuotes } from '@/utilities/typography'
 import { HOME_DEFAULTS } from './defaults'
 import type {
   HomeBulletin,
@@ -105,9 +106,9 @@ export function toHomeSermon(sermon: SermonListItem | null | undefined): HomeSer
   const audio = typeof sermon.audio === 'object' && sermon.audio ? sermon.audio : undefined
   const audioSrc = audio ? sermonAudioPath(audio) : undefined
   return {
-    title: sermon.title,
+    title: curlyQuotes(sermon.title),
     href: sermonPath(sermon),
-    ...(speaker ? { speaker } : {}),
+    ...(speaker ? { speaker: curlyQuotes(speaker) } : {}),
     day: formatSermonDay(sermon.date),
     date: sermon.date,
     ...(audioSrc ? { audioSrc } : {}),
@@ -116,9 +117,10 @@ export function toHomeSermon(sermon: SermonListItem | null | undefined): HomeSer
 
 /** The newest hymns; a link only where it's a YouTube video's */
 export const toHomeHymns = (hymns: NewHymn[] | null | undefined): HomeHymn[] =>
-  (hymns ?? []).map(({ title, youtubeUrl }) =>
-    youtubeUrl && isYouTubeUrl(youtubeUrl) ? { title, youtubeUrl } : { title },
-  )
+  (hymns ?? []).map(({ title: typed, youtubeUrl }) => {
+    const title = curlyQuotes(typed)
+    return youtubeUrl && isYouTubeUrl(youtubeUrl) ? { title, youtubeUrl } : { title }
+  })
 
 /** Everything the home page shows, from what was read */
 export function toHomeContent({

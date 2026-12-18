@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { BOOKS, type BookCode } from '@/sermons/bible'
 import { sermonListPath, type SermonFacets, type SermonQuery } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
+import { curlyQuotes } from '@/utilities/typography'
 import { cn } from '@/utilities/ui'
 import { FilterPanel } from './FilterPanel'
 import { SearchForm } from './SearchForm'
@@ -96,7 +97,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
             <option value="">All series</option>
             {facets.series.map((series) => (
               <option key={series.id} value={series.slug}>
-                {series.title}
+                {curlyQuotes(series.title)}
               </option>
             ))}
           </select>
@@ -112,7 +113,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
             <option value="">All speakers</option>
             {facets.speakers.map((speaker) => (
               <option key={speaker.id} value={speaker.slug}>
-                {speaker.name}
+                {curlyQuotes(speaker.name)}
               </option>
             ))}
           </select>
