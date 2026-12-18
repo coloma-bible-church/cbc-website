@@ -47,7 +47,9 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
     <footer className="band-light-gray @container mt-auto bg-band text-footer text-band-foreground">
       <div className="mx-auto max-w-[1440px] pt-11 pr-[max(1rem,13.2%)] pl-[max(1rem,15.27%)] @4xl:pr-[7.85%] @4xl:pl-[18.9%]">
         <div className="grid gap-y-9 @4xl:grid-cols-[minmax(0,1fr)_15.5rem] @4xl:gap-x-[23px] @4xl:gap-y-0">
-          <div className="grid grid-cols-[164px_minmax(0,1fr)] items-start @4xl:col-start-1 @4xl:row-start-1 @4xl:flex @4xl:h-59 @4xl:flex-col @4xl:items-start @4xl:gap-[22px]">
+          {/* On a computer at least as tall as the map, and taller when the links need it (seven:
+              Home and the Header's six), so the last never runs into the rights line under it */}
+          <div className="grid grid-cols-[164px_minmax(0,1fr)] items-start @4xl:col-start-1 @4xl:row-start-1 @4xl:flex @4xl:min-h-59 @4xl:flex-col @4xl:items-start @4xl:gap-[22px]">
             <Link aria-label={`${SITE_NAME} home`} className="inline-block" href="/">
               <Logo alt="" className="h-[76px] @4xl:h-[87px]" variant="navy" />
             </Link>

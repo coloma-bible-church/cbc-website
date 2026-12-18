@@ -153,6 +153,16 @@ describe('the footer', () => {
     expect(address?.classList).toContain('@4xl:justify-self-end')
   })
 
+  // At a fixed height, the map's, six links already ran 17px past the column, and seven (Home and
+  // the Header's six) 41px: on the Contact page, which hides the footer's map, the last link lay on
+  // the rights line.
+  it('lets the logo and links grow past the map’s height on a computer, rather than spill', () => {
+    renderFooter()
+    const column = screen.getByRole('navigation', { name: 'Footer' }).parentElement
+    expect(column?.classList).toContain('@4xl:min-h-59')
+    expect(column?.classList).not.toContain('@4xl:h-59')
+  })
+
   it('leaves out what Site settings leaves blank, rather than showing it broken', () => {
     renderFooter({ address: null, phone: '', links: [] })
     const footer = screen.getByRole('contentinfo')
