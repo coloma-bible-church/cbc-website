@@ -132,6 +132,7 @@ describe('email', () => {
       expect(sent[0].body.content).toBe(`${STAGING_EMAIL_NOTE}${passwordResetHTML(token)}`)
       expect(sent[0].body.content).toContain(`<a href="${link}">`)
       expect(STAGING_EMAIL_NOTE).toContain('from the staging site, a test copy')
+      expect(STAGING_EMAIL_NOTE).toContain('choose a different password from your real one')
       expect(info).not.toHaveBeenCalled()
     })
 
@@ -209,9 +210,11 @@ describe('saying it’s the staging site', () => {
     expect(text(site)).toBe(STAGING_NOTICE)
     expect(site).toContain('role="note"')
     expect(text(admin)).toBe(`Staging site. ${STAGING_NOTICE} ${STAGING_SWITCHED_OFF}`)
-    expect(text(admin)).toContain('sends no email but password resets, posts nothing to GroupMe')
-    // Everyone signs in with their own account, once they've asked for a password
+    expect(text(admin)).toContain('sends only password-reset emails, posts nothing to GroupMe')
+    // Everyone signs in with their own account, once they've asked for a password, which isn't
+    // their real one: a branch being tried out sees what's typed there
     expect(text(signIn)).toContain(`${STAGING_NOTICE} ${STAGING_SIGN_IN}`)
     expect(STAGING_SIGN_IN).toContain('“Forgot password?”')
+    expect(STAGING_SIGN_IN).toContain('different from your real one')
   })
 })

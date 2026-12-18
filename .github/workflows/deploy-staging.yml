@@ -125,7 +125,8 @@ jobs:
           )
           # Keeps its jobs timer as it is, as the live site's deploy does
           timer=$(bash scripts/jobs-timer-state.sh "$STAGING_RG")
-          # No alerts, backups, log archive, identity, GroupMe or Google: main.bicep's siteEnvironment=staging
+          # No alerts, backups, log archive, GroupMe or Google: main.bicep's siteEnvironment=staging. Its identity
+          # only sends password resets, once scripts/setup-email.ps1 -Staging lets it.
           out=$(az deployment group create -g "$STAGING_RG" -n "cbc-website-staging-$GITHUB_RUN_NUMBER" \
             --template-file main.bicep \
             --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "jobsTimerState=$timer" "@$secrets" \

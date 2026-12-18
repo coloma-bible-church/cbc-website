@@ -7,11 +7,14 @@ import { EMAIL_FROM_ADDRESS, EMAIL_FROM_NAME, EMAIL_REPLY_TO } from '@/utilities
 import { microsoftGraphAdapter } from './microsoftGraphAdapter'
 import { isPasswordReset } from './passwordReset'
 
-/** What the staging site's password-reset emails say first, above the link */
+/**
+ * What the staging site's password-reset emails say first, above the link. A branch being tried
+ * out there sees the password typed, so it asks for one that isn't the real website's.
+ */
 export const STAGING_EMAIL_NOTE =
   '<p><strong>This email is from the staging site, a test copy of the Coloma Bible Church ' +
   'website.</strong> The link below sets your password on the test copy only: your password on ' +
-  'the real website stays as it is.</p>'
+  'the real website stays as it is. Please choose a different password from your real one.</p>'
 
 /** A reset email as the staging site sends it: "[Staging]" in its subject, and the note first */
 export function asStagingEmail(message: SendEmailOptions): SendEmailOptions {

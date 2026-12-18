@@ -673,7 +673,7 @@ The site sends password-reset emails and the [Contact page's messages](#messages
 pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
 ```
 
-The [staging site](#staging) sends only password-reset emails, from the same mailbox, with its own identity, which `-Staging` gives the same limited permission (see [Setting it up](#setting-it-up)). Everything else it logs as "Email not sent" instead.
+The [staging site](#staging) sends only password-reset emails, from the same mailbox, with its own identity, which `-Staging` gives the same limited permission (see the staging site's [Setting it up](#setting-it-up)). Everything else it logs as "Email not sent" instead.
 
 If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
 
@@ -707,7 +707,7 @@ The bot belongs to the GroupMe account that made it, and only that account can d
 
 GroupMe can't give a bot a new id, so to change it (because it may have leaked, or the bot's owner is leaving), replace the bot:
 
-1. Make a new bot, as in [Setting it up](#setting-it-up), steps 1 and 2.
+1. Make a new bot, as in [Setting it up](#setting-it-up-1), steps 1 and 2.
 2. Run `gh secret set GROUPME_BOT_ID` with the new bot's id, then `gh workflow run "Deploy to Azure"`.
 3. Once the deploy has finished, the old bot's owner deletes it at [dev.groupme.com/bots](https://dev.groupme.com/bots). Its id stops working, so whoever has it can't post.
 4. Post a test announcement.

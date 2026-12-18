@@ -22,7 +22,7 @@ export function siteEnvironment(): SiteEnvironment {
 
 /**
  * Whether this is the staging site, where nothing may reach the church's GroupMe or Google, and
- * no email but password resets may reach anyone
+ * no email may reach anyone but password resets
  */
 export const isStaging = (): boolean => siteEnvironment() === 'staging'
 
@@ -33,15 +33,15 @@ export const STAGING_NOTICE =
 
 /** What's switched off on the staging site, for the admin */
 export const STAGING_SWITCHED_OFF =
-  'It sends no email but password resets, posts nothing to GroupMe and reads nothing from ' +
-  'Google. Its content and accounts come from a recent backup, with passwords and private ' +
-  'details taken out, and a refresh replaces all of it.'
+  'It sends only password-reset emails, posts nothing to GroupMe and reads nothing from Google. ' +
+  'Its content and accounts come from a recent backup, with passwords and private details taken ' +
+  'out, and a refresh replaces all of it.'
 
 /**
  * How to sign in to the staging site, on its sign-in page: its accounts are the live site's,
  * copied without their passwords (docs/OPERATIONS.md, "Staging")
  */
 export const STAGING_SIGN_IN =
-  'Sign in with your own account’s email. Passwords aren’t copied from the real website: choose ' +
-  '“Forgot password?” below, and the email sets one for the staging site. A refresh from the real ' +
-  'website clears it again.'
+  'Sign in with your own email address. Passwords aren’t copied from the real website: choose ' +
+  '“Forgot password?” below, and the email it sends lets you set one for the staging site, ' +
+  'different from your real one. A refresh from the real website clears it again.'
