@@ -13,15 +13,15 @@ import type { User } from '@/payload-types'
 const LAST_ADMIN = 'The website needs at least one admin. Make someone else an admin first.'
 
 /**
- * New accounts are editors, except the very first one (made on /admin/create-first-user, with
- * nobody to give it a role), which is an admin. Done here rather than with a field defaultValue,
- * which Payload would also show for accounts saved before roles existed.
+ * The very first account (made on /admin/create-first-user, with nobody to give it a role) is an
+ * admin. Any other new account has the roles the admin picked, and with none can do nothing until
+ * it's given one. Done here rather than with a field defaultValue, which Payload would also show
+ * for accounts saved before roles existed.
  */
 export const defaultRoles: CollectionBeforeChangeHook = async ({ data, operation, req }) => {
   if (operation !== 'create') return data
   const { totalDocs } = await req.payload.count({ collection: 'users', req })
-  if (totalDocs === 0) return { ...data, roles: ['admin'] }
-  return data.roles?.length ? data : { ...data, roles: ['editor'] }
+  return totalDocs === 0 ? { ...data, roles: ['admin'] } : data
 }
 
 /**

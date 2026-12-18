@@ -1,6 +1,6 @@
 import type { CollectionConfig } from 'payload'
 
-import { editorsAndAdmins } from '../../access/editors'
+import { hiddenUnlessReader, readersOf } from '../../access/byRole'
 import { MESSAGE_LIMIT } from '../../groupme/announcement'
 import { postToGroupMeEndpoint } from './endpoints/post'
 
@@ -20,12 +20,13 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
   access: {
     create: () => false,
     delete: () => false,
-    read: editorsAndAdmins,
+    read: readersOf('groupme-posts'),
     update: () => false,
   },
   defaultSort: '-createdAt',
   endpoints: [postToGroupMeEndpoint],
   admin: {
+    hidden: hiddenUnlessReader('groupme-posts'),
     useAsTitle: 'summary',
     defaultColumns: ['summary', 'outcome', 'postedBy', 'createdAt'],
     description:

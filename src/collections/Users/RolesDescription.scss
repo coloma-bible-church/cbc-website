@@ -1,0 +1,15 @@
+@import '@payloadcms/ui/scss';
+
+// The sentence, then the list under it, rather than side by side
+.field-description-roles {
+  display: block;
+
+  & p {
+    margin: 0 0 base(0.25);
+  }
+
+  & ul {
+    margin: 0;
+    padding-left: base(0.75);
+  }
+}

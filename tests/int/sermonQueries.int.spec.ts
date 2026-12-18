@@ -650,7 +650,7 @@ describe('sermon queries on a database', () => {
         email: 'editor@example.com',
         name: 'Ed Editor',
         password: 'test-password',
-        roles: ['editor'],
+        roles: ['sermons'],
       },
     })
 

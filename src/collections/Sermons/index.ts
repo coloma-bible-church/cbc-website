@@ -2,8 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { slugField } from 'payload'
 
-import { authenticated } from '../../access/authenticated'
-import { authenticatedOrPublished } from '../../access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '../../access/byRole'
 import { BOOKS } from '../../sermons/bible'
 import { newEpisodeGuid } from '../../sermons/podcast'
 import { SERVICES, sermonSlug } from '../../sermons/services'
@@ -22,10 +21,11 @@ const derived = { readOnly: true, hidden: true } as const
 export const Sermons: CollectionConfig<'sermons'> = {
   slug: 'sermons',
   access: {
-    create: authenticated,
-    delete: authenticated,
-    read: authenticatedOrPublished,
-    update: authenticated,
+    create: editorsOf('sermons'),
+    delete: editorsOf('sermons'),
+    read: publishedOrReadersOf('sermons'),
+    readVersions: readersOf('sermons'),
+    update: editorsOf('sermons'),
   },
   defaultPopulate: {
     title: true,
@@ -40,6 +40,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
     voiceConfirmEndpoint,
   ],
   admin: {
+    hidden: hiddenUnlessReader('sermons'),
     group: 'Sermons',
     useAsTitle: 'title',
     defaultColumns: ['title', 'date', 'speaker', 'series', '_status'],

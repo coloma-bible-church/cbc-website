@@ -30,11 +30,14 @@ export const ACTIONS = {
 
 export type Action = keyof typeof ACTIONS
 
-/** Who may read an entry: editors and admins, or admins only */
+/**
+ * Who may read an entry: everyone whose roles read its item in the admin, as well as admins
+ * ('editors', the name from before roles combined), or admins only
+ */
 export type Audience = 'editors' | 'admins'
 
 export const AUDIENCES: { label: string; value: Audience }[] = [
-  { label: 'Editors and admins', value: 'editors' },
+  { label: 'Everyone who can see the item', value: 'editors' },
   { label: 'Admins only', value: 'admins' },
 ]
 

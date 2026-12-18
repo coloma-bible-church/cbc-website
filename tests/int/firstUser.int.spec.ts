@@ -66,20 +66,21 @@ describe('first user', () => {
     vi.stubEnv('NODE_ENV', 'production')
     const admin = (await payload.find({ collection: 'users' })).docs[0]
 
+    // With only the roles given: none, here
     const fromScript = await payload.create({
       collection: 'users',
       data: { email: 'script@example.test', name: 'Sam Script', password },
     })
-    expect(fromScript.roles).toEqual(['editor'])
+    expect(fromScript.roles ?? []).toEqual([])
 
     const fromAdmin = await payload.create({
       collection: 'users',
-      data: { email: 'added@example.test', name: 'Addie Added', password },
+      data: { email: 'added@example.test', name: 'Addie Added', password, roles: ['sermons'] },
       overrideAccess: false,
       user: admin,
       req: { payloadAPI: 'REST' },
     })
-    expect(fromAdmin.roles).toEqual(['editor'])
+    expect(fromAdmin.roles).toEqual(['sermons'])
   })
 })
 

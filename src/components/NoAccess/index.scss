@@ -1,0 +1,27 @@
+@import '@payloadcms/ui/scss';
+
+.no-access {
+  margin-bottom: base(1.5);
+  padding: base(0.75);
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+
+  & p {
+    margin: 0;
+  }
+
+  & p + p {
+    margin-top: base(0.5);
+  }
+
+  &__message {
+    font-size: base(0.75);
+    font-weight: 600;
+  }
+}
+
+// Below it, Payload's cards of collections and globals would only say there are none. Payload
+// sets their display in the element's own style, which only !important overrides.
+.dashboard:has(.no-access) .modular-dashboard {
+  display: none !important;
+}

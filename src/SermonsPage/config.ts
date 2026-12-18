@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { photo } from '@/fields/photo'
 import { previewPath } from '@/utilities/generatePreviewPath'
 import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
@@ -17,6 +17,7 @@ export const SermonsPage: GlobalConfig = {
   slug: 'sermons-page',
   label: 'Sermons page',
   admin: {
+    hidden: hiddenUnlessReader('sermons-page'),
     description:
       'What the Sermons page says, and its photo. The latest sermon and the list of all sermons ' +
       'come from Sermons (in the left menu). They appear by themselves. To go back to an older ' +
@@ -26,7 +27,9 @@ export const SermonsPage: GlobalConfig = {
     preview,
   },
   access: {
-    read: authenticatedOrPublished,
+    read: publishedOrReadersOf('sermons-page'),
+    readVersions: readersOf('sermons-page'),
+    update: editorsOf('sermons-page'),
   },
   versions: PAGE_VERSIONS,
   fields: [

@@ -1,7 +1,7 @@
 import type { Payload, TypedUser } from 'payload'
 import React from 'react'
 
-import { isEditorOrAdmin } from '@/access/editors'
+import { canEdit } from '@/access/roles'
 import { findBulletinFor } from '@/bulletins/find'
 import { bulletinTitle, lastSnapshotSunday, nextSnapshotSunday } from '@/bulletins/sunday'
 import { getGoogleStatus, type GoogleCheck, type GoogleStatus as Status } from '@/google/status'
@@ -35,7 +35,7 @@ function Check({ label, check }: { label: string; check: GoogleCheck }) {
 }
 
 /**
- * Above the list of bulletins, for editors and admins: whether last Sunday's bulletin is missing,
+ * Above the list of bulletins, for those whose roles edit them: whether last Sunday's bulletin is missing,
  * when the next snapshot is taken, and whether the website can read the bulletin Doc and the
  * calendar from Google, with what to do when it can't. Google is asked at most every 3 minutes.
  */
@@ -46,7 +46,7 @@ export async function GoogleStatus({
   payload: Payload
   user?: TypedUser | null
 }) {
-  if (!isEditorOrAdmin(user)) return null
+  if (!canEdit(user, 'bulletins')) return null
   const now = new Date()
   const last = lastSnapshotSunday(now)
   const [status, lastBulletin]: [Status | undefined, unknown] = await Promise.all([

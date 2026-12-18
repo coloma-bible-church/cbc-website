@@ -50,20 +50,41 @@ The site's content is in PostgreSQL, the database Payload supports best. The dep
 
 On PostgreSQL, Payload keeps each collection in a set of tables, made by the migrations in [`src/migrations`](../src/migrations): see [Changing the database's tables](#changing-the-databases-tables).
 
-## Editors and admins
+## Accounts and roles
 
-Every account on `/admin` is an editor or an admin:
+Each account on `/admin` has any combination of these roles, and can do what any of them allows:
 
-- **Editors** manage sermons, hymns, bulletins, media, the **Home page**, **About page**, **Sermons page**, **Resources page** and **Contact page**, extra pages in [**Pages**](#pages), the header and footer, and **Site settings** (the service times, address, phone number and email address that appear across the site), post announcements to GroupMe, and read and answer the **Messages** sent from the Contact page. They can change their own name and password, and see who changed the site's content in the [activity log](#activity-log).
-- **Admins** can also add and remove accounts, change roles, and choose where Contact page messages are emailed (**Site settings → Contact form messages go to**). In the activity log they also see account changes and who signed in.
+| Role         | What it lets the person do                                                                                                                                                                                                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Admin**    | Everything, including adding and removing accounts and changing roles, choosing where Contact page messages are emailed (**Site settings → Contact form messages go to**), the activity log's entries about accounts, sign-ins and messages, and running the scheduled jobs (`/api/payload-jobs/run`) while signed in. |
+| **Pages**    | The **Home page**, **About page**, **Sermons page**, **Resources page** and **Contact page**, extra pages in [**Pages**](#pages), photos and files in **Media** and its folders, the **Header**, the **Footer** and **Site settings** (except where messages are emailed).                          |
+| **Sermons**  | **Sermons**, **Sermon audio** (the recordings), **Speakers** and **Series**, and the speaker check. They can add a photo to Media from a speaker's or series' form, but not change or delete Media's other photos. They can also read the old site's records.                                  |
+| **Office**   | **Bulletins** (and whether the site can reach Google, above their list), **Hymns**, the Contact page's **Messages**, and **GroupMe posts** (posting announcements).                                                                                                                              |
+| **Reviewer** | Changes nothing. Reads the pages, sermons and their recordings, speakers, series, Media, bulletins, hymns, the header, footer and Site settings, drafts and earlier versions included, and previews drafts with **Live Preview**: for checking wording before it's published.                 |
 
-To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks a role. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change a role, open the person's account and change **Roles**.
+Everyone signed in can change their own name, email and password, and everyone with a role sees who changed what they can see in the [activity log](#activity-log). The admin's menu and dashboard show each person only what their roles let them change (and, for a Reviewer, what they read); what they can read but not change opens read-only. An account with **no role** can sign in, but sees only "Your account has no access yet. Ask an admin to give it a role." and a link to change its name or password, and can read nothing more than a visitor can, apart from its own account.
+
+To add someone, an admin opens **Users → Create New**, enters their name, email and a temporary password, and picks their roles. A new account has only the roles picked: with none, it can do nothing until it's given one. Every account needs a name: the activity log shows it, and GroupMe announcements are signed with it. The new person then uses **Forgot password** on the sign-in page to choose their own. To change someone's roles, open their account and change **Roles**; it takes effect the next time they open a page in the admin.
+
+**The old Editor role.** Until December 2026 an account was an editor or an admin. An editor could do what Pages, Sermons and Office now do together, so a migration (`editors_keep_their_access`) gave every editor those three roles, and nothing changed for anyone. The admin shows those three instead of Editor, and saving an account drops it. Until a later change removes it, an account that still has Editor counts as having all three, and the role picker doesn't offer it. Accounts that had no role keep none, so they lose what any signed-in account could do before (change most of the site).
 
 A sign-in lasts a week (Payload's default is 2 hours), and the admin keeps renewing it while it's in use, so people sign in about once a week. A stolen session cookie would work for as long, so on a shared or lost computer, sign out, which ends that session at once; resetting a password with the emailed link also ends every session of that account.
 
 The site always keeps at least one admin: the last admin can't remove their own admin role or delete their account. Give admin only to people who need it.
 
 On an empty database, the first account made on `/admin` becomes an admin. In production the site allows that only while the web app's `ALLOW_FIRST_USER` setting is `true`, which only a brand-new site with nothing to restore needs: set it with `az webapp config appsettings set -g rg-cbc-website -n app-heedy36tgrl2q --settings ALLOW_FIRST_USER=true`, create the account, then remove it with `az webapp config appsettings delete -g rg-cbc-website -n app-heedy36tgrl2q --setting-names ALLOW_FIRST_USER`. (The next deploy removes it too.)
+
+### Adding a role later
+
+For developers. What each role allows is written in one place, [`src/access/roles.ts`](../src/access/roles.ts): which collections and globals it edits (adds, changes, deletes and publishes), which it may only add to, and which it reads. Every collection's and global's access, the admin's menu and dashboard, the dashboard's shortcuts and the site's own endpoints ask that file, so changing what a role does is a change there alone. To add a role:
+
+1. Add it to `ROLES` in `src/access/roles.ts`: its label, a sentence for the role picker, and what it `edits`, `adds` and `reads`, by collection or global slug. Give new roles a place at the end, so the database only adds an option.
+2. Make its migration (see [Changing the database's tables](#changing-the-databases-tables)): roles are a select field, so the new one is a new option of the `enum_users_roles` type, which the migration adds. Read it: it should only `ADD VALUE`.
+3. Add it to the expectations in [`tests/int/roles.int.spec.ts`](../tests/int/roles.int.spec.ts), which check what each role can read, add, change and delete, and what the admin shows it, and to the table above.
+
+A new collection or global needs the same: give every operation a rule from [`src/access/byRole.ts`](../src/access/byRole.ts) and `admin.hidden: hiddenUnlessReader(<slug>)`, then add its slug to the roles that work on it. Payload's own default lets any signed-in account, even one with no role, do anything with a collection whose access leaves an operation out; the roles tests fail for any collection or global that does.
+
+Removing or renaming a role is a removal (add before you remove): first deploy code that treats it as the roles it becomes, as `OLD_ROLES` does for Editor, with a migration that gives its accounts those roles; then, in a later pull request, a migration that deletes its rows and the option.
 
 ## Activity log
 
@@ -77,7 +98,7 @@ What it records:
 - **Signing in:** each sign-in; each failed one, and why (a wrong password, no account with that email, or the account is locked), with the email typed: in full when it's an account's, mostly hidden (`j***@gmail.com`) when it isn't, and not at all when it doesn't look like an email address, since it may be a password typed in the wrong box; an account locked after 5 wrong passwords in a row (nobody can sign in to it for 15 minutes, unless an admin unlocks it, which is recorded too); a password reset asked for, when a reset email went to an account; and a password reset with the emailed link. Anyone can ask for a reset by typing an address, but only the account's owner gets the link.
 - **Messages from the Contact page,** only as "A visitor sent a message from the Contact page", and staff ticking **Replied** or deleting one, by the field's name only.
 
-Who sees what: editors see the changes to the site's content. Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in and messages.
+Who sees what: everyone with a role sees the changes to what their roles let them see in the admin (someone with only the Sermons role, the changes to sermons, recordings, speakers and series). Only admins see account changes (new accounts, role and password changes, deleted accounts), signing in and messages.
 
 What it never records:
 
@@ -174,9 +195,9 @@ A refresh leaves two accounts, and no others, which every deploy to staging puts
 | Account                       | Role   |
 | ----------------------------- | ------ |
 | `staging-admin@example.test`  | Admin  |
-| `staging-editor@example.test` | Editor |
+| `staging-editor@example.test` | Pages, Sermons and Office |
 
-Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each deploy gives the accounts those passwords and their one role, unlocks them and signs them out ([`scripts/staging-accounts.sh`](../scripts/staging-accounts.sh)), before the ref's build starts. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request. Anyone signing in to a branch's build hands it the password they type, so sign in only to code you've read.
+Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each deploy gives the accounts those passwords and just their roles (the editor also the old Editor role, for a branch from before roles combined), unlocks them and signs them out ([`scripts/staging-accounts.sh`](../scripts/staging-accounts.sh)), before the ref's build starts. To try another combination of roles, an admin can change the editor's on the staging site; the next deploy puts them back. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request. Anyone signing in to a branch's build hands it the password they type, so sign in only to code you've read.
 
 - **New passwords** (if they've been shared too widely, or the file is lost): `scripts/setup-staging.sh --new-passwords`, then deploy to staging. The old ones work until then.
 - **Forgot password** sends nothing on the staging site: use the passwords above.
@@ -325,7 +346,7 @@ Sermon recordings work the same way, in `staudheedy36tgrl2q` → `sermons`, with
    bash scripts/pg-firewall.sh close rg-cbc-website admin
    ```
    The first and last lines let your computer reach the server, and then stop it (see [PostgreSQL](#postgresql)). `$url` says `sslmode=verify-full`, so `PGSSLROOTCERT` must be set, as in [PostgreSQL](#postgresql). `$url` is the site's database, password included: don't paste it anywhere. [`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql) drops every table in it, with its rows, so check `$url` is the database you mean first: this is the step that can't be undone.
-4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Editors and admins](#editors-and-admins)).
+4. Start the web app (`az webapp start -g rg-cbc-website -n app-heedy36tgrl2q`). As it starts, it runs any migrations newer than the dump. Then re-enable the Logic App by redeploying: `gh workflow run "Deploy to Azure"`. The accounts come back with the data, so the restore never needs a first account or the `ALLOW_FIRST_USER` setting (see [Accounts and roles](#accounts-and-roles)).
 5. Delete `~/cbc-restore`: the dump holds password hashes and messages.
 
 **From PostgreSQL's own backups**, for a moment in the last 35 days that no dump has: `az postgres flexible-server restore -g rg-cbc-website -n pg-restore-<date> --source-server pg-heedy36tgrl2q --restore-time <UTC time, like 2026-12-01T09:00:00Z>` makes a new server, with the database as it was then and the same password. Dump it (with `PGSSLROOTCERT` set as in step 3, `pg_dump --format=custom --file=cbc.dump "<the site's $url, with pg-restore-<date> as the server>"`; if it can't connect, add a firewall rule for your address with `az postgres flexible-server firewall-rule create`), restore that dump as in steps 3 to 5, then delete the new server (`az postgres flexible-server delete -g rg-cbc-website -n pg-restore-<date>`), which costs money while it exists.
@@ -478,7 +499,7 @@ The photo left empty uses one built into the site: the chapel picture from the A
 Anyone can send the church a message with the form on `/contact`: their name, email address, phone number (optional) and the message, up to 5,000 characters. The form says their details are used only to reply. It works without JavaScript too: the page reloads and says the message was sent, or why it wasn't (in that case, a message that's turned away has to be typed again).
 
 - **Where messages go.** Each message is saved under **Messages** in the admin, then emailed to `info@colomabible.org` from `no-reply@colomabible.org`, with the subject "Website message from" and the visitor's name. Replying to the email goes to the visitor, not to the website. An admin can send them to another address with **Site settings → Contact form messages go to** (one address; empty means `info@colomabible.org`); only admins see that setting. The code's default is `DEFAULT_MESSAGE_RECIPIENT` in [`src/messages/email.ts`](../src/messages/email.ts).
-- **The Messages list** shows when each came, the name, the email address and whether it's been answered, newest first; **Search** finds a name, address or words in a message. Editors and admins can read them; Nobody who isn't signed in as an editor or admin can read or list one, and nobody can add one except through the form. Open one and tick **Replied** once someone has answered, so nobody answers twice. What the visitor sent can't be changed. The dashboard links to the list under **Common tasks**.
+- **The Messages list** shows when each came, the name, the email address and whether it's been answered, newest first; **Search** finds a name, address or words in a message. Accounts with the Office or Admin role can read them; nobody else can read or list one, and nobody can add one except through the form. Open one and tick **Replied** once someone has answered, so nobody answers twice. What the visitor sent can't be changed. The dashboard links to the list under **Common tasks**.
 - **Spam protection,** which real people never notice ([`src/messages/endpoint.ts`](../src/messages/endpoint.ts)):
   - a hidden field that only robots fill in: such a message is dropped, though the robot is told it was sent;
   - the page signs the time it was made (with `PAYLOAD_SECRET`), and a message sent within 3 seconds of that, or from a page open over a day, or without the page's signature, is turned away with a request to send it again (with JavaScript, pressing **Send message** again works);
@@ -657,7 +678,7 @@ If sending fails, the error is in the app's logs ("Error sending email"). `Error
 
 ## GroupMe announcements
 
-Editors and admins post announcements to the church's GroupMe group from **GroupMe posts** in the admin. They write the announcement, check the preview, choose **Post to GroupMe…**, and confirm. Every message comes from the same bot, so the website ends each one with a line naming who posted it: a dash and the name on their account (for example "—Ann Smith"). Below the form, a list records every post: the text as written, who posted it, when, and whether GroupMe took it. Nobody can change or delete those records, admins included.
+Accounts with the Office or Admin role post announcements to the church's GroupMe group from **GroupMe posts** in the admin. They write the announcement, check the preview, choose **Post to GroupMe…**, and confirm. Every message comes from the same bot, so the website ends each one with a line naming who posted it: a dash and the name on their account (for example "—Ann Smith"). Below the form, a list records every post: the text as written, who posted it, when, and whether GroupMe took it. Nobody can change or delete those records, admins included.
 
 - **How it posts.** The website posts as a GroupMe bot, through GroupMe's Bots API (`POST https://api.groupme.com/v3/bots/post`), from the server: the browser never sees the bot's id.
 - **One message, up to 1,000 characters.** Each announcement goes out as one GroupMe message. GroupMe's [API documentation](https://dev.groupme.com/docs/v3) limits a message to 1,000 characters (it gives no separate limit for bots, so the website assumes the same). The form counts the characters as you type, the line with your name included: most emoji count as two, and some (flags, skin tones, families) as more. It won't post more than 1,000, and neither will the website: shorten a longer announcement, or post it in two parts. Members read every message in the GroupMe app or on groupme.com, since GroupMe [stopped sending group messages by text](https://groupme.com/blog/goodbye-sms-mode) from August 2026.
@@ -761,7 +782,7 @@ Every Sunday from 10:30 AM until noon, Coloma time, the site saves the bulletin 
 
 ### A missing or wrong week
 
-Any editor can fix it, from **Bulletins** in the admin:
+Anyone with the Office or Admin role can fix it, from **Bulletins** in the admin:
 
 1. In Google Docs, open the bulletin and choose **File → Download → PDF Document**. For an older week, first open **File → Version history** and pick that Sunday's version.
 2. **A missing Sunday:** choose **Create New**, pick the Sunday, upload the PDF and save. **A wrong one:** open that Sunday's bulletin, choose a new file and save.
@@ -794,7 +815,7 @@ Drawing a bulletin's page takes a second or two and 100–300 MB, in its own pro
 
 ### Checking the connection
 
-Above the list of bulletins, editors and admins see whether the site can sign in to Google, read the bulletin Doc (with its name and when it was last edited) and read the calendar (with its name and how many upcoming events the site can show), with what to do about anything that fails, and whether last Sunday's bulletin is missing. The same check, as JSON, is at `GET /api/google-status`, for anyone signed in as an editor or admin. The check asks Google at most every 3 minutes; it never shows a token or the Doc's or calendar's id.
+Above the list of bulletins, those with the Office or Admin role see whether the site can sign in to Google, read the bulletin Doc (with its name and when it was last edited) and read the calendar (with its name and how many upcoming events the site can show), with what to do about anything that fails, and whether last Sunday's bulletin is missing. The same check, as JSON, is at `GET /api/google-status`, for accounts with the Office or Admin role. The check asks Google at most every 3 minutes; it never shows a token or the Doc's or calendar's id.
 
 What its answers usually mean:
 

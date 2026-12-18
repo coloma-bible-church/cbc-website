@@ -98,14 +98,19 @@ describe('the Site settings global', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('site-settings'))
-    // The first account is an admin; the editor is the second
+    // The first account is an admin; the editor is the second, with the Pages role
     await payload.create({
       collection: 'users',
       data: { email: 'admin@example.test', password: 'settings-test', name: 'Ada Admin' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', password: 'settings-test', name: 'Ed Editor' },
+      data: {
+        email: 'editor@example.test',
+        password: 'settings-test',
+        name: 'Ed Editor',
+        roles: ['pages'],
+      },
     })
   })
 

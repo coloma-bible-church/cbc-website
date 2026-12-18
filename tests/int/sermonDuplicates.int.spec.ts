@@ -98,7 +98,7 @@ describe('with Payload', () => {
     const credentials = { email: 'editor@example.test', password: 'duplicate-test-password' }
     await payload.create({
       collection: 'users',
-      data: { ...credentials, name: 'Ed Editor', roles: ['editor'] },
+      data: { ...credentials, name: 'Ed Editor', roles: ['sermons'] },
     })
     token = (await payload.login({ collection: 'users', data: credentials })).token!
   })

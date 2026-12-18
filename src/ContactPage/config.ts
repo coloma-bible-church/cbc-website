@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { photo } from '@/fields/photo'
 import { previewPath } from '@/utilities/generatePreviewPath'
 import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
@@ -17,6 +17,7 @@ export const ContactPage: GlobalConfig = {
   slug: 'contact-page',
   label: 'Contact page',
   admin: {
+    hidden: hiddenUnlessReader('contact-page'),
     description:
       'What the Contact page says, and its photo. The address, phone number, email address and ' +
       'service times come from Site settings (in the left menu), so they’re the same as on the ' +
@@ -26,7 +27,9 @@ export const ContactPage: GlobalConfig = {
     preview,
   },
   access: {
-    read: authenticatedOrPublished,
+    read: publishedOrReadersOf('contact-page'),
+    readVersions: readersOf('contact-page'),
+    update: editorsOf('contact-page'),
   },
   versions: PAGE_VERSIONS,
   fields: [

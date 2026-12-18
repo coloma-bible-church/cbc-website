@@ -1,11 +1,14 @@
 import type { CollectionBeforeOperationHook, CollectionSlug } from 'payload'
 
+import { hasRole } from '@/access/roles'
+
 // A whole number above 0, and small enough that a page of 50 still makes an offset the database
 // takes (?page=1e20 would be an offset of 1e21, which PostgreSQL turns down)
 const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as number) > 0
 
 /**
- * Anonymous REST and GraphQL requests could otherwise read a whole collection at once
+ * Anonymous REST and GraphQL requests, and those of accounts with no role, could otherwise read a
+ * whole collection at once
  * (?limit=0&depth=2), which uses up the database's shared throughput for the whole site.
  * The site's own pages use the Local API and aren't limited. Neither are the lookups Payload makes
  * to fill in a capped read's relationships (they pass currentDepth, 0 included): they only fetch
@@ -19,7 +22,7 @@ const whole = (n: unknown): n is number => Number.isSafeInteger(n) && (n as numb
  */
 export function capPublicReads<T extends CollectionSlug>(): CollectionBeforeOperationHook<T> {
   return ({ args, operation, req }) => {
-    if (operation !== 'read' || req.user || req.payloadAPI === 'local') return args
+    if (operation !== 'read' || hasRole(req.user) || req.payloadAPI === 'local') return args
     if ((args as { currentDepth?: number }).currentDepth !== undefined) return args
     const { limit, page, depth } = args as { limit?: unknown; page?: unknown; depth?: unknown }
     return {

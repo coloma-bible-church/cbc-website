@@ -20,6 +20,7 @@ import { HistoryLink as HistoryLink_17a211b986abcefd024d3498382714dd } from '@/a
 import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { FolderTableCell as FolderTableCell_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { FolderField as FolderField_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
+import { RolesDescription as RolesDescription_cd02ccc5e96e7695a025599591a2e053 } from '@/collections/Users/RolesDescription'
 import { ChangesByPerson as ChangesByPerson_17a211b986abcefd024d3498382714dd } from '@/activity/HistoryLink'
 import { VoiceSuggestions as VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8 } from '@/collections/Sermons/VoiceSuggestions'
 import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0 } from '@/collections/Sermons/PossibleDuplicates'
@@ -39,6 +40,7 @@ import { ServiceRowLabel as ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd } f
 import { AdminStagingBanner as AdminStagingBanner_752cbc4d8718fa7bb0fd846f77b6d1fe } from '@/components/StagingBanner/Admin'
 import { AdminIcon as AdminIcon_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
 import { AdminLogo as AdminLogo_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
+import { NoAccess as NoAccess_6cbb117891c55a5a4794dac047199ea7 } from '@/components/NoAccess'
 import { VoiceCheck as VoiceCheck_1a9bc34de0a8b9dfef84512328e6d8ee } from '@/components/VoiceCheck'
 import { RecentActivity as RecentActivity_1a1dfde19a91e5aab56a4a7ad191c512 } from '@/activity/RecentActivity'
 import { DashboardShortcuts as DashboardShortcuts_08edd84038240803232be93ba91460db } from '@/components/DashboardShortcuts'
@@ -83,6 +85,8 @@ export const importMap = {
     InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   '@payloadcms/next/rsc#FolderTableCell': FolderTableCell_f9c02e79a4aed9a3924487c0cd4cafb1,
   '@payloadcms/next/rsc#FolderField': FolderField_f9c02e79a4aed9a3924487c0cd4cafb1,
+  '@/collections/Users/RolesDescription#RolesDescription':
+    RolesDescription_cd02ccc5e96e7695a025599591a2e053,
   '@/activity/HistoryLink#ChangesByPerson': ChangesByPerson_17a211b986abcefd024d3498382714dd,
   '@/collections/Sermons/VoiceSuggestions#VoiceSuggestions':
     VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8,
@@ -111,6 +115,7 @@ export const importMap = {
     AdminStagingBanner_752cbc4d8718fa7bb0fd846f77b6d1fe,
   '@/components/AdminBranding#AdminIcon': AdminIcon_f9c9f7175d475499f9d3342a8b7225c9,
   '@/components/AdminBranding#AdminLogo': AdminLogo_f9c9f7175d475499f9d3342a8b7225c9,
+  '@/components/NoAccess#NoAccess': NoAccess_6cbb117891c55a5a4794dac047199ea7,
   '@/components/VoiceCheck#VoiceCheck': VoiceCheck_1a9bc34de0a8b9dfef84512328e6d8ee,
   '@/activity/RecentActivity#RecentActivity': RecentActivity_1a1dfde19a91e5aab56a4a7ad191c512,
   '@/components/DashboardShortcuts#DashboardShortcuts':

@@ -43,14 +43,19 @@ const ADA = 'Ada Admin (admin@example.test)'
 
 beforeAll(async () => {
   ;({ payload, stop } = await startTestPayload('activity'))
-  // The first account is an admin, later ones editors
+  // The first account is an admin; the editor has every role but Admin's
   admin = await payload.create({
     collection: 'users',
     data: { email: 'admin@example.test', password, name: 'Ada Admin' },
   })
   editor = await payload.create({
     collection: 'users',
-    data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+    data: {
+      email: 'editor@example.test',
+      password,
+      name: 'Ed Editor',
+      roles: ['pages', 'sermons', 'office'],
+    },
   })
   for (const [who, email] of [
     ['admin', 'admin@example.test'],
@@ -202,7 +207,7 @@ describe('the activity log', () => {
 
   it('names a field that changed, but not one left out of the document as the saver reads it', () => {
     const fields = payload.collections.users.config.flattenedFields
-    const user = { name: 'Ed Editor', roles: ['editor'] }
+    const user = { name: 'Ed Editor', roles: ['pages'] }
     expect(changedFields(fields, user, { ...user, roles: ['admin'] })).toEqual(['roles'])
     // Left out of the document as someone who may not read it sees it: not known to have changed
     expect(changedFields(fields, user, { name: 'Ed Editor' })).toEqual([])
@@ -677,7 +682,12 @@ describe('the activity log', () => {
   })
 
   it('keeps account changes for admins, naming a password change without the password', async () => {
-    const res = await send('PATCH', `/users/${editor.id}`, { roles: ['editor', 'admin'] }, 'admin')
+    const res = await send(
+      'PATCH',
+      `/users/${editor.id}`,
+      { roles: ['pages', 'sermons', 'office', 'admin'] },
+      'admin',
+    )
     expect(res.status).toBe(200)
     expect(await newest()).toMatchObject({
       action: 'updated',
@@ -688,7 +698,11 @@ describe('the activity log', () => {
       who: ADA,
       audience: 'admins',
     })
-    await payload.update({ collection: 'users', id: editor.id, data: { roles: ['editor'] } })
+    await payload.update({
+      collection: 'users',
+      id: editor.id,
+      data: { roles: ['pages', 'sermons', 'office'] },
+    })
 
     const other = await payload.create({
       collection: 'users',

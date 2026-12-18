@@ -2,7 +2,7 @@ import type { CollectionConfig, FieldHook, TextFieldSingleValidation } from 'pay
 import { text } from 'payload/shared'
 
 import { anyone } from '../../access/anyone'
-import { authenticated } from '../../access/authenticated'
+import { editorsOf, hiddenUnlessReader } from '../../access/byRole'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { YOUTUBE_URL_ERROR, isYouTubeUrl } from '../../hymns/youtube'
 import { fromLocal, localDate } from '../../sermons/services'
@@ -37,13 +37,14 @@ export const Hymns: CollectionConfig<'hymns'> = {
   slug: 'hymns',
   labels: { singular: 'Hymn', plural: 'Hymns' },
   access: {
-    create: authenticated,
-    delete: authenticated,
+    create: editorsOf('hymns'),
+    delete: editorsOf('hymns'),
     read: anyone,
-    update: authenticated,
+    update: editorsOf('hymns'),
   },
   defaultSort: '-introduced',
   admin: {
+    hidden: hiddenUnlessReader('hymns'),
     useAsTitle: 'title',
     defaultColumns: ['title', 'introduced', 'youtubeUrl'],
     description:

@@ -1,9 +1,8 @@
 import type { Access, FieldAccess } from 'payload'
 
-import type { User } from '@/payload-types'
+import { isAdmin } from './roles'
 
-export const isAdmin = (user: Partial<Pick<User, 'roles'>> | null | undefined): boolean =>
-  Boolean(user?.roles?.includes('admin'))
+export { isAdmin }
 
 export const admins: Access = ({ req: { user } }) => isAdmin(user)
 

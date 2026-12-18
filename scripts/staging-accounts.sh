@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
 # Gives the staging site its two test accounts (docs/OPERATIONS.md, "Staging"), or puts them back as they should
-# be: an admin, staging-admin@example.test, and an editor, staging-editor@example.test, with the passwords in
-# STAGING_ADMIN_PASSWORD and STAGING_EDITOR_PASSWORD (the staging environment's secrets of those names, which
-# scripts/setup-staging.sh sets). Each is signed out, unlocked and given its one role. The "Deploy to staging"
-# workflow runs it on every deploy, before the branch's build starts: a data refresh leaves the site with no
-# accounts at all, and new passwords from setup-staging.sh --new-passwords take effect at the next deploy.
+# be: an admin, staging-admin@example.test, and an editor with the Pages, Sermons and Office roles,
+# staging-editor@example.test, with the passwords in STAGING_ADMIN_PASSWORD and STAGING_EDITOR_PASSWORD (the
+# staging environment's secrets of those names, which scripts/setup-staging.sh sets). Each is signed out, unlocked
+# and given just its roles. The "Deploy to staging" workflow runs it on every deploy, before the branch's build
+# starts: a data refresh leaves the site with no accounts at all, and new passwords from setup-staging.sh
+# --new-passwords take effect at the next deploy.
+#
+# The editor also gets the old Editor role, for a branch from before roles combined, which knows only that; a
+# role the database doesn't know yet (before that change's migration has run on it) is left out.
 #
 #   PG_URL=<the staging site's DATABASE_URL> STAGING_ADMIN_PASSWORD=... STAGING_EDITOR_PASSWORD=... \
 #     bash scripts/staging-accounts.sh
@@ -28,15 +32,16 @@ fi
 sql=$(node <<'JS'
 const { pbkdf2Sync, randomBytes } = require('crypto')
 const accounts = [
-  { email: 'staging-admin@example.test', name: 'Staging Admin', role: 'admin', password: process.env.STAGING_ADMIN_PASSWORD },
-  { email: 'staging-editor@example.test', name: 'Staging Editor', role: 'editor', password: process.env.STAGING_EDITOR_PASSWORD },
+  { email: 'staging-admin@example.test', name: 'Staging Admin', roles: ['admin'], password: process.env.STAGING_ADMIN_PASSWORD },
+  { email: 'staging-editor@example.test', name: 'Staging Editor', roles: ['pages', 'sermons', 'office', 'editor'], password: process.env.STAGING_EDITOR_PASSWORD },
 ]
 const lines = ['begin;']
-for (const { email, name, role, password } of accounts) {
+for (const { email, name, roles, password } of accounts) {
   // As Payload's generatePasswordSaltHash: the salt's hex is what's hashed with
   const salt = randomBytes(32).toString('hex')
   const hash = `pbkdf2-sha256-v1:${pbkdf2Sync(password, salt, 600000, 32, 'sha256').toString('hex')}`
   // Every value is a fixed string or hex, so quoting them is enough
+  const values = roles.map((role, i) => `(${i + 1}, '${role}')`).join(', ')
   lines.push(`
 with account as (
   insert into users (email, name, hash, salt, login_attempts)
@@ -52,11 +57,13 @@ with account as (
   delete from users_roles where parent_id in (select id from account)
 )
 insert into users_roles ("order", parent_id, value)
-select 1, id, '${role}'::enum_users_roles from account;`)
+select wanted.place, account.id, wanted.role::enum_users_roles
+from account, (values ${values}) as wanted (place, role)
+where wanted.role in (select unnest(enum_range(null::enum_users_roles))::text);`)
 }
 lines.push('commit;')
 process.stdout.write(lines.join('\n') + '\n')
 JS
 )
 bash "$(dirname "$0")/pg.sh" psql -X -q -v ON_ERROR_STOP=1 <<<"$sql"
-echo "The staging site's test accounts are ready: staging-admin@example.test (admin) and staging-editor@example.test (editor)"
+echo "The staging site's test accounts are ready: staging-admin@example.test (Admin) and staging-editor@example.test (Pages, Sermons and Office)"
