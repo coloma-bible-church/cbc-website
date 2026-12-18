@@ -1,19 +1,43 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { cleanup, render, screen, within } from '@testing-library/react'
+import type { ArrayField } from 'payload'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { Footer } from '@/Footer/Component'
 import { Footer as FooterConfig } from '@/Footer/config'
 import { FooterContent, MAP_EMBED_URL, type FooterContentProps } from '@/Footer/FooterContent'
-import { navLinks } from '@/Header/navLinks'
-import type { Footer } from '@/payload-types'
+import { Header as HeaderConfig } from '@/Header/config'
+import { revalidateHeader } from '@/Header/hooks/revalidateHeader'
+import { footerLinks, HOME_LINK, navLinks, type NavLink } from '@/Header/navLinks'
+import type { Header } from '@/payload-types'
 import { DEFAULT_ADDRESS, DEFAULT_PHONE } from '@/SiteSettings/format'
 
+// Each cached read's tags, by its key, and what it gives back, so a test can render the footer as
+// the site does and see which saves expire what it read
+const nextCache = vi.hoisted(() => ({
+  revalidateTag: vi.fn(),
+  tags: new Map<string, string[]>(),
+  data: {} as Record<string, unknown>,
+}))
+vi.mock('next/cache', () => ({
+  revalidateTag: nextCache.revalidateTag,
+  unstable_cache: (_fn: unknown, keyParts: string[], options: { tags?: string[] }) => {
+    // The key after the build's id (src/utilities/cache.ts)
+    const key = keyParts.slice(1).join(',')
+    nextCache.tags.set(key, options.tags ?? [])
+    return async () => nextCache.data[key]
+  },
+}))
+// The cached reads never reach Payload here
+vi.mock('@payload-config', () => ({ default: {} }))
+
+/** The Header's links on a new site, as the footer shows them */
 const defaultLinks = () => {
-  const navItems = FooterConfig.fields.find((f) => 'name' in f && f.name === 'navItems')
+  const navItems = HeaderConfig.fields.find((f) => 'name' in f && f.name === 'navItems')
   const defaults = navItems && 'defaultValue' in navItems ? navItems.defaultValue : undefined
-  return navLinks(defaults as Footer['navItems'])
+  return footerLinks(navLinks(defaults as Header['navItems']))
 }
 
 const renderFooter = (props: Partial<FooterContentProps> = {}) =>
@@ -27,6 +51,11 @@ const renderFooter = (props: Partial<FooterContentProps> = {}) =>
     }),
   )
 
+const linksIn = (nav: HTMLElement) =>
+  within(nav)
+    .getAllByRole('link')
+    .map((link) => [link.textContent, link.getAttribute('href')])
+
 const DIRECTIONS =
   'https://www.google.com/maps/search/?api=1&query=Coloma%20Bible%20Church%2C%20211%20Wilson%20St%2C%20Coloma%2C%20MI%2049038'
 
@@ -34,7 +63,7 @@ afterEach(cleanup)
 
 describe('the footer', () => {
   // The design's links, but Events as in the header's menu (the design's footer says Events Calendar)
-  it('starts with the site’s own links on a new site', () => {
+  it('starts with Home and the header’s menu on a new site', () => {
     expect(defaultLinks().map(({ label, href }) => [label, href])).toEqual([
       ['Home', '/'],
       ['About Us', '/about'],
@@ -45,14 +74,9 @@ describe('the footer', () => {
     ])
   })
 
-  it("shows the Footer global's links, in order", () => {
+  it('shows its links, in order', () => {
     renderFooter()
-    const nav = screen.getByRole('navigation', { name: 'Footer' })
-    expect(
-      within(nav)
-        .getAllByRole('link')
-        .map((link) => [link.textContent, link.getAttribute('href')]),
-    ).toEqual([
+    expect(linksIn(screen.getByRole('navigation', { name: 'Footer' }))).toEqual([
       ['Home', '/'],
       ['About Us', '/about'],
       ['Sermons', '/sermons'],
@@ -120,6 +144,15 @@ describe('the footer', () => {
     expect(screen.getByRole('contentinfo').classList.contains('band-light-gray')).toBe(true)
   })
 
+  // On a computer the address shares the links' cell, at its bottom right. As wide as the cell, it
+  // lay over the last links (Contact, with six), and a click there did nothing.
+  it('keeps the address to the width of its words, clear of the links beside it', () => {
+    renderFooter()
+    const address = screen.getByRole('contentinfo').querySelector('address')
+    expect(address?.classList).toContain('@4xl:col-start-1')
+    expect(address?.classList).toContain('@4xl:justify-self-end')
+  })
+
   it('leaves out what Site settings leaves blank, rather than showing it broken', () => {
     renderFooter({ address: null, phone: '', links: [] })
     const footer = screen.getByRole('contentinfo')
@@ -135,5 +168,92 @@ describe('the footer', () => {
     renderFooter({ phone: 'Call the office' })
     expect(screen.getByText('Call the office').tagName).toBe('P')
     expect(screen.queryByRole('link', { name: 'Call the office' })).toBeNull()
+  })
+})
+
+describe("the footer's links", () => {
+  const menu: NavLink[] = [
+    { href: '/sermons', label: 'Sermons', newTab: false },
+    {
+      href: 'https://calendar.google.com/calendar/embed?src=church',
+      label: 'Events',
+      newTab: true,
+    },
+    { href: '/missions', label: 'Missions', newTab: false },
+  ]
+
+  it("are the header's, in its order and with its words, after Home", () => {
+    expect(footerLinks(menu)).toEqual([HOME_LINK, ...menu])
+    expect(HOME_LINK).toEqual({ href: '/', label: 'Home', newTab: false })
+    expect(footerLinks([])).toEqual([HOME_LINK])
+  })
+
+  it('show Home once, where the editor put it, when the menu already goes home', () => {
+    for (const href of ['/', '/?from=menu']) {
+      const withHome = [...menu, { href, label: 'Start here', newTab: false }]
+      expect(footerLinks(withHome)).toEqual(withHome)
+    }
+    // A part of the home page, or another website's home, isn't the home page itself
+    for (const href of ['/#welcome', 'https://example.org/']) {
+      const withPart = [...menu, { href, label: 'Welcome', newTab: false }]
+      expect(footerLinks(withPart)[0]).toEqual(HOME_LINK)
+    }
+  })
+
+  it("are read from the Header, not the Footer's old list, and a save of the Header changes them", async () => {
+    nextCache.data = {
+      header: {
+        navItems: [
+          { link: { url: '/about', label: 'About Us' } },
+          { link: { url: '/missions', label: 'Missions', newTab: true } },
+          // Half-written, so left out, as in the header
+          { link: { url: '/draft', label: ' ' } },
+        ],
+      },
+      footer: { navItems: [{ link: { url: '/old', label: 'Old footer link' } }] },
+      'site-settings': { address: DEFAULT_ADDRESS, phone: DEFAULT_PHONE },
+    }
+    render(await Footer())
+    const nav = screen.getByRole('navigation', { name: 'Footer' })
+    expect(linksIn(nav)).toEqual([
+      ['Home', '/'],
+      ['About Us', '/about'],
+      ['Missions (opens in a new tab)', '/missions'],
+    ])
+    expect(
+      within(nav)
+        .getByRole('link', { name: /Missions/ })
+        .getAttribute('target'),
+    ).toBe('_blank')
+    expect(screen.queryByText('Old footer link')).toBeNull()
+    expect(nextCache.tags.has('footer')).toBe(false)
+    // Site settings still give it the address and phone number
+    expect(
+      within(screen.getByRole('contentinfo')).getByRole('link', { name: DEFAULT_PHONE }),
+    ).toBeTruthy()
+
+    // The header's cached copy, which the header itself reads too, is what a save of it expires
+    const [tag] = nextCache.tags.get('header') ?? []
+    expect(tag).toBe('global_header')
+    revalidateHeader({
+      doc: {},
+      req: { payload: { logger: { info: vi.fn() } }, context: {} },
+    } as unknown as Parameters<typeof revalidateHeader>[0])
+    expect(nextCache.revalidateTag).toHaveBeenCalledWith(tag, { expire: 0 })
+  })
+})
+
+describe('the Footer in the admin', () => {
+  it('is hidden, with its old list, which nothing reads any more', () => {
+    expect(FooterConfig.admin?.hidden).toBe(true)
+    const navItems = FooterConfig.fields.find(
+      (f): f is ArrayField => f.type === 'array' && f.name === 'navItems',
+    )
+    expect(navItems?.admin?.hidden).toBe(true)
+  })
+
+  it("points to the Header for the footer's links", () => {
+    expect(String(FooterConfig.admin?.description)).toMatch(/Header/)
+    expect(String(HeaderConfig.admin?.description)).toMatch(/footer/)
   })
 })
