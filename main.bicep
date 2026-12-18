@@ -43,7 +43,7 @@ param allowedIpAddresses array = []
   'production'
   'staging'
 ])
-@description('Which copy of the site this is, given to it as its SITE_ENVIRONMENT setting (src/utilities/siteEnvironment.ts). staging is the staging site (docs/OPERATIONS.md, "Staging"), in a resource group of its own: a web app and database like the live site\'s, with names that say staging, but no alerts, backup account or log archive, no managed identity (so no email or Google), and no GroupMe or Google settings. Not with drill.')
+@description('Which copy of the site this is, given to it as its SITE_ENVIRONMENT setting (src/utilities/siteEnvironment.ts). staging is the staging site (docs/OPERATIONS.md, "Staging"), in a resource group of its own: a web app and database like the live site\'s, with names that say staging, but no alerts, backup account or log archive, and no GroupMe or Google settings. Its managed identity is for password-reset emails only (scripts/setup-email.ps1 -Staging); Google doesn\'t trust it. Not with drill.')
 param siteEnvironment string = 'production'
 @allowed([
   'Enabled'
@@ -513,9 +513,11 @@ resource appService 'Microsoft.Web/sites@2025-03-01' = {
   location: location
   kind: 'app,linux'
   // Sends email through Microsoft Graph. Exchange Online limits it to one mailbox (docs/OPERATIONS.md). Google
-  // trusts it too. The staging site has none, so it can't sign in to anything as the site.
+  // trusts the live site's too. The staging site's sends only password resets (src/email/adapter.ts), once
+  // scripts/setup-email.ps1 -Staging lets it; Google trusts only the live site's identity, and the staging site
+  // gets no Google settings (below), so Google stays off there.
   identity: {
-    type: staging ? 'None' : 'SystemAssigned'
+    type: 'SystemAssigned'
   }
   properties: {
     serverFarmId: appServicePlan.id
@@ -1041,7 +1043,5 @@ output webAppName string = appService.name
 output siteUrl string = publicUrl
 output postgresServerName string = postgresServer.name
 output customDomainVerificationId string = appService.properties.customDomainVerificationId
-// The staging site's web app has no identity, and Azure then leaves `identity` out of the web app
-// altogether, so reading it at all would fail the deploy. ARM's if() reads only the branch it takes.
-output webAppPrincipalId string = staging ? '' : appService.identity.principalId
+output webAppPrincipalId string = appService.identity.principalId
 output releasesAccount string = releaseStorage.name
