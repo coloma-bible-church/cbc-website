@@ -959,7 +959,12 @@ describe('with the database', () => {
     expect(cacheCalls.map((o) => o.keys?.[0])).toEqual(
       expect.arrayContaining(['podcast-episodes', expect.stringMatching(/sitemap/)]),
     )
-    for (const { opts } of cacheCalls) {
+    // The feed's and the sitemap's, not those of modules the config loads (the calendar refresh's)
+    const routes = cacheCalls.filter(({ keys }) =>
+      /^podcast-episodes$|sitemap/.test(keys?.[0] ?? ''),
+    )
+    expect(routes.length).toBeGreaterThanOrEqual(2)
+    for (const { opts } of routes) {
       expect(opts).toMatchObject({ tags: expect.arrayContaining(['sermons']), revalidate: 3600 })
     }
   })

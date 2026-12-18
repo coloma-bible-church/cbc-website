@@ -35,10 +35,12 @@ const read = (...events: CalendarEvent[]) => ({
 const MINUTE = 60_000
 
 describe('the upcoming events pages show', () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.resetModules()
     cache.read.mockReset()
     google.fetchUpcomingEvents.mockReset()
+    // What the server read last outlasts a copy of the modules, as the pages' and the API's share it
+    ;(await import('@/google/calendarCache')).forgetCalendarReads()
   })
 
   it('are the cached ones while the cache is under 15 minutes old', async () => {

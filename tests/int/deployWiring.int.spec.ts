@@ -1,0 +1,68 @@
+// @vitest-environment node
+// What the deploys give each copy of the site, read from the files themselves
+import { readFileSync } from 'fs'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { describe, expect, it } from 'vitest'
+
+const root = fileURLToPath(new URL('../../', import.meta.url))
+const read = (file: string) => readFileSync(path.join(root, file), 'utf8')
+
+const bicep = read('main.bicep')
+const bicepParams = read('main.bicepparam')
+const deploy = read('.github/workflows/deploy.yml')
+const staging = read('.github/workflows/deploy-staging.yml')
+
+// A workflow's step names, in order
+const steps = (workflow: string) =>
+  [...workflow.matchAll(/^\s+- name: (.+)$/gm)].map(([, name]) => name.trim())
+
+describe('the calendar’s API key', () => {
+  it('is a secure parameter that only the staging site’s settings get', () => {
+    expect(bicep).toMatch(
+      /@secure\(\)\n@description\([^\n]*\)\nparam googleCalendarApiKey string = ''/,
+    )
+    expect(bicep).toContain("GOOGLE_CALENDAR_API_KEY: staging ? googleCalendarApiKey : ''")
+    // The staging site gets the calendar's id only with the key, so without it nothing changes
+    expect(bicep).toContain(
+      "GOOGLE_CALENDAR_ID: staging && empty(googleCalendarApiKey) ? '' : googleCalendarId",
+    )
+  })
+
+  it('is never given to the live site', () => {
+    expect(bicepParams).not.toContain('googleCalendarApiKey')
+    expect(deploy).not.toContain('CALENDAR_API_KEY')
+  })
+
+  it('reaches the staging deploy from its environment secret, in the parameters file, never on a command line', () => {
+    expect(staging).toContain('CALENDAR_API_KEY: ${{ secrets.STAGING_GOOGLE_CALENDAR_API_KEY }}')
+    expect(staging).toContain('googleCalendarApiKey: {value: (env.CALENDAR_API_KEY // "")}')
+    expect(staging).not.toMatch(/googleCalendarApiKey=/)
+    expect(staging).not.toMatch(/echo[^\n]*\$CALENDAR_API_KEY/)
+  })
+})
+
+describe('after a deploy', () => {
+  it.each([
+    ['deploy.yml', deploy],
+    ['deploy-staging.yml', staging],
+  ])('%s warms up the main pages once the smoke test has passed', (_, workflow) => {
+    const names = steps(workflow)
+    expect(names.indexOf('Smoke test')).toBeGreaterThan(0)
+    expect(names.indexOf('Warm up the main pages')).toBeGreaterThan(names.indexOf('Smoke test'))
+    expect(workflow).toContain(
+      'continue-on-error: true\n        timeout-minutes: 5\n        run: bash scripts/warm-site.sh "$SITE"',
+    )
+  })
+
+  it('keeps the live site’s new build to roll back to before warming it up', () => {
+    const names = steps(deploy)
+    expect(names.indexOf('Warm up the main pages')).toBe(
+      names.indexOf('Keep this build to roll back to') + 1,
+    )
+  })
+
+  it('tests the warm-up with the other deploy scripts', () => {
+    expect(deploy).toContain('run: bash scripts/test-warm-site.sh')
+  })
+})

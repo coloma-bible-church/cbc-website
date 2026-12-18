@@ -30,6 +30,9 @@ param googleServiceAccount string = ''
 param googleBulletinDoc string = ''
 @description('The church\'s events Google Calendar\'s id')
 param googleCalendarId string = ''
+@secure()
+@description('The staging site only, which can\'t sign in to Google: a Google API key that may use only the Calendar API, which reads the church\'s public calendar (the STAGING_GOOGLE_CALENDAR_API_KEY secret; docs/OPERATIONS.md, "Staging"). Empty leaves the staging site\'s calendar switched off. The live site never gets it: it reads the calendar as the service account.')
+param googleCalendarApiKey string = ''
 @description('Where alert emails go')
 param alertEmail string
 @secure()
@@ -43,7 +46,7 @@ param allowedIpAddresses array = []
   'production'
   'staging'
 ])
-@description('Which copy of the site this is, given to it as its SITE_ENVIRONMENT setting (src/utilities/siteEnvironment.ts). staging is the staging site (docs/OPERATIONS.md, "Staging"), in a resource group of its own: a web app and database like the live site\'s, with names that say staging, but no alerts, backup account or log archive, no managed identity (so no email or Google), and no GroupMe or Google settings. Not with drill.')
+@description('Which copy of the site this is, given to it as its SITE_ENVIRONMENT setting (src/utilities/siteEnvironment.ts). staging is the staging site (docs/OPERATIONS.md, "Staging"), in a resource group of its own: a web app and database like the live site\'s, with names that say staging, but no alerts, backup account or log archive, no managed identity (so no email or Google), and no GroupMe or Google settings, but for the calendar\'s id and googleCalendarApiKey when it\'s given one. Not with drill.')
 param siteEnvironment string = 'production'
 @allowed([
   'Enabled'
@@ -583,7 +586,9 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     GOOGLE_WORKLOAD_PROVIDER: staging ? '' : googleWorkloadProvider
     GOOGLE_SERVICE_ACCOUNT: staging ? '' : googleServiceAccount
     GOOGLE_BULLETIN_DOC: staging ? '' : googleBulletinDoc
-    GOOGLE_CALENDAR_ID: staging ? '' : googleCalendarId
+    // The staging site reads the public calendar only with its API key, which the live site never has
+    GOOGLE_CALENDAR_ID: staging && empty(googleCalendarApiKey) ? '' : googleCalendarId
+    GOOGLE_CALENDAR_API_KEY: staging ? googleCalendarApiKey : ''
     SITE_ENVIRONMENT: siteEnvironment
     NEXT_PUBLIC_SERVER_URL: publicUrl
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
@@ -643,8 +648,9 @@ resource appLogArchive 'Microsoft.Insights/diagnosticSettings@2021-05-01-preview
   }
 }
 
-// Runs Payload's job queue (scheduled publishing, and the bulletin's Sunday snapshot) every 5 minutes. The
-// staging site has one too, so scheduled publishing works there; its snapshot does nothing, with Google off.
+// Runs Payload's job queue (scheduled publishing, the bulletin's Sunday snapshot and previews, and the calendar
+// refresh) every 5 minutes. The staging site has one too, so scheduled publishing works there; its snapshot does
+// nothing, with Google off, and its calendar refresh only once it has the calendar's API key.
 resource jobsTimer 'Microsoft.Logic/workflows@2019-05-01' = if (!drill) {
   name: 'logic-jobs-${namePrefix}${unique}'
   location: location

@@ -1,8 +1,8 @@
 import { getPayload } from 'payload'
 
 import { monthSpan } from '@/events/month'
-import { GoogleNotConfiguredError, googleGet } from './auth'
-import { calendarId } from './config'
+import { GoogleNotConfiguredError, googleGet, googleGetWithKey } from './auth'
+import { calendarAccess, calendarApiKey, calendarId } from './config'
 import { type CalendarItems, type GoogleEvent, eventStartDay, normalizeItems } from './events'
 
 export const CALENDAR_EVENTS_URL = 'https://www.googleapis.com/calendar/v3/calendars'
@@ -32,10 +32,11 @@ async function listEvents(params: Record<string, string>) {
   const id = calendarId()
   if (!id) throw new GoogleNotConfiguredError(['GOOGLE_CALENDAR_ID'])
   const query = new URLSearchParams({ singleEvents: 'true', orderBy: 'startTime', ...params })
-  const res = await googleGet(
-    'calendar',
-    `${CALENDAR_EVENTS_URL}/${encodeURIComponent(id)}/events?${query}`,
-  )
+  const url = `${CALENDAR_EVENTS_URL}/${encodeURIComponent(id)}/events?${query}`
+  // As the service account where the site signs in to Google; with the API key where it can't
+  // (the staging site), which Google answers the same way for a public calendar
+  const key = calendarAccess() === 'api-key' ? calendarApiKey() : undefined
+  const res = key ? await googleGetWithKey('calendar', url, key) : await googleGet('calendar', url)
   return (await res.json()) as { summary?: string; items?: GoogleEvent[]; nextPageToken?: string }
 }
 

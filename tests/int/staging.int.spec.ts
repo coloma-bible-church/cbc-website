@@ -13,6 +13,7 @@ import {
   siteEnvironment,
   STAGING_NOTICE,
   STAGING_SWITCHED_OFF,
+  STAGING_SWITCHED_OFF_BUT_CALENDAR,
 } from '@/utilities/siteEnvironment'
 
 afterEach(() => {
@@ -112,5 +113,16 @@ describe('saying it’s the staging site', () => {
     expect(text(admin)).toBe(`Staging site. ${STAGING_NOTICE} ${STAGING_SWITCHED_OFF}`)
     expect(text(admin)).toContain('sends no email, posts nothing to GroupMe and reads nothing')
     expect(text(signIn)).toContain(`${STAGING_NOTICE} Sign in with a staging test account.`)
+  })
+
+  it('says in the admin that it reads the public calendar, once it has the calendar’s API key', () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    vi.stubEnv('GOOGLE_CALENDAR_ID', 'calendar-id-test@group.calendar.google.com')
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', 'AIzaTestOnly-calendar-key-0000')
+    const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&#x27;/g, "'")
+    const { admin } = render()
+    expect(text(admin)).toBe(`Staging site. ${STAGING_NOTICE} ${STAGING_SWITCHED_OFF_BUT_CALENDAR}`)
+    expect(text(admin)).toContain('reads nothing from Google but the church’s public calendar')
+    expect(admin).not.toContain('AIzaTestOnly')
   })
 })

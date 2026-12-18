@@ -50,6 +50,10 @@ const titles = (arranged: { events: { title: string }[] } | null) =>
 let calendar: typeof import('@/google/monthEvents')
 const cached = (name: string) => nextCache.byName.get(name)!
 
+// What the server read last is kept for the whole process, across copies of the modules (as the
+// pages' and the API's are), so each test starts by forgetting it
+const forgetReads = async () => (await import('@/google/calendarCache')).forgetCalendarReads()
+
 describe('a month’s events', () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
@@ -58,6 +62,7 @@ describe('a month’s events', () => {
     nextCache.byName.clear()
     google.fetchMonthEvents.mockReset()
     logError.mockReset()
+    await forgetReads()
     calendar = await import('@/google/monthEvents')
     return () => vi.useRealTimers()
   })
@@ -134,6 +139,7 @@ describe('the years the events pages cover', () => {
     vi.resetModules()
     nextCache.byName.clear()
     google.fetchFirstEventYear.mockReset()
+    await forgetReads()
     calendar = await import('@/google/monthEvents')
     return () => vi.useRealTimers()
   })
@@ -147,5 +153,90 @@ describe('the years the events pages cover', () => {
   it('start this year when Google can’t say', async () => {
     google.fetchFirstEventYear.mockRejectedValue(new Error('Google is down'))
     await expect(calendar.getEventYears()).resolves.toEqual({ first: 2026, last: 2027 })
+  })
+})
+
+describe('the refresh job’s reads', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-14T15:00:00Z'))
+    vi.resetModules()
+    nextCache.byName.clear()
+    google.fetchMonthEvents.mockReset()
+    google.fetchFirstEventYear.mockReset()
+    google.fetchUpcomingEvents.mockReset()
+    logError.mockReset()
+    await forgetReads()
+    calendar = await import('@/google/monthEvents')
+    return () => vi.useRealTimers()
+  })
+
+  it('are what pages show next, without the data cache or Google', async () => {
+    google.fetchMonthEvents.mockResolvedValueOnce(read('2026-12', 'Carol sing'))
+    await expect(calendar.refreshMonthEvents('2026-12')).resolves.toEqual({ ok: true })
+    vi.setSystemTime(Date.now() + 14 * MINUTE)
+    expect(titles(await calendar.getMonthEvents('2026-12'))).toEqual(['Carol sing'])
+    expect(cached('google-calendar-month').read).not.toHaveBeenCalled()
+    expect(google.fetchMonthEvents).toHaveBeenCalledTimes(1)
+  })
+
+  it('reach the pages’ copy of the module: Next.js builds the pages and the API apart', async () => {
+    google.fetchMonthEvents.mockResolvedValueOnce(read('2026-12', 'Carol sing'))
+    // The coming weeks, from the 14th
+    google.fetchUpcomingEvents.mockResolvedValueOnce({
+      ...read('2026-12', 'Carol sing'),
+      events: [
+        { id: 'carols', title: 'Carol sing', start: '2026-12-20', end: '2026-12-20', allDay: true },
+      ],
+    })
+    google.fetchFirstEventYear.mockResolvedValueOnce(2025)
+    // As the jobs endpoint, in the API's copy of the modules
+    await calendar.refreshMonthEvents('2026-12')
+    await calendar.refreshEventYears()
+    await (await import('@/google/upcomingEvents')).refreshUpcomingEvents()
+    // A page, in a copy of its own
+    vi.resetModules()
+    const pages = await import('@/google/monthEvents')
+    const upcoming = await import('@/google/upcomingEvents')
+    expect(titles(await pages.getMonthEvents('2026-12'))).toEqual(['Carol sing'])
+    await expect(pages.getEventYears()).resolves.toEqual({ first: 2025, last: 2027 })
+    expect((await upcoming.getUpcomingEvents())?.events.map(({ title }) => title)).toEqual([
+      'Carol sing',
+    ])
+    expect(google.fetchMonthEvents).toHaveBeenCalledTimes(1)
+    expect(google.fetchFirstEventYear).toHaveBeenCalledTimes(1)
+    expect(google.fetchUpcomingEvents).toHaveBeenCalledTimes(1)
+  })
+
+  it('are read afresh by a page once over 15 minutes old, as when the jobs have stopped', async () => {
+    google.fetchMonthEvents.mockResolvedValueOnce(read('2026-12', 'Old'))
+    await calendar.refreshMonthEvents('2026-12')
+    vi.setSystemTime(Date.now() + 16 * MINUTE)
+    cached('google-calendar-month').read.mockResolvedValue({
+      value: read('2026-12', 'Old'),
+      at: Date.now() - 16 * MINUTE,
+    })
+    google.fetchMonthEvents.mockResolvedValueOnce(read('2026-12', 'Carol sing'))
+    expect(titles(await calendar.getMonthEvents('2026-12'))).toEqual(['Carol sing'])
+    expect(google.fetchMonthEvents).toHaveBeenCalledTimes(2)
+  })
+
+  it('say why one failed, log nothing themselves, and leave pages what was read before', async () => {
+    google.fetchMonthEvents.mockResolvedValueOnce(read('2026-12', 'Carol sing'))
+    await calendar.refreshMonthEvents('2026-12')
+    vi.setSystemTime(Date.now() + 20 * MINUTE)
+    google.fetchMonthEvents.mockRejectedValueOnce(new Error('Google: HTTP 503 Backend Error'))
+    await expect(calendar.refreshMonthEvents('2026-12')).resolves.toEqual({
+      ok: false,
+      error: 'Google: HTTP 503 Backend Error',
+    })
+    expect(logError).not.toHaveBeenCalled()
+    // The page keeps the last read, without asking Google again so soon after the job did
+    cached('google-calendar-month').read.mockResolvedValue({
+      value: read('2026-12', 'Carol sing'),
+      at: Date.now() - 20 * MINUTE,
+    })
+    expect(titles(await calendar.getMonthEvents('2026-12'))).toEqual(['Carol sing'])
+    expect(google.fetchMonthEvents).toHaveBeenCalledTimes(2)
   })
 })
