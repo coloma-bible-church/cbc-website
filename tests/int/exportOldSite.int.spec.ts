@@ -125,6 +125,16 @@ describe('the old site export', () => {
     expect(Object.keys(dump!.sermons)).toEqual(['2', '3', '4'])
   })
 
+  it('skips an id the lists left out that the old admin stays too busy for, after four tries', async () => {
+    const { dump, error, asked, warnings } = await exportWith(
+      oldAdmin({ '/admin/sermons/edit/3': () => ({ status: 502 }) }),
+    )
+    expect(error).toBeUndefined()
+    expect(asked('/admin/sermons/edit/3')).toBe(4)
+    expect(Object.keys(dump!.sermons)).toEqual(['2', '4'])
+    expect(warnings).toEqual(["sermons 3 isn't in the list and answered 502 four times: skipped"])
+  })
+
   it('stops when a listed sermon fails four times, rather than leave it out', async () => {
     const { dump, error, asked } = await exportWith(
       oldAdmin({ '/admin/sermons/edit/4': () => ({ status: 500 }) }),
@@ -140,6 +150,11 @@ describe('the old site export', () => {
     )
     expect(signedOut.error?.message).toBe('401 /admin/sermons/edit/1')
     expect(signedOut.asked('/admin/sermons/edit/1')).toBe(4)
+    expect(signedOut.dump).toBeUndefined()
+    const forbidden = await exportWith(
+      oldAdmin({ '/admin/sermons/edit/3': () => ({ status: 403 }) }),
+    )
+    expect(forbidden.error?.message).toBe('403 /admin/sermons/edit/3')
 
     // Or answered with the sign-in page
     const signIn = { status: 200, body: '<form><input type="password" name="password"></form>' }
