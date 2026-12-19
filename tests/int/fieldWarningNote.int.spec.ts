@@ -216,7 +216,7 @@ describe('the crop preview under a hero photo', () => {
     expect(preview.textContent).toBe('On a phoneOn a computer')
     const frames = [...preview.querySelectorAll<HTMLElement>('[data-frame]')]
     expect(frames.map((frame) => frame.dataset.frame)).toEqual(['phone', 'computer'])
-    expect(frames.map((frame) => frame.style.aspectRatio)).toEqual(['390 / 351', '1425 / 656'])
+    expect(frames.map((frame) => frame.style.aspectRatio)).toEqual(['390 / 351', '1425 / 652'])
     for (const frame of frames) {
       const img = frame.querySelector('img')!
       // Decorative, the smaller copy (never the original), cropped to cover at the focal point
@@ -238,6 +238,31 @@ describe('the crop preview under a hero photo', () => {
       expect(img.getAttribute('src')).toContain('/api/media/file/landscape.jpg')
       expect(img.style.objectPosition).toBe('80% 70%')
     }
+  })
+
+  it('is 280 tall on a phone for the Sermons, Resources and Contact pages’ short band', async () => {
+    form.fields = { 'hero.photo': { value: 32 } }
+    render(createElement(WidePhotoWarning, { path: 'hero.photo', band: 'short' }))
+    await act(async () => {})
+    const frames = [...document.querySelectorAll<HTMLElement>('[data-frame]')]
+    expect(frames.map((frame) => frame.style.aspectRatio)).toEqual(['390 / 280', '1425 / 652'])
+    expect(document.body.textContent).not.toContain('only as tall as its words')
+  })
+
+  it('follows the Height beside a page heading’s photo: full when Tall, a typical one otherwise', async () => {
+    const heading = async (size: unknown) => {
+      cleanup()
+      form.fields = { 'layout.0.photo': { value: 32 }, 'layout.0.size': { value: size } }
+      render(createElement(WidePhotoWarning, { path: 'layout.0.photo', band: 'heading' }))
+      await act(async () => {})
+      return [...document.querySelectorAll<HTMLElement>('[data-frame]')].map(
+        (frame) => frame.style.aspectRatio,
+      )
+    }
+    expect(await heading('tall')).toEqual(['390 / 351', '1425 / 652'])
+    expect(document.body.textContent).not.toContain('only as tall as its words')
+    expect(await heading('short')).toEqual(['390 / 220', '1425 / 300'])
+    expect(document.body.textContent).toContain('only as tall as its words')
   })
 
   it('leaves the position to the browser’s center when no focal point is set', async () => {

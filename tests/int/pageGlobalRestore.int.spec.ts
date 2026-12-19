@@ -100,7 +100,15 @@ describe('the five fixed pages in the admin', () => {
 
   it('word their top photo, and their “Search engines and sharing” tab, the same way', () => {
     const heroPhotos = PAGES.map(([global]) => fieldNamed(tabNamed(global, 'hero').fields, 'photo'))
-    for (const photo of heroPhotos) expect(photo).toEqual(heroPhotos[0])
+    // Alike but for the band the preview draws: the Sermons, Resources and Contact pages' is short
+    const withoutPreview = (photo: unknown) => {
+      const { admin, ...rest } = photo as { admin: { components?: unknown } }
+      const { components: _components, ...shown } = admin
+      return { ...rest, admin: shown }
+    }
+    for (const photo of heroPhotos) {
+      expect(withoutPreview(photo)).toEqual(withoutPreview(heroPhotos[0]))
+    }
     expect(heroPhotos[0]).toMatchObject({ type: 'upload', relationTo: 'media' })
 
     for (const [global, , pageName, standard] of PAGES) {

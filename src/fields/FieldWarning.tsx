@@ -4,7 +4,7 @@ import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
 import { HeroCropPreview } from './HeroCropPreview'
-import type { PreviewPhoto } from './heroCrop'
+import type { HeroBand, PreviewPhoto } from './heroCrop'
 import { isAfterToday, widePhotoWarning } from './warnings'
 
 import './FieldWarning.scss'
@@ -103,12 +103,21 @@ function useChosenPhoto(path: string): PreviewPhoto | undefined {
  * wrong with it for the wide band at the top of the page, if anything, and shows how that band
  * crops it on a phone and on a computer (HeroCropPreview).
  */
-export function WidePhotoWarning({ path }: { path: string }) {
+export function WidePhotoWarning({
+  path,
+  band = 'full',
+}: {
+  path: string
+  band?: HeroBand | 'heading'
+}) {
   const photo = useChosenPhoto(path)
+  // A page heading's band depends on its Height, the field beside the photo
+  const size = useFormFields(([fields]) => fields[path.replace(/[^.]*$/, 'size')]?.value)
+  const shape: HeroBand = band === 'heading' ? (size === 'tall' ? 'full' : 'compact') : band
   return (
     <>
       <FieldWarning message={photo ? widePhotoWarning(photo) : undefined} />
-      {photo ? <HeroCropPreview photo={photo} /> : null}
+      {photo ? <HeroCropPreview band={shape} photo={photo} /> : null}
     </>
   )
 }

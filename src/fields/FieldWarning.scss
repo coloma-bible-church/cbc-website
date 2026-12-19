@@ -57,6 +57,11 @@
     margin: 0;
   }
 
+  &__note {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
   &__frame {
     overflow: hidden;
     border: 1px solid var(--theme-elevation-300);

@@ -53,6 +53,7 @@ export const Speakers: CollectionConfig<'speakers'> = {
     photo({
       name: 'photo',
       label: 'Photo',
+      cropped: true,
       description:
         'Optional. Shown round beside their name on their page (under it on phones). A square ' +
         'photo of their face works best.',

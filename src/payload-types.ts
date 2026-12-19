@@ -719,7 +719,7 @@ export interface Speaker {
    */
   role?: string | null;
   /**
-   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media.
+   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
    */
   photo?: (number | null) | Media;
   /**
@@ -752,7 +752,7 @@ export interface Series {
    */
   description?: string | null;
   /**
-   * Optional. Shown beside the series’ title on its page (under it on phones), cropped to 16 wide by 9 tall. Its description for people who can’t see it is the photo’s Alt text in Media.
+   * Optional. Shown beside the series’ title on its page (under it on phones), cropped to 16 wide by 9 tall. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
    */
   image?: (number | null) | Media;
   /**

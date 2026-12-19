@@ -35,7 +35,7 @@ export const ContactPage: GlobalConfig = {
               defaultValue: CONTACT_DEFAULTS.hero.heading,
               admin: { description: 'A word or two in large type over the photo.' },
             },
-            heroPhoto(),
+            heroPhoto('short'),
           ],
         },
         {

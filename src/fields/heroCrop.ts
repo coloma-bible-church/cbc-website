@@ -8,15 +8,39 @@ export type PreviewPhoto = Pick<
   'width' | 'height' | 'focalX' | 'focalY' | 'url' | 'updatedAt' | 'sizes'
 >
 
+/** Which of Hero's heights a photo field's band has */
+export type HeroBand = 'full' | 'short' | 'compact'
+
 /**
- * The band's shape on a phone and on a computer, from src/components/Hero: its min-h-hero is
- * clamp(21.6875rem, 14.8873rem + 29.0141vw, 41rem), 351px tall at a 390px phone, and 656px on the
- * 1425px-wide computer.
+ * The band's shape on a phone and on a computer, from src/components/Hero. Its min-h-hero is
+ * clamp(21.6875rem, 14.8873rem + 29.0141vw, 41rem): 351px tall at a 390px phone and 652px at a
+ * 1425px computer (656px from 1440px up). That is the Home and About pages ('full'). The Sermons,
+ * Resources and Contact pages ('short') are 280px on a phone and the same on a computer. A heading
+ * on Pages that isn't Tall ('compact') has no minimum height: it's only as tall as its words, so
+ * its frames are a typical one (the header, padding, a heading and a sentence), not a measure.
  */
-export const HERO_FRAMES = [
-  { key: 'phone', label: 'On a phone', width: 390, height: 351 },
-  { key: 'computer', label: 'On a computer', width: 1425, height: 656 },
-] as const
+export const HERO_FRAMES: Record<
+  HeroBand,
+  readonly { key: 'phone' | 'computer'; label: string; width: number; height: number }[]
+> = {
+  full: [
+    { key: 'phone', label: 'On a phone', width: 390, height: 351 },
+    { key: 'computer', label: 'On a computer', width: 1425, height: 652 },
+  ],
+  short: [
+    { key: 'phone', label: 'On a phone', width: 390, height: 280 },
+    { key: 'computer', label: 'On a computer', width: 1425, height: 652 },
+  ],
+  compact: [
+    { key: 'phone', label: 'On a phone', width: 390, height: 220 },
+    { key: 'computer', label: 'On a computer', width: 1425, height: 300 },
+  ],
+}
+
+/** Said under the frames of a band whose height depends on what's in it */
+export const COMPACT_BAND_NOTE =
+  'A short heading’s band is only as tall as its words, so these frames show a typical one. ' +
+  'Choose Tall for the full height.'
 
 // The smaller copies Payload makes (src/collections/Media.ts), in the order to try: enough for a
 // frame a few hundred pixels wide, and far lighter than the 2560-pixel original
