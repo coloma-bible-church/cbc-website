@@ -2,7 +2,7 @@
 // How long browsers may keep Media's files (src/media/fileCache.ts), through Payload's own file
 // route as the site serves it, without storage (files in a folder). tests/int/storedFiles.int.spec.ts
 // checks the same with the storage plugin.
-import { mkdtempSync, rmSync } from 'fs'
+import { mkdtempSync, readFileSync, rmSync } from 'fs'
 import os from 'os'
 import path from 'path'
 import { handleEndpoints, type Payload } from 'payload'
@@ -30,15 +30,16 @@ vi.mock('next/server', async (importOriginal) => ({
 
 let payload: Payload
 let stop: () => Promise<void>
-let png: Buffer
+let webp: Buffer
 const dirs: Record<'bulletins' | 'media', { original?: string; temp: string }> = {
   bulletins: { temp: '' },
   media: { temp: '' },
 }
 
 beforeAll(async () => {
-  png = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#c87533' } })
-    .png()
+  // A WebP as an upload's cleanup makes one (src/hooks/cleanUploadedPhoto.ts), which passes it on
+  webp = await sharp({ create: { width: 40, height: 30, channels: 3, background: '#c87533' } })
+    .webp()
     .toBuffer()
   ;({ payload, stop } = await startTestPayload('media-file-cache'))
   // Uploads go to folders of the test's own, not the project's public/
@@ -63,11 +64,14 @@ beforeEach(async () => {
   await payload.db.deleteMany({ collection: 'media', where: {} })
 })
 
+/** A Media item's file as stored: Payload saves a WebP again as it reads it (cleanUploadedPhoto.ts) */
+const storedFile = (doc: Media) => readFileSync(path.join(dirs.media.temp, doc.filename!))
+
 const addPhoto = (): Promise<Media> =>
   payload.create({
     collection: 'media',
     data: { alt: 'A photo' },
-    file: { data: png, mimetype: 'image/png', name: 'photo.png', size: png.length },
+    file: { data: webp, mimetype: 'image/webp', name: 'photo.webp', size: webp.length },
   })
 
 /** An address on the site, as Payload's REST route answers it */
@@ -82,13 +86,13 @@ describe('a Media file', () => {
     const photo = await addPhoto()
     // As every page writes it: its last change after the name
     const address = getMediaUrl(photo.url, photo.updatedAt)
-    expect(address).toMatch(/^\/api\/media\/file\/photo\.png\?\d{4}-/)
+    expect(address).toMatch(/^\/api\/media\/file\/photo\.webp\?\d{4}-/)
     const res = await get(address)
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe(VERSIONED_CACHE)
     expect(VERSIONED_CACHE).toBe('public, max-age=31536000, immutable')
-    expect(res.headers.get('content-type')).toBe('image/png')
-    expect(Buffer.from(await res.arrayBuffer())).toEqual(png)
+    expect(res.headers.get('content-type')).toBe('image/webp')
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(storedFile(photo))
   })
 
   it('gets a new address when an editor replaces it, so no browser goes on showing the old one', async () => {
@@ -96,20 +100,20 @@ describe('a Media file', () => {
     const other = await sharp({
       create: { width: 40, height: 30, channels: 3, background: '#1a3049' },
     })
-      .png()
+      .webp()
       .toBuffer()
     // A new file of the same name, as an editor would choose
     const replaced = await payload.update({
       collection: 'media',
       id: photo.id,
       data: {},
-      file: { data: other, mimetype: 'image/png', name: 'photo.png', size: other.length },
+      file: { data: other, mimetype: 'image/webp', name: 'photo.webp', size: other.length },
     })
     const address = getMediaUrl(replaced.url, replaced.updatedAt)
     expect(address).not.toBe(getMediaUrl(photo.url, photo.updatedAt))
     const res = await get(address)
     expect(res.headers.get('cache-control')).toBe(VERSIONED_CACHE)
-    expect(Buffer.from(await res.arrayBuffer())).toEqual(other)
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(storedFile(replaced))
   })
 
   it('is checked again after 5 minutes at an address without its version', async () => {
@@ -133,7 +137,7 @@ describe('a Media file', () => {
     const res = await get(getMediaUrl(photo.url, photo.updatedAt), { Range: 'bytes=0-7' })
     expect(res.status).toBe(206)
     expect(res.headers.get('cache-control')).toBe(VERSIONED_CACHE)
-    expect(res.headers.get('content-range')).toBe(`bytes 0-7/${png.length}`)
+    expect(res.headers.get('content-range')).toBe(`bytes 0-7/${storedFile(photo).length}`)
   })
 
   it('isn’t kept when it’s missing, so a browser asks again', async () => {
@@ -149,7 +153,7 @@ describe('a Media file', () => {
     const kept = await payload.create({
       collection: 'media',
       data: { alt: 'Not for visitors' },
-      file: { data: png, mimetype: 'image/png', name: 'kept.png', size: png.length },
+      file: { data: webp, mimetype: 'image/webp', name: 'kept.webp', size: webp.length },
     })
     const access = payload.collections.media.config.access
     const read = access.read
