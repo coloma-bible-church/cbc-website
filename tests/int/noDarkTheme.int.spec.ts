@@ -32,7 +32,9 @@ describe('the site', () => {
   it('ships no CSS for a device set to dark', async () => {
     // Tailwind makes a rule for a class it finds in any file it reads, not just src: in a test, a
     // script or a note, even in a comment. This builds the stylesheet the way the site does
-    // (postcss.config.js) and lists the selectors of any rule only a dark device gets
+    // (postcss.config.js) and lists the selectors of any rule only a dark device gets. Windows' high
+    // contrast mode (forced-colors) is the exception: its theme sets the colors, light or dark, and
+    // the logo is drawn to show on it
     const root = process.cwd()
     const file = path.join(root, 'src/app/(frontend)/globals.css')
     const { root: css } = await postcss([tailwind({ base: root })]).process(
@@ -41,7 +43,10 @@ describe('the site', () => {
     )
     const dark: string[] = []
     css.walkAtRules('media', (media) => {
-      if (/prefers-color-scheme:\s*dark/.test(media.params)) {
+      if (
+        /prefers-color-scheme:\s*dark/.test(media.params) &&
+        !/forced-colors:\s*active/.test(media.params)
+      ) {
         media.walkRules((rule) => {
           dark.push(rule.selector)
         })

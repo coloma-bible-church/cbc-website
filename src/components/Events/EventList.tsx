@@ -164,11 +164,7 @@ export const DayList: React.FC<{
 }> = ({ address, className, days, now }) => (
   <ol className={cn('divide-y divide-border border-y border-border', className)}>
     {days.map(({ day, events }) => (
-      <li
-        className="-mx-3 scroll-mt-header px-3 py-5 target:bg-white"
-        id={dayAnchor(day)}
-        key={day}
-      >
+      <li className="-mx-3 px-3 py-5 target:bg-white" id={dayAnchor(day)} key={day}>
         <h3 className="font-sans text-sm font-medium text-accent-hover">
           <time dateTime={day}>{formatDay(day, now)}</time>
         </h3>

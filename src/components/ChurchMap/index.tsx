@@ -24,6 +24,10 @@ export const mapTitle = (addressLines: string[]) =>
  * within 300px of the screen, and only then does the map load (NearScreen), so a page's first
  * screen never waits for Google's half a megabyte. Without JavaScript the map is there at once, and
  * the browser loads it lazily. Other props, like the Contact page's data-page-map, go on the box.
+ *
+ * The box is never taller than the window below the header (max-h-below-header), so when the
+ * keyboard goes to the map, all of it comes into view. A taller one was lined up by its bottom
+ * edge, with its top under the header: on a short laptop screen, a phone on its side, or zoomed in.
  */
 export function ChurchMap({
   addressLines,
@@ -34,7 +38,7 @@ export function ChurchMap({
   addressLines: string[]
 }) {
   return (
-    <NearScreen className={cn('relative bg-band', className)} {...box}>
+    <NearScreen className={cn('relative max-h-below-header bg-band', className)} {...box}>
       <iframe
         allowFullScreen
         className="absolute inset-0 block size-full border-0"
