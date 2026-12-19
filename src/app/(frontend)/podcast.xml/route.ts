@@ -7,7 +7,6 @@ import {
   feedLastModified,
   findPodcastEpisodes,
   isNotModified,
-  releasedEpisodes,
 } from '@/sermons/podcast'
 import { PODCAST } from '@/sermons/podcastConfig'
 import { SERMONS_TAG } from '@/utilities/cacheTags'
@@ -28,9 +27,8 @@ export async function GET(request: Request): Promise<Response> {
   const rest = await Promise.all(
     Array.from({ length: Math.max(0, first.totalPages - 1) }, (_, i) => getEpisodePage(i + 2)),
   )
-  // Filtered here rather than in the query, so a sermon appears when its date comes without
-  // anything clearing the cache
-  const episodes = releasedEpisodes([first, ...rest].flatMap((page) => page.episodes))
+  // Every published sermon with a recording, whatever its date, as the site's lists show them
+  const episodes = [first, ...rest].flatMap((page) => page.episodes)
 
   const body = buildPodcastFeed({ episodes, config: PODCAST, baseURL: getServerSideURL() })
   const lastModified = feedLastModified(episodes)

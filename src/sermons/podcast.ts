@@ -226,10 +226,6 @@ function feedEpisodes(episodes: PodcastEpisode[]): PodcastEpisode[] {
   return sorted.filter((episode) => owners.has(episode))
 }
 
-/** Sermons dated ahead (uploaded before they're preached) wait until their date */
-export const releasedEpisodes = (episodes: PodcastEpisode[], now = new Date()) =>
-  episodes.filter((episode) => Date.parse(episode.date) <= now.getTime())
-
 /** When the feed's content last changed: the most recently updated sermon */
 export function feedLastModified(episodes: PodcastEpisode[]): Date | undefined {
   const latest = Math.max(...episodes.map((e) => Date.parse(e.updatedAt)).filter(Boolean))
@@ -317,7 +313,7 @@ export function buildPodcastFeed({
 /**
  * Whether the client's copy is still current, from its If-None-Match header. If-Modified-Since
  * is ignored: the feed's Last-Modified (the latest sermon edit) can stay put or go back while the
- * feed changes, as when a sermon dated ahead comes out or the latest edited one is unpublished.
+ * feed changes, as when a sermon is unpublished.
  * The ETag is a hash of the feed itself, so it always tells.
  */
 export function isNotModified(headers: Headers, etag: string): boolean {

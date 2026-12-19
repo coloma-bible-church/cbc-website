@@ -11,6 +11,7 @@ import { number } from 'payload/shared'
 import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '../../access/byRole'
 import { runningJob, SCHEDULED_PUBLISHING } from '../../activity/record'
 import { addressSlug } from '../../fields/addressSlug'
+import { FUTURE_SERMON_WARNING, futureDateWarning } from '../../fields/warnings'
 import type { Sermon } from '../../payload-types'
 import { BOOKS, validatePassage, type Passage, type PassageNumber } from '../../sermons/bible'
 import { newEpisodeGuid } from '../../sermons/podcast'
@@ -173,6 +174,9 @@ export const Sermons: CollectionConfig<'sermons'> = {
           admin: {
             date: { pickerAppearance: 'dayOnly', displayFormat: 'MMMM d, yyyy' },
             description: 'The day it was preached. Its service sets the time.',
+            // A day after today is allowed (drafts and Schedule Publish say when it's on the
+            // site), but a mistyped year would put it first everywhere, so it's pointed out
+            components: { afterInput: [futureDateWarning(FUTURE_SERMON_WARNING)] },
           },
         },
         {
