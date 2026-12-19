@@ -1,15 +1,21 @@
 import type { GlobalConfig } from 'payload'
 
 import { navLink } from '@/fields/siteLink'
-import { DEFAULT_FOOTER_LINKS, defaultNavItems } from '@/Header/navLinks'
 import { revalidateFooter } from './hooks/revalidateFooter'
 
+/**
+ * No longer shown in the admin or read by the site: the footer's links are the Header's, after Home
+ * (src/Footer/Component.tsx), so the two can't drift apart. Its list stays, hidden, only until a
+ * later release drops its tables (docs/OPERATIONS.md, "The menu and the footer"): the build before
+ * this one still reads them while a deploy runs.
+ */
 export const Footer: GlobalConfig = {
   slug: 'footer',
   label: 'Footer',
   admin: {
+    hidden: true,
     description:
-      'The links at the bottom of every page. The address and phone number beside them come from Site settings.',
+      'No longer used: the links at the bottom of every page are the Header’s, after Home. Change them in Header.',
   },
   access: {
     read: () => true,
@@ -17,19 +23,10 @@ export const Footer: GlobalConfig = {
   fields: [
     {
       name: 'navItems',
-      label: 'Footer links',
-      labels: { singular: 'Link', plural: 'Links' },
+      label: 'Footer links (no longer used)',
       type: 'array',
       fields: [navLink()],
-      defaultValue: defaultNavItems(DEFAULT_FOOTER_LINKS),
-      maxRows: 6,
-      admin: {
-        description: 'In the order they appear, top to bottom. Drag a link to move it.',
-        initCollapsed: true,
-        components: {
-          RowLabel: '@/Header/RowLabel#RowLabel',
-        },
-      },
+      admin: { hidden: true },
     },
   ],
   hooks: {

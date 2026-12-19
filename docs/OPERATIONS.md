@@ -487,9 +487,20 @@ Anyone can send the church a message with the form on `/contact`: their name, em
 - **Keeping messages.** A message is kept until someone deletes it, and after that in the database's backups for as long as they're kept: 121 days for the daily dumps, 3 years for the monthly ones (see [Backups](#backups)). Delete old ones you no longer need: open one, or tick several in the list, and **Delete**. The [activity log](#activity-log) records only that a visitor sent a message, never who or what, and the app's logs only its number.
 - **If the emails stop arriving,** nothing is lost: every message is still saved. A message whose email failed has **Emailed to the church** unticked (in the message, or in the list once that column is added with **Columns**), and the app's logs say "Couldn't email message …" with the reason. Answer those from the admin, then fix the email as in [Email](#email): usually the web app's identity lost its permission to send (`ErrorAccessDenied`), which `scripts/setup-email.ps1` restores. A message whose email went out but never arrived can be traced in Exchange's **Message trace**.
 
+## The menu and the footer
+
+The site's main links are kept in one place: **Header → Menu links** in the admin (on the dashboard, **Change the links at the top and bottom of the website**). They show in the menu at the top of every page, left to right (on a phone, behind the ☰ button), and in the footer at the bottom, top to bottom after **Home**, with the same words in the same order, so the two can't drift apart.
+
+- **A link** has its words, where it goes (`/` and a page on the site, like `/about`, or `https://` and another website, as a button's address) and whether it opens in a new tab, which holds in both places. A link missing its words or its address is left out rather than shown broken. There can be six.
+- **Home** comes first in the footer by itself (`footerLinks` in `src/Header/navLinks.ts`); the logo, at the top and in the footer, goes to the home page too. If one of the links already goes to the home page (`/`), the footer shows it where it is instead of adding a second Home.
+- **The rest of the footer** comes from **Site settings**: the address (with **Get directions**), the phone number and the map, as on the Contact page.
+- **A save shows at once,** at the top and the bottom alike: both read the same cached copy of the Header, which saving it expires.
+
+**The old Footer links.** Until December 2026 the footer had a list of its own, **Footer → Footer links**, changed apart from the menu, so the two could differ. The site no longer reads it, and **Footer** is hidden in the admin. Its tables (`footer` and `footer_nav_items`) stay in the database, unused, until a later migration drops them. That's deployed only once the build that stopped reading them is live, so the build a failed deploy goes back to never reads a missing table (see [Changing the database's tables](#changing-the-databases-tables)).
+
 ## Pages
 
-**Pages** in the admin holds the site's extra pages, such as About the Pastor or Missions: anything that isn't one of the fixed pages (home, About, Resources, Contact) or about sermons. Each is at its own address: `/` and its **Address**, in the sidebar, which is made from the title until someone changes it (`missions` is `/missions`). Nothing links to a new page by itself: add it to the menu (**Header**) or the footer (**Footer**), or point a button at it.
+**Pages** in the admin holds the site's extra pages, such as About the Pastor or Missions: anything that isn't one of the fixed pages (home, About, Resources, Contact) or about sermons. Each is at its own address: `/` and its **Address**, in the sidebar, which is made from the title until someone changes it (`missions` is `/missions`). Nothing links to a new page by itself: add it to the site's main links in **Header**, which show in the menu and the footer (see [The menu and the footer](#the-menu-and-the-footer)), or point a button at it.
 
 A page is made of sections, top to bottom, each drawn exactly as the part of a fixed page it comes from:
 
