@@ -139,7 +139,10 @@ describe('drop_unused_data', () => {
       'd-admin@example.test': ['admin'],
       'd-none@example.test': [],
     })
-    expect(await rows(`SELECT "value" FROM "users_roles" WHERE "value" = 'editor'`)).toEqual([])
+    // As text: PostgreSQL's type for a role no longer takes 'editor' at all
+    expect(
+      await rows(`SELECT "value" FROM "users_roles" WHERE CAST("value" AS text) = 'editor'`),
+    ).toEqual([])
 
     // Kept, with no kind of item: its words still say what it was about
     expect(
