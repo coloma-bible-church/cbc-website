@@ -47,6 +47,13 @@ export type Track = {
 export const SKIP_BACK = 15
 export const SKIP_FORWARD = 30
 
+/**
+ * The speeds the player offers, slowest first. Voices keep their pitch (the audio element's
+ * preservesPitch, true unless a browser says otherwise).
+ */
+export const SPEEDS = [0.75, 1, 1.25, 1.5, 1.75, 2] as const
+export type Speed = (typeof SPEEDS)[number]
+
 /** How often a playing sermon's place is saved, in seconds; also on pause, and as the page closes */
 const SAVE_EVERY = 15
 
@@ -79,6 +86,12 @@ let drawn = 0
 let saved = 0
 /** The remembered places, read from the browser when first needed (never on the server) */
 let places: Map<string, Place> | undefined
+
+/**
+ * The playback speed. Kept only in this variable, for the visit: nothing is stored, so a new visit
+ * (a full page load) starts at 1×, and one sermon after another keeps it, as it's the same player.
+ */
+let speed: Speed = 1
 
 const listeners = new Set<() => void>()
 const notify = () => listeners.forEach((listener) => listener())
@@ -290,6 +303,9 @@ function player(): HTMLAudioElement {
   if (audio) return audio
   const element = new Audio()
   element.preload = 'none'
+  // A new source resets playbackRate to defaultPlaybackRate, so both carry the chosen speed
+  element.defaultPlaybackRate = speed
+  element.playbackRate = speed
   // Any play opens the bar, a media key's included, so what's playing can always be stopped
   element.addEventListener('play', () => {
     barOpen = true
@@ -429,6 +445,28 @@ export function startOver(track: Track) {
   seek(track, 0)
   if (element.paused) start(element)
 }
+
+/**
+ * Plays at `next` times the speed from here on, this visit: the sermon playing, and any started
+ * after it. The system's controls hear of it by the audio's ratechange.
+ */
+export function setSpeed(next: Speed) {
+  speed = next
+  if (audio) {
+    audio.defaultPlaybackRate = next
+    audio.playbackRate = next
+    updateSession(audio)
+  }
+  notify()
+}
+
+/** The playback speed; 1 on the server and the first render, as a new visit starts */
+export const useSpeed = (): Speed =>
+  useSyncExternalStore(
+    subscribe,
+    () => speed,
+    () => 1,
+  )
 
 /**
  * The bar's Close, and the system's Stop: stops the sermon and hides the bar. Its place is saved
