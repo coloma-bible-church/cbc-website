@@ -1,6 +1,6 @@
 // How the events pages group the calendar's events. No server code.
 import { type CalendarEvent, eventStartDay } from '@/google/events'
-import { localDate } from '@/sermons/services'
+import { localDate, noonUTC } from '@/utilities/churchTime'
 
 export type EventMonth = {
   /** YYYY-MM */
@@ -17,7 +17,7 @@ const monthFormat = new Intl.DateTimeFormat('en-US', {
 })
 
 /** "December 2026", from YYYY-MM */
-export const monthLabel = (key: string) => monthFormat.format(new Date(`${key}-15T12:00:00Z`))
+export const monthLabel = (key: string) => monthFormat.format(noonUTC(`${key}-15`))
 
 /**
  * Groups events (soonest first) by the month they start in Coloma. One that started earlier but
