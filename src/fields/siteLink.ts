@@ -1,11 +1,30 @@
-import type { Field, GroupField, TextFieldSingleValidation } from 'payload'
+import type {
+  CheckboxField,
+  Field,
+  GroupField,
+  TextField,
+  TextFieldSingleValidation,
+} from 'payload'
 import { text } from 'payload/shared'
 
 /** The words on a button: short enough to fit on one line on a phone */
 export const SITE_LINK_LABEL_MAX = 24
 
-const LINK_ERROR =
-  'Start with / for a page on this website (like /about), or https:// for another website.'
+/** The words on a menu link: the menu's links share one line, so each is a word or two */
+export const NAV_LINK_LABEL_MAX = 20
+
+/** What a link's words are called, in the menu and in rich text */
+export const LINK_WORDS_LABEL = 'Words on the link'
+
+/** Every kind of address "Goes to" takes, as its help lists them */
+const GOES_TO_HELP =
+  '/about for a page on this website, https://… for another website, mailto:… for an email ' +
+  'address or tel:… for a phone number.'
+
+/** What "Goes to" says when it turns an address down: the kinds its help lists, in its words */
+export const LINK_ERROR =
+  'Start with / for a page on this website (like /about), https:// for another website, ' +
+  'mailto: for an email address or tel: for a phone number.'
 
 /**
  * Whether an address is one a button can go to: a page on this website (/about, /about#services),
@@ -19,10 +38,42 @@ export function isSiteLink(value?: string | null): boolean {
   return /^https:\/\/[^/?#]+\.[^/?#]+/i.test(url) || /^(mailto|tel):.+/i.test(url)
 }
 
-/** Turns down an address that isn't a page on this website or another https website */
+/** Turns down an address that isn't one isSiteLink takes, saying which ones it does */
 export const validateSiteLink: TextFieldSingleValidation = (value, options) => {
   if (value && !isSiteLink(value)) return LINK_ERROR
   return text(value, options)
+}
+
+/** A text field that holds one value, as an address does */
+type SingleTextField = Extract<TextField, { hasMany?: false }>
+
+/**
+ * Where a button or a link goes, as one field wherever an editor types it: a button's "Goes to", a
+ * menu link's, and a link's in rich text (src/fields/defaultLexical.ts). Required, and checked by
+ * validateSiteLink.
+ */
+export function goesToField({
+  defaultValue,
+  width,
+}: { defaultValue?: string; width?: string } = {}): SingleTextField {
+  return {
+    name: 'url',
+    type: 'text',
+    label: 'Goes to',
+    required: true,
+    defaultValue,
+    validate: validateSiteLink,
+    hooks: {
+      // " /about " is kept as "/about"
+      beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
+    },
+    admin: { ...(width ? { width } : {}), description: GOES_TO_HELP },
+  }
+}
+
+/** Whether a link opens in a new tab: a menu link's, or one in rich text */
+export function newTabField(): CheckboxField {
+  return { name: 'newTab', type: 'checkbox', label: 'Open in a new tab' }
 }
 
 /**
@@ -43,23 +94,7 @@ export function siteLinkFields(defaultValue?: { label?: string; url?: string }):
           defaultValue: defaultValue?.label,
           admin: { width: '40%' },
         },
-        {
-          name: 'url',
-          type: 'text',
-          label: 'Goes to',
-          required: true,
-          defaultValue: defaultValue?.url,
-          validate: validateSiteLink,
-          hooks: {
-            // " /about " is kept as "/about"
-            beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
-          },
-          admin: {
-            width: '60%',
-            description:
-              'A page on this website starts with /, like /about. Another website starts with https://.',
-          },
-        },
+        goesToField({ defaultValue: defaultValue?.url, width: '60%' }),
       ],
     },
   ]
@@ -103,32 +138,15 @@ export function navLink(): GroupField {
           {
             name: 'label',
             type: 'text',
-            label: 'Words on the link',
+            label: LINK_WORDS_LABEL,
             required: true,
+            maxLength: NAV_LINK_LABEL_MAX,
             admin: { width: '40%' },
           },
-          {
-            name: 'url',
-            type: 'text',
-            label: 'Goes to',
-            required: true,
-            validate: validateSiteLink,
-            hooks: {
-              beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
-            },
-            admin: {
-              width: '60%',
-              description:
-                'A page on this website starts with /, like /about. Another website starts with https://.',
-            },
-          },
+          goesToField({ width: '60%' }),
         ],
       },
-      {
-        name: 'newTab',
-        type: 'checkbox',
-        label: 'Open in a new tab',
-      },
+      newTabField(),
     ],
   }
 }

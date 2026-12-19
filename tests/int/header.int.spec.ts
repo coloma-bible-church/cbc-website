@@ -3,10 +3,10 @@ import type { Field } from 'payload'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { validateSiteLink } from '@/fields/siteLink'
+import { goesToField, NAV_LINK_LABEL_MAX, siteLinkFields } from '@/fields/siteLink'
 import { HeaderClient } from '@/Header/Component.client'
 import { Header as HeaderConfig } from '@/Header/config'
-import { isCurrentPage, navLinks } from '@/Header/navLinks'
+import { DEFAULT_HEADER_LINKS, isCurrentPage, navLinks } from '@/Header/navLinks'
 import { SCROLLED_KEY, scrollStateScript } from '@/Header/scrollState'
 import type { Header } from '@/payload-types'
 
@@ -88,18 +88,34 @@ describe("the header's links", () => {
     )
   })
 
-  it('go only where a button can', () => {
-    // The url field, wherever it is among a global's fields (in a group, in a row)
-    const urlField = (fields: Field[]): Field | undefined =>
-      fields.flatMap((field) =>
-        'name' in field && field.name === 'url'
-          ? [field]
-          : 'fields' in field
-            ? [urlField(field.fields)].filter((f): f is Field => Boolean(f))
-            : [],
-      )[0]
-    const url = urlField(HeaderConfig.fields)
-    expect(url && 'validate' in url ? url.validate : undefined).toBe(validateSiteLink)
+  // A field by its name, wherever it is among these (in a group, in a row)
+  const fieldNamed = (fields: Field[], name: string): Field | undefined =>
+    fields.flatMap((field) =>
+      'name' in field && field.name === name
+        ? [field]
+        : 'fields' in field
+          ? [fieldNamed(field.fields, name)].filter((f): f is Field => Boolean(f))
+          : [],
+    )[0]
+
+  it('go only where a button can, in the same “Goes to” field', () => {
+    const goesTo = goesToField({ width: '60%' })
+    const button = fieldNamed(siteLinkFields(), 'url')
+    for (const url of [fieldNamed(HeaderConfig.fields, 'url'), button]) {
+      expect(url).toMatchObject({ label: 'Goes to', required: true, admin: goesTo.admin })
+      expect(url && 'validate' in url ? url.validate : undefined).toBe(goesTo.validate)
+    }
+  })
+
+  it('have words short enough to share the menu’s one line', () => {
+    expect(fieldNamed(HeaderConfig.fields, 'label')).toMatchObject({
+      required: true,
+      maxLength: NAV_LINK_LABEL_MAX,
+    })
+    // The design's own menu fits
+    for (const [label] of DEFAULT_HEADER_LINKS) {
+      expect(label.length).toBeLessThanOrEqual(NAV_LINK_LABEL_MAX)
+    }
   })
 
   it('know the page the visitor is on, and the pages within it', () => {

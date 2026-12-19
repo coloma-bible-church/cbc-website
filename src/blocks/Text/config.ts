@@ -7,6 +7,8 @@ import {
   UnorderedListFeature,
 } from '@payloadcms/richtext-lexical'
 
+import { linkFeature, validateLinks } from '@/fields/defaultLexical'
+
 /** Paragraphs on the off-white page, with headings, lists and links where needed */
 export const Text: Block = {
   slug: 'text',
@@ -18,20 +20,21 @@ export const Text: Block = {
       type: 'richText',
       label: 'Text',
       required: true,
-      // The site's usual bold, italic, underline and links, with the toolbar always showing
+      // The site's usual bold, italic and underline, with the toolbar always showing, and links
+      // that go only where a button can
       editor: lexicalEditor({
         features: ({ rootFeatures }) => [
-          ...rootFeatures,
+          ...rootFeatures.filter((feature) => feature.key !== 'link'),
+          linkFeature({ strict: true }),
           HeadingFeature({ enabledHeadingSizes: ['h2', 'h3'] }),
           UnorderedListFeature(),
           OrderedListFeature(),
           FixedToolbarFeature(),
         ],
       }),
+      validate: validateLinks,
       admin: {
-        description:
-          'Choose Heading 2 for a heading and Heading 3 for one under it. A link to a page on ' +
-          'this website starts with /, like /about.',
+        description: 'Choose Heading 2 for a heading and Heading 3 for one under it.',
       },
     },
   ],

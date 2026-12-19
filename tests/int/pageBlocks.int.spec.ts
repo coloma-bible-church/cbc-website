@@ -3,6 +3,9 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { RenderBlocks } from '@/blocks/RenderBlocks'
+import { Text } from '@/blocks/Text/config'
+import { validateLinks } from '@/fields/defaultLexical'
+import { LINK_ERROR } from '@/fields/siteLink'
 import type { Media, Page } from '@/payload-types'
 
 // Rich text loads the admin UI's stylesheets, which Node can't import: this stands in for it
@@ -222,5 +225,51 @@ describe('the other sections', () => {
     expect(screen.getByTestId('rich-text').className).toContain('text-body')
     const ids = [...container.querySelectorAll('[id]')].map((element) => element.id)
     expect(new Set(ids).size).toBe(ids.length)
+  })
+})
+
+describe('a Text section’s links', () => {
+  // Rich text as the editor saves it, cut down to what the check reads
+  const words = (text: string) => ({ type: 'text', text })
+  const link = (url: string, text: string) => ({
+    type: 'link',
+    fields: { linkType: 'custom', url },
+    children: [words(text)],
+  })
+  const root = (...children: object[]) => ({ root: { type: 'root', children } })
+  // Payload's own check, which runs once every link is one a button could be
+  const editor = { validate: vi.fn(async () => true as const) }
+  const check = (value: object) =>
+    validateLinks(value, { editor, required: true } as unknown as Parameters<
+      typeof validateLinks
+    >[1])
+
+  it('are checked as the section is published', () => {
+    const [field] = Text.fields
+    expect('validate' in field ? field.validate : undefined).toBe(validateLinks)
+  })
+
+  it('are named by their words when they go nowhere a button could, even in a list', async () => {
+    const list = {
+      type: 'list',
+      children: [
+        { type: 'listitem', children: [words('Write to '), link('office', 'the office')] },
+      ],
+    }
+    expect(await check(root({ type: 'paragraph', children: [words('Hello.')] }, list))).toBe(
+      `The link on the words “the office” goes to “office”. ${LINK_ERROR}`,
+    )
+    // A whole sentence made a link is cut short
+    const sentence = 'Read about the missionaries the church supports around the world'
+    expect(await check(root(link('missions', sentence)))).toBe(
+      `The link on the words “Read about the missionaries the church…” goes to “missions”. ${LINK_ERROR}`,
+    )
+    expect(editor.validate).not.toHaveBeenCalled()
+  })
+
+  it('leave the rest to Payload when each goes where a button could', async () => {
+    const value = root({ type: 'paragraph', children: [link('/about', 'About')] })
+    expect(await check(value)).toBe(true)
+    expect(editor.validate).toHaveBeenCalledWith(value, expect.objectContaining({ required: true }))
   })
 })

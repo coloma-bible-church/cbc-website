@@ -420,7 +420,7 @@ export interface PhotoAndTextBlock {
     | {
         label: string;
         /**
-         * A page on this website starts with /, like /about. Another website starts with https://.
+         * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
          */
         url: string;
         id?: string | null;
@@ -500,7 +500,7 @@ export interface InvitationBlock {
   button: {
     label: string;
     /**
-     * A page on this website starts with /, like /about. Another website starts with https://.
+     * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
      */
     url: string;
   };
@@ -514,7 +514,7 @@ export interface InvitationBlock {
  */
 export interface TextBlock {
   /**
-   * Choose Heading 2 for a heading and Heading 3 for one under it. A link to a page on this website starts with /, like /about.
+   * Choose Heading 2 for a heading and Heading 3 for one under it.
    */
   text: {
     root: {
@@ -1866,7 +1866,7 @@ export interface HomePage {
       | {
           label: string;
           /**
-           * A page on this website starts with /, like /about. Another website starts with https://.
+           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
            */
           url: string;
           id?: string | null;
@@ -1896,7 +1896,7 @@ export interface HomePage {
     button: {
       label: string;
       /**
-       * A page on this website starts with /, like /about. Another website starts with https://.
+       * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
        */
       url: string;
     };
@@ -2022,7 +2022,7 @@ export interface AboutPage {
     button: {
       label: string;
       /**
-       * A page on this website starts with /, like /about. Another website starts with https://.
+       * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
        */
       url: string;
     };
@@ -2183,7 +2183,7 @@ export interface Header {
         link: {
           label: string;
           /**
-           * A page on this website starts with /, like /about. Another website starts with https://.
+           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
            */
           url: string;
           newTab?: boolean | null;
@@ -2207,7 +2207,7 @@ export interface Footer {
         link: {
           label: string;
           /**
-           * A page on this website starts with /, like /about. Another website starts with https://.
+           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
            */
           url: string;
           newTab?: boolean | null;
