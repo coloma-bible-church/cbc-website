@@ -1,7 +1,7 @@
 // The events pages' months and years: their addresses, their days, and when they begin and end in
 // Coloma. A month is written YYYY-MM ("2027-01"), a day YYYY-MM-DD. No server code.
 import type { Breadcrumb } from '@/components/Breadcrumbs'
-import { addDays, fromLocal, localDate } from '@/sermons/services'
+import { addDays, fromLocal, localDate, weekdayIndex } from '@/utilities/churchTime'
 
 export const EVENTS_PATH = '/events'
 
@@ -45,15 +45,12 @@ export function monthSpan(key: string): { from: Date; to: Date } {
 /** Where a month's calendar links a day to: its place in the month's list */
 export const dayAnchor = (day: string) => `day-${day}`
 
-/** A day's place in the week, 0 for Sunday */
-export const weekdayOf = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay()
-
 /**
  * A month's weeks for a calendar, Sunday first as the church's week is: each week its seven days,
  * with null for the days of the months either side
  */
 export function monthWeeks(key: string): (string | null)[][] {
-  const days: (string | null)[] = Array(weekdayOf(firstDayOf(key))).fill(null)
+  const days: (string | null)[] = Array(weekdayIndex(firstDayOf(key))).fill(null)
   for (let day = firstDayOf(key); day.startsWith(key); day = addDays(day, 1)) days.push(day)
   while (days.length % 7) days.push(null)
   return Array.from({ length: days.length / 7 }, (_, week) => days.slice(week * 7, week * 7 + 7))

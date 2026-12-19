@@ -1,5 +1,8 @@
-// Coloma, Michigan
-export const TIME_ZONE = 'America/Detroit'
+import { localDate } from '@/utilities/churchTime'
+
+// The church's calendar and clock (its time zone, its days, local times) are in
+// src/utilities/churchTime.ts. These stay here too, for the files that still import them from here.
+export { TIME_ZONE, addDays, fromLocal, localDate } from '@/utilities/churchTime'
 
 // When each kind of recording happens; used to order same-day sermons and to time imported ones
 export const SERVICES = [
@@ -10,49 +13,6 @@ export const SERVICES = [
 ] as const
 
 export type Service = (typeof SERVICES)[number]['value']
-
-/** The calendar date in the church's time zone, as YYYY-MM-DD */
-// Building a formatter is slow; the podcast feed calls this for every episode
-const localDateFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: TIME_ZONE,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-
-export function localDate(date: Date | string): string {
-  return localDateFormat.format(new Date(date))
-}
-
-/** The date some days before or after a YYYY-MM-DD date */
-export function addDays(date: string, days: number): string {
-  const [y, m, d] = date.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
-}
-
-// The church's wall clock, to the minute, for fromLocal. Built once, since building a formatter is
-// slow: the events pages call fromLocal thousands of times
-const wallClockFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: TIME_ZONE,
-  hourCycle: 'h23',
-  year: 'numeric',
-  month: 'numeric',
-  day: 'numeric',
-  hour: 'numeric',
-  minute: 'numeric',
-})
-
-/** The instant at which a local date and time (in the church's time zone) happens */
-export function fromLocal(date: string, time: string): Date {
-  const [y, m, d] = date.split('-').map(Number)
-  const [h, mi] = time.split(':').map(Number)
-  const guess = Date.UTC(y, m - 1, d, h, mi)
-  // How far the zone's wall clock is from UTC at that moment
-  const parts = wallClockFormat.formatToParts(new Date(guess))
-  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
-  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'))
-  return new Date(guess - (wall - guess))
-}
 
 /** "the-lines-that-have-fallen-for-us" */
 export function kebab(text: string): string {

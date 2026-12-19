@@ -1,8 +1,8 @@
 import type { Payload, TypedUser, Where } from 'payload'
 
-import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
 import type { Sermon, Series, Speaker } from '@/payload-types'
 import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
+import { fromLocal, localDate } from '@/utilities/churchTime'
 import { draftOptions } from '@/utilities/drafts'
 import { payloadClient } from '@/utilities/payloadClient'
 import { curlyQuotes } from '@/utilities/typography'
@@ -17,7 +17,8 @@ import {
   type BookCode,
   type Passage,
 } from './bible'
-import { SERVICES, fromLocal, localDate, type Service } from './services'
+import { normalizeSearchText } from './searchText'
+import { SERVICES, type Service } from './services'
 import { cached } from '@/utilities/cache'
 
 export const SERMONS_PER_PAGE = 20
@@ -288,6 +289,13 @@ const listSelect = {
   audio: true,
 } as const
 
+// By date, then by id (the order they were entered in), each the same way round. Sermons with the
+// same date and time, such as Sunday School classes or Other sermons on one day, then keep one
+// order: a page boundary between them never shows one twice and another not at all, and the latest
+// sermon is always the same one.
+const NEWEST_FIRST = ['-date', '-id']
+const OLDEST_FIRST = ['date', 'id']
+
 const listOptions = {
   collection: 'sermons',
   depth: 1,
@@ -309,7 +317,7 @@ export async function findSermons(
   also?: Where,
 ): Promise<SermonResults> {
   const page = query.page
-  const sort = query.sort === 'oldest' ? 'date' : '-date'
+  const sort = query.sort === 'oldest' ? OLDEST_FIRST : NEWEST_FIRST
   const results = (docs: SermonListItem[], totalDocs: number) => ({
     docs,
     totalDocs,
@@ -374,7 +382,7 @@ export async function findLatestSermon(payload: Payload): Promise<SermonListItem
     ...listOptions,
     limit: 1,
     pagination: false,
-    sort: '-date',
+    sort: NEWEST_FIRST,
     where: { audio: { exists: true } },
   })
   return found.docs[0] ?? null

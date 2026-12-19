@@ -3,18 +3,15 @@ import React from 'react'
 
 import { type EventDay, monthLabel } from '@/events/group'
 import { dayAnchor, monthWeeks } from '@/events/month'
+import { WEEKDAYS } from '@/utilities/churchTime'
+import { countOf } from '@/utilities/format'
 import { cn } from '@/utilities/ui'
-
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 // What a day holds, for screen readers: "2 events", "1 event, 1 canceled"
 function holds(events: EventDay['events']): string {
   const canceled = events.filter((event) => event.canceled).length
   const others = events.length - canceled
-  return [
-    others && `${others} ${others === 1 ? 'event' : 'events'}`,
-    canceled && `${canceled} canceled`,
-  ]
+  return [others && countOf(others, 'event'), canceled && `${canceled} canceled`]
     .filter(Boolean)
     .join(', ')
 }
