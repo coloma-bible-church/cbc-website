@@ -4,6 +4,7 @@ import { handleEndpoints, type Field, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { isSiteLink, LINK_ERROR } from '@/fields/siteLink'
+import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
 import { HOME_DEFAULTS } from '@/HomePage/defaults'
 import { HomePage as HomePageConfig } from '@/HomePage/config'
 import type { HomeBuiltInPhotos } from '@/HomePage/data'
@@ -55,17 +56,29 @@ const defaultOf = (path: string) => {
 }
 
 describe('the Home page global', () => {
+  it("doesn't have its own mission statement any more: the About page's Why we exist is the one", () => {
+    // Hidden and not required, so the column can stay until a later release drops it
+    expect(configField('mission')).toMatchObject({ admin: { hidden: true } })
+    expect(configField('mission')).not.toMatchObject({ required: true })
+    const mission = HomePageConfig.fields
+      .flatMap((field) => (field.type === 'tabs' ? field.tabs : []))
+      .find((tab) => tab.label === 'Mission')
+    expect(mission?.description).toBe(
+      'This comes from About page > Why and who > Why we exist. Change it there. ' +
+        'The navy band under the photo shows the About page’s published words.',
+    )
+    const expectTab = HomePageConfig.fields
+      .flatMap((field) => (field.type === 'tabs' ? field.tabs : []))
+      .find((tab) => 'name' in tab && tab.name === 'whatToExpect')
+    expect(expectTab?.description).toContain('Sunday Morning Worship')
+  })
+
   it('starts with the agreed words, in the admin and on the site', () => {
     expect(defaultOf('hero.heading')).toBe('For the Glory of God')
     expect(defaultOf('hero.buttons')).toEqual([
       { label: 'Plan a Visit', url: '/about#services' },
       { label: 'Learn More', url: '/about' },
     ])
-    expect(defaultOf('mission')).toBe(
-      'We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a ' +
-        'congregation of men and women who have believed in Jesus Christ and proclaim him to the ' +
-        'world.',
-    )
     expect(defaultOf('whatToExpect.heading')).toBe('What to Expect')
     expect(defaultOf('whatToExpect.intro')).toBe(
       'When we gather, we seek to hear from God and respond to him. You can expect:',
@@ -257,9 +270,6 @@ describe('the Home page global on a database', () => {
     expect(
       await errorsOf(publish({ whatToExpect: { ...HOME_DEFAULTS.whatToExpect, items: [] } })),
     ).toEqual([expect.objectContaining({ path: 'whatToExpect.items' })])
-    expect(await errorsOf(publish({ mission: '' }))).toEqual([
-      expect.objectContaining({ path: 'mission' }),
-    ])
   })
 
   it('publishes for everyone, refreshes the home page at once, and records it', async () => {
@@ -317,14 +327,17 @@ describe('the Home page global on a database', () => {
     const before = await entryCount()
     const autosave = await api(
       '/globals/home-page?draft=true&autosave=true',
-      { method: 'POST', body: JSON.stringify({ mission: 'Typing a new mission…' }) },
+      {
+        method: 'POST',
+        body: JSON.stringify({ community: { ...HOME_DEFAULTS.community, heading: 'Typing…' } }),
+      },
       true,
     )
     expect(autosave.status).toBe(200)
     expect(await entryCount()).toBe(before)
     expect(nextCache.revalidateTag).not.toHaveBeenCalled()
-    expect((await read(true, editor)).mission).toBe('Typing a new mission…')
-    expect((await read()).mission).toBe(HOME_DEFAULTS.mission)
+    expect((await read(true, editor)).community?.heading).toBe('Typing…')
+    expect((await read()).community?.heading).toBe(HOME_DEFAULTS.community.heading)
 
     // Publishing the draft as it stands: compared with what the site showed, not the last draft
     const draft = await read(true, editor)
@@ -336,7 +349,7 @@ describe('the Home page global on a database', () => {
     })
     expect(await newestEntry()).toMatchObject({
       action: 'published',
-      changedFields: ['hero', 'mission'],
+      changedFields: ['hero', 'community'],
     })
     expect((await read()).hero?.heading).toBe('Version B')
     expect(nextCache.revalidatePath).toHaveBeenCalledWith('/')
@@ -346,13 +359,13 @@ describe('the Home page global on a database', () => {
     await expect(
       payload.updateGlobal({
         slug: 'home-page',
-        data: { mission: 'Vandalized' },
+        data: { hero: { heading: 'Vandalized' } },
         overrideAccess: false,
       }),
     ).rejects.toThrow()
     const rest = await api('/globals/home-page', {
       method: 'POST',
-      body: JSON.stringify({ mission: 'Vandalized' }),
+      body: JSON.stringify({ hero: { heading: 'Vandalized' } }),
     })
     expect(rest.status).toBe(403)
   })
@@ -441,7 +454,8 @@ describe('the Home page global on a database', () => {
       { name: 'Sun. Morning', time: '11:00\u00a0am' },
       { name: 'Prayer Meeting', time: '6:30\u00a0pm' },
     ])
-    expect(content.mission).toBe('Typing a new mission…')
+    // From the About page's Why we exist (its default here, as it was never published)
+    expect(content.mission).toBe(ABOUT_DEFAULTS.why.text)
     expect(content.whatToExpect).toEqual({
       heading: 'What to Expect',
       intro: HOME_DEFAULTS.whatToExpect.intro,
@@ -455,6 +469,21 @@ describe('the Home page global on a database', () => {
       sermon: { heading: 'Most Recent Sermon', sermon: null },
       hymns: { heading: 'New Hymns', hymns: [] },
     })
+  })
+
+  it("shows the About page's published Why we exist, also in the home page's preview", async () => {
+    // Straight to the database: publishing About also wants its services to match Site settings
+    await payload.db.updateGlobal({
+      slug: 'about-page',
+      data: { why: { text: 'One place for the mission.' }, _status: 'published' },
+    })
+    expect((await data.getHomeContent({ photos: BUILT_IN })).mission).toBe(
+      'One place for the mission.',
+    )
+    // A signed-in editor previewing Home still sees the published About words
+    expect((await data.getHomeContent({ photos: BUILT_IN, previewUser: editor })).mission).toBe(
+      'One place for the mission.',
+    )
   })
 
   it('uses the built-in photos where none is chosen', () => {
@@ -549,7 +578,6 @@ describe('the Home page global on a database', () => {
           heading: "God's House",
           buttons: [{ label: "Plan a Visit '26", url: '/about#services' }],
         },
-        mission: "We're a church.",
         whatToExpect: {
           heading: "What You'll Find",
           intro: "You'll hear:",
@@ -572,6 +600,7 @@ describe('the Home page global on a database', () => {
       sermon: null,
       hymns: null,
       photos: BUILT_IN,
+      mission: "We're a church.",
     })
     expect(content.hero.heading).toBe('God’s House')
     expect(content.hero.buttons).toEqual([{ label: 'Plan a Visit ’26', href: '/about#services' }])

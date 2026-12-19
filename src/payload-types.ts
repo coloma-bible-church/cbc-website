@@ -1906,10 +1906,7 @@ export interface HomePage {
         }[]
       | null;
   };
-  /**
-   * The words in the navy band under the photo. A blank line starts a new paragraph.
-   */
-  mission: string;
+  mission?: string | null;
   whatToExpect: {
     heading: string;
     /**

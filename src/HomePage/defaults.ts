@@ -13,10 +13,6 @@ export const HOME_DEFAULTS = {
       { label: 'Learn More', url: '/about' },
     ] as SiteLinkValue[],
   },
-  // The About page's first sentences, word for word: the church's own wording
-  mission:
-    'We exist to glorify God by worshipping his Son, Jesus Christ. To that end, we are a ' +
-    'congregation of men and women who have believed in Jesus Christ and proclaim him to the world.',
   whatToExpect: {
     heading: 'What to Expect',
     intro: 'When we gather, we seek to hear from God and respond to him. You can expect:',

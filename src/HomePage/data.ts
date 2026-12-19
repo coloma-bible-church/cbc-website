@@ -3,6 +3,7 @@
 // curly quotes, as everywhere on the site (curlyQuotes); paragraphs get theirs where they're drawn.
 import type { Payload, TypedUser } from 'payload'
 
+import { getAboutPage, whyWeExist } from '@/AboutPage/data'
 import { getLatestBulletin, type BulletinSummary } from '@/bulletins/queries'
 import { toLink, toLinks } from '@/components/ButtonLink/toLink'
 import { getNewestHymns, type NewHymn } from '@/hymns/queries'
@@ -21,7 +22,7 @@ import type { HomeBulletin, HomeContent, HomeHymn, HomeServiceTime } from './typ
 /** The Home page global's own fields, as saved or as on a new site */
 export type HomePageFields = Pick<
   HomePage,
-  'hero' | 'mission' | 'whatToExpect' | 'community' | 'panels' | 'meta'
+  'hero' | 'whatToExpect' | 'community' | 'panels' | 'meta'
 >
 
 // The defaults have the global's shape; checked here, as defaults.ts has no Payload types
@@ -57,7 +58,6 @@ export function withHomeDefaults(doc: Partial<HomePage> | null | undefined): Hom
   if (!doc?.updatedAt) return DEFAULTS
   return {
     hero: doc.hero ?? DEFAULTS.hero,
-    mission: doc.mission ?? '',
     whatToExpect: doc.whatToExpect ?? DEFAULTS.whatToExpect,
     community: doc.community ?? DEFAULTS.community,
     panels: doc.panels ?? DEFAULTS.panels,
@@ -100,6 +100,7 @@ export function toHomeContent({
   sermon,
   hymns,
   photos,
+  mission,
 }: {
   home: HomePageFields
   settings: Partial<SiteSetting> | null | undefined
@@ -107,6 +108,8 @@ export function toHomeContent({
   sermon: SermonListItem | null | undefined
   hymns: NewHymn[] | null | undefined
   photos: HomeBuiltInPhotos
+  /** The About page's Why we exist (whyWeExist), which the mission band shows */
+  mission?: string
 }): HomeContent {
   const { hero, whatToExpect, community, panels } = home
   const button = toLink(whatToExpect?.button)
@@ -118,7 +121,7 @@ export function toHomeContent({
       buttons: toLinks(hero?.buttons),
     },
     serviceTimes: homeServiceTimes(settings),
-    mission: home.mission ?? '',
+    mission: mission ?? '',
     whatToExpect: {
       heading: curlyQuotes(whatToExpect?.heading ?? ''),
       intro: whatToExpect?.intro ?? '',
@@ -158,7 +161,7 @@ export async function getHomeContent({
   previewUser?: TypedUser | null
   photos: HomeBuiltInPhotos
 }): Promise<HomeContent> {
-  const [home, settings, sermon, hymns, bulletin] = await Promise.all([
+  const [home, settings, sermon, hymns, bulletin, about] = await Promise.all([
     previewUser
       ? payloadClient().then((payload) => findHomePage(payload, previewUser))
       : getHomePage(),
@@ -166,6 +169,16 @@ export async function getHomeContent({
     getLatestSermon(),
     getNewestHymns(),
     getLatestBulletin(),
+    // Always the published About page: Home's preview doesn't show an About draft
+    getAboutPage(),
   ])
-  return toHomeContent({ home: withHomeDefaults(home), settings, bulletin, sermon, hymns, photos })
+  return toHomeContent({
+    home: withHomeDefaults(home),
+    settings,
+    bulletin,
+    sermon,
+    hymns,
+    photos,
+    mission: whyWeExist(about),
+  })
 }
