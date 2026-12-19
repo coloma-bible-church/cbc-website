@@ -15,7 +15,7 @@ import {
 } from '@/AboutPage/siteServices'
 import type { AboutPage, ActivityEntry, Media, SiteSetting, User } from '@/payload-types'
 import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
-import { paragraphsOf } from '@/utilities/mediaPhoto'
+import { paragraphsOf } from '@/utilities/typography'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh

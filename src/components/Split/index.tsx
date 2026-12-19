@@ -1,9 +1,8 @@
-import type { StaticImageData } from 'next/image'
 import React from 'react'
 
-import { Media } from '@/components/Media'
+import { PhotoImage } from '@/components/PhotoImage'
 import { Section, type Band } from '@/components/Section'
-import type { Media as MediaType } from '@/payload-types'
+import type { Photo } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
 
 /**
@@ -20,31 +19,18 @@ const PHOTO_SIZES = '(min-width: 120rem) 50vw, (min-width: 64rem) 60rem, 100vw'
  * words on a narrow one. The words sit on the band's color.
  */
 export const Split: React.FC<{
-  /** The photo, from the Media library… */
-  media?: MediaType | null
-  /** …or a picture imported into the code */
-  image?: StaticImageData
-  /** What the photo shows; empty if it's only decoration */
-  alt?: string
-  /** The photo's focal point, as CSS object-position: "50% 30%" */
-  position?: string
+  /**
+   * The photo, from Media or built in, with its alt text (empty if it's only decoration) and focal
+   * point; without one, its half stays empty
+   */
+  photo?: Photo
   /** Which side the photo is on, on a wide screen */
   imageSide?: 'left' | 'right'
   band?: Band
   'aria-labelledby'?: string
   className?: string
   children: React.ReactNode
-}> = ({
-  media,
-  image,
-  alt = '',
-  position,
-  imageSide = 'left',
-  band = 'off-white',
-  className,
-  children,
-  ...props
-}) => (
+}> = ({ photo, imageSide = 'left', band = 'off-white', className, children, ...props }) => (
   <Section
     aria-labelledby={props['aria-labelledby']}
     band={band}
@@ -59,19 +45,7 @@ export const Split: React.FC<{
           imageSide === 'right' && 'lg:order-last',
         )}
       >
-        {(media || image) && (
-          <Media
-            alt={alt}
-            className="absolute inset-0"
-            fill
-            imgClassName="object-cover"
-            position={position}
-            quality={75}
-            resource={media}
-            size={PHOTO_SIZES}
-            src={media ? undefined : image}
-          />
-        )}
+        {(photo?.media || photo?.image) && <PhotoImage photo={photo} sizes={PHOTO_SIZES} />}
       </div>
       <div
         className={cn(
