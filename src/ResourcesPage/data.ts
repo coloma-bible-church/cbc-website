@@ -61,7 +61,14 @@ export const toResourcesBulletins = (
 ): ResourcesBulletin[] =>
   (bulletins ?? []).flatMap((bulletin) =>
     bulletin.url
-      ? [{ title: bulletin.title, href: bulletin.url, preview: bulletin.preview ?? null }]
+      ? [
+          {
+            title: bulletin.title,
+            sunday: bulletin.sunday,
+            href: bulletin.url,
+            preview: bulletin.preview ?? null,
+          },
+        ]
       : [],
   )
 

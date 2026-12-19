@@ -2,11 +2,12 @@ import { FileText } from 'lucide-react'
 import React from 'react'
 
 import type { BulletinSummary } from '@/bulletins/queries'
-import { bulletinDate } from '@/bulletins/sunday'
 import { BulletinPage } from '@/components/BulletinPage'
 import { formatFileSize } from '@/components/Sermons/format'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/utilities/ui'
+
+import { BulletinLabel, BulletinName } from './BulletinLabel'
 
 // How wide each picture is, as its box's classes and the Bulletins page's column make it (rem, as
 // Tailwind's are, so they follow a larger default text size): the featured one is w-48, w-52 from
@@ -58,9 +59,9 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           This week’s bulletin
         </h2>
         <p className="mt-2 text-lg">
-          <time dateTime={bulletin.sunday}>{bulletin.title}</time>
+          <BulletinName bulletin={bulletin} />
         </p>
-        <Button asChild className="mt-5" size="lg">
+        <Button asChild className="mt-5">
           <a href={bulletin.url} rel="noopener">
             <FileText aria-hidden="true" />
             Open the PDF
@@ -75,7 +76,8 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
 
 /**
  * Earlier bulletins: a grid of their first pages (the PDF icon for any without a picture yet),
- * each over its date, which together are one link to its PDF
+ * each over its name, "Sunday, December 6, 2026" as everywhere else, which together are one link
+ * to its PDF
  */
 export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: string }> = ({
   bulletins,
@@ -94,8 +96,7 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
               sizes={GRID_SIZES}
             />
             <span className="text-base font-semibold text-balance leading-snug group-hover:underline">
-              <time dateTime={bulletin.sunday}>{bulletinDate(bulletin.sunday)}</time>
-              <span className="sr-only"> bulletin (PDF)</span>
+              <BulletinLabel bulletin={bulletin} />
             </span>
           </a>
           {size && (

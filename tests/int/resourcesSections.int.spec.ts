@@ -40,11 +40,10 @@ const bulletins = (
   previews: (typeof PREVIEW | null)[] = [],
 ): ResourcesContent['bulletins'] => ({
   heading: 'Latest Bulletins',
-  bulletins: titles.map((title, i) => ({
-    title,
-    href: `/bulletins/2026-12-${String(13 - 7 * i).padStart(2, '0')}.pdf`,
-    preview: previews[i] ?? null,
-  })),
+  bulletins: titles.map((title, i) => {
+    const sunday = `2026-12-${String(13 - 7 * i).padStart(2, '0')}`
+    return { title, sunday, href: `/bulletins/${sunday}.pdf`, preview: previews[i] ?? null }
+  }),
 })
 
 describe('ResourcesHero', () => {
@@ -134,7 +133,7 @@ describe('HymnsBand', () => {
 })
 
 describe('BulletinsBand', () => {
-  it('has an h2, a link to each PDF in order, and the See All Bulletins button', () => {
+  it('has an h2, a link to each PDF in order, and the View All Bulletins button', () => {
     const { container } = render(
       createElement(BulletinsBand, {
         content: bulletins(['Sunday, December 13, 2026', 'Sunday, December 6, 2026']),
@@ -147,10 +146,22 @@ describe('BulletinsBand', () => {
       '/bulletins/2026-12-13.pdf',
       '/bulletins/2026-12-06.pdf',
     ])
-    expect(items[0].textContent).toContain('Sunday, December 13, 2026')
-    expect(screen.getByRole('link', { name: 'See All Bulletins' }).getAttribute('href')).toBe(
+    // Named as everywhere else, by the label the Bulletins page and the home page use
+    expect(items.map((a) => a.textContent)).toEqual([
+      'Sunday, December 13, 2026 bulletin (PDF)',
+      'Sunday, December 6, 2026 bulletin (PDF)',
+    ])
+    expect(items[0].querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
+    // Each name a time of its Sunday, as on the home page and the Bulletins page
+    expect(items.map((a) => a.querySelector('time[datetime]')?.getAttribute('datetime'))).toEqual([
+      '2026-12-13',
+      '2026-12-06',
+    ])
+    // The frames' verb, as the home page's View All Sermons
+    expect(screen.getByRole('link', { name: 'View All Bulletins' }).getAttribute('href')).toBe(
       '/bulletins',
     )
+    expect(screen.queryByRole('link', { name: 'See All Bulletins' })).toBeNull()
   })
 
   it('shows each bulletin’s first page, or the icon for one without a preview yet', () => {
@@ -205,6 +216,6 @@ describe('BulletinsBand', () => {
         .className.split(' '),
     ).toContain('text-balance')
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'See All Bulletins' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'View All Bulletins' })).toBeTruthy()
   })
 })

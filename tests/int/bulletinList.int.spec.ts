@@ -3,10 +3,12 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { bulletinPdfPath, parseBulletinPdf } from '@/bulletins/paths'
-import type { BulletinSummary } from '@/bulletins/queries'
-import { bulletinDate } from '@/bulletins/sunday'
+import { toBulletinSummary, type BulletinSummary } from '@/bulletins/queries'
+import { bulletinTitle, sundayValue } from '@/bulletins/sunday'
 import { BulletinPage } from '@/components/BulletinPage'
+import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
 import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinList'
+import type { Bulletin } from '@/payload-types'
 
 import {
   bulletinPreview,
@@ -31,7 +33,7 @@ const shape = (box: Element) =>
 const bulletin = (day: string, preview: typeof PREVIEW | null = null): BulletinSummary => ({
   id: Number(day.replace(/-/g, '')),
   sunday: day,
-  title: `Sunday, ${bulletinDate(day)}`,
+  title: bulletinTitle(day),
   url: bulletinPdfPath(day),
   filesize: 245_000,
   preview,
@@ -105,6 +107,42 @@ describe('BulletinPage', () => {
     expect(hint.getAttribute('fetchpriority')).toBe('high')
   })
 
+  it('has a size before it loads: as wide as the box for a Letter page on its side, standing at its foot', () => {
+    for (const height of [618, 500]) {
+      const { container, unmount } = render(
+        createElement(BulletinPage, {
+          preview: bulletinPreview(height),
+          className: 'w-36',
+          sizes: '9rem',
+        }),
+      )
+      const classes = container.querySelector('img')!.className.split(' ')
+      expect(classes, String(height)).toEqual(expect.arrayContaining(['w-full', 'h-auto']))
+      expect(classes, String(height)).not.toContain('w-auto')
+      expect(classes, String(height)).not.toContain('h-full')
+      unmount()
+    }
+  })
+
+  it('has a size before it loads: as tall as the box for a page taller than that, in the middle', () => {
+    for (const height of [619, 1035]) {
+      const { container, unmount } = render(
+        createElement(BulletinPage, {
+          preview: bulletinPreview(height),
+          className: 'w-36',
+          sizes: '9rem',
+        }),
+      )
+      const classes = container.querySelector('img')!.className.split(' ')
+      expect(classes, String(height)).toEqual(expect.arrayContaining(['h-full', 'w-auto']))
+      expect(classes, String(height)).not.toContain('w-full')
+      expect(classes, String(height)).not.toContain('h-auto')
+      // Never past the box, either way
+      expect(classes).toEqual(expect.arrayContaining(['max-h-full', 'max-w-full']))
+      unmount()
+    }
+  })
+
   it('comes straight from storage when MEDIA_PUBLIC_URL is set, connecting to it early', () => {
     const base = 'https://stexample.blob.core.windows.net/media'
     vi.stubEnv('MEDIA_PUBLIC_URL', base)
@@ -158,6 +196,11 @@ describe('FeaturedBulletin', () => {
     const links = within(region).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0].textContent).toContain('Open the PDF for Sunday, December 13, 2026')
+    // Its name as every bulletin's: a time of its Sunday, its month kept with its day
+    const name = region.querySelector('p time')!
+    expect(name.getAttribute('dateTime')).toBe('2026-12-13')
+    expect(name.textContent).toBe('Sunday, December 13, 2026')
+    expect(name.querySelector('.whitespace-nowrap')?.textContent).toBe('December 13,')
     expect(links[0].getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
     const picture = region.querySelector('a[aria-hidden="true"]')!
     expect(picture.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
@@ -172,6 +215,15 @@ describe('FeaturedBulletin', () => {
     expect(shape(picture.querySelector('[data-bulletin-page]')!)).toBe(
       'aspect-[11/8.5] w-48 md:w-52',
     )
+  })
+
+  it('has a button the size of every other page’s main one', () => {
+    render(createElement(FeaturedBulletin, { bulletin: bulletin('2026-12-13') }))
+    const button = screen.getByRole('link', { name: /Open the PDF/ })
+    expect(button.getAttribute('data-slot')).toBe('button')
+    const classes = button.className.split(' ')
+    expect(classes).toEqual(expect.arrayContaining(['min-h-8', 'text-button']))
+    expect(classes).not.toContain('min-h-11')
   })
 
   it('has a heading on the site’s scale, and the PDF’s size in a weight the site loads', () => {
@@ -192,7 +244,7 @@ describe('FeaturedBulletin', () => {
 })
 
 describe('BulletinList', () => {
-  it('is a grid of first pages, each over its date, one link per PDF named by its Sunday', () => {
+  it('is a grid of first pages, each over its name, one link per PDF named by its Sunday', () => {
     const { container } = render(
       createElement(BulletinList, {
         bulletins: [bulletin('2026-12-06', PREVIEW), bulletin('2026-11-29')],
@@ -200,15 +252,22 @@ describe('BulletinList', () => {
     )
     expect(container.querySelector('ul')?.className).toContain('grid')
     const links = screen.getAllByRole('link')
+    // Named as everywhere else, the home page, Resources and the admin included
     expect(links.map((link) => link.textContent)).toEqual([
-      'December 6, 2026 bulletin (PDF)',
-      'November 29, 2026 bulletin (PDF)',
+      'Sunday, December 6, 2026 bulletin (PDF)',
+      'Sunday, November 29, 2026 bulletin (PDF)',
     ])
+    expect(screen.getByRole('link', { name: 'Sunday, December 6, 2026 bulletin (PDF)' })).toBe(
+      links[0],
+    )
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/bulletins/2026-12-06.pdf',
       '/bulletins/2026-11-29.pdf',
     ])
     expect(links[0].querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-06')
+    expect(links.map((link) => link.querySelector('time .whitespace-nowrap')?.textContent)).toEqual(
+      ['December 6,', 'November 29,'],
+    )
     // A picture for one with a preview, the icon for one without yet, in the same box
     expect(links[0].querySelector('img')?.getAttribute('alt')).toBe('')
     expect(links[0].querySelector('img')?.getAttribute('src')).toBe(PREVIEW_SRC)
@@ -222,5 +281,91 @@ describe('BulletinList', () => {
     expect(boxes.map(shape)).toEqual(['aspect-[11/8.5] w-full', 'aspect-[11/8.5] w-full'])
     // The size, beside the link
     expect(screen.getAllByText('245 KB')).toHaveLength(2)
+  })
+})
+
+describe('BulletinLabel', () => {
+  it('is the bulletin’s name, as a time of its Sunday, then “bulletin (PDF)” for screen readers', () => {
+    const { container } = render(
+      createElement('a', { href: '/bulletins/2026-12-13.pdf' }, [
+        createElement(BulletinLabel, {
+          key: 'label',
+          bulletin: { title: 'Sunday, December 13, 2026', sunday: '2026-12-13' },
+        }),
+      ]),
+    )
+    const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
+    expect(link.querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-13')
+    expect(link.querySelector('time')?.textContent).toBe('Sunday, December 13, 2026')
+    expect(container.querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
+  })
+
+  it('keeps each month with its day where the name wraps, and breaks only after the weekday or the day', () => {
+    for (const [title, sunday, monthDay] of [
+      ['Sunday, December 13, 2026', '2026-12-13', 'December 13,'],
+      ['Sunday, November 1, 2026', '2026-11-01', 'November 1,'],
+      ['Sunday, May 3, 2026', '2026-05-03', 'May 3,'],
+    ]) {
+      const { container, unmount } = render(
+        createElement(BulletinLabel, { bulletin: { title, sunday } }),
+      )
+      const time = container.querySelector('time')!
+      const together = time.querySelectorAll('.whitespace-nowrap')
+      expect(together, title).toHaveLength(1)
+      expect(together[0].textContent, title).toBe(monthDay)
+      // The weekday and the year are outside it, the spaces before and after it with them
+      expect(
+        [...time.childNodes].map((node) => node.textContent),
+        title,
+      ).toEqual([
+        title.slice(0, title.indexOf(monthDay)),
+        monthDay,
+        title.slice(title.indexOf(monthDay) + monthDay.length),
+      ])
+      // The words are as they were, so it reads and is found the same
+      expect(time.textContent, title).toBe(title)
+      unmount()
+    }
+  })
+
+  it('shows a name in any other form as it is, still a time of its Sunday', () => {
+    const { container } = render(
+      createElement(BulletinLabel, {
+        bulletin: { title: 'Easter bulletin', sunday: '2026-04-05' },
+      }),
+    )
+    const time = container.querySelector('time')!
+    expect(time.getAttribute('dateTime')).toBe('2026-04-05')
+    expect(time.innerHTML).toBe('Easter bulletin')
+  })
+})
+
+describe('toBulletinSummary', () => {
+  const doc = (title: string | null | undefined): Bulletin =>
+    ({
+      id: 7,
+      sunday: sundayValue('2026-12-13'),
+      title,
+      filename: '2026-12-13-bulletin.pdf',
+      filesize: 245_000,
+      updatedAt: '2026-12-13T15:31:02.000Z',
+      createdAt: '2026-12-13T15:31:02.000Z',
+    }) as Bulletin
+
+  it('names a bulletin by its title, as the admin does', () => {
+    expect(toBulletinSummary(doc('Sunday, December 13, 2026'))).toEqual({
+      id: 7,
+      sunday: '2026-12-13',
+      title: 'Sunday, December 13, 2026',
+      url: '/bulletins/2026-12-13.pdf',
+      filesize: 245_000,
+      preview: null,
+    })
+  })
+
+  it('names one saved without a title by its Sunday, the same way', () => {
+    for (const title of [null, undefined, '']) {
+      expect(toBulletinSummary(doc(title)).title, String(title)).toBe('Sunday, December 13, 2026')
+    }
   })
 })
