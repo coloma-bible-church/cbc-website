@@ -15,7 +15,8 @@ export const ServiceTimes: React.FC<{ times: HomeServiceTime[]; className?: stri
   if (times.length === 0) return null
   return (
     <div className={cn('text-center text-sm leading-[1.4] text-white xl:text-left', className)}>
-      <h2 className="font-semibold">Service Times</h2>
+      {/* Manrope SemiBold, as the frame draws it, not the headings' Poppins */}
+      <h2 className="font-sans font-semibold">Service Times</h2>
       <ul className="mt-1">
         {times.map((service, index) => (
           <li key={`${service.name}-${index}`}>

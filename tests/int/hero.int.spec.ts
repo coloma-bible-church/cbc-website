@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ServiceRows } from '@/AboutPage/components/ServiceRows'
 import { ContactHero } from '@/ContactPage/components/ContactHero'
 import { Hero } from '@/components/Hero'
+import { buttonVariants } from '@/components/ui/button'
 import { HomeHero } from '@/HomePage/components/HomeHero'
 import { PhotoStrip } from '@/HomePage/components/PhotoStrip'
 import { WhatToExpect } from '@/HomePage/components/WhatToExpect'
@@ -274,5 +275,107 @@ describe('photos from Media elsewhere', () => {
     expect(split.container.querySelector('img')?.getAttribute('sizes')).toBe(
       '(min-width: 120rem) 50vw, (min-width: 64rem) 60rem, 100vw',
     )
+  })
+})
+
+describe('the home page’s header', () => {
+  const hero = {
+    heading: 'For the Glory of God',
+    photo: { image: picture, alt: '' },
+    buttons: [
+      { label: 'Plan a Visit', href: '/about' },
+      { label: 'Watch', href: '/sermons' },
+    ],
+  }
+  const serviceTimes = [
+    { name: 'Sunday School', time: '9:45 am' },
+    { name: 'Sun. Morning', time: '11:00 am' },
+  ]
+  const renderHome = () =>
+    render(
+      createElement(
+        ImageConfigContext.Provider,
+        { value: { ...imageConfigDefault, qualities: [75, 100] } },
+        createElement(HomeHero, { hero, serviceTimes }),
+      ),
+    )
+
+  it('titles the service times in Manrope SemiBold, as the frame draws them', () => {
+    renderHome()
+    // Shown twice: in the corner from xl up, and under the buttons below that
+    const headings = screen.getAllByRole('heading', { name: 'Service Times' })
+    expect(headings).toHaveLength(2)
+    for (const heading of headings) {
+      expect(heading.className.split(' ')).toEqual(
+        expect.arrayContaining(['font-sans', 'font-semibold']),
+      )
+    }
+  })
+
+  // The header's menu is centered, so a box pinned to the window's right edge drifted away from it
+  // on a screen wider than the 1440px frame
+  it('places the service times in the header’s 1440px frame, beside its menu', () => {
+    const { container } = renderHome()
+    // 90rem (1440px at the default 16px) so the box scales with the text, as the xl breakpoint
+    // and the menu do; a fixed 1440px let the menu overlap the service times at 200% text
+    const corner = container.querySelector('section > .max-w-\\[90rem\\]')!
+    expect(corner).not.toBeNull()
+    expect(corner.className).not.toMatch(/max-w-\[\d+px\]/)
+    expect(corner.className.split(' ')).toEqual(
+      expect.arrayContaining(['absolute', 'inset-x-0', 'top-0', 'mx-auto', 'hidden', 'xl:block']),
+    )
+    const block = corner.firstElementChild!
+    // x 1145 of the frame's 1440, level with the logo
+    expect(block.className.split(' ')).toEqual(
+      expect.arrayContaining(['absolute', 'top-[2.0625rem]', 'left-[79.5%]']),
+    )
+    expect(block.className).not.toContain('right-')
+    expect(block.querySelector('h2')?.textContent).toBe('Service Times')
+  })
+
+  it('makes its two buttons the frame’s equal 135px from md, and leaves other buttons alone', () => {
+    renderHome()
+    const buttons = [
+      screen.getByRole('link', { name: 'Plan a Visit' }),
+      screen.getByRole('link', { name: 'Watch' }),
+    ]
+    for (const button of buttons) {
+      expect(button.className.split(' ')).toContain('md:min-w-[8.4375rem]')
+    }
+    expect(buttons[0].className).toBe(buttons[1].className)
+    expect(buttonVariants()).not.toContain('min-w-')
+  })
+})
+
+describe('the About page’s service rows', () => {
+  const photo = { image: picture, alt: '' }
+
+  it('set what to say about a service at 20px on a desktop, and the smaller size on a phone', () => {
+    const { container } = render(
+      createElement(ServiceRows, {
+        services: [
+          {
+            name: 'Sunday School',
+            when: 'Sundays 9:45 am',
+            lines: ['Classes for all ages.'],
+            photo,
+          },
+          {
+            name: 'Prayer Meeting',
+            when: 'Wednesdays 7:00 pm',
+            lines: ['Prayer.', 'Bible study.'],
+            photo,
+          },
+        ],
+      }),
+    )
+    const paragraph = screen.getByText('Classes for all ages.')
+    const list = screen.getByText('Bible study.').closest('ul')!
+    for (const element of [paragraph, list]) {
+      expect(element.className.split(' ')).toEqual(
+        expect.arrayContaining(['text-body-sm', 'lg:text-body', 'leading-[1.5]']),
+      )
+    }
+    expect(container.querySelectorAll('.lg\\:text-body')).toHaveLength(2)
   })
 })

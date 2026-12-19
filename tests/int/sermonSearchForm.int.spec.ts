@@ -2,7 +2,10 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { Pager } from '@/components/Pager'
 import { SermonFilters } from '@/components/Sermons/SermonFilters'
+import { SiteSearchForm } from '@/components/SiteSearch/SiteSearchForm'
+import { buttonVariants } from '@/components/ui/button'
 import { parseSermonQuery, type SermonFacets } from '@/sermons/queries'
 
 // The form navigates with Next.js' router, which isn't running here
@@ -142,6 +145,80 @@ describe('the fields’ words', () => {
     for (const label of ['Search', 'Chapter', 'Series', 'Year']) {
       expect(classes(label)).toEqual(expect.arrayContaining(['text-base', 'lg:text-sm']))
       expect(classes(label)).not.toContain('md:text-sm')
+    }
+  })
+})
+
+describe('the buttons beside the fields', () => {
+  afterEach(cleanup)
+
+  const show = () =>
+    render(createElement(SermonFilters, { facets, query: parseSermonQuery({ speaker: 'pat' }) }))
+  const classesOf = (element: Element) => element.className.split(' ')
+  const search = () => classesOf(screen.getByRole('button', { name: 'Search' }))
+  const clear = () => classesOf(screen.getByRole('link', { name: 'Clear' }))
+
+  // The button's own 32px minimum (min-h-8) outweighed lg:h-[1.875rem], so they stood 2px taller
+  // than the Book and Year dropdowns beside them
+  it('are as tall as the fields from lg, and 44px on a phone', () => {
+    show()
+    for (const classes of [search(), clear()]) {
+      expect(classes).toEqual(expect.arrayContaining(['h-11', 'lg:h-[1.875rem]', 'lg:min-h-0']))
+    }
+    expect(classesOf(screen.getByLabelText('Year'))).toContain('lg:h-[1.875rem]')
+  })
+
+  it('give Clear the pager’s white button, with a hairline for an edge on the light band', () => {
+    show()
+    expect(clear()).toEqual(
+      expect.arrayContaining(buttonVariants({ variant: 'white', size: 'clear' }).split(' ')),
+    )
+    expect(clear()).toEqual(expect.arrayContaining(['border-navy/15', 'hover:border-navy/40']))
+    render(
+      createElement(Pager, {
+        label: 'Pages of sermons',
+        next: { href: '/sermons?page=2', label: 'Next' },
+      }),
+    )
+    const pager = classesOf(screen.getByRole('link', { name: 'Next' }))
+    for (const name of ['border', 'border-navy/15', 'bg-white', 'hover:border-navy/40']) {
+      expect(pager, name).toContain(name)
+    }
+  })
+
+  it('draw "Filter sermons" in the buttons’ type, with their square corners', () => {
+    show()
+    const toggle = classesOf(screen.getByRole('button', { name: /Filter sermons/ }))
+    expect(toggle).toEqual(
+      expect.arrayContaining([
+        'text-button',
+        'font-heading',
+        'font-semibold',
+        'h-11',
+        'border-navy',
+      ]),
+    )
+    expect(toggle.filter((name) => name.startsWith('rounded'))).toEqual([])
+  })
+})
+
+// iOS zooms in on a text box under 16px when it's typed in, on an iPhone held sideways too, which
+// is wider than md
+describe('both search boxes', () => {
+  afterEach(cleanup)
+
+  it('are 16px until lg and 14px from there', () => {
+    render(createElement(SermonFilters, { facets, query: parseSermonQuery({}) }))
+    render(createElement(SiteSearchForm, {}))
+    const boxes = screen.getAllByRole('searchbox')
+    expect(boxes.map((box) => box.id)).toEqual(['sermon-q', 'search'])
+    for (const box of boxes) {
+      const classes = box.className.split(' ')
+      expect(classes, box.id).toEqual(expect.arrayContaining(['text-base', 'lg:text-sm']))
+      expect(
+        classes.filter((name) => /^(sm|md):text-/.test(name)),
+        box.id,
+      ).toEqual([])
     }
   })
 })
