@@ -1,5 +1,8 @@
+// @vitest-environment node
+import tailwind from '@tailwindcss/postcss'
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 
 // Every .ts and .tsx file under a folder, and its folders'
@@ -11,7 +14,7 @@ function sources(dir: string): string[] {
   })
 }
 
-// A Tailwind class for a dark theme, such as dark:bg-black or dark:prose-invert
+// A Tailwind class with the dark variant, as a component copied from shadcn/ui brings
 const DARK_CLASS = /(?<![\w-])dark:[\w[!-]/
 
 describe('the site', () => {
@@ -25,4 +28,25 @@ describe('the site', () => {
     )
     expect(found.map((file) => path.relative(root, file).split(path.sep).join('/'))).toEqual([])
   })
+
+  it('ships no CSS for a device set to dark', async () => {
+    // Tailwind makes a rule for a class it finds in any file it reads, not just src: in a test, a
+    // script or a note, even in a comment. This builds the stylesheet the way the site does
+    // (postcss.config.js) and lists the selectors of any rule only a dark device gets
+    const root = process.cwd()
+    const file = path.join(root, 'src/app/(frontend)/globals.css')
+    const { root: css } = await postcss([tailwind({ base: root })]).process(
+      readFileSync(file, 'utf8'),
+      { from: file },
+    )
+    const dark: string[] = []
+    css.walkAtRules('media', (media) => {
+      if (/prefers-color-scheme:\s*dark/.test(media.params)) {
+        media.walkRules((rule) => {
+          dark.push(rule.selector)
+        })
+      }
+    })
+    expect(dark).toEqual([])
+  }, 30_000)
 })
