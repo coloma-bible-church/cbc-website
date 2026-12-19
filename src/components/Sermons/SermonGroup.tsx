@@ -18,7 +18,7 @@ import {
   type SearchParams,
   type SermonQuery,
 } from '@/sermons/queries'
-import { SERMONS_PATH } from '@/sermons/urls'
+import { SERMONS_CRUMB } from '@/sermons/urls'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { curlyQuotes } from '@/utilities/typography'
 import { SermonList } from './SermonList'
@@ -124,7 +124,7 @@ export const SermonGroup: React.FC<{
             </div>
           )
         }
-        breadcrumbs={[{ href: SERMONS_PATH, label: 'Sermons' }, breadcrumb]}
+        breadcrumbs={[SERMONS_CRUMB, breadcrumb]}
         intro={
           // Nothing at all without either, so the heading has no gap under it
           subtitle || description ? (

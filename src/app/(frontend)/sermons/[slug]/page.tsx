@@ -21,7 +21,7 @@ import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
 import { getSermon, getSermonDraft, getSermonTitles, sermonListPath } from '@/sermons/queries'
-import { SERMONS_PATH, seriesPath, sermonPath, servicePath, speakerPath } from '@/sermons/urls'
+import { SERMONS_CRUMB, seriesPath, sermonPath, servicePath, speakerPath } from '@/sermons/urls'
 import { decodeSlug } from '@/utilities/decodeSlug'
 import { getPreviewUser } from '@/utilities/drafts'
 import { pageMetadata } from '@/utilities/pageMetadata'
@@ -77,7 +77,7 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
   const passages = sermon.passages ?? []
   const title = curlyQuotes(sermon.title)
 
-  const breadcrumbs: Breadcrumb[] = [{ href: SERMONS_PATH, label: 'Sermons' }]
+  const breadcrumbs: Breadcrumb[] = [SERMONS_CRUMB]
   if (series) breadcrumbs.push({ href: seriesPath(series), label: curlyQuotes(series.title) })
 
   return (

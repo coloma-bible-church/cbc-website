@@ -3,7 +3,7 @@ import React from 'react'
 
 import { InnerPage } from '@/components/InnerPage'
 import type { SearchParams } from '@/sermons/queries'
-import { SERMONS_PATH } from '@/sermons/urls'
+import { SERMONS_CRUMB } from '@/sermons/urls'
 import { curlyQuotes } from '@/utilities/typography'
 import { formatSermonDate } from './format'
 import { dotted } from './SermonList'
@@ -82,7 +82,7 @@ export const SermonIndex: React.FC<{
   sort?: { order: IndexOrder; path: string }
   title: string
 }> = ({ empty, entries, sort, title }) => (
-  <InnerPage breadcrumbs={[{ href: SERMONS_PATH, label: 'Sermons' }]} title={title} width="wide">
+  <InnerPage breadcrumbs={[SERMONS_CRUMB]} title={title} width="wide">
     {sort && entries.length > 1 && (
       <nav aria-label="Sort" className="mb-8 flex gap-3 text-sm">
         <span>Sort by</span>

@@ -1,3 +1,4 @@
+import type { Breadcrumb } from '@/components/Breadcrumbs'
 import type { SermonAudio } from '@/payload-types'
 import type { Service } from './services'
 
@@ -45,6 +46,9 @@ export const servicePath = (service: Service) => `/sermons/services/${service}`
 
 /** The Sermons page: the latest sermon, then all of them, searchable */
 export const SERMONS_PATH = '/sermons'
+
+/** The first step of every sermon page's breadcrumb trail */
+export const SERMONS_CRUMB: Breadcrumb = { href: SERMONS_PATH, label: 'Sermons' }
 
 // The lists of the series, speakers and services that have sermons
 export const SERIES_LIST_PATH = '/sermons/series'

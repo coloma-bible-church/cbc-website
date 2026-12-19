@@ -12,7 +12,7 @@ import { InnerPage } from '@/components/InnerPage'
 import { groupEventsByDay, monthLabel } from '@/events/group'
 import {
   addMonths,
-  EVENTS_PATH,
+  EVENTS_CRUMB,
   eventsMonthPath,
   eventsYearPath,
   monthInRange,
@@ -61,10 +61,7 @@ export default async function EventsMonthPage({ params }: Args) {
 
   return (
     <InnerPage
-      breadcrumbs={[
-        { href: EVENTS_PATH, label: 'Events' },
-        { href: eventsYearPath(monthYear), label: String(monthYear) },
-      ]}
+      breadcrumbs={[EVENTS_CRUMB, { href: eventsYearPath(monthYear), label: String(monthYear) }]}
       intro={<p>The church calendar for {label}. All times are Eastern.</p>}
       title={label}
       width="narrow"

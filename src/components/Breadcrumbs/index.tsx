@@ -4,7 +4,7 @@ import Link from '@/components/Link'
 
 export type Breadcrumb = {
   href: string
-  /** What the page is called, as its own heading says it: "Sermons", "2026" */
+  /** A short name for the page the step leads to: "Sermons", "Series", "2026" */
   label: string
 }
 
