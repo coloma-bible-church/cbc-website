@@ -4,7 +4,6 @@ import { Bulletins } from '@/collections/Bulletins'
 import { Hymns } from '@/collections/Hymns'
 import { Media } from '@/collections/Media'
 import { revalidatePage } from '@/collections/Pages/hooks/revalidatePage'
-import { revalidateFooter } from '@/Footer/hooks/revalidateFooter'
 import { revalidateHeader } from '@/Header/hooks/revalidateHeader'
 import {
   revalidateSermon,
@@ -54,17 +53,14 @@ const expired = () => nextCache.revalidateTag.mock.calls.map(([tag]) => tag)
 describe('what a save expires at once', () => {
   beforeEach(() => nextCache.revalidateTag.mockClear())
 
-  it('the header and the footer', () => {
+  it('the header, which the footer shows too', () => {
     run(revalidateHeader, {})
-    run(revalidateFooter, {})
     expect(nextCache.revalidateTag).toHaveBeenCalledWith('global_header', { expire: 0 })
-    expect(nextCache.revalidateTag).toHaveBeenCalledWith('global_footer', { expire: 0 })
   })
 
-  it('the tag each cached global is kept under: the header, the footer and the settings', () => {
+  it('the tag each cached global is kept under: the header and the settings', () => {
     for (const [slug, hook] of [
       ['header', revalidateHeader],
-      ['footer', revalidateFooter],
       ['site-settings', revalidateSiteSettings],
     ] as const) {
       nextCache.revalidateTag.mockClear()
@@ -124,7 +120,6 @@ describe('what a save expires at once', () => {
   it('nothing, while revalidation is off', async () => {
     for (const hook of [
       revalidateHeader,
-      revalidateFooter,
       revalidateSiteSettings,
       revalidateSermonLists,
       expireTags(HYMNS_TAG, BULLETINS_TAG),

@@ -55,7 +55,7 @@ export function summarize({
 }: {
   action: Action
   who: string
-  /** What sort of thing the item is, e.g. "Sermon"; none for the header and footer */
+  /** What sort of thing the item is, e.g. "Sermon"; none for a global, such as the header */
   kind?: string | null
   title?: string | null
 }): string {

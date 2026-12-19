@@ -9,8 +9,7 @@
 # own sign-in check and for testers; everyone else signs in with their own account, after asking the staging site
 # for a password reset.
 #
-# The editor also gets the old Editor role, for a branch from before roles combined, which knows only that; a
-# role the database doesn't know yet (before that change's migration has run on it) is left out.
+# A role the database doesn't know (one a branch adds, before its migration has run there) is left out.
 #
 #   PG_URL=<the staging site's DATABASE_URL> STAGING_ADMIN_PASSWORD=... STAGING_EDITOR_PASSWORD=... \
 #     bash scripts/staging-accounts.sh
@@ -35,7 +34,7 @@ sql=$(node <<'JS'
 const { pbkdf2Sync, randomBytes } = require('crypto')
 const accounts = [
   { email: 'staging-admin@example.test', name: 'Staging Admin', roles: ['admin'], password: process.env.STAGING_ADMIN_PASSWORD },
-  { email: 'staging-editor@example.test', name: 'Staging Editor', roles: ['pages', 'sermons', 'office', 'editor'], password: process.env.STAGING_EDITOR_PASSWORD },
+  { email: 'staging-editor@example.test', name: 'Staging Editor', roles: ['pages', 'sermons', 'office'], password: process.env.STAGING_EDITOR_PASSWORD },
 ]
 const lines = ['begin;']
 for (const { email, name, roles, password } of accounts) {
