@@ -4,12 +4,10 @@ import type { Payload, TypedUser } from 'payload'
 
 import { getLatestBulletin, type BulletinSummary } from '@/bulletins/queries'
 import { bulletinTitle } from '@/bulletins/sunday'
-import { formatSermonDay } from '@/components/Sermons/format'
 import { getNewestHymns, type NewHymn } from '@/hymns/queries'
 import { isYouTubeUrl } from '@/hymns/youtube'
 import type { HomePage, SiteSetting } from '@/payload-types'
 import { getLatestSermon, type SermonListItem } from '@/sermons/queries'
-import { sermonAudioPath, sermonPath } from '@/sermons/urls'
 import { formatTime, serviceShortName } from '@/SiteSettings/format'
 import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
@@ -17,14 +15,7 @@ import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
 import { curlyQuotes } from '@/utilities/typography'
 import { HOME_DEFAULTS } from './defaults'
-import type {
-  HomeBulletin,
-  HomeContent,
-  HomeHymn,
-  HomeLink,
-  HomeServiceTime,
-  HomeSermon,
-} from './types'
+import type { HomeBulletin, HomeContent, HomeHymn, HomeLink, HomeServiceTime } from './types'
 
 /** The Home page global's own fields, as saved or as on a new site */
 export type HomePageFields = Pick<
@@ -99,23 +90,6 @@ export function toHomeBulletin(bulletin: BulletinSummary | null | undefined): Ho
   }
 }
 
-/** The newest sermon with a recording, with the recording's address for the play button */
-export function toHomeSermon(sermon: SermonListItem | null | undefined): HomeSermon {
-  if (!sermon) return null
-  const speaker = typeof sermon.speaker === 'object' ? sermon.speaker?.name : undefined
-  const audio = typeof sermon.audio === 'object' && sermon.audio ? sermon.audio : undefined
-  const audioSrc = audio ? sermonAudioPath(audio) : undefined
-  return {
-    title: curlyQuotes(sermon.title),
-    href: sermonPath(sermon),
-    ...(speaker ? { speaker: curlyQuotes(speaker) } : {}),
-    day: formatSermonDay(sermon.date),
-    date: sermon.date,
-    ...(audioSrc ? { audioSrc } : {}),
-    ...(audioSrc && audio?.duration ? { duration: audio.duration } : {}),
-  }
-}
-
 /** The newest hymns; a link only where it's a YouTube video's */
 export const toHomeHymns = (hymns: NewHymn[] | null | undefined): HomeHymn[] =>
   (hymns ?? []).map(({ title: typed, youtubeUrl }) => {
@@ -164,7 +138,8 @@ export function toHomeContent({
     },
     panels: {
       bulletin: { heading: panels?.bulletinHeading ?? '', bulletin: toHomeBulletin(bulletin) },
-      sermon: { heading: panels?.sermonHeading ?? '', sermon: toHomeSermon(sermon) },
+      // As the sermon lists have it, for the same card as the Sermons page's latest sermon
+      sermon: { heading: panels?.sermonHeading ?? '', sermon: sermon ?? null },
       hymns: { heading: panels?.hymnsHeading ?? '', hymns: toHomeHymns(hymns) },
     },
   }

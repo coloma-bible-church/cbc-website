@@ -1,9 +1,9 @@
 import React from 'react'
 
-import { DownloadArrowIcon } from '@/components/Icons'
 import type { SermonAudio } from '@/payload-types'
 import { formatDuration, sermonAudioPath, storedFileURL } from '@/sermons/urls'
 import { cn } from '@/utilities/ui'
+import { DownloadAudioLink } from './DownloadAudioLink'
 import { formatFileSize } from './format'
 import { SermonListen } from './SermonListen'
 
@@ -56,11 +56,13 @@ export const SermonPlayer: React.FC<{
       )}
       {download && (
         <p className="mt-3 text-sm">
-          <a className="inline-flex items-center gap-1.5 underline" download href={download}>
-            <DownloadArrowIcon />
-            Download Audio
-          </a>
-          <span className="text-muted-foreground"> ({details})</span>
+          {/* The lists' link, its taller target below lg kept from adding to the line's height */}
+          <DownloadAudioLink
+            className="-my-3 lg:my-0"
+            details={details}
+            href={download}
+            title={title}
+          />
         </p>
       )}
     </div>

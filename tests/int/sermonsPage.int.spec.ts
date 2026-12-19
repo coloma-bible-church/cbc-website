@@ -181,27 +181,45 @@ describe('the Sermons page on a database', () => {
     token = (
       await payload.login({ collection: 'users', data: { email: 'editor@example.test', password } })
     ).token!
-    // One sermon, so the page has a latest sermon to show
+    // A sermon with a recording, so the page has a latest sermon to show, and a newer one whose
+    // recording isn't uploaded yet
     const context = { disableRevalidate: true }
     const speaker = await payload.create({
       collection: 'speakers',
       data: { name: 'Beth Brown', slug: kebab('Beth Brown') },
       context,
     })
-    const date = '2026-12-13T16:00:00.000Z'
-    await payload.create({
-      collection: 'sermons',
+    // Straight into the database: a real upload would store a file and fetch it for its length
+    const now = new Date().toISOString()
+    const recording = await payload.db.create({
+      collection: 'sermon-audio',
       data: {
-        title: 'Living Water',
-        slug: sermonSlug(date, 'Living Water'),
-        date,
-        service: 'morning',
-        speaker: speaker.id,
-        passages: [{ book: 'John', startChapter: 4 }],
-        _status: 'published',
+        filename: 'living-water.mp3',
+        publicId: globalThis.crypto.randomUUID(),
+        filesize: 30_000_000,
+        mimeType: 'audio/mpeg',
+        duration: 2700,
+        createdAt: now,
+        updatedAt: now,
       },
-      context,
     })
+    const sermon = (title: string, date: string, audio?: number) =>
+      payload.create({
+        collection: 'sermons',
+        data: {
+          title,
+          slug: sermonSlug(date, title),
+          date,
+          service: 'morning',
+          speaker: speaker.id,
+          passages: [{ book: 'John', startChapter: 4 }],
+          audio,
+          _status: 'published',
+        },
+        context,
+      })
+    await sermon('Living Water', '2026-12-13T16:00:00.000Z', recording.id as number)
+    await sermon('The Bread of Life', '2026-12-20T16:00:00.000Z')
     // Loaded once Payload has its database: they read the config as they load
     data = await import('@/SermonsPage/data')
     route = await import('@/app/(frontend)/sermons/page')
@@ -251,7 +269,7 @@ describe('the Sermons page on a database', () => {
       })
     ).docs[0] as ActivityEntry | undefined
 
-  const page = () => html(route.default(searchParams()))
+  const page = (search: Record<string, string> = {}) => html(route.default(searchParams(search)))
   const description = async () => (await route.generateMetadata(searchParams())).description
 
   // Run first: nothing is saved yet
@@ -268,10 +286,88 @@ describe('the Sermons page on a database', () => {
       /id="latest-sermon">Latest Sermon<\/h2><p[^>]*>Listen to our latest sermon here\.<\/p>/,
     )
     expect(markup).toContain('Living Water')
-    // No words between the archive's heading and its links
-    expect(markup).toMatch(/id="sermon-archive">Sermon Archive<\/h2><nav aria-label="Browse/)
+    // No words between the archive's heading and its links, which are at the Watch frame's 15px
+    expect(markup).toMatch(
+      /id="sermon-archive">Sermon Archive<\/h2><nav aria-label="Browse sermons" class="mt-3 text-\[0.9375rem\]">/,
+    )
     expect(markup).not.toContain('name="live-preview"')
     expect(await description()).toBe(SERMONS_DESCRIPTION)
+  })
+
+  // The same rule and the same cached read as the home page's Most Recent Sermon
+  it('features the newest sermon with a recording, as the home page does', async () => {
+    const markup = await page()
+    const band = markup.slice(
+      markup.indexOf('id="latest-sermon"'),
+      markup.indexOf('id="sermon-archive"'),
+    )
+    // Was: the newest published sermon, recording or not
+    expect(band).toContain('Living Water')
+    expect(band).not.toContain('The Bread of Life')
+    // The same one, through the same function
+    const { getLatestSermon } = await import('@/sermons/queries')
+    expect((await getLatestSermon())?.title).toBe('Living Water')
+    const { getHomeContent } = await import('@/HomePage/data')
+    const home = await getHomeContent({
+      photos: { hero: photos.hero, whatToExpect: photos.hero, community: [] },
+    })
+    expect(home.panels.sermon.sermon?.title).toBe('Living Water')
+    // Its title, speaker and day, and neither its service nor its length
+    expect(band).toContain('Beth Brown')
+    expect(band).toContain('Sunday, December 13, 2026')
+    expect(band).not.toMatch(/Morning worship|45 min/)
+
+    // The archive lists both, the newer first
+    const archive = markup.slice(markup.indexOf('id="sermon-archive"'))
+    expect(archive.indexOf('The Bread of Life')).toBeGreaterThan(-1)
+    expect(archive.indexOf('The Bread of Life')).toBeLessThan(archive.indexOf('Living Water'))
+    // Only on the first page of all sermons, newest first
+    const searches: Record<string, string>[] = [
+      { q: 'water' },
+      { sort: 'oldest' },
+      { page: '2' },
+      { year: '2026' },
+    ]
+    for (const search of searches) {
+      expect(await page(search)).not.toContain('id="latest-sermon"')
+    }
+  })
+
+  // Was: "No sermons match this search." and "Try fewer filters" whatever was searched for, and
+  // a search for punctuation listed every sermon
+  it('says what was searched for when nothing matches, and what to try', async () => {
+    // The count, and the line before "see all sermons", without React's marks between texts
+    const none = async (search: Record<string, string>) => {
+      const markup = (await page(search)).replaceAll('<!-- -->', '')
+      const status = markup.match(/<p[^>]*role="status"[^>]*>(.*?)<\/p>/)?.[1]
+      const hint = markup.match(
+        /<p>([^<]*)<a [^>]*href="\/sermons"[^>]*>see all sermons<\/a>\.<\/p>/,
+      )
+      return [status, hint?.[1]]
+    }
+    expect(await none({ q: 'zzqxv' })).toEqual([
+      'No sermons match “zzqxv”.',
+      'Try other words, or ',
+    ])
+    expect(await none({ q: 'zzqxv', year: '2026' })).toEqual([
+      'No sermons match “zzqxv” with these filters.',
+      'Try other words or fewer filters, or ',
+    ])
+    expect(await none({ speaker: 'nobody' })).toEqual([
+      'No sermons match this search.',
+      'Try fewer filters, or ',
+    ])
+    expect(await none({ year: '1999', service: 'evening' })).toEqual([
+      'No sermons match this search.',
+      'Try fewer filters, or ',
+    ])
+    // Nothing to look for matches nothing, rather than every sermon
+    for (const q of ['%', '?!', '🙏']) {
+      expect(await none({ q })).toEqual([`No sermons match “${q}”.`, 'Try other words, or '])
+      expect(await page({ q })).not.toContain('Living Water')
+    }
+    // Found, it counts them
+    expect((await none({ q: 'water' }))[0]).toBe('1 sermon matching “water”')
   })
 
   it('shows an editor’s words once published, at once, and records it', async () => {

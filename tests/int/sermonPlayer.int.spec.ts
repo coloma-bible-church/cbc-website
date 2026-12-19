@@ -5,6 +5,7 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SermonAudio } from '@/payload-types'
+import type { SermonListItem } from '@/sermons/queries'
 import { FakeAudio } from '../helpers/fakeAudio'
 
 const ID = '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e'
@@ -26,12 +27,14 @@ const recording: SermonAudio = {
 
 // Each test starts with a fresh player, as a new visit would
 const load = async () => {
-  const [{ SermonPlayer }, { SermonPlayButton }, { NowPlaying }] = await Promise.all([
-    import('@/components/Sermons/SermonPlayer'),
-    import('@/components/Sermons/SermonPlayButton'),
-    import('@/components/Sermons/NowPlaying'),
-  ])
-  return { SermonPlayer, SermonPlayButton, NowPlaying }
+  const [{ SermonPlayer }, { SermonPlayButton }, { NowPlaying }, { SermonCard }] =
+    await Promise.all([
+      import('@/components/Sermons/SermonPlayer'),
+      import('@/components/Sermons/SermonPlayButton'),
+      import('@/components/Sermons/NowPlaying'),
+      import('@/components/Sermons/SermonCard'),
+    ])
+  return { SermonPlayer, SermonPlayButton, NowPlaying, SermonCard }
 }
 let ui: Awaited<ReturnType<typeof load>>
 
@@ -49,6 +52,12 @@ const slider = () => onPage().getByRole('slider', { name: 'Position in Grace' })
 
 const remember = (value: unknown) => localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+/** The words on the screen, without what only screen readers hear */
+const visible = (element: Element | null | undefined) => {
+  const copy = element?.cloneNode(true) as Element | undefined
+  copy?.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove())
+  return copy?.textContent
+}
 
 describe('the sermon player', () => {
   beforeEach(async () => {
@@ -82,18 +91,75 @@ describe('the sermon player', () => {
 
   it('downloads through the site’s own address', () => {
     player()
-    expect(screen.getByRole('link', { name: 'Download Audio' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Download Audio: Grace' }).getAttribute('href')).toBe(
       `${SRC}?download`,
     )
   })
 
   it('says “Download Audio”, as the sermon lists do, then what the file is', () => {
-    expect(player(recording).querySelector('p')?.textContent).toBe(
+    expect(visible(player(recording).querySelector('p'))).toBe(
       'Download Audio (MP3, 45 min, 40 MB)',
     )
     // The format is all there is to say of a file without its length or size
     const m4a = { ...recording, filename: 'Sermon 3.m4a', duration: null, filesize: null }
-    expect(player(m4a).querySelector('p')?.textContent).toBe('Download Audio (M4A)')
+    expect(visible(player(m4a).querySelector('p'))).toBe('Download Audio (M4A)')
+  })
+
+  // Was: an underlined link in the body's font, unlike the lists' and without the sermon's title
+  it('is the sermon lists’ Download Audio link, from the same component', () => {
+    const card = render(
+      createElement(ui.SermonCard, {
+        sermon: {
+          id: 1,
+          title: 'Grace',
+          slug: 'grace',
+          date: '2024-03-10T16:00:00.000Z',
+          audio: recording,
+        } as SermonListItem,
+      }),
+    ).container.querySelector<HTMLAnchorElement>('a[download]')!
+    const onPlayer = player().querySelector<HTMLAnchorElement>('a[download]')!
+    for (const link of [card, onPlayer]) {
+      expect(link.getAttribute('href')).toBe(`${SRC}?download`)
+      expect(visible(link)).toBe('Download Audio')
+      // Names the sermon for screen readers, which may come to it from a list of links
+      expect(link.querySelector('.sr-only')?.textContent).toBe(': Grace')
+      expect(link.querySelector('svg')).toBeTruthy()
+    }
+    // The same look, each placed by its own margins
+    const look = (link: Element) =>
+      link.className.split(' ').filter((name) => !/(^|:)-?m[tby]?-/.test(name))
+    expect(look(onPlayer)).toEqual(look(card))
+    expect(look(card)).toEqual(
+      expect.arrayContaining(['font-heading', 'font-semibold', 'hover:underline', 'min-h-11']),
+    )
+    // Only the player says what the file is
+    expect(card.parentElement?.textContent).not.toContain('MP3')
+  })
+
+  // Was: the browser's own player (54px) gave way to the site's (84px on a phone), so everything
+  // under it moved down as the page became interactive
+  it('is as tall before the page is interactive as after', async () => {
+    const minHeights = (element: Element | null | undefined) =>
+      (element?.className.split(' ') ?? []).filter((name) => name.includes('min-h-'))
+    const element = page()
+    const html = renderToString(element)
+    const before = document.createElement('div')
+    before.innerHTML = html
+    const row = before.querySelector('audio')?.parentElement
+    // 84px where the controls wrap, 54px where they don't (the browser's player), 60px from md up
+    expect(minHeights(row)).toEqual([
+      'min-h-[84px]',
+      '@min-[22rem]/listen:max-md:min-h-[54px]',
+      'md:min-h-[60px]',
+    ])
+    // Its width, which the controls wrap by, is the row's own
+    expect(row?.parentElement?.className).toBe('@container/listen')
+
+    expect(await hydrate(element, html)).toEqual([])
+    const group = screen.getByRole('group', { name: 'Recording of Grace' })
+    expect(minHeights(group)).toEqual(minHeights(row))
+    expect(group.parentElement?.className).toBe('@container/listen')
   })
 
   // Was: checked the browser's own player's src. The site's player plays the stored file now.
@@ -120,7 +186,7 @@ describe('the sermon player', () => {
     }
     expect(slider().getAttribute('aria-valuetext')).toBe('0:00 of 45:00')
     // The download link and what the file is stay as they were
-    expect(screen.getByRole('link', { name: 'Download Audio' }).getAttribute('href')).toBe(
+    expect(screen.getByRole('link', { name: 'Download Audio: Grace' }).getAttribute('href')).toBe(
       `${SRC}?download`,
     )
   })

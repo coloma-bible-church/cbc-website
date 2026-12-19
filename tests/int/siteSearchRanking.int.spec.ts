@@ -139,15 +139,17 @@ describe('the site search’s order', () => {
 
   const titles = (found: Awaited<ReturnType<typeof searchSermons>>) =>
     found?.sermons.docs.map((doc) => doc.title)
+  // The newest of the parts, newest first: newest(3) is "Part 7", "Part 6", "Part 5" when the
+  // search shows 6
+  const newest = (count: number) =>
+    Array.from({ length: count }, (_, i) => `Part ${SEARCH_SERMON_LIMIT + 1 - i}`)
 
   it('puts older sermons with the words in their titles before newer ones without', async () => {
     const found = await searchSermons(payload, 'grace')
     expect(titles(found)).toEqual([
       'Saved by Grace',
       'Grace Upon Grace',
-      'Part 6',
-      'Part 5',
-      'Part 4',
+      ...newest(SEARCH_SERMON_LIMIT - 2),
     ])
     // Still counted as the sermon list counts them, for "See all"
     expect(found?.sermons).toMatchObject({ totalDocs: SEARCH_SERMON_LIMIT + 3, page: 1 })
@@ -155,13 +157,13 @@ describe('the site search’s order', () => {
 
   it('finds a title with a curly apostrophe from a straight one', async () => {
     const found = await searchSermons(payload, "God's")
-    expect(titles(found)).toEqual(['God’s Promises', 'Part 6', 'Part 5', 'Part 4', 'Part 3'])
+    expect(titles(found)).toEqual(['God’s Promises', ...newest(SEARCH_SERMON_LIMIT - 1)])
     expect(found?.sermons.totalDocs).toBe(SEARCH_SERMON_LIMIT + 2)
   })
 
   it('lists a sermon once when it has the words in its title and is among the newest', async () => {
     const found = await searchSermons(payload, 'faithful')
-    expect(titles(found)).toEqual(['Faithful in Little', 'Part 6', 'Part 5', 'Part 4', 'Part 3'])
+    expect(titles(found)).toEqual(['Faithful in Little', ...newest(SEARCH_SERMON_LIMIT - 1)])
     expect(found?.sermons.totalDocs).toBe(SEARCH_SERMON_LIMIT + 2)
   })
 

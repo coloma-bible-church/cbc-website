@@ -37,6 +37,7 @@ import {
   parseGroupQuery,
   parseSermonQuery,
   relatedIds,
+  searchesForNothing,
   searchWords,
   SERMONS_PER_PAGE,
   sermonListPath,
@@ -110,6 +111,20 @@ describe('parseSermonQuery', () => {
     expect(searchWords('Café “Hope” — hope; self-control')).toBe('cafe hope self-control')
     expect(searchWords('?!')).toBeUndefined()
     expect(searchWords('a b c d e f g h i j')?.split(' ')).toHaveLength(8)
+  })
+
+  // Was: such a search had no text, so it listed every sermon, as if nothing had been typed
+  it('knows a search with neither words nor a passage in it, which matches nothing', () => {
+    for (const q of ['%', '_', '?!', '“”', '🙏', '— …']) {
+      const query = parseSermonQuery({ q })
+      expect(query).toEqual({ page: 1, q })
+      expect(searchesForNothing(query)).toBe(true)
+      // Still a search, so the list says so and search engines skip it
+      expect(isFiltered(query)).toBe(true)
+    }
+    for (const params of [{}, { q: '   ' }, { q: 'grace' }, { q: 'John 3:16' }, { q: 'Mark' }]) {
+      expect(searchesForNothing(parseSermonQuery(params))).toBe(false)
+    }
   })
 
   it('shortens long searches', () => {
@@ -505,6 +520,21 @@ describe('findSermons paging', () => {
     })
     expect(find).not.toHaveBeenCalled()
   })
+
+  it('finds nothing for a search for punctuation, without asking the database', async () => {
+    const find = vi.fn()
+    const payload = { find } as unknown as Payload
+    const searches: Record<string, string>[] = [{ q: '%' }, { q: '?!', speaker: 'pat' }]
+    for (const params of searches) {
+      expect(await search(payload, params)).toEqual({
+        docs: [],
+        page: 1,
+        totalDocs: 0,
+        totalPages: 0,
+      })
+    }
+    expect(find).not.toHaveBeenCalled()
+  })
 })
 
 const tally = { count: 1, latest: '2025-01-05T16:00:00.000Z' }
@@ -559,7 +589,6 @@ describe('isCachedList', () => {
     for (const params of [
       {},
       { page: '3' },
-      { q: '?!' },
       { speaker: 'pat' },
       { series: 'romans' },
       { book: 'Rom' },
@@ -584,6 +613,9 @@ describe('isCachedList', () => {
       { q: 'grace' },
       { q: 'Rom 8' },
       { q: 'grace', speaker: 'pat' },
+      // Punctuation alone finds nothing (searchesForNothing), but isn't the list it was typed in
+      { q: '?!' },
+      { q: '%', speaker: 'pat' },
     ]) {
       expect(isCachedList(parseSermonQuery(params), choices)).toBe(false)
     }
@@ -1051,10 +1083,27 @@ describe('sermon queries on a database', () => {
 
       find.mockClear()
       expect(await getSermons(query)).toEqual(first)
-      // Typed text with no words or passage in it searches for nothing more
-      expect(await getSermons({ ...query, q: '?!' })).toEqual(first)
       expect(find).not.toHaveBeenCalled()
       expect(cachedArgs('sermon-list')).toHaveLength(1)
+    })
+
+    // Was: typed text with no words or passage in it was ignored, so it listed the same sermons
+    it('finds nothing for a search for punctuation, without the database or the cache', async () => {
+      await getSermonFacets()
+      find.mockClear()
+      for (const params of [
+        { q: '%' },
+        { q: '?!', speaker: slugs.andrew },
+        { q: '_', page: '2' },
+      ]) {
+        expect(await getSermons(parseSermonQuery(params))).toMatchObject({
+          docs: [],
+          totalDocs: 0,
+          totalPages: 0,
+        })
+      }
+      expect(find).not.toHaveBeenCalled()
+      expect(cachedArgs('sermon-list')).toEqual([])
     })
 
     it('caches all sermons and each choice of one filter', async () => {
