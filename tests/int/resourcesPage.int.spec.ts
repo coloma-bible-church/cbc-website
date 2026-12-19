@@ -5,6 +5,7 @@ import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { ActivityEntry, ResourcesPage as ResourcesPageDoc, User } from '@/payload-types'
+import { bulletinPreview } from '../helpers/bulletinPreview'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run. Saving asks Next.js to refresh
@@ -108,7 +109,7 @@ describe('what the page shows', () => {
 
   it('links bulletins to their PDFs, leaving out one without', () => {
     const base = { id: 1, sunday: '2026-12-13', filesize: null }
-    const preview = { url: '/api/media/file/page.webp', width: 800, height: 1035 }
+    const preview = bulletinPreview(1035)
     expect(
       toResourcesBulletins([
         { ...base, title: 'Sunday, December 13, 2026', url: '/bulletins/2026-12-13.pdf', preview },

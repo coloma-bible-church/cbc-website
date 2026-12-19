@@ -8,7 +8,7 @@ import type { Photo } from '@/utilities/mediaPhoto'
 export const PhotoImage: React.FC<{
   photo: Photo
   sizes: string
-  /** Under the navy overlay or small, so 75 is plenty */
+  /** A built-in photo's: under the navy overlay or small, so 75 is plenty */
   quality?: number
   /** Loaded at once: only for the photo at the top of the page */
   preload?: boolean

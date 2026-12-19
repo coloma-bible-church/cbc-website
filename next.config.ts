@@ -6,9 +6,6 @@ import { fileURLToPath } from 'url'
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
-const NEXT_PUBLIC_SERVER_URL =
-  process.env.NEXT_PUBLIC_SERVER_URL || process.env.__NEXT_PRIVATE_ORIGIN || 'http://localhost:3000'
-
 const securityHeaders = [
   // Add includeSubDomains only once every colomabible.org subdomain serves HTTPS
   { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
@@ -21,7 +18,9 @@ const securityHeaders = [
     // Nothing uses plugins or <base>, and every form (the admin's included) posts to the site itself.
     // No frame-src: the site frames its own pages (live preview), Google's map in the footer and,
     // after a click, YouTube's player on Resources (https://www.youtube-nocookie.com). A frame-src
-    // added later must allow all three.
+    // added later must allow all three. No img-src either: pages load Media's pictures straight
+    // from the media storage account (MEDIA_PUBLIC_URL, src/media/publicUrl.ts), so an img-src
+    // added later must allow its origin, https://st<unique>.blob.core.windows.net.
     value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
   },
   {
@@ -88,22 +87,15 @@ const nextConfig: NextConfig = {
   sassOptions: {
     loadPaths: ['./node_modules/@payloadcms/ui/dist/scss/'],
   },
+  // Next.js' image optimizer resizes only the photos built into the site (imported into the code,
+  // which it always allows) and YouTube's thumbnails. Media's photos are shown as Payload stored
+  // them, in the sizes it made (src/media/publicUrl.ts), so no address of the site's own, relative
+  // or absolute, can make the server resize one: that took 1.6 to 10 seconds of its one core a
+  // photo whenever the optimizer's cache was empty, as after every deploy.
   images: {
-    localPatterns: [
-      {
-        pathname: '/api/media/file/**',
-      },
-    ],
+    localPatterns: [],
     qualities: [75, 100],
     remotePatterns: [
-      ...[NEXT_PUBLIC_SERVER_URL /* 'https://example.com' */].map((item) => {
-        const url = new URL(item)
-
-        return {
-          hostname: url.hostname,
-          protocol: url.protocol.replace(':', '') as 'http' | 'https',
-        }
-      }),
       // The Resources page's hymn thumbnails, fetched by the site's server (never the visitor's
       // browser) and only from YouTube's thumbnail folder
       { protocol: 'https', hostname: 'i.ytimg.com', pathname: '/vi/**' },

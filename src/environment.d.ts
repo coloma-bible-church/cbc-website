@@ -19,6 +19,10 @@ declare global {
       GOOGLE_SERVICE_ACCOUNT?: string
       GOOGLE_BULLETIN_DOC?: string
       GOOGLE_CALENDAR_ID?: string
+      // Where pages load Media's pictures from: the media storage account's container,
+      // https://st<unique>.blob.core.windows.net/media (src/media/publicUrl.ts). Unset, as in
+      // local development and the tests, the site's own addresses.
+      MEDIA_PUBLIC_URL?: string
       // Set by App Service for the web app's managed identity (src/utilities/managedIdentity.ts)
       IDENTITY_ENDPOINT?: string
       IDENTITY_HEADER?: string

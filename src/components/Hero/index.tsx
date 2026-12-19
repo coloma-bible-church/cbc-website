@@ -36,7 +36,10 @@ type HeroProps = {
   asidePlacement?: 'beside' | 'corner'
   /** A centered row of buttons, 20px under the heading */
   actions?: React.ReactNode
-  /** The photo's quality, 1 to 100: 75 unless given, as a photo under the navy doesn't need 100 */
+  /**
+   * A built-in photo's quality, 1 to 100: 75 unless given, as a photo under the navy doesn't need
+   * 100. A photo from Media is shown as Payload stored it.
+   */
   imageQuality?: number
   /** The photo's focal point, as CSS object-position: "50% 30%" */
   imagePosition?: string
