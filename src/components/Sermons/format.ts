@@ -7,11 +7,11 @@ export const formatSermonDate = (date: string | Date) => longDate(date)
 /** "Sunday, October 26, 2026", on the church's calendar */
 export const formatSermonDay = (date: string | Date) => fullDate(date)
 
-/** "Morning worship", "Other": a service's name, for its own page */
+/** "Morning Worship", "Other": a service's name, for its own page */
 export const serviceName = (service?: string | null) =>
   SERVICES.find(({ value }) => value === service)?.label
 
-/** "Morning worship"; nothing for "Other", which says nothing useful in a list */
+/** "Morning Worship"; nothing for "Other", which says nothing useful in a list */
 export const serviceLabel = (service?: string | null) =>
   service === 'other' ? undefined : serviceName(service)
 

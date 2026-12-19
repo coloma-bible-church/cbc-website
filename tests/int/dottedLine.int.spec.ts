@@ -13,8 +13,8 @@ describe('a line of parts joined by dots, as the sermon lists show', () => {
 
   it('breaks after a dot, but never before the last part', () => {
     // A space after each dot but the last, where a narrow line may break; none before a dot
-    expect(line(['Sunday, October 25, 2026', 'Evening service', '45 min'])).toBe(
-      `Sunday, October 25, 2026${NBSP}· Evening service${NBSP}·${NBSP}45 min`,
+    expect(line(['Sunday, October 25, 2026', 'Evening Worship', '45 min'])).toBe(
+      `Sunday, October 25, 2026${NBSP}· Evening Worship${NBSP}·${NBSP}45 min`,
     )
   })
 
