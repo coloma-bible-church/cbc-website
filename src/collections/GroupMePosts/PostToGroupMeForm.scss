@@ -1,8 +1,9 @@
 @import '@payloadcms/ui/scss';
 
+// Under the list's heading and description, above its search
 .groupme-post {
   max-width: base(30);
-  margin-bottom: base(2);
+  margin: base(1.5) 0 base(2);
 
   &__heading {
     margin: 0 0 base(0.25);
@@ -47,8 +48,27 @@
     overflow-wrap: anywhere;
   }
 
+  // Payload's darker error red, as under other fields (ErrorBelow), readable in light and dark mode
   &__count--over,
   &__error {
-    color: var(--theme-error-500);
+    color: var(--theme-error-650);
+  }
+
+  // Always on the page, for screen readers; it takes room only with something to say
+  &__error {
+    margin: 0;
+
+    &:not(:empty) {
+      margin-bottom: base(0.75);
+    }
+  }
+
+  // Windows' high contrast mode grays out a disabled button by itself, but Post, which stays in the
+  // tab order, is only marked disabled (aria-disabled)
+  @media (forced-colors: active) {
+    .btn--disabled {
+      border-color: GrayText;
+      color: GrayText;
+    }
   }
 }

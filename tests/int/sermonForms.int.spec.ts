@@ -135,9 +135,11 @@ describe('the forms', () => {
     form.field = { showError: false, errorMessage: 'The passage ends before it starts.' }
     expect(below()).toBe('')
     form.field = { showError: true, errorMessage: 'The passage ends before it starts.' }
+    // Announced as it appears; its id is the input's (Payload's field-passages__0__endVerse) and
+    // "-error", for the input's aria-describedby
     expect(below()).toBe(
-      '<p class="field-description" role="alert" style="color:var(--theme-error-650)">' +
-        'The passage ends before it starts.</p>',
+      '<p class="field-description" id="field-passages__0__endVerse-error" role="alert" ' +
+        'style="color:var(--theme-error-650)">The passage ends before it starts.</p>',
     )
     expect(renderToStaticMarkup(createElement(NoErrorTooltip))).toBe('')
   })

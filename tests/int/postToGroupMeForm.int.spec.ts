@@ -1,7 +1,8 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { createElement, type ReactNode } from 'react'
+import { Children, createElement, isValidElement, type ReactElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { GroupMePosts } from '@/collections/GroupMePosts'
 import { PostToGroupMe } from '@/collections/GroupMePosts/PostToGroupMe'
 import { CONFIRM_MODAL, PostToGroupMeForm } from '@/collections/GroupMePosts/PostToGroupMeForm'
 
@@ -27,16 +28,34 @@ vi.mock('@payloadcms/ui', async () => {
     )
     return { ...admin, isModalOpen: (slug: string) => admin.open.has(slug) }
   }
-  type Props = { children?: ReactNode; disabled?: boolean; onClick?: () => void }
+  type Props = {
+    children?: ReactNode
+    className?: string
+    disabled?: boolean
+    extraButtonProps?: Record<string, unknown>
+    onClick?: () => void
+  }
   return {
     useModal,
     // Signed in as an editor called Ann Smith
     useAuth: () => ({ user: { id: 1, name: 'Ann Smith' } }),
     useConfig: () => ({ config: { routes: { api: '/api' }, serverURL: 'https://example.test' } }),
     Banner: ({ children }: Props) => createElement('div', null, children),
-    Gutter: ({ children }: Props) => createElement('div', null, children),
-    Button: ({ children, disabled, onClick }: Props) =>
-      createElement('button', { disabled, onClick, type: 'button' }, children),
+    // As Payload's: extraButtonProps last, and no click while disabled
+    Button: ({ children, className, disabled, extraButtonProps, onClick }: Props) =>
+      createElement(
+        'button',
+        {
+          className,
+          disabled,
+          onClick: disabled ? undefined : onClick,
+          type: 'button',
+          ...extraButtonProps,
+        },
+        children,
+      ),
+    ViewDescription: ({ description }: { description?: string }) =>
+      createElement('div', { className: 'custom-view-description' }, description),
     ConfirmationModal: (props: {
       body: ReactNode
       confirmLabel: string
@@ -65,6 +84,17 @@ vi.mock('@payloadcms/ui', async () => {
 })
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: admin.refresh }) }))
 
+// The props of the form among what's rendered, if it's there
+const formIn = (element: ReactElement) => {
+  const children = Children.toArray((element.props as { children?: ReactNode }).children)
+  const form = children.find(
+    (child): child is ReactElement => isValidElement(child) && child.type === PostToGroupMeForm,
+  )
+  return form?.props
+}
+
+const DESCRIPTION = GroupMePosts.admin?.description as string
+
 // Two paragraphs, as an editor might write them
 const PICNIC = 'Church picnic on Sunday.\n\nBring a dish to share. Everyone is welcome!'
 // What every message ends with: 11 characters
@@ -90,42 +120,97 @@ describe('the Post to GroupMe form', () => {
   const write = (text: string) =>
     fireEvent.change(screen.getByLabelText('Announcement'), { target: { value: text } })
   const postButton = () => screen.getByRole('button', { name: 'Post to GroupMe…' })
+  // Whether Post won't post: it says so, and keeps its place in the tab order, never disabled
+  const blocked = () => {
+    expect((postButton() as HTMLButtonElement).disabled).toBe(false)
+    const said = postButton().getAttribute('aria-disabled') === 'true'
+    expect(postButton().classList.contains('btn--disabled')).toBe(said)
+    return said
+  }
+  // What the elements an element's aria-describedby names say, in order
+  const described = (element: HTMLElement) =>
+    (element.getAttribute('aria-describedby') ?? '')
+      .split(' ')
+      .map((id) => document.getElementById(id)?.textContent ?? `(no #${id})`)
+  // What the alert or status regions say, leaving out empty ones
+  const announced = (role: 'alert' | 'status') =>
+    screen
+      .getAllByRole(role)
+      .map((region) => region.textContent)
+      .filter(Boolean)
 
   const preview = () => screen.queryByRole('heading', { name: 'Preview' })?.nextElementSibling
 
   it('previews the message signed with the editor’s name, and counts it against GroupMe’s limit', () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
     // Nothing to post or preview yet
-    expect((postButton() as HTMLButtonElement).disabled).toBe(true)
+    expect(blocked()).toBe(true)
     expect(preview()).toBeUndefined()
     expect(screen.getByText('0 of 1,000 characters')).toBeTruthy()
+    // The count is read with the box, after its label
+    expect(described(screen.getByLabelText('Announcement'))).toEqual(['0 of 1,000 characters', ''])
 
     // Counted and shown as it will be posted, with its ends trimmed and the name at the end
     write(`  ${PICNIC}\n\n`)
     expect(preview()?.textContent).toBe(`${PICNIC}${SIGNED}`)
     expect(screen.getByText(`${PICNIC.length + 11} of 1,000 characters`)).toBeTruthy()
-    expect((postButton() as HTMLButtonElement).disabled).toBe(false)
+    expect(blocked()).toBe(false)
 
     write('x'.repeat(989))
     expect(screen.getByText('1,000 of 1,000 characters')).toBeTruthy()
-    expect((postButton() as HTMLButtonElement).disabled).toBe(false)
+    expect(blocked()).toBe(false)
+    expect(screen.getByLabelText('Announcement').getAttribute('aria-invalid')).toBe('false')
+    expect(announced('alert')).toEqual([])
   })
 
   it('won’t post one over GroupMe’s limit, and says by how much', () => {
     render(createElement(PostToGroupMeForm, { configured: true }))
     write('x'.repeat(990))
+    const tooLong =
+      'GroupMe takes up to 1,000 characters a message, and this one has 1,001, counting the ' +
+      '11 that sign it with your name. Shorten it, or post it in two parts.'
     expect(screen.getByText('1,001 of 1,000 characters')).toBeTruthy()
-    expect(
-      screen.getByText(
-        'GroupMe takes up to 1,000 characters a message, and this one has 1,001, counting the ' +
-          '11 that sign it with your name. Shorten it, or post it in two parts.',
-      ),
-    ).toBeTruthy()
+    // Announced as it appears, in a region that was already on the page
+    expect(announced('alert')).toEqual([tooLong])
     // Kept whole, so the editor can see what to cut
-    expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toHaveLength(990)
-    expect(screen.getByLabelText('Announcement').getAttribute('aria-invalid')).toBe('true')
+    const box = screen.getByLabelText('Announcement') as HTMLTextAreaElement
+    expect(box.value).toHaveLength(990)
+    // And the box is read as invalid, with the count and why
+    expect(box.getAttribute('aria-invalid')).toBe('true')
+    expect(described(box)).toEqual(['1,001 of 1,000 characters', tooLong])
     expect(preview()).toBeUndefined()
-    expect((postButton() as HTMLButtonElement).disabled).toBe(true)
+
+    // Post can still be reached, to hear why it won't post, and does nothing when chosen
+    expect(blocked()).toBe(true)
+    expect(described(postButton())).toEqual([tooLong])
+    fireEvent.click(postButton())
+    expect(admin.open.has(CONFIRM_MODAL)).toBe(false)
+
+    // Short enough again: the message goes, and Post posts
+    write('x'.repeat(989))
+    expect(announced('alert')).toEqual([])
+    expect(box.getAttribute('aria-invalid')).toBe('false')
+    expect(blocked()).toBe(false)
+    fireEvent.click(postButton())
+    expect(admin.open.has(CONFIRM_MODAL)).toBe(true)
+  })
+
+  it('says to write the announcement first when Post is chosen with nothing written', () => {
+    render(createElement(PostToGroupMeForm, { configured: true }))
+    expect(announced('alert')).toEqual([])
+    fireEvent.click(postButton())
+    expect(admin.open.has(CONFIRM_MODAL)).toBe(false)
+    expect(announced('alert')).toEqual(['Write the announcement first.'])
+    const box = screen.getByLabelText('Announcement')
+    expect(box.getAttribute('aria-invalid')).toBe('true')
+    expect(described(postButton())).toEqual(['Write the announcement first.'])
+
+    // Spaces alone aren't an announcement
+    write('   ')
+    expect(announced('alert')).toEqual(['Write the announcement first.'])
+    write('Hello')
+    expect(announced('alert')).toEqual([])
+    expect(box.getAttribute('aria-invalid')).toBe('false')
   })
 
   it('posts only once the editor confirms, then clears the form and shows how it went', async () => {
@@ -152,6 +237,8 @@ describe('the Post to GroupMe form', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('status').textContent).toBe('Posted to GroupMe.')
     expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toBe('')
+    // Emptied by posting, which isn't a mistake to point out
+    expect(announced('alert')).toEqual([])
     expect(admin.refresh).toHaveBeenCalled()
   })
 
@@ -164,7 +251,7 @@ describe('the Post to GroupMe form', () => {
     fireEvent.click(postButton())
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post' })))
 
-    expect(screen.getByRole('alert').textContent).toBe(message)
+    expect(announced('alert')).toEqual([message])
     expect(screen.getByRole('status').textContent).toBe('')
     expect((screen.getByLabelText('Announcement') as HTMLTextAreaElement).value).toBe(
       'Choir practice moves to 6 pm',
@@ -176,34 +263,50 @@ describe('the Post to GroupMe form', () => {
     )
     fireEvent.click(postButton())
     await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Post' })))
-    expect(screen.getByRole('alert').textContent).toBe('You are not allowed.')
+    expect(announced('alert')).toEqual(['You are not allowed.'])
   })
 
   it('says GroupMe isn’t set up, and won’t post, until it is', () => {
     render(createElement(PostToGroupMeForm, { configured: false }))
-    expect(screen.getByText(/GroupMe isn’t set up yet, so posting is switched off/)).toBeTruthy()
+    const off =
+      'GroupMe isn’t set up yet, so posting is switched off. An admin can set it up as ' +
+      '“GroupMe announcements” in docs/OPERATIONS.md describes.'
+    expect(screen.getByText(off)).toBeTruthy()
+    // Post says why it won't post, and choosing it doesn't ask to write something first
+    expect(blocked()).toBe(true)
+    expect(described(postButton())).toEqual([off, ''])
+    fireEvent.click(postButton())
+    expect(announced('alert')).toEqual([])
     write('Hello')
     expect(preview()?.textContent).toBe(`Hello${SIGNED}`)
-    expect((postButton() as HTMLButtonElement).disabled).toBe(true)
+    expect(blocked()).toBe(true)
+    fireEvent.click(postButton())
     expect(admin.open.has(CONFIRM_MODAL)).toBe(false)
   })
 
   it('is told only whether there’s a bot, never its id', () => {
     vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
-    const configured = PostToGroupMe()
-    expect(configured.type).toBe(PostToGroupMeForm)
-    expect(configured.props).toEqual({ configured: true, staging: false })
+    expect(formIn(PostToGroupMe({ description: DESCRIPTION }))).toEqual({
+      configured: true,
+      staging: false,
+    })
 
     for (const value of [undefined, '', '  ']) {
       vi.stubEnv('GROUPME_BOT_ID', value)
-      expect(PostToGroupMe().props).toEqual({ configured: false, staging: false })
+      expect(formIn(PostToGroupMe({ description: DESCRIPTION }))).toEqual({
+        configured: false,
+        staging: false,
+      })
     }
   })
 
   it('has no bot on the staging site, whatever its settings, and says why', () => {
     vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
     vi.stubEnv('SITE_ENVIRONMENT', 'staging')
-    expect(PostToGroupMe().props).toEqual({ configured: false, staging: true })
+    expect(formIn(PostToGroupMe({ description: DESCRIPTION }))).toEqual({
+      configured: false,
+      staging: true,
+    })
 
     render(createElement(PostToGroupMeForm, { configured: false, staging: true }))
     expect(
@@ -211,6 +314,31 @@ describe('the Post to GroupMe form', () => {
     ).toBeTruthy()
     expect(screen.queryByText(/isn’t set up yet/)).toBeNull()
     write('Hello')
-    expect((postButton() as HTMLButtonElement).disabled).toBe(true)
+    expect(blocked()).toBe(true)
+  })
+})
+
+describe('the GroupMe posts’ description', () => {
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllEnvs()
+  })
+
+  it('is followed by the form in the list, after the page’s heading and before the search', () => {
+    expect(GroupMePosts.admin?.components).toEqual({
+      Description: '@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe',
+    })
+    render(PostToGroupMe({ description: DESCRIPTION }))
+    const description = screen.getByText(DESCRIPTION)
+    const heading = screen.getByRole('heading', { level: 2, name: 'Post to GroupMe' })
+    expect(description.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+  })
+
+  it('is alone on a post’s own page', () => {
+    vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
+    render(PostToGroupMe({ description: DESCRIPTION, id: 3 }))
+    expect(screen.getByText(DESCRIPTION)).toBeTruthy()
+    expect(screen.queryByRole('heading')).toBeNull()
+    expect(screen.queryByLabelText('Announcement')).toBeNull()
   })
 })

@@ -83,8 +83,8 @@ describe('the possible-duplicates note', () => {
       audio: 12,
     })
 
-    // A heading screen readers can jump to, and a count they announce
-    expect(screen.getByRole('heading', { level: 3, name: 'Possible duplicates' })).toBeTruthy()
+    // A heading screen readers can jump to, under the page's h1, and a count they announce
+    expect(screen.getByRole('heading', { level: 2, name: 'Possible duplicates' })).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe('1 possible duplicate of this sermon')
     // In a new tab, keeping this sermon's unsaved changes, and the link says so
     const link = screen.getByRole('link', { name: `${continued.title} (opens in a new tab)` })
