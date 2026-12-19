@@ -1,5 +1,6 @@
 // What the About page shows: the About page global, with its services' days and times from Site
-// settings, made into the sections' view model (./types).
+// settings, made into the sections' view model (./types). Its words have curly quotes, as everywhere
+// on the site (curlyQuotes); paragraphs get theirs where they're drawn or from paragraphsOf.
 import type { Payload, TypedUser } from 'payload'
 
 import { toLink } from '@/components/ButtonLink/toLink'
@@ -9,7 +10,7 @@ import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
-import { paragraphsOf } from '@/utilities/typography'
+import { curlyQuotes, paragraphsOf } from '@/utilities/typography'
 import { ABOUT_DEFAULTS } from './defaults'
 import { findSiteService, siteServicesOf, type SiteService } from './siteServices'
 import type { AboutContent } from './types'
@@ -70,7 +71,7 @@ function pdfHref(value: number | Media | null | undefined): string | undefined {
 export function toConstitution(
   constitution: AboutPageFields['constitution'],
 ): AboutContent['constitution'] {
-  const label = constitution?.label?.trim() || ABOUT_DEFAULTS.constitution.label
+  const label = curlyQuotes(constitution?.label?.trim() || ABOUT_DEFAULTS.constitution.label)
   const file = pdfHref(constitution?.file)
   if (file) return { label, href: file, isFile: true }
   const url = constitution?.url?.trim()
@@ -149,7 +150,7 @@ export function toAboutContent({
   const builtIn = builtInServicePhotos(photos, services, siteServices)
   return {
     hero: {
-      heading: hero?.heading ?? '',
+      heading: curlyQuotes(hero?.heading ?? ''),
       photo: mediaPhoto(hero?.photo) ?? photos.hero,
     },
     constitution: toConstitution(about.constitution),
@@ -161,21 +162,23 @@ export function toAboutContent({
       if (!name) return []
       return [
         {
-          name,
+          name: curlyQuotes(name),
           when: siteService?.when ?? '',
-          lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
+          lines: (service.lines ?? []).flatMap(({ text }) =>
+            text?.trim() ? [curlyQuotes(text.trim())] : [],
+          ),
           photo: mediaPhoto(service.photo) ?? builtIn[index],
         },
       ]
     }),
     beliefs: {
-      summary: beliefs?.summary ?? '',
+      summary: curlyQuotes(beliefs?.summary ?? ''),
       articles: (beliefs?.articles ?? []).flatMap(({ title, text }) =>
-        title?.trim() ? [{ title: title.trim(), paragraphs: paragraphsOf(text) }] : [],
+        title?.trim() ? [{ title: curlyQuotes(title.trim()), paragraphs: paragraphsOf(text) }] : [],
       ),
       fullStatement: fullStatement ? { href: fullStatement } : null,
     },
-    cta: { heading: cta?.heading ?? '', button: toLink(cta?.button) },
+    cta: { heading: curlyQuotes(cta?.heading ?? ''), button: toLink(cta?.button) },
   }
 }
 

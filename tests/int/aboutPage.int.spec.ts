@@ -720,6 +720,47 @@ describe('the sections’ content from plain data', () => {
     // A service Site settings no longer has goes by the row's own name
     expect(photosOf([{ ...wednesday, service: 'gone' }])).toEqual([BUILT_IN.services[3]])
   })
+
+  // Why we exist and Who we are get theirs from Paragraphs, where they're drawn
+  it('gives its headings, names, lines, articles and buttons curly quotes, as the site shows words', async () => {
+    const data = await import('@/AboutPage/data')
+    const [school] = ABOUT_DEFAULTS.services
+    const content = data.toAboutContent({
+      about: {
+        ...ABOUT_DEFAULTS,
+        hero: { heading: "About God's People" },
+        services: [
+          { ...school, name: "Children's Hour", lines: [{ text: 'We sing "Jesus Loves Me."' }] },
+        ],
+        beliefs: {
+          summary: "We believe God's Word.",
+          articles: [{ title: "The Lord's Supper", text: 'We "remember" him.\n\nUntil he comes.' }],
+        },
+        constitution: { label: "Read Our Church's Constitution", url: 'https://example.com/it' },
+        cta: {
+          heading: "Looking for a church? We'd love to meet you.",
+          button: { label: "Let's Talk", url: '/contact' },
+        },
+      },
+      settings,
+      photos: BUILT_IN,
+    })
+    expect(content.hero.heading).toBe('About God’s People')
+    expect(content.services.map(({ name, lines }) => [name, lines])).toEqual([
+      ['Children’s Hour', ['We sing “Jesus Loves Me.”']],
+    ])
+    expect(content.beliefs).toMatchObject({
+      summary: 'We believe God’s Word.',
+      articles: [
+        { title: 'The Lord’s Supper', paragraphs: ['We “remember” him.', 'Until he comes.'] },
+      ],
+    })
+    expect(content.constitution?.label).toBe('Read Our Church’s Constitution')
+    expect(content.cta).toEqual({
+      heading: 'Looking for a church? We’d love to meet you.',
+      button: { label: 'Let’s Talk', href: '/contact' },
+    })
+  })
 })
 
 describe('picking a service in the admin', () => {

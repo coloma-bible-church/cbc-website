@@ -136,6 +136,25 @@ describe('what the page shows', () => {
     expect(content.hero.photo.image).toBe(image)
     expect(content.hymns.heading).toBe('New Hymns')
   })
+
+  it('gives its headings curly quotes, as the site shows words', () => {
+    const content = toResourcesContent({
+      page: {
+        ...withResourcesDefaults(null),
+        hero: { heading: "God's Gifts" },
+        hymns: { heading: "Hymns We're Learning" },
+        bulletins: { heading: "This Month's Bulletins" },
+      },
+      hymns: [],
+      bulletins: [],
+      photos: { hero: { image, alt: '' } },
+    })
+    expect([content.hero, content.hymns, content.bulletins].map(({ heading }) => heading)).toEqual([
+      'God’s Gifts',
+      'Hymns We’re Learning',
+      'This Month’s Bulletins',
+    ])
+  })
 })
 
 describe('YouTube addresses', () => {

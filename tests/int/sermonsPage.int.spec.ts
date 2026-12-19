@@ -131,6 +131,21 @@ describe('what the page says', () => {
     expect(edited.latest.intro).toEqual([])
     expect(edited.archive.intro).toEqual(['One.', 'Two, still two.'])
   })
+
+  it('gives its headings and introductions curly quotes, as the site shows words', () => {
+    const content = toSermonsContent({
+      page: {
+        ...SERMONS_DEFAULTS,
+        hero: { heading: "God's Word" },
+        latest: { heading: "This Week's Sermon", intro: 'Hear "the Word."' },
+        archive: { heading: "Pastor's Sermons", intro: '' },
+      },
+      photos,
+    })
+    expect(content.hero.heading).toBe('God’s Word')
+    expect(content.latest).toEqual({ heading: 'This Week’s Sermon', intro: ['Hear “the Word.”'] })
+    expect(content.archive.heading).toBe('Pastor’s Sermons')
+  })
 })
 
 describe('Sermons page photos', () => {

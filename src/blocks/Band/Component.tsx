@@ -4,6 +4,7 @@ import { LABELED_COLUMN, LabeledBand } from '@/components/LabeledBand'
 import { Paragraphs } from '@/components/Paragraphs'
 import { Section } from '@/components/Section'
 import type { BandBlock as BandFields } from '@/payload-types'
+import { curlyQuotes } from '@/utilities/typography'
 import { cn } from '@/utilities/ui'
 
 // The words as the About page's WHY and WHO bands have them. On orange they're bold, so white on
@@ -19,8 +20,8 @@ const TEXT_CLASS: Record<BandFields['color'], string> = {
  * the word at the left, the words beside it.
  */
 export const BandBlock: React.FC<{ block: BandFields; id: string }> = ({ block, id }) => {
-  const label = block.label?.trim()
-  const heading = block.heading?.trim()
+  const label = curlyQuotes(block.label?.trim() ?? '')
+  const heading = curlyQuotes(block.heading?.trim() ?? '')
   const words = (
     <Paragraphs className={cn('max-w-[42.25rem]', TEXT_CLASS[block.color])} text={block.text} />
   )
