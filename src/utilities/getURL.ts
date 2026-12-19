@@ -1,26 +1,12 @@
 import canUseDOM from './canUseDOM'
 
-export const getServerSideURL = () => {
-  return (
-    process.env.NEXT_PUBLIC_SERVER_URL ||
-    (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : 'http://localhost:3000')
-  )
-}
+/**
+ * The site's own address: NEXT_PUBLIC_SERVER_URL, which each deploy sets (.env.example for local
+ * development), or http://localhost:3000 without it. Everything on the server that needs the
+ * address asks here. next-sitemap.config.cjs repeats the rule, because the sitemap command loads it
+ * on its own, outside the site's code.
+ */
+export const getServerSideURL = () => process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
 
-export const getClientSideURL = () => {
-  if (canUseDOM) {
-    const protocol = window.location.protocol
-    const domain = window.location.hostname
-    const port = window.location.port
-
-    return `${protocol}//${domain}${port ? `:${port}` : ''}`
-  }
-
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-  }
-
-  return process.env.NEXT_PUBLIC_SERVER_URL || ''
-}
+/** The address the page was loaded from, in a browser; on the server, the site's own */
+export const getClientSideURL = () => (canUseDOM ? window.location.origin : getServerSideURL())

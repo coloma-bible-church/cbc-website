@@ -5,11 +5,11 @@ declare global {
       DATABASE_URL: string
       // A local PostgreSQL server for the tests (tests/helpers/testPayload.ts); unset, SQLite
       TEST_DATABASE_URL?: string
-      NEXT_PUBLIC_SERVER_URL: string
+      // The site's own address, read through src/utilities/getURL.ts; unset, http://localhost:3000
+      NEXT_PUBLIC_SERVER_URL?: string
       // production, staging, or unset for local development and the tests
       // (src/utilities/siteEnvironment.ts)
       SITE_ENVIRONMENT?: string
-      VERCEL_PROJECT_PRODUCTION_URL: string
       // The church's GroupMe bot; unset until it's made (docs/OPERATIONS.md, GroupMe announcements)
       GROUPME_BOT_ID?: string
       // Signing in to Google for the bulletin and the calendar (docs/OPERATIONS.md, Google); unset
