@@ -2,7 +2,7 @@ import Image from 'next/image'
 import React from 'react'
 
 import type { BulletinPreview } from '@/bulletins/queries'
-import { BulletinIcon } from '@/components/BulletinIcon'
+import { BulletinIcon } from '@/components/Icons'
 import { cn } from '@/utilities/ui'
 
 /**
@@ -20,7 +20,11 @@ export const BulletinPage: React.FC<{
    * the box is only as wide as the icon and too short for it.
    */
   className: string
-  /** The icon's size, when there's no picture */
+  /**
+   * The icon's height and width, when there's no picture (h-[4.0625rem] w-[3.25rem]: 65 x 52), at
+   * every screen width. Without it, the design's two: 54 x 43 on a phone and 65 x 52 from the lg
+   * breakpoint.
+   */
   iconClassName?: string
   /** How wide the page shows at most, for the browser's choice of size (next/image's `sizes`) */
   sizes: string
@@ -48,7 +52,10 @@ export const BulletinPage: React.FC<{
         width={preview.width}
       />
     ) : (
-      <BulletinIcon className={iconClassName} />
+      // In place of the default, not merged with it: its lg: size would otherwise win from lg up
+      <BulletinIcon
+        className={iconClassName ?? 'h-[3.35rem] w-[2.68rem] lg:h-[4.0625rem] lg:w-[3.25rem]'}
+      />
     )}
   </span>
 )

@@ -20,7 +20,7 @@ export type OldSitePage = {
     unlisted?: boolean
   }
   form?: OldSiteField[]
-  /** Labeled text that isn't a form field, e.g. "Uploaded By: Stephen Miller" */
+  /** Labeled text that isn't a form field, e.g. "Uploaded By: Pat Example" */
   info?: string[]
 }
 

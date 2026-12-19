@@ -504,7 +504,7 @@ describe('the Home page global on a database', () => {
         // 10:30 pm on Sunday in Coloma, Monday in UTC
         date: '2026-12-07T03:30:00.000Z',
         speaker: { id: 1, name: 'Andrew Adams', slug: 'andrew-adams' } as never,
-        audio: { id: 1, publicId: 'abc123', filename: 'sermon.m4a' } as never,
+        audio: { id: 1, publicId: 'abc123', filename: 'sermon.m4a', duration: 1500 } as never,
       }),
     ).toEqual({
       title: 'Born Again',
@@ -513,6 +513,8 @@ describe('the Home page global on a database', () => {
       day: 'Sunday, December 6, 2026',
       date: '2026-12-07T03:30:00.000Z',
       audioSrc: '/sermons/audio/abc123.m4a',
+      // For the play button's ring and the time left
+      duration: 1500,
     })
     // A recording without its public id yet has no address to play
     expect(
@@ -541,6 +543,27 @@ describe('the Home page global on a database', () => {
       { title: 'Be Thou My Vision', youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' },
       { title: 'In Christ Alone' },
       { title: 'Not a Video' },
+    ])
+  })
+
+  it('shows titles and names with curly apostrophes and quotes, as everywhere on the site', () => {
+    expect(
+      data.toHomeSermon({
+        id: 1,
+        title: `God's "Good" News`,
+        slug: '2026-12-06-gods-good-news',
+        date: '2026-12-06T16:00:00.000Z',
+        speaker: { id: 1, name: "Dan O'Brien", slug: 'dan-obrien' } as never,
+      }),
+    ).toMatchObject({ title: 'God’s “Good” News', speaker: 'Dan O’Brien' })
+    expect(
+      data.toHomeHymns([
+        { id: 1, title: "'Tis So Sweet to Trust in Jesus", youtubeUrl: null },
+        { id: 2, title: "It's Well", youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' },
+      ]),
+    ).toEqual([
+      { title: '’Tis So Sweet to Trust in Jesus' },
+      { title: 'It’s Well', youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' },
     ])
   })
 })

@@ -2112,7 +2112,7 @@ export interface ContactPage {
   createdAt?: string | null;
 }
 /**
- * The menu at the top of every page. The church’s logo is always there too, and goes to the home page.
+ * The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
@@ -2120,7 +2120,7 @@ export interface ContactPage {
 export interface Header {
   id: number;
   /**
-   * In the order they appear, left to right. Drag a link to move it. On phones they’re in the menu behind the ☰ button. Keep the labels short: they share one line.
+   * In the order they appear: left to right in the menu, and top to bottom in the footer. Drag a link to move it. Keep the words short, so the menu fits on one line; on phones it’s behind the ☰ button.
    */
   navItems?:
     | {
@@ -2139,16 +2139,13 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
- * The links at the bottom of every page. The address and phone number beside them come from Site settings.
+ * No longer used: the links at the bottom of every page are the Header’s, after Home. Change them in Header.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "footer".
  */
 export interface Footer {
   id: number;
-  /**
-   * In the order they appear, top to bottom. Drag a link to move it.
-   */
   navItems?:
     | {
         link: {

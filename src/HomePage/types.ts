@@ -35,6 +35,8 @@ export type HomeSermon = {
   date: string
   /** The recording's address on the site, for SermonPlayButton's src */
   audioSrc?: string
+  /** The recording's length in seconds, if known */
+  duration?: number
 } | null
 
 export type HomeHymn = { title: string; youtubeUrl?: string }

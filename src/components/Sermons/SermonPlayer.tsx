@@ -1,6 +1,6 @@
-import { Download } from 'lucide-react'
 import React from 'react'
 
+import { DownloadArrowIcon } from '@/components/Icons'
 import type { SermonAudio } from '@/payload-types'
 import { formatDuration, sermonAudioPath, storedFileURL } from '@/sermons/urls'
 import { cn } from '@/utilities/ui'
@@ -45,8 +45,8 @@ export const SermonPlayer: React.FC<{
       </audio>
       {download && (
         <p className="mt-3 text-sm">
-          <a className="inline-flex items-center gap-1 underline" download href={download}>
-            <Download aria-hidden="true" className="size-4" />
+          <a className="inline-flex items-center gap-1.5 underline" download href={download}>
+            <DownloadArrowIcon />
             Download Audio
           </a>
           <span className="text-muted-foreground"> ({details})</span>

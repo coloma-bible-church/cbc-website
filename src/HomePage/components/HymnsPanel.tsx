@@ -1,6 +1,6 @@
-import { ArrowUpRight } from 'lucide-react'
 import React from 'react'
 
+import { LinkArrowIcon } from '@/components/Icons'
 import { Section } from '@/components/Section'
 
 import type { HomeContent } from '../types'
@@ -27,11 +27,7 @@ export const HymnsPanel: React.FC<{ content: HomeContent['panels']['hymns'] }> =
                 target="_blank"
               >
                 {hymn.title}
-                <ArrowUpRight
-                  aria-hidden="true"
-                  className="ml-2 inline size-4"
-                  strokeWidth={1.5}
-                />{' '}
+                <LinkArrowIcon className="ml-2 inline" size={16} />{' '}
                 <span className="sr-only">(YouTube, opens in a new tab)</span>
               </a>
             ) : (
