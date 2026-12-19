@@ -278,13 +278,16 @@ describe('scripts/staging-sanitize.sql on a sample of accounts', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('staging-sanitize'))
-    // The first account is an admin, later ones editors
-    for (const [email, name] of [
-      ['ada@example.test', 'Ada Admin'],
-      ['ed@example.test', 'Ed Editor'],
-      ['lou@example.test', 'Lou Locked'],
-    ]) {
-      await payload.create({ collection: 'users', data: { email, name, password } })
+    // The first account is an admin, the others have the roles given
+    for (const [email, name, roles] of [
+      ['ada@example.test', 'Ada Admin', []],
+      ['ed@example.test', 'Ed Editor', ['pages', 'sermons']],
+      ['lou@example.test', 'Lou Locked', ['office']],
+    ] as const) {
+      await payload.create({
+        collection: 'users',
+        data: { email, name, password, ...(roles.length ? { roles: [...roles] } : {}) },
+      })
     }
     // Ada is signed in, Ed has asked for a password reset, and Lou is locked out by wrong passwords
     await signIn('ada@example.test')
@@ -308,8 +311,8 @@ describe('scripts/staging-sanitize.sql on a sample of accounts', () => {
   it('keeps every account’s name, email and roles', async () => {
     expect(before).toEqual([
       { name: 'Ada Admin', email: 'ada@example.test', roles: ['admin'] },
-      { name: 'Ed Editor', email: 'ed@example.test', roles: ['editor'] },
-      { name: 'Lou Locked', email: 'lou@example.test', roles: ['editor'] },
+      { name: 'Ed Editor', email: 'ed@example.test', roles: ['pages', 'sermons'] },
+      { name: 'Lou Locked', email: 'lou@example.test', roles: ['office'] },
     ])
     expect(await accounts()).toEqual(before)
   })
@@ -353,6 +356,6 @@ describe('scripts/staging-sanitize.sql on a sample of accounts', () => {
       overrideAccess: true,
     })
     const { user } = await signIn('lou@example.test', 'chosen-on-staging-1')
-    expect(user?.roles).toEqual(['editor'])
+    expect(user?.roles).toEqual(['office'])
   })
 })

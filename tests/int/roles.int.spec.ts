@@ -399,7 +399,8 @@ describe('what each role may do', () => {
         ...payload.config.globals.filter(visible).map(({ slug }) => slug),
       ].sort()
     }
-    const ALL_GLOBALS = [...PAGE_GLOBALS, 'header', 'footer', 'site-settings']
+    // Not the Footer: hidden from everyone, its links are the Header's
+    const ALL_GLOBALS = [...PAGE_GLOBALS, 'header', 'site-settings']
     const PAGES_SHOWN = ['pages', 'media', 'activity', ...ALL_GLOBALS]
     const OFFICE_SHOWN = ['bulletins', 'hymns', 'messages', 'groupme-posts', 'activity']
     const sorted = (slugs: string[]) => [...new Set(slugs)].sort()
@@ -607,7 +608,7 @@ describe('what each role may do', () => {
     expect(html('office')).not.toContain('Change the home page')
     expect(html('sermons')).toContain('Add a sermon')
     expect(html('sermons')).not.toContain('Upload a bulletin')
-    expect(html('pages')).toContain('Change the links at the bottom of the website')
+    expect(html('pages')).toContain('Change the links at the top and bottom of the website')
     expect(html('reviewer')).toContain('You can read everything in the menu, drafts included')
     expect(html('reviewer')).not.toContain('Change the')
     expect(html('admin')).not.toContain('You can read everything')
