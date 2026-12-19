@@ -11,6 +11,7 @@ import {
   servicePath,
   speakerPath,
 } from '@/sermons/urls'
+import { curlyQuotes } from '@/utilities/typography'
 import { cn } from '@/utilities/ui'
 import { formatSermonDay, serviceLabel } from './format'
 import { SermonPlayButton } from './SermonPlayButton'
@@ -50,6 +51,7 @@ export const SermonCard: React.FC<{
   const audio = typeof sermon.audio === 'object' ? sermon.audio : undefined
   const service = hide !== 'service' ? sermon.service : undefined
   const audioPath = audio ? sermonAudioPath(audio) : undefined
+  const title = curlyQuotes(sermon.title)
 
   const when = dotted([
     <time className="whitespace-nowrap" key="date" dateTime={sermon.date}>
@@ -82,7 +84,7 @@ export const SermonCard: React.FC<{
     sermon.passageLabel,
     series && (
       <Link key="series" className="hover:underline" href={seriesPath(series)}>
-        {series.title}
+        {curlyQuotes(series.title)}
       </Link>
     ),
   ])
@@ -96,7 +98,7 @@ export const SermonCard: React.FC<{
         duration={audio?.duration}
         href={sermonPath(sermon)}
         src={audioPath}
-        title={sermon.title}
+        title={title}
       />
       <div className="min-w-0">
         {/* In the lists, Manrope, as the Watch frame draws them; the featured one keeps the
@@ -109,13 +111,13 @@ export const SermonCard: React.FC<{
           )}
         >
           <Link className="hover:underline" href={sermonPath(sermon)}>
-            {sermon.title}
+            {title}
           </Link>
         </Heading>
         {speaker && (
           <p className="mt-0.5 text-base md:text-lg">
             <Link className="hover:underline" href={speakerPath(speaker)}>
-              {speaker.name}
+              {curlyQuotes(speaker.name)}
             </Link>
           </p>
         )}
@@ -135,7 +137,7 @@ export const SermonCard: React.FC<{
             href={`${audioPath}?download`}
           >
             <DownloadArrowIcon />
-            Download Audio<span className="sr-only">: {sermon.title}</span>
+            Download Audio<span className="sr-only">: {title}</span>
           </a>
         )}
       </div>

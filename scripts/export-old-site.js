@@ -5,19 +5,37 @@
  *
  * Sign in at https://cms.churchplantmedia.com/admin, open the browser's console (F12), paste this
  * file and press Enter. It takes a few minutes (about 2,100 pages, four at a time), logs its
- * progress, and then downloads cms-old-site.json.
+ * progress, and then downloads cms-old-site.json. A page that fails to load stops it, so it can be
+ * run again. An id the lists left out (withUnlisted) that the old admin answers with an error, as
+ * it answers sermon 1 with a 500, is skipped with a warning instead, unless it says the browser is
+ * signed out.
  */
 ;(async () => {
   const CONCURRENCY = 4
   const parse = (html) => new DOMParser().parseFromString(html, 'text/html')
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  async function get(url) {
+  // Error answers that say the old admin is busy, which may pass, so they're always tried again
+  const BUSY = new Set([408, 429, 502, 503, 504])
+  // Error answers that say the browser isn't let in, as when it's signed out. Every page after
+  // would answer the same, so they always stop the export.
+  const SIGNED_OUT = new Set([401, 403])
+
+  /**
+   * A page of the old admin. A request that fails, or that the old admin answers with an error, is
+   * tried again, up to four times in all, and then stops the export. With `unlisted`, an error
+   * answer other than SIGNED_OUT's is returned instead, for the caller to skip: after the first
+   * try, or after the last if the old admin was busy.
+   */
+  async function get(url, { unlisted = false } = {}) {
     for (let attempt = 1; ; attempt++) {
       try {
         const res = await fetch(url, { credentials: 'same-origin' })
-        if (!res.ok) throw new Error(`${res.status} ${url}`)
-        return res
+        if (res.ok) return res
+        const skip =
+          unlisted && !SIGNED_OUT.has(res.status) && (!BUSY.has(res.status) || attempt >= 4)
+        if (skip) return res
+        throw new Error(`${res.status} ${url}`)
       } catch (err) {
         if (attempt >= 4) throw err
         await sleep(2000 * attempt)
@@ -91,7 +109,16 @@
       Array.from({ length: CONCURRENCY }, async () => {
         while (next < rows.length) {
           const row = rows[next++]
-          const doc = parse(await (await get(`/admin/${kind}/edit/${row.id}`)).text())
+          const res = await get(`/admin/${kind}/edit/${row.id}`, { unlisted: row.unlisted })
+          if (!res.ok) {
+            // An id the lists left out that the old admin can't open: nothing of it to save
+            const times = BUSY.has(res.status) ? ' four times' : ''
+            console.warn(
+              `${kind} ${row.id} isn't in the list and answered ${res.status}${times}: skipped`,
+            )
+            continue
+          }
+          const doc = parse(await res.text())
           const form = formOf(doc)
           if (!form.some((f) => f.name === 'id' && f.value === row.id)) {
             // Signed out partway, the old admin answers with its login page instead

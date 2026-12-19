@@ -4,6 +4,7 @@ import React from 'react'
 import { Hero } from '@/components/Hero'
 import { Section } from '@/components/Section'
 import type { SearchParams } from '@/sermons/queries'
+import { curlyQuotes } from '@/utilities/typography'
 import { formatSermonDate } from './format'
 import { dotted } from './SermonList'
 
@@ -49,7 +50,7 @@ export const SermonIndexList: React.FC<{
       <li key={href}>
         <Heading className="font-sans text-xl font-semibold leading-snug text-pretty">
           <Link className="hover:underline" href={href}>
-            {name}
+            {curlyQuotes(name)}
           </Link>
         </Heading>
         <p className="mt-1 text-sm text-navy/75">
