@@ -2,12 +2,14 @@ import { TIME_ZONE } from '@/sermons/services'
 import { isStaging } from '@/utilities/siteEnvironment'
 
 import { googleAccessToken, GoogleError } from './auth'
-import { DAYS_AHEAD, fetchUpcomingEvents } from './calendar'
+import { type CalendarRead, DAYS_AHEAD, fetchUpcomingEvents } from './calendar'
 import {
   bulletinDocId,
+  calendarAccess,
   calendarId,
   missingSignInSettings,
   OFF_ON_STAGING,
+  OFF_ON_STAGING_BUT_CALENDAR,
   serviceAccountAddress,
 } from './config'
 import { bulletinDocInfo, GOOGLE_DOC_TYPE } from './drive'
@@ -37,8 +39,9 @@ export type GoogleCheck = {
  */
 export type GoogleStatus = {
   /**
-   * False where Google isn't set up at all, as in local development and the restore drill, or is
-   * switched off, as on the staging site
+   * False where the site can't sign in to Google, as in local development and the restore drill,
+   * or where signing in is switched off, as on the staging site. The calendar is checked there
+   * too when the site has an API key for it (calendarApiKey in ./config).
    */
   configured: boolean
   serviceAccount: string | null
@@ -113,6 +116,23 @@ function docFix(err: unknown, sa: string): string {
   )
 }
 
+// Reading with the API key (the staging site's) instead of as the service account
+function calendarKeyFix(err: unknown): string {
+  const status = httpStatus(err)
+  if (status === 400 || status === 403 || status === 404) {
+    return forWebmaster(
+      'this copy of the website reads the calendar with an API key (the GOOGLE_CALENDAR_API_KEY ' +
+        'setting; on the staging site, the STAGING_GOOGLE_CALENDAR_API_KEY secret). Check that ' +
+        'the key is current and may use the Google Calendar API, that the calendar is public with ' +
+        'its event details, and that the GOOGLE_CALENDAR_ID variable is its id',
+    )
+  }
+  return (
+    'Google had a problem reading the calendar. Reload the page in a few minutes; if it keeps ' +
+    'failing, tell the webmaster.'
+  )
+}
+
 function calendarFix(err: unknown, sa: string): string {
   const status = httpStatus(err)
   if (apiTurnedOff(err)) {
@@ -149,26 +169,65 @@ const skipped: GoogleCheck = {
   summary: 'Not checked, since the website couldn’t sign in to Google.',
 }
 
+/** The calendar's check, from reading the coming events (`how`: how it was read, if not said) */
+function calendarCheck(
+  read: PromiseSettledResult<CalendarRead>,
+  fix: (err: unknown) => string,
+  how = '',
+): GoogleCheck & { name?: string; upcomingEvents?: number } {
+  if (read.status === 'rejected') {
+    return {
+      state: 'failed',
+      summary: `The website can’t read the calendar. ${message(read.reason)}`,
+      fix: fix(read.reason),
+    }
+  }
+  const count = read.value.events.length
+  const name = read.value.calendarName
+  return {
+    state: 'ok',
+    name,
+    upcomingEvents: count,
+    summary:
+      `Reads “${name}”${how}: ${count === 1 ? '1 event' : `${count} events`} in the next ` +
+      `${DAYS_AHEAD} days that the website can show.`,
+  }
+}
+
+/**
+ * Where the site can't sign in but reads the calendar with an API key (the staging site), the
+ * calendar's check from reading it that way; elsewhere `otherwise`
+ */
+async function keyCalendarCheck(
+  now: Date,
+  otherwise: GoogleCheck,
+): Promise<GoogleStatus['calendar']> {
+  if (calendarAccess() !== 'api-key') return otherwise
+  const [read] = await Promise.allSettled([fetchUpcomingEvents(now)])
+  return calendarCheck(read, calendarKeyFix, ' with an API key')
+}
+
 /** Checks the connection to Google now. Never throws; see getGoogleStatus for a cached copy. */
 export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleStatus> {
   const checkedAt = now.toISOString()
-  // Without asking Google anything
+  // Without signing in to Google; only the calendar may be read, with its API key
   if (isStaging()) {
     const notChecked: GoogleCheck = {
       state: 'not-set-up',
       summary: 'Not checked: Google is switched off here.',
     }
+    const calendar = await keyCalendarCheck(now, notChecked)
     return {
       configured: false,
       serviceAccount: null,
       checkedAt,
       signIn: {
         state: 'not-set-up',
-        summary: OFF_ON_STAGING,
+        summary: calendar === notChecked ? OFF_ON_STAGING : OFF_ON_STAGING_BUT_CALENDAR,
         fix: 'Nothing to fix. To try bulletins out here, upload one by hand.',
       },
       bulletinDoc: notChecked,
-      calendar: notChecked,
+      calendar,
     }
   }
   const missing = missingSignInSettings()
@@ -191,7 +250,7 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
           'of the website, this is expected.',
       },
       bulletinDoc: notChecked,
-      calendar: notChecked,
+      calendar: await keyCalendarCheck(now, notChecked),
     }
   }
 
@@ -257,22 +316,11 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
   if (!calendarId()) {
     status.calendar = notSetUp('GOOGLE_CALENDAR_ID', 'calendar', 'variable')
   } else if (calendar.status === 'rejected') {
-    status.calendar = {
-      state: 'failed',
-      summary: `The website can’t read the calendar. ${message(calendar.reason)}`,
-      fix: calendarFix(calendar.reason, sa),
-    }
+    status.calendar = calendarCheck(calendar, (err) => calendarFix(err, sa))
   } else if (calendar.value) {
-    const count = calendar.value.events.length
-    const name = calendar.value.calendarName
-    status.calendar = {
-      state: 'ok',
-      name,
-      upcomingEvents: count,
-      summary:
-        `Reads “${name}”: ${count === 1 ? '1 event' : `${count} events`} in the next ` +
-        `${DAYS_AHEAD} days that the website can show.`,
-    }
+    status.calendar = calendarCheck({ ...calendar, value: calendar.value }, (err) =>
+      calendarFix(err, sa),
+    )
   }
   return status
 }

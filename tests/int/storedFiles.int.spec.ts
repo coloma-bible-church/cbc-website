@@ -8,7 +8,7 @@
 // saves once carried a preview's picture into its bulletin's save, which stored the picture as the
 // bulletin's PDF (December 2026).
 import path from 'path'
-import type { Payload, Plugin } from 'payload'
+import { handleEndpoints, type Payload, type Plugin } from 'payload'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,7 +16,9 @@ import { bulletinFileResponse } from '@/bulletins/file'
 import { makeBulletinPreview } from '@/bulletins/preview/make'
 import { samplePdf } from '@/bulletins/preview/samplePdf'
 import { sundayValue } from '@/bulletins/sunday'
+import { UNVERSIONED_CACHE, VERSIONED_CACHE } from '@/media/fileCache'
 import { STORAGE_CONTEXT_KEY } from '@/plugins/uploads'
+import { getMediaUrl } from '@/utilities/getMediaUrl'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Drawing a page takes a second or so
@@ -164,6 +166,30 @@ describe('with Azure storage', () => {
     expect(await makeBulletinPreview(payload, doc.id)).toBe('made')
 
     expect(await pdfOf(replaced.filename!)).toEqual(Buffer.from(otherPdf))
+  })
+
+  it('serves a Media file from storage with how long browsers may keep it', async () => {
+    const photo = await payload.create({
+      collection: 'media',
+      data: { alt: 'A photo' },
+      file: { data: png, mimetype: 'image/png', name: 'photo.png', size: png.length },
+    })
+    const get = (address: string) =>
+      handleEndpoints({
+        config: payload.config,
+        request: new Request(new URL(address, 'http://localhost')),
+      })
+    const versioned = await get(getMediaUrl(photo.url, photo.updatedAt))
+    expect(versioned.status).toBe(200)
+    expect(versioned.headers.get('cache-control')).toBe(VERSIONED_CACHE)
+    // As stored: the upload's cleanup (src/hooks/cleanUploadedPhoto.ts) made it WebP
+    expect(Buffer.from(await versioned.arrayBuffer())).toEqual(stored.get(photo.filename!)!.data)
+    const plain = await get(photo.url!)
+    expect(plain.headers.get('cache-control')).toBe(UNVERSIONED_CACHE)
+    // Not in storage: answered as the storage plugin does, and not kept
+    const gone = await get('/api/media/file/gone.png?2026-12-15T02%3A29%3A50.884Z')
+    expect(gone.status).toBe(404)
+    expect(gone.headers.get('cache-control')).toBeNull()
   })
 
   it('stores a photo and its sizes cleaned: WebP, the right way up, with no location data', async () => {

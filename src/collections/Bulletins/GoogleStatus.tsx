@@ -86,11 +86,10 @@ export async function GoogleStatus({
           </p>
           <ul className={`${baseClass}__list`}>
             <Check check={status.signIn} label="Signing in to Google" />
-            {status.configured && (
-              <>
-                <Check check={status.bulletinDoc} label="Bulletin Doc" />
-                <Check check={status.calendar} label="Calendar" />
-              </>
+            {status.configured && <Check check={status.bulletinDoc} label="Bulletin Doc" />}
+            {/* Also where the site can't sign in but reads the calendar with an API key (staging) */}
+            {(status.configured || status.calendar.state !== 'not-set-up') && (
+              <Check check={status.calendar} label="Calendar" />
             )}
           </ul>
         </>

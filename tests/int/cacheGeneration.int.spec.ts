@@ -9,6 +9,16 @@ vi.mock('next/cache', () => ({
   },
 }))
 
+// The globals' reads never reach Payload here
+vi.mock('@payload-config', () => ({ default: {} }))
+
+// React's per-render cache, as each cached function is handed to it
+const react = vi.hoisted(() => ({ cache: vi.fn((fn: unknown) => fn) }))
+vi.mock('react', async (original) => ({
+  ...(await original<typeof import('react')>()),
+  cache: react.cache,
+}))
+
 describe('the data cache, kept apart for each build', () => {
   beforeEach(() => {
     vi.resetModules()
@@ -37,6 +47,27 @@ describe('the data cache, kept apart for each build', () => {
       return nextCache.keys.at(-1)
     }
     expect(await keyFor('old-build')).not.toEqual(await keyFor('new-build'))
+  })
+
+  it('reads each cached function once per render, as a page, its metadata, header and footer all may', async () => {
+    const { cached } = await import('@/utilities/cache')
+    const read = async (slug: string) => slug
+    react.cache.mockClear()
+    const settings = cached(read, ['site-settings'])
+    // The data cache's function (here, the function itself) goes through React's cache
+    expect(react.cache).toHaveBeenCalledTimes(1)
+    expect(react.cache).toHaveBeenCalledWith(read)
+    await expect(settings('site-settings')).resolves.toBe('site-settings')
+  })
+
+  it('gives each global one cached function, so the header, footer and page share its read', async () => {
+    const { getCachedGlobal } = await import('@/utilities/getGlobals')
+    react.cache.mockClear()
+    const settings = getCachedGlobal('site-settings', 0)
+    expect(getCachedGlobal('site-settings', 0)).toBe(settings)
+    expect(getCachedGlobal('site-settings')).toBe(settings)
+    expect(getCachedGlobal('footer', 0)).not.toBe(settings)
+    expect(react.cache).toHaveBeenCalledTimes(2)
   })
 
   it('is "dev" outside a build', async () => {

@@ -30,21 +30,25 @@ export function addDays(date: string, days: number): string {
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
 }
 
+// The church's wall clock, to the minute, for fromLocal. Built once, since building a formatter is
+// slow: the events pages call fromLocal thousands of times
+const wallClockFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+})
+
 /** The instant at which a local date and time (in the church's time zone) happens */
 export function fromLocal(date: string, time: string): Date {
   const [y, m, d] = date.split('-').map(Number)
   const [h, mi] = time.split(':').map(Number)
   const guess = Date.UTC(y, m - 1, d, h, mi)
   // How far the zone's wall clock is from UTC at that moment
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: TIME_ZONE,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-  }).formatToParts(new Date(guess))
+  const parts = wallClockFormat.formatToParts(new Date(guess))
   const get = (type: string) => Number(parts.find((p) => p.type === type)?.value)
   const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'))
   return new Date(guess - (wall - guess))
