@@ -166,6 +166,38 @@ describe('with Azure storage', () => {
     expect(await pdfOf(replaced.filename!)).toEqual(Buffer.from(otherPdf))
   })
 
+  it('stores a photo and its sizes cleaned: WebP, the right way up, with no location data', async () => {
+    // On its side, as a phone saves it, with where it was taken
+    const photo = await sharp({
+      create: { width: 3000, height: 2000, channels: 3, background: '#1a3049' },
+    })
+      .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '10/1 20/1 30/1' } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer()
+    const doc = await payload.create({
+      collection: 'media',
+      data: { alt: 'A photo' },
+      file: { data: photo, mimetype: 'image/jpeg', name: 'IMG_0412.JPG', size: photo.length },
+    })
+
+    expect(doc.filename).toBe('IMG_0412.webp')
+    const sizes = Object.values(doc.sizes ?? {}).flatMap((size) => size?.filename ?? [])
+    expect(sizes.length).toBeGreaterThan(0)
+    for (const filename of [doc.filename!, ...sizes]) {
+      const file = stored.get(filename)
+      expect(file?.type).toBe('image/webp')
+      const { exif, xmp, icc, orientation } = await sharp(file!.data).metadata()
+      expect({ exif, xmp, icc, orientation }).toEqual({})
+    }
+    expect(await sharp(stored.get(doc.filename!)!.data).metadata()).toMatchObject({
+      format: 'webp',
+      width: 1707,
+      height: 2560,
+    })
+    expect(stored.has('IMG_0412.JPG')).toBe(false)
+  })
+
   it('stores nothing of one save’s file for another save given the same context', async () => {
     const shared = {}
     await payload.create({
