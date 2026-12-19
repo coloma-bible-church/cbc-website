@@ -73,7 +73,8 @@ describe('the site search’s order', () => {
         date: `2025-0${part}-05T16:00:00.000Z`,
         description: 'On God’s faithfulness',
         series,
-        passages: [{ book: 'Eph', startChapter: part }],
+        // Ephesians has six chapters, which the sermon form checks
+        passages: [{ book: 'Eph', startChapter: ((part - 1) % 6) + 1 }],
       })
     }
     // Among the newest, and found through its title as well as the series' descriptions

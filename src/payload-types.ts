@@ -2227,7 +2227,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here renames it on the About page too, unless the About page gives it its own name; deleting one takes its time off the About page until you pick another there (About page > Services). The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too.
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here renames it on the About page too, unless the About page gives it its own name. Deleting one takes its time off the About page, and the service too unless the About page gives it its own name, until you pick another there (About page > Services). The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too.
    */
   serviceTimes?:
     | {

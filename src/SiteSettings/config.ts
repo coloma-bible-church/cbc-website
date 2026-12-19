@@ -86,8 +86,9 @@ export const SiteSettings: GlobalConfig = {
           'Every regular service or meeting, in the order the website lists them. Drag one to ' +
           'move it. These times show on the home page, the About page and the Contact page. ' +
           'Each service on the About page picks one of these, so renaming one here renames it on ' +
-          'the About page too, unless the About page gives it its own name; deleting one takes ' +
-          'its time off the About page until you pick another there (About page > Services). ' +
+          'the About page too, unless the About page gives it its own name. Deleting one takes ' +
+          'its time off the About page, and the service too unless the About page gives it its ' +
+          'own name, until you pick another there (About page > Services). ' +
           EVENTS_SERVICES_NOTE,
         components: {
           RowLabel: '@/SiteSettings/RowLabel#ServiceRowLabel',

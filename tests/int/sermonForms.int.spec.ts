@@ -12,6 +12,7 @@ import { Speakers } from '@/collections/Speakers'
 import { DurationCell } from '@/components/DurationCell'
 import { AddressField } from '@/fields/AddressField'
 import { ErrorBelow, NoErrorTooltip } from '@/fields/ErrorBelow'
+import { PHOTO_CHOICES } from '@/fields/photo'
 import type { Sermon } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -90,7 +91,7 @@ describe('the forms', () => {
     ] as const) {
       const field = fieldOf(fields, name) as UploadField
       expect(field).toMatchObject({ label, relationTo: 'media' })
-      expect(field.filterOptions).toEqual({ mimeType: { contains: 'image' } })
+      expect(field.filterOptions).toEqual(PHOTO_CHOICES)
       expect(admin(field).description).toMatch(/Alt text in Media\.$/)
       // Both sit in the same place on the page, beside the name, and say so the same way
       expect(admin(field).description).toMatch(
