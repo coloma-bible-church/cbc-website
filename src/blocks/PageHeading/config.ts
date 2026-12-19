@@ -1,6 +1,7 @@
 import type { Block } from 'payload'
 
 import { photo } from '@/fields/photo'
+import { HERO_PHOTO_SIZE, withWidePhotoWarning } from '@/fields/warnings'
 
 /** The top of a page: its heading in white on navy, or on a photo darkened with navy */
 export const PageHeading: Block = {
@@ -24,13 +25,16 @@ export const PageHeading: Block = {
       maxLength: 300,
       admin: { description: 'Optional. A sentence or two under the heading.' },
     },
-    photo({
-      name: 'photo',
-      label: 'Photo',
-      description:
-        'Optional. A wide photo behind the heading, at least 2000 pixels across. It’s darkened ' +
-        'with navy so the words stand out. Leave empty for plain navy.',
-    }),
+    // Warns when the photo chosen doesn't suit the wide band, as the fixed pages' top photo does
+    withWidePhotoWarning(
+      photo({
+        name: 'photo',
+        label: 'Photo',
+        description:
+          `Optional. A wide photo behind the heading, ${HERO_PHOTO_SIZE}. It’s darkened with ` +
+          'navy so the words stand out. Leave empty for plain navy.',
+      }),
+    ),
     {
       name: 'size',
       type: 'radio',

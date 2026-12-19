@@ -19,6 +19,7 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { canEdit } from '@/access/roles'
 import { photo } from '@/fields/photo'
+import { HERO_PHOTO_SIZE, withWidePhotoWarning } from '@/fields/warnings'
 import type { Config } from '@/payload-types'
 import { globalTag, MEDIA_TAG } from './cacheTags'
 import { draftOptions } from './drafts'
@@ -147,15 +148,20 @@ export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: 
   } satisfies Omit<GlobalConfig, 'fields'>
 }
 
-/** The photo at the top of each fixed page, under its heading in "Top of the page" */
+/**
+ * The photo at the top of each fixed page, under its heading in "Top of the page", which warns
+ * when the photo chosen doesn't suit the wide band there
+ */
 export const heroPhoto = (): UploadField =>
-  photo({
-    name: 'photo',
-    label: 'Photo',
-    description:
-      'Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the ' +
-      'words stand out. Leave empty to use the built-in photo.',
-  })
+  withWidePhotoWarning(
+    photo({
+      name: 'photo',
+      label: 'Photo',
+      description:
+        `Optional. A wide photo, ${HERO_PHOTO_SIZE}. It’s darkened with navy so the words ` +
+        'stand out. Leave empty to use the built-in photo.',
+    }),
+  )
 
 /**
  * The "Search engines and sharing" tab, worded alike on every fixed page. `pageName` is the page

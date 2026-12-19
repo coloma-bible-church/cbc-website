@@ -232,7 +232,7 @@ export interface PageHeadingBlock {
    */
   intro?: string | null;
   /**
-   * Optional. A wide photo behind the heading, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty for plain navy. Its description for people who can’t see it is the photo’s Alt text in Media.
+   * Optional. A wide photo behind the heading, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty for plain navy. Its description for people who can’t see it is the photo’s Alt text in Media.
    */
   photo?: (number | null) | Media;
   /**
@@ -1892,7 +1892,7 @@ export interface HomePage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
     /**
@@ -1982,7 +1982,7 @@ export interface AboutPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2091,7 +2091,7 @@ export interface SermonsPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2137,7 +2137,7 @@ export interface ResourcesPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2175,7 +2175,7 @@ export interface ContactPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };

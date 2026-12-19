@@ -3,6 +3,7 @@ import { text } from 'payload/shared'
 
 import { anyone } from '../../access/anyone'
 import { editorsOf, hiddenUnlessReader } from '../../access/byRole'
+import { FUTURE_HYMN_WARNING, futureDateWarning } from '../../fields/warnings'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { YOUTUBE_URL_ERROR, isYouTubeUrl } from '../../hymns/youtube'
 import { dayOf, fromLocal } from '../../utilities/churchTime'
@@ -82,6 +83,8 @@ export const Hymns: CollectionConfig<'hymns'> = {
       admin: {
         date: { pickerAppearance: 'dayOnly', displayFormat: 'MMMM d, yyyy' },
         description: 'When the church started singing it. The newest ones show first.',
+        // A day after today is allowed, but saving shows the hymn at once, first
+        components: { afterInput: [futureDateWarning(FUTURE_HYMN_WARNING)] },
       },
     },
   ],

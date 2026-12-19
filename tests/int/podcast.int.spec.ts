@@ -17,11 +17,11 @@ import {
   feedLastModified,
   findPodcastEpisodes,
   isNotModified,
-  releasedEpisodes,
   toPodcastEpisode,
   type PodcastEpisode,
 } from '@/sermons/podcast'
 import { PODCAST } from '@/sermons/podcastConfig'
+import { findLatestSermon, findSermons } from '@/sermons/queries'
 import { sermonAudioPath, storedFileURL } from '@/sermons/urls'
 import { getServerSideURL } from '@/utilities/getURL'
 import { startTestPayload } from '../helpers/testPayload'
@@ -357,13 +357,6 @@ describe('podcast feed', () => {
     ).toEqual({ ...sermon, speaker: 'William Brown', audio })
   })
 
-  it('holds back sermons dated in the future', () => {
-    const now = new Date('2024-03-02T15:00:00Z')
-    expect(releasedEpisodes([episode(1), episode(2), episode(3)], now).map((e) => e.id)).toEqual([
-      1, 2,
-    ])
-  })
-
   it('reports when the newest sermon changed', () => {
     expect(feedLastModified([])).toBeUndefined()
     expect(feedLastModified([episode(2), episode(9), episode(4)])?.toISOString()).toBe(
@@ -645,15 +638,24 @@ describe('with the database', () => {
       duration: 60,
     })
 
-    const feed = parse(
-      buildPodcastFeed({ episodes: releasedEpisodes(episodes), config: PODCAST, baseURL: BASE }),
-    )
+    const feed = feedOf(episodes)
     // The shared recording's name has no date, so the older sermon keeps it
     expect(items(feed).map((item) => text(item, 'title'))).toEqual([
+      'next year',
       'shared older',
       'morning',
       'sunday school',
     ])
+  })
+
+  it('has a sermon dated ahead as soon as it’s published, as the sermon lists do', async () => {
+    // Drafts and Schedule Publish say when a sermon is out, never its date, so the feed, the
+    // lists and the latest sermon all show the same ones
+    const { episodes } = await findPodcastEpisodes(payload)
+    expect(episodes[0].title).toBe('next year')
+    expect(text(items(feedOf(episodes))[0], 'title')).toBe('next year')
+    expect((await findLatestSermon(payload))?.title).toBe('next year')
+    expect((await findSermons(payload, { page: 1 })).docs[0].title).toBe('next year')
   })
 
   it('pages through them', async () => {
@@ -805,11 +807,11 @@ describe('with the database', () => {
     expect(etag).toMatch(/^W\/"[\w-]+"$/)
     expect(Date.parse(lastModified)).toBeGreaterThan(0)
 
-    // Without the one dated next year, or the newer sermon sharing a recording
+    // With the one dated next year, without the newer sermon sharing a recording
     const doc = parse(await res.text())
-    expect(items(doc)).toHaveLength(3)
+    expect(items(doc)).toHaveLength(4)
     expect(doc.getElementsByTagName('enclosure')[0].getAttribute('url')).toBe(
-      `${getServerSideURL()}/sermons/audio/${publicIds['shared.mp3']}.mp3`,
+      `${getServerSideURL()}/sermons/audio/${publicIds['early.mp3']}.mp3`,
     )
     expect(doc.getElementsByTagName('atom:link')[0].getAttribute('href')).toBe(
       `${getServerSideURL()}/podcast.xml`,
@@ -829,7 +831,7 @@ describe('with the database', () => {
       }),
     )
     expect(since.status).toBe(200)
-    expect(items(parse(await since.text()))).toHaveLength(3)
+    expect(items(parse(await since.text()))).toHaveLength(4)
   })
 
   it('sends the changed feed even when its Last-Modified stays the same', async () => {
@@ -859,7 +861,7 @@ describe('with the database', () => {
         expect(res.headers.get('last-modified')).toBe(lastModified)
         expect(res.headers.get('etag')).not.toBe(etag)
         const titles = items(parse(await res.text())).map((item) => text(item, 'title'))
-        expect(titles).toEqual(['shared older', 'sunday school'])
+        expect(titles).toEqual(['next year', 'shared older', 'sunday school'])
       }
     } finally {
       await payload.update({

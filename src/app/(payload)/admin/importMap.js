@@ -1,3 +1,4 @@
+import { WidePhotoWarning as WidePhotoWarning_8ef850bf42c8360fd47ae436fb6794bb } from '@/fields/FieldWarning'
 import { SectionRowLabel as SectionRowLabel_6f3378bf066ba9e33baa7808486dc0a4 } from '@/blocks/RowLabel'
 import { RowLabel as RowLabel_d4655109717a6f5707cd0a6520a4fd9e } from '@/components/RowLabel'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -21,6 +22,7 @@ import { FolderTableCell as FolderTableCell_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 import { FolderField as FolderField_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { RolesDescription as RolesDescription_cd02ccc5e96e7695a025599591a2e053 } from '@/collections/Users/RolesDescription'
 import { ChangesByPerson as ChangesByPerson_17a211b986abcefd024d3498382714dd } from '@/activity/HistoryLink'
+import { FutureDateWarning as FutureDateWarning_8ef850bf42c8360fd47ae436fb6794bb } from '@/fields/FieldWarning'
 import { VoiceSuggestions as VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8 } from '@/collections/Sermons/VoiceSuggestions'
 import { ErrorBelow as ErrorBelow_b102a948f0f69682ac44ce6762683e56 } from '@/fields/ErrorBelow'
 import { NoErrorTooltip as NoErrorTooltip_b102a948f0f69682ac44ce6762683e56 } from '@/fields/ErrorBelow'
@@ -50,6 +52,7 @@ import { AzureClientUploadHandler as AzureClientUploadHandler_635fb302eaf52f6bac
 
 /** @type import('payload').ImportMap */
 export const importMap = {
+  '@/fields/FieldWarning#WidePhotoWarning': WidePhotoWarning_8ef850bf42c8360fd47ae436fb6794bb,
   '@/blocks/RowLabel#SectionRowLabel': SectionRowLabel_6f3378bf066ba9e33baa7808486dc0a4,
   '@/components/RowLabel#RowLabel': RowLabel_d4655109717a6f5707cd0a6520a4fd9e,
   '@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell':
@@ -87,6 +90,7 @@ export const importMap = {
   '@/collections/Users/RolesDescription#RolesDescription':
     RolesDescription_cd02ccc5e96e7695a025599591a2e053,
   '@/activity/HistoryLink#ChangesByPerson': ChangesByPerson_17a211b986abcefd024d3498382714dd,
+  '@/fields/FieldWarning#FutureDateWarning': FutureDateWarning_8ef850bf42c8360fd47ae436fb6794bb,
   '@/collections/Sermons/VoiceSuggestions#VoiceSuggestions':
     VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8,
   '@/fields/ErrorBelow#ErrorBelow': ErrorBelow_b102a948f0f69682ac44ce6762683e56,
