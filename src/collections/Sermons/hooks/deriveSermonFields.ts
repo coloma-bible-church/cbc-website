@@ -2,6 +2,7 @@ import type { CollectionBeforeChangeHook, PayloadRequest } from 'payload'
 
 import type { Sermon } from '@/payload-types'
 import { bookIndex, formatPassage, passageChapters, type Passage } from '@/sermons/bible'
+import { normalizeSearchText } from '@/sermons/searchText'
 
 type Related = string | number | { id: string | number } | null | undefined
 
@@ -17,17 +18,6 @@ async function nameOf(req: PayloadRequest, collection: 'speakers' | 'series', va
     return ''
   }
 }
-
-/** Lowercase text without accents or curly quotes, so a plain "like" query matches it */
-export const normalizeSearchText = (text: string) =>
-  text
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[‘’]/g, "'")
-    .replace(/[“”]/g, '"')
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .trim()
 
 /** Everything the sermon search box matches against */
 export async function buildSearchText(

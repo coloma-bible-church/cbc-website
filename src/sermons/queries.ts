@@ -1,8 +1,8 @@
 import type { Payload, TypedUser, Where } from 'payload'
 
-import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
 import type { Sermon, Series, Speaker } from '@/payload-types'
 import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
+import { fromLocal, localDate } from '@/utilities/churchTime'
 import { draftOptions } from '@/utilities/drafts'
 import { payloadClient } from '@/utilities/payloadClient'
 import { curlyQuotes } from '@/utilities/typography'
@@ -17,7 +17,9 @@ import {
   type BookCode,
   type Passage,
 } from './bible'
-import { SERVICES, fromLocal, localDate, type Service } from './services'
+import { NEWEST_FIRST, OLDEST_FIRST } from './order'
+import { normalizeSearchText } from './searchText'
+import { SERVICES, type Service } from './services'
 import { cached } from '@/utilities/cache'
 
 export const SERMONS_PER_PAGE = 20
@@ -309,7 +311,7 @@ export async function findSermons(
   also?: Where,
 ): Promise<SermonResults> {
   const page = query.page
-  const sort = query.sort === 'oldest' ? 'date' : '-date'
+  const sort = query.sort === 'oldest' ? OLDEST_FIRST : NEWEST_FIRST
   const results = (docs: SermonListItem[], totalDocs: number) => ({
     docs,
     totalDocs,
@@ -374,7 +376,7 @@ export async function findLatestSermon(payload: Payload): Promise<SermonListItem
     ...listOptions,
     limit: 1,
     pagination: false,
-    sort: '-date',
+    sort: NEWEST_FIRST,
     where: { audio: { exists: true } },
   })
   return found.docs[0] ?? null

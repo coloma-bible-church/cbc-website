@@ -18,8 +18,7 @@ import {
   localTime,
   type Occurrence,
 } from '@/google/events'
-import { addDays, fromLocal, localDate } from '@/sermons/services'
-import { weekdayOf } from './month'
+import { addDays, fromLocal, localDate, weekdayIndex } from '@/utilities/churchTime'
 
 /** How many weeks running make a repeating event a weekly service */
 export const MIN_WEEKS = 3
@@ -139,7 +138,7 @@ export function arrangeEvents(
   const slotFor = (seriesId: string, originalStart: string) => {
     const { day, time } = due(originalStart)
     const title = seriesTitle.get(seriesId)
-    const key = JSON.stringify([title ?? { seriesId }, weekdayOf(day), time])
+    const key = JSON.stringify([title ?? { seriesId }, weekdayIndex(day), time])
     let slot = slots.get(key)
     if (!slot) slots.set(key, (slot = { time, events: [], cancellations: [], hidden: [] }))
     return slot
@@ -219,7 +218,7 @@ function weeklyService(slot: Slot, span: Span): Service | undefined {
   const last = days[days.length - 1]
   const summary: WeeklyService = {
     title,
-    weekday: weekdayOf(first),
+    weekday: weekdayIndex(first),
     time: slot.time,
     ...(at(addDays(first, -7)) + length > Date.parse(span.from) ? { from: first } : {}),
     ...(at(addDays(last, 7)) < Date.parse(span.to) ? { through: last } : {}),

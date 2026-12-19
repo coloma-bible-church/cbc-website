@@ -2,7 +2,6 @@ import { CalendarX2 } from 'lucide-react'
 import React from 'react'
 
 import type { WeeklyService } from '@/events/arrange'
-import { weekdayOf } from '@/events/month'
 import {
   type CalendarEvent,
   eventStartDay,
@@ -11,9 +10,8 @@ import {
   formatTimeOfDay,
   localTime,
 } from '@/google/events'
+import { WEEKDAYS, weekdayIndex } from '@/utilities/churchTime'
 import { cn } from '@/utilities/ui'
-
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 // "through March 21", when a service stops within what's shown. When one began isn't said: a
 // series' first date is when someone put it on the calendar, not when the church began meeting.
@@ -44,7 +42,7 @@ function notMeetingDays(
   const days: { day: string; events: CalendarEvent[] }[] = []
   for (const event of notMeeting) {
     const day = eventStartDay(event)
-    if (weekdayOf(day) !== weekday) continue
+    if (weekdayIndex(day) !== weekday) continue
     const entry = days.find((d) => d.day === day)
     if (entry) entry.events.push(event)
     else days.push({ day, events: [event] })

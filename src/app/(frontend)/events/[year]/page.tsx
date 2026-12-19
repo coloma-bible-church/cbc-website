@@ -20,6 +20,7 @@ import {
   parseYear,
 } from '@/events/month'
 import { getEventYears, getMonthEvents } from '@/google/monthEvents'
+import { countOf } from '@/utilities/format'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
 // Read from Google when asked (and cached), never while the site is built
@@ -36,8 +37,8 @@ const findYear = cache(async (value: string) => {
 
 // "2 events", or "2 other events" under the weekly services, as the other events pages say
 function count(n: number, other: boolean): string {
-  const events = `${other ? 'other ' : ''}${n === 1 ? 'event' : 'events'}`
-  return n ? `${n} ${events}` : `No ${events}`
+  const event = other ? 'other event' : 'event'
+  return n ? countOf(n, event) : `No ${event}s`
 }
 
 /**

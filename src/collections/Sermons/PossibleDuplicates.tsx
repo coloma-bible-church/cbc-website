@@ -4,7 +4,8 @@ import { formatAdminURL, reduceFieldsToValues } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
 import type { DuplicateReason, PossibleDuplicate } from '@/sermons/duplicates'
-import { TIME_ZONE } from '@/sermons/services'
+import { shortDateWithWeekday } from '@/utilities/churchTime'
+import { countOf } from '@/utilities/format'
 
 import './PossibleDuplicates.scss'
 
@@ -18,14 +19,6 @@ const REASONS: Record<DuplicateReason, string> = {
   recording: 'same recording',
   'similar-recording': 'its recording may be this one uploaded twice',
 }
-
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  weekday: 'short',
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: TIME_ZONE,
-})
 
 const baseClass = 'possible-duplicates'
 
@@ -78,7 +71,7 @@ export function PossibleDuplicates() {
     <>
       {/* Always on the page, so screen readers announce the note when it appears after typing */}
       <div className={`${baseClass}__hidden`} role="status">
-        {count ? `${count} possible duplicate${count === 1 ? '' : 's'} of this sermon` : ''}
+        {count ? `${countOf(count, 'possible duplicate')} of this sermon` : ''}
       </div>
       {count > 0 && (
         <div className={baseClass}>
@@ -96,7 +89,7 @@ export function PossibleDuplicates() {
                   {sermon.title}
                 </a>
                 <div className={`${baseClass}__detail`}>
-                  {dateFormat.format(new Date(sermon.date))}
+                  {shortDateWithWeekday(sermon.date)}
                   {sermon.published ? '' : ' (not published)'}:{' '}
                   {sermon.reasons.map((reason) => REASONS[reason]).join(', ')}
                 </div>

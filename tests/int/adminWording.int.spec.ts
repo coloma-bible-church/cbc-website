@@ -27,7 +27,7 @@ describe('times in the admin', () => {
       .filter((file) => readFileSync(path.join(src, file), 'utf8').includes('America/Detroit'))
       .map((file) => file.split(path.sep).join('/'))
     // TIME_ZONE; everything else imports it
-    expect(naming).toEqual(['sermons/services.ts'])
+    expect(naming).toEqual(['utilities/churchTime.ts'])
   })
 
   it('end as the site writes a time, in Payload’s own lists and beside each document', async () => {

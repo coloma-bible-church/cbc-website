@@ -1,7 +1,6 @@
 // What search engines read about the church from the home page: schema.org's Church, as JSON-LD,
 // and the description under the church's name in search results. Both come from Site settings.
 // No Payload here, so the tests can use it.
-import { summarize } from '@/components/Sermons/format'
 import {
   type Address,
   DAYS,
@@ -9,6 +8,7 @@ import {
   phoneDigits,
   type ServiceTime,
 } from '@/SiteSettings/format'
+import { summarize } from '@/utilities/format'
 import { getServerSideURL } from '@/utilities/getURL'
 import { SITE_NAME } from '@/utilities/siteName'
 
