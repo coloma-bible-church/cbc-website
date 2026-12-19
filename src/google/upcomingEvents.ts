@@ -6,9 +6,10 @@ import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
 /**
  * What /events lists: the next DAYS_AHEAD days, from now, as Google would give them if asked now (a
  * weekly service isn't taken to start next week because this week's date has ended). The home,
- * About and Contact pages find the weekly services over the same span (./weeklyServices), so they
- * and /events always agree. A snapshot is at most a day old, and holds all of next year, so it
- * always holds this span.
+ * About and Contact pages find the weekly services over the same span (./weeklyServices), with a
+ * few weeks before it read too, so a service in its last weeks still counts as weekly there while
+ * /events lists those last dates one by one. A snapshot is at most a day old, and holds all of next
+ * year, so it always holds this span.
  */
 export const upcomingSpan = (now: Date = new Date()): Span => ({
   from: now.toISOString(),

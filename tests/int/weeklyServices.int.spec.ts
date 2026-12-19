@@ -143,17 +143,28 @@ describe('the weekly services meeting now', () => {
     expect(currentServices([before, after], NOW)).toEqual([before])
   })
 
-  it('keeps a service through its last day, and leaves it out after', () => {
-    const today = service('Advent Prayer', 1, '18:00', { through: '2026-12-14' })
+  it('keeps a service until its last date begins, and leaves it out after', () => {
+    // Monday, December 14 is the last date of each
+    const tonight = service('Advent Prayer', 1, '18:00', { through: '2026-12-14' })
+    const morning = service('Advent Breakfast', 1, '07:00', { through: '2026-12-14' })
     const stopped = service('Fall Study', 0, '17:00', { through: '2026-12-13' })
-    expect(currentServices([today, stopped], NOW)).toEqual([today])
+    expect(currentServices([tonight, morning, stopped], NOW)).toEqual([tonight])
+    expect(currentServices([tonight], fromLocal('2026-12-14', '17:59'))).toEqual([tonight])
+    expect(currentServices([tonight], fromLocal('2026-12-14', '18:00'))).toEqual([])
   })
+
+  it('keeps an all-day service through its last day', () => {
+    const fasting = service('Fasting', 1, null, { through: '2026-12-14' })
+    expect(currentServices([fasting], fromLocal('2026-12-14', '23:59'))).toEqual([fasting])
+    expect(currentServices([fasting], fromLocal('2026-12-15', '00:00'))).toEqual([])
+  })
+
+  const at = (day: string, time: string) => fromLocal(day, time)
 
   it('shows the old time through its last Sunday and the new one from the Sunday it takes effect', () => {
     // Morning Worship moves from 11:00 to 10:30 on Sunday, December 27
     const old = service('Morning Worship', 0, '11:00', { through: '2026-12-20' })
     const moved = service('Morning Worship', 0, '10:30', { from: '2026-12-27' })
-    const at = (day: string, time: string) => fromLocal(day, time)
     expect(currentServices([old, moved], NOW)).toEqual([old])
     // The Sunday before, before the service: still the old time
     expect(currentServices([old, moved], at('2026-12-20', '09:00'))).toEqual([old])
@@ -161,6 +172,38 @@ describe('the weekly services meeting now', () => {
     expect(currentServices([old, moved], at('2026-12-21', '09:00'))).toEqual([moved])
     // The Sunday it takes effect
     expect(currentServices([old, moved], at('2026-12-27', '08:00'))).toEqual([moved])
+  })
+
+  it('never shows the old and new times together when a service moves earlier in the day', () => {
+    // Evening Worship moves from 6:00 pm to 5:00 pm on Sunday, January 3: from 5:00 pm on
+    // December 27, the new time's first date is within seven days, but the old time's last one
+    // hasn't begun
+    const old = service('Evening Worship', 0, '18:00', { through: '2026-12-27' })
+    const moved = service('Evening Worship', 0, '17:00', { from: '2027-01-03' })
+    expect(currentServices([old, moved], at('2026-12-27', '17:01'))).toEqual([old])
+    expect(currentServices([old, moved], at('2026-12-27', '17:59'))).toEqual([old])
+    // Once the last service at 6:00 pm begins, only the new time
+    expect(currentServices([old, moved], at('2026-12-27', '18:00'))).toEqual([moved])
+    expect(currentServices([old, moved], at('2026-12-27', '19:00'))).toEqual([moved])
+  })
+
+  it('never shows the old and new days together when a service moves earlier in the week', () => {
+    // The Wednesday meeting moves to Tuesdays from January 5; its last Wednesday is December 30
+    const old = service('Bible Study and Prayer Meeting', 3, '18:30', { through: '2026-12-30' })
+    const moved = service('Bible Study and Prayer Meeting', 2, '18:30', { from: '2027-01-05' })
+    expect(currentServices([old, moved], at('2026-12-29', '19:00'))).toEqual([old])
+    expect(currentServices([old, moved], at('2026-12-30', '18:30'))).toEqual([moved])
+  })
+
+  it('keeps two services of the same title that meet at once', () => {
+    // A second Sunday evening service for a few weeks, not a new time for the first: both meet
+    const evening = service('Evening Worship', 0, '18:00', { through: '2027-01-10' })
+    const extra = service('Evening Worship', 0, '16:00', { from: '2026-12-20' })
+    expect(currentServices([evening, extra], NOW)).toEqual([evening, extra])
+    // Nor does a service of another title wait for one that stops before it starts
+    const stopping = service('Evening Worship', 0, '18:00', { through: '2026-12-20' })
+    const other = service('Youth Group', 5, '19:00', { from: '2026-12-25' })
+    expect(currentServices([stopping, other], at('2026-12-19', '20:00'))).toEqual([stopping, other])
   })
 })
 
@@ -219,7 +262,7 @@ describe('the weekly services the pages show', () => {
       services: [SUNDAY_SCHOOL, MORNING, EVENING, WEDNESDAY],
       source: 'calendar',
     })
-    // The same services /events lists, so the pages always agree with it
+    // The same services /events lists every week, while none is in its last weeks (see below)
     expect(read.services).toEqual((await getUpcomingEvents(NOW))?.weekly)
     expect(payload.kv.get).not.toHaveBeenCalled()
   })
@@ -237,6 +280,57 @@ describe('the weekly services the pages show', () => {
     vi.setSystemTime(fromLocal('2026-12-28', '10:00'))
     expect((await getWeeklyServices()).services).toEqual([
       service('Evening Worship', 0, '17:00', { from: '2027-01-03' }),
+    ])
+  })
+
+  it('never show the old and new times together, from the calendar or the saved copy', async () => {
+    // As above: the new time, 5:00 pm, is within seven days from 5:00 pm on December 27, an hour
+    // before the last service at 6:00 pm
+    snapshot.current = calendar([
+      ...series('evening', 'Evening Worship', '2025-01-05', 104, '18:00'),
+      ...series('evening-new', 'Evening Worship', '2027-01-03', 53, '17:00'),
+    ])
+    const old = service('Evening Worship', 0, '18:00', { through: '2026-12-27' })
+    const moved = service('Evening Worship', 0, '17:00', { from: '2027-01-03' })
+    vi.setSystemTime(fromLocal('2026-12-27', '17:30'))
+    expect((await getWeeklyServices()).services).toEqual([old])
+    vi.setSystemTime(fromLocal('2026-12-27', '19:00'))
+    expect((await getWeeklyServices()).services).toEqual([moved])
+
+    // A copy saved the week before, while Google can't be read
+    snapshot.current = null
+    payload.kv.get.mockResolvedValue({
+      savedAt: '2026-12-20T12:00:00.000Z',
+      services: [old, moved],
+    })
+    vi.setSystemTime(fromLocal('2026-12-27', '17:30'))
+    expect((await getWeeklyServices()).services).toEqual([old])
+    vi.setSystemTime(fromLocal('2026-12-27', '19:00'))
+    expect((await getWeeklyServices()).services).toEqual([moved])
+  })
+
+  it('count a short weekly series as weekly to its last date, where /events lists its last dates one by one', async () => {
+    // Advent Prayer meets three Sunday evenings: December 6, 13 and 20. On Monday the 14th, with one
+    // date left, /events no longer counts it as weekly and lists that date; these pages still do,
+    // through its last date, as they do a service whose time is about to change. On purpose: the
+    // About page's picker and the Google status panel read getWeeklyServices too, so the pages and
+    // the admin use one list.
+    snapshot.current = calendar([
+      ...CHURCH.events,
+      ...series('advent', 'Advent Prayer', '2026-12-06', 3, '19:30'),
+    ])
+    const advent = service('Advent Prayer', 0, '19:30', { through: '2026-12-20' })
+    expect((await getWeeklyServices()).services).toEqual([
+      SUNDAY_SCHOOL,
+      MORNING,
+      EVENING,
+      advent,
+      WEDNESDAY,
+    ])
+    const upcoming = await getUpcomingEvents(NOW)
+    expect(upcoming?.weekly).toEqual([SUNDAY_SCHOOL, MORNING, EVENING, WEDNESDAY])
+    expect(upcoming?.events.map(({ title, start }) => [title, start])).toEqual([
+      ['Advent Prayer', fromLocal('2026-12-20', '19:30').toISOString()],
     ])
   })
 

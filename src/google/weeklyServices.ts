@@ -1,9 +1,13 @@
 // The church's weekly services, for the home, About and Contact pages: the services that meet every
 // week, as the calendar snapshot holds them, found by the same rule and over the same coming months
-// as /events' "Every week" (src/events/arrange.ts), so those pages and /events agree. When
-// Google can't be read, the pages show a copy the calendar refresh saves (./refreshCalendar) in
-// Payload's key-value store (the payload_kv table), however old; with neither, no times at all,
-// never times written into the code.
+// as /events' "Every week" (src/events/arrange.ts). One difference, on purpose: a service in its
+// last weeks (fewer than MIN_WEEKS dates left) still counts as weekly here, through its last date,
+// while /events lists those dates one by one; so after a time change the pages show the old time
+// until it stops (see LOOK_BACK_MS). Anything else that lists the weekly services next to these
+// pages (the About page's service picker, the Google status panel) reads them here too, not from
+// getUpcomingEvents, so they all use one list. When Google can't be read, the pages show a copy
+// the calendar refresh saves (./refreshCalendar) in Payload's key-value store (the payload_kv
+// table), however old; with neither, no times at all, never times written into the code.
 import { revalidateTag } from 'next/cache'
 import type { Payload } from 'payload'
 import { cache } from 'react'
@@ -51,8 +55,9 @@ export type WeeklyServices = {
 
 // How far back the services are read from, besides what /events shows: enough weeks that a service
 // with only a date or two left is still found to meet every week (MIN_WEEKS in a row), so when its
-// time changes, the pages show the old time through its last date, not nothing until the new
-// one's first week
+// time changes, the pages show the old time until its last date, not nothing until the new one's
+// first week. So does any short weekly series (three Sundays of Advent, say) to its end, which
+// /events lists date by date once fewer than MIN_WEEKS dates are left.
 const LOOK_BACK_MS = MIN_WEEKS * 7 * 24 * 60 * 60 * 1000
 
 /**

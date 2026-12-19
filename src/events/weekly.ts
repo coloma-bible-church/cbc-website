@@ -74,18 +74,35 @@ export const sameTitle = (a: string, b: string) => comparable(a) === comparable(
 /** How far ahead a service that hasn't begun yet counts as meeting now */
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
+// Whether a service that stops has had its last date: once that date has begun, since nobody can
+// plan to come to it anymore; an all-day one, once its day is over
+function hadLastDate({ through, time }: WeeklyService, now: Date): boolean {
+  if (!through) return false
+  return time ? fromLocal(through, time).getTime() <= now.getTime() : through < localDate(now)
+}
+
+// Whether a service takes over from another of the same title that stops before it starts: the
+// same service at a new time or on a new day
+const takesOver = (later: WeeklyService, earlier: WeeklyService) =>
+  Boolean(later.from && earlier.through && earlier.through < later.from) &&
+  sameTitle(later.title, earlier.title)
+
 /**
  * The weekly services meeting now, out of those the calendar holds over the coming months (or a
- * saved copy of them): those with a date in the next seven days, or that began already, and that
- * haven't stopped before today. So when a service's time changes, the home page shows the old time
- * through its last date, and the new one from the week of its first.
+ * saved copy of them): those that began already or have a date in the next seven days, until
+ * their last date begins (an all-day one, through its last day). A service that takes over from
+ * another of the same title (its time or day changed) waits until the other's last date begins, so
+ * the two are never listed together: the home page shows the old time until the last service at
+ * that time begins, and the new time from then on.
  */
 export function currentServices(weekly: WeeklyService[], now: Date = new Date()): WeeklyService[] {
-  const today = localDate(now)
   const weekAhead = now.getTime() + WEEK_MS
+  const soon = ({ from, time }: WeeklyService) =>
+    !from || fromLocal(from, time ?? '00:00').getTime() < weekAhead
   return weekly.filter(
-    ({ from, through, time }) =>
-      (!from || fromLocal(from, time ?? '00:00').getTime() < weekAhead) &&
-      (!through || through >= today),
+    (service) =>
+      soon(service) &&
+      !hadLastDate(service, now) &&
+      !weekly.some((earlier) => takesOver(service, earlier) && !hadLastDate(earlier, now)),
   )
 }
