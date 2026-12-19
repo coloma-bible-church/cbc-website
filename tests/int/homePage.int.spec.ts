@@ -111,7 +111,9 @@ describe('the Home page global', () => {
         relationTo: 'media',
         filterOptions: { and: expect.arrayContaining([{ mimeType: { contains: 'image' } }]) },
       })
-      expect((field.admin as { description?: string }).description).toMatch(/Alt text in Media\.$/)
+      expect((field.admin as { description?: string }).description).toMatch(
+        /Alt text in Media\.( The site keeps the photo’s focal point in view; set it in Media under Edit Image\.)?$/,
+      )
     }
     expect(configField('community.photos')).toMatchObject({ hasMany: true, maxRows: 4 })
   })

@@ -14,9 +14,8 @@ export const PhotoAndText: Block = {
       name: 'photo',
       label: 'Photo',
       required: true,
-      description:
-        'Beside the words on a computer, and above them, cropped wide, on a phone. In Media, set ' +
-        'the photo’s focal point so the important part stays in view.',
+      cropped: true,
+      description: 'Beside the words on a computer, and above them, cropped wide, on a phone.',
     }),
     {
       name: 'photoSide',

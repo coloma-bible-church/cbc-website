@@ -155,15 +155,17 @@ export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: 
  * The photo at the top of each fixed page, under its heading in "Top of the page", which warns
  * when the photo chosen doesn't suit the wide band there
  */
-export const heroPhoto = (): UploadField =>
+export const heroPhoto = (band: 'full' | 'short' = 'full'): UploadField =>
   withWidePhotoWarning(
     photo({
       name: 'photo',
       label: 'Photo',
+      cropped: true,
       description:
         `Optional. A wide photo, ${HERO_PHOTO_SIZE}. It’s darkened with navy so the words ` +
         'stand out. Leave empty to use the built-in photo.',
     }),
+    band,
   )
 
 /**

@@ -30,10 +30,12 @@ export const PageHeading: Block = {
       photo({
         name: 'photo',
         label: 'Photo',
+        cropped: true,
         description:
           `Optional. A wide photo behind the heading, ${HERO_PHOTO_SIZE}. It’s darkened with ` +
           'navy so the words stand out. Leave empty for plain navy.',
       }),
+      'heading',
     ),
     {
       name: 'size',

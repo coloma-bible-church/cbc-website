@@ -79,6 +79,7 @@ export const PhotoRows: Block = {
           name: 'photo',
           label: 'Photo',
           required: true,
+          cropped: true,
           description: 'About 2 wide by 1 tall looks best.',
         }),
       ],

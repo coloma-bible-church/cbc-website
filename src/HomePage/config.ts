@@ -139,10 +139,10 @@ export const HomePage: GlobalConfig = {
             photo({
               name: 'photo',
               label: 'Photo',
+              cropped: true,
               description:
                 'Optional. Shown beside the words on a computer, and above them, cropped wide, ' +
-                'on a phone. In Media, set the photo’s focal point so the important part stays ' +
-                'in view. Leave empty to use the built-in photo.',
+                'on a phone. Leave empty to use the built-in photo.',
             }),
           ],
         },
@@ -171,6 +171,7 @@ export const HomePage: GlobalConfig = {
             photo({
               name: 'photos',
               label: 'Photos',
+              cropped: true,
               hasMany: true,
               maxRows: 4,
               description:

@@ -75,13 +75,21 @@ export function widePhotoWarning({
  * A photo field for the wide band at the top of a page, which warns under it when the photo
  * chosen doesn't suit the band (widePhotoWarning). Any photo can still be chosen.
  */
-export const withWidePhotoWarning = <F extends UploadField>(field: F): F => ({
+export const withWidePhotoWarning = <F extends UploadField>(
+  field: F,
+  /** Which band the photo fills: 'heading' follows the Height field beside it */
+  band: 'full' | 'short' | 'heading' = 'full',
+): F => ({
   ...field,
   admin: {
     ...field.admin,
     components: {
       ...field.admin?.components,
-      afterInput: ['@/fields/FieldWarning#WidePhotoWarning'],
+      afterInput: [
+        band === 'full'
+          ? '@/fields/FieldWarning#WidePhotoWarning'
+          : { path: '@/fields/FieldWarning#WidePhotoWarning', clientProps: { band } },
+      ],
     },
   },
 })

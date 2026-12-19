@@ -87,7 +87,9 @@ describe('the forms', () => {
       const field = fieldOf(fields, name) as UploadField
       expect(field).toMatchObject({ label, relationTo: 'media' })
       expect(field.filterOptions).toEqual(PHOTO_CHOICES)
-      expect(admin(field).description).toMatch(/Alt text in Media\.$/)
+      expect(admin(field).description).toMatch(
+        /Alt text in Media\.( The site keeps .*Edit Image\.)?$/,
+      )
       // Both sit in the same place on the page, beside the name, and say so the same way
       expect(admin(field).description).toMatch(
         /^Optional\. Shown .*beside .* \(under it on phones\)/,

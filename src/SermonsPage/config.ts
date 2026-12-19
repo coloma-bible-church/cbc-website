@@ -38,7 +38,7 @@ export const SermonsPage: GlobalConfig = {
                   'before it, so it names the page for people who can’t see it.',
               },
             },
-            heroPhoto(),
+            heroPhoto('short'),
           ],
         },
         {
