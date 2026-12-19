@@ -4,7 +4,7 @@ import type { SermonListItem } from '@/sermons/queries'
 import { cn } from '@/utilities/ui'
 import { SermonCard } from './SermonCard'
 
-export { dotted } from './SermonCard'
+export { dotted } from './Dot'
 
 /** A page of sermons: a play button and the details of each, two across on a desktop */
 export const SermonList: React.FC<{

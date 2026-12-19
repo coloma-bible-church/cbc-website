@@ -132,13 +132,11 @@ describe('the sticky header', () => {
   // A scroll margin for the header as well adds to the scroll padding, so an anchor landed a whole
   // header lower than it should, with a gap above it
   it('has no scroll margin added on top of the padding', () => {
-    // The sermon page's #listen still has one (scroll-mt-header), and can lose it too
-    const known = new Set(['src/app/(frontend)/sermons/[slug]/page.tsx'])
     const margin =
       /(?<![\w-])scroll-m[ty]?-|scroll-margin(-top|-block)?\s*:|scrollMargin(Top|Block)?\b/
     const found = sources(path.join(root, 'src'))
       .map((file) => path.relative(root, file).split(path.sep).join('/'))
-      .filter((file) => !known.has(file) && margin.test(readFileSync(file, 'utf8')))
+      .filter((file) => margin.test(readFileSync(file, 'utf8')))
     expect(found).toEqual([])
     expect(css).not.toMatch(/scroll-margin(-top|-block)?\s*:/)
   })

@@ -51,6 +51,12 @@ const visible = (element: Element | null | undefined) => {
   copy?.querySelectorAll('.sr-only').forEach((hidden) => hidden.remove())
   return copy?.textContent?.replace(/\u00a0/g, ' ')
 }
+/** What a screen reader reads out, without what it skips */
+const heard = (element: Element | null | undefined) => {
+  const copy = element?.cloneNode(true) as Element | undefined
+  copy?.querySelectorAll('[aria-hidden="true"]').forEach((hidden) => hidden.remove())
+  return copy?.textContent?.replace(/\u00a0/g, ' ')
+}
 const card = (title = TITLE) => within(screen.getByTestId(title))
 /** The round play button (the only one on the page, or the one in the card) */
 const playButton = (title = TITLE) =>
@@ -327,6 +333,10 @@ describe('a sermon’s play button', () => {
     remember({ v: 1, s: [[ID, 432, 1500]] })
     expect(await hydrate(element, html)).toEqual([])
     expect(line()).toMatch(/^\w+, December 6, 2026 · 17 min left · Resume$/)
+    // Screen readers hear a comma for each dot, so the parts don't run together
+    expect(heard(document.querySelector('time')?.parentElement)).toMatch(
+      /^\w+, December 6, 2026, 17 min left, Resume$/,
+    )
   })
 
   it('describes the progress, and tells screen readers only when something changes', () => {
