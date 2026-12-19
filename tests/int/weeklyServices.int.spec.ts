@@ -17,6 +17,7 @@ import type { CalendarEvent } from '@/google/events'
 import { getUpcomingEvents } from '@/google/upcomingEvents'
 import { getWeeklyServices } from '@/google/weeklyServices'
 import { addDays, fromLocal } from '@/utilities/churchTime'
+import { seenText } from '../helpers/seenText'
 
 // Outside Next.js there's no data cache: cached functions just run
 vi.mock('next/cache', () => ({
@@ -380,14 +381,17 @@ describe('the list of service times', () => {
     const { container } = render(createElement(ServiceTimeList, { className: 'mt-1', services }))
     const list = container.querySelector('ul')
     expect(list?.className).toBe('mt-1')
-    const lines = [...container.querySelectorAll('li')].map((li) => li.textContent)
+    const lines = [...container.querySelectorAll('li')].map(seenText)
     expect(lines).toEqual([serviceLine(SUNDAY_SCHOOL), serviceLine(MORNING)])
   })
 
-  it('hides the dot from screen readers, and keeps the day and time together', () => {
+  it('reads a comma where the dot is, and keeps the day and time together', () => {
     const { container } = render(createElement(ServiceTimeList, { services }))
     const [first] = container.querySelectorAll('li')
-    expect(first.querySelector('[aria-hidden="true"]')?.textContent).toBe(`${NBSP}·${NBSP}`)
+    // The shared dot (src/components/Sermons/Dot.tsx): hidden from screen readers, which hear a
+    // comma instead
+    expect(first.querySelector('[aria-hidden="true"]')?.textContent).toBe(`${NBSP}·`)
+    expect(first.querySelector('.sr-only')?.textContent).toBe(',')
     const when = first.querySelector('.whitespace-nowrap')
     expect(when?.textContent).toBe(`Sun${NBSP}9:45${NBSP}am`)
   })

@@ -6,6 +6,7 @@ import { ContactDetails } from '@/ContactPage/components/ContactDetails'
 import { ContactHero } from '@/ContactPage/components/ContactHero'
 import type { ContactContent } from '@/ContactPage/types'
 import { FakeIntersectionObserver } from '../helpers/fakeIntersectionObserver'
+import { seenText } from '../helpers/seenText'
 
 beforeEach(() => {
   FakeIntersectionObserver.made = []
@@ -73,7 +74,7 @@ describe('ContactDetails', () => {
     const joinUs = screen.getByText('Join us').closest('div')!
     const lines = within(joinUs)
       .getAllByRole('listitem')
-      .map((li) => li.textContent?.replace(/\u00a0/g, ' '))
+      .map((li) => seenText(li).replace(/\u00a0/g, ' '))
     expect(lines).toEqual(['Sunday School · Sun 9:45 am', 'Morning Worship · Sun 11:00 am'])
   })
 

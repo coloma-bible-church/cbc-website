@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { dotted } from '@/components/Sermons/SermonCard'
+import { dotted } from '@/components/Sermons/Dot'
 
 /** One service as a page lists it: its title, and its day and time ("Sun 11:00 am", serviceDayTime) */
 export type ServiceTime = { title: string; when: string }

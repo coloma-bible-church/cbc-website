@@ -19,6 +19,7 @@ import { ServiceTimes } from '@/HomePage/components/ServiceTimes'
 import { toHomeContent } from '@/HomePage/data'
 import { HOME_DEFAULTS } from '@/HomePage/defaults'
 import type { AboutPage } from '@/payload-types'
+import { seenText } from '../helpers/seenText'
 
 // Outside Next.js there's no data cache: cached functions just run
 vi.mock('next/cache', () => ({
@@ -79,7 +80,7 @@ async function linesOnEachPage() {
   const contactPage = render(
     createElement(ContactDetails, { intro: [], note: [], facts }),
   ).container
-  const items = (part: HTMLElement) => [...part.querySelectorAll('li')].map((li) => li.textContent)
+  const items = (part: HTMLElement) => [...part.querySelectorAll('li')].map(seenText)
   // Each row's title as its heading, then its day and time on the line under it
   const headings = [...aboutPage.querySelectorAll('h3')]
   expect(headings.map((heading) => heading.textContent)).toEqual(

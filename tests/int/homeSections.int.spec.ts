@@ -16,6 +16,7 @@ import type { HomeContent } from '@/HomePage/types'
 import type { Photo } from '@/utilities/mediaPhoto'
 
 import { bulletinPreview, PREVIEW_SRC, previewSrcSet } from '../helpers/bulletinPreview'
+import { seenText } from '../helpers/seenText'
 
 // jsdom has no ResizeObserver, which the photo strip's scrolling row watches its size with
 class NoResizeObserver {
@@ -127,9 +128,7 @@ describe('HomeHero', () => {
 describe('ServiceTimes', () => {
   it('lists each service with its day and time, in order, under its heading', () => {
     render(createElement(ServiceTimes, { times }))
-    const items = screen
-      .getAllByRole('listitem')
-      .map((li) => li.textContent?.replace(/\u00a0/g, ' '))
+    const items = screen.getAllByRole('listitem').map((li) => seenText(li).replace(/\u00a0/g, ' '))
     expect(items).toEqual(['Sunday School · Sun 9:45 am', 'Morning Worship · Sun 11:00 am'])
     // The list the Contact page has too (tests/int/serviceWording.int.spec.ts)
     expect(screen.getByRole('heading', { level: 2, name: 'Service Times' })).toBeTruthy()
@@ -165,11 +164,7 @@ describe('WhatToExpect', () => {
     render(createElement(WhatToExpect, { content: expectation }))
     const region = screen.getByRole('region', { name: 'What to Expect' })
     expect(within(region).getByRole('heading', { level: 2 })).toBeTruthy()
-    expect(
-      within(region)
-        .getAllByRole('listitem')
-        .map((li) => li.textContent),
-    ).toEqual(expectation.items)
+    expect(within(region).getAllByRole('listitem').map(seenText)).toEqual(expectation.items)
     expect(within(region).getByRole('link', { name: 'What We Believe' }).getAttribute('href')).toBe(
       '/about#beliefs',
     )
