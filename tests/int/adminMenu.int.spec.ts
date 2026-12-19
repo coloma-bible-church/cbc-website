@@ -4,6 +4,7 @@ import { getLocalI18n, type Field, type SanitizedConfig } from 'payload'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { ROLES, type RoleName } from '@/access/roles'
+import { SHORTCUTS } from '@/components/DashboardShortcuts'
 import configPromise, { editTabShown } from '@/payload.config'
 import { MENU_GROUPS } from '@/utilities/adminMenu'
 
@@ -32,7 +33,7 @@ const shownTo = (roles: RoleName[]) => (entity: Shown) => {
 }
 
 /** The admin's menu for an account with `roles`, as Payload's own menu groups it */
-async function menuFor(roles: RoleName[]) {
+async function menuItemsFor(roles: RoleName[]) {
   const i18n = await getLocalI18n({ config, language: 'en' })
   const shown = shownTo(roles)
   const entities = [
@@ -45,7 +46,12 @@ async function menuFor(roles: RoleName[]) {
   const read = (list: Shown[]) =>
     Object.fromEntries(list.filter(shown).map(({ slug }) => [slug, { read: true }]))
   const permissions = { collections: read(config.collections), globals: read(config.globals) }
-  return groupNavItems(entities, permissions as never, i18n).map(({ label, entities }) => [
+  return groupNavItems(entities, permissions as never, i18n)
+}
+
+/** Each of the menu's groups, with the names of its items */
+async function menuFor(roles: RoleName[]) {
+  return (await menuItemsFor(roles)).map(({ label, entities }) => [
     label,
     entities.map((entity) => entity.label),
   ])
@@ -130,6 +136,28 @@ describe('the admin menu', () => {
       'messages',
       'payload-folders',
     ])
+  })
+
+  it('names each item the same in the dashboard’s shortcuts, capitals and all', async () => {
+    const names = new Map(
+      (await menuItemsFor(['admin']))
+        .flatMap(({ entities }) => entities)
+        .map(({ slug, label }) => [slug, label]),
+    )
+    // Their words name the kind of item they open, as a common noun
+    const namedByTheirWords = [
+      'Add a sermon',
+      'Check or fix a bulletin',
+      'Read the messages sent from the Contact page',
+      'Add a hymn',
+      'Post an announcement to GroupMe',
+    ]
+    for (const [label, , opens] of SHORTCUTS) {
+      const name = names.get(opens)
+      expect(name, label).toBeTypeOf('string')
+      if (!namedByTheirWords.includes(label)) expect(label).toContain(name)
+    }
+    expect(SHORTCUTS.map(([label]) => label)).toEqual(expect.arrayContaining(namedByTheirWords))
   })
 
   it('calls the Header global Menu links, keeping its slug', () => {

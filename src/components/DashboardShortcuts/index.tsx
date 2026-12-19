@@ -9,17 +9,18 @@ import './index.scss'
 const baseClass = 'dashboard-shortcuts'
 
 // Each with what it changes, so a person sees only those their roles allow. Each names what it
-// opens as the admin's menu does, unless the words already do ("Add a hymn" opens Hymns).
-const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
+// opens as the admin's menu does, capitals and all ("Change the Home page", "in Pages"), unless its
+// words name that kind of item ("Add a hymn" opens Hymns)
+export const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
   ['Add a sermon', '/collections/sermons/create', 'sermons'],
   // The weekly snapshot saves them, so most visits are to check one, or to replace or add a PDF
   ['Check or fix a bulletin', '/collections/bulletins', 'bulletins'],
-  ['Change the home page', '/globals/home-page', 'home-page'],
+  ['Change the Home page', '/globals/home-page', 'home-page'],
   ['Change the About page', '/globals/about-page', 'about-page'],
   ['Change the Sermons page', '/globals/sermons-page', 'sermons-page'],
   ['Change the Resources page', '/globals/resources-page', 'resources-page'],
   ['Change the Contact page', '/globals/contact-page', 'contact-page'],
-  ['Add or change another page, such as Missions', '/collections/pages', 'pages'],
+  ['Add or change another page in Pages, such as Missions', '/collections/pages', 'pages'],
   ['Add a photo or PDF to Media', '/collections/media/create', 'media'],
   ['Read the messages sent from the Contact page', '/collections/messages', 'messages'],
   ['Add a hymn', '/collections/hymns/create', 'hymns'],
@@ -30,7 +31,11 @@ const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
     '/globals/site-settings',
     'site-settings',
   ],
-  ['Change the menu links at the top and bottom of the website', '/globals/header', 'header'],
+  [
+    'Change the links at the top and bottom of the website in Menu links',
+    '/globals/header',
+    'header',
+  ],
 ]
 
 /**
