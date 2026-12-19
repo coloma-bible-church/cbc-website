@@ -15,7 +15,7 @@ Everything runs in the `rg-cbc-website` resource group (Central US) of the "Micr
 | `strelheedy36tgrl2q`                             | Private storage account for the last build that passed the deploy's smoke test (`releases/last-good.zip`), which a failed deploy goes back to. The website has no key to it. |
 | `stbakheedy36tgrl2q`                             | Backup storage account: database dumps, copies of the media and recordings, and logs. Geo-redundant (a copy in East US 2). The website has no key to it, and nothing in it can be deleted or overwritten for 120 days, by anyone (see [Backups](#backups)). |
 | `logic-jobs-heedy36tgrl2q`                       | Calls `/api/payload-jobs/run` every 5 minutes, which runs scheduled publishing, the bulletin's Sunday snapshot (see [Google](#google)) and any [bulletin previews](#bulletin-previews) still to make. To stop them all, see [Pausing the scheduled jobs](#pausing-the-scheduled-jobs) |
-| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and Contact page message emails from, through the web app's managed identity |
+| `no-reply@colomabible.org` (Microsoft 365)        | Shared mailbox the site sends password-reset and Contact page message emails from, through the web app's managed identity. The [staging site](#staging) sends its password resets from it too. |
 | `ag-cbc-website` and the `alert-*` rules         | Alert emails to the `ALERT_EMAIL` GitHub variable                                                                                |
 | The church's GroupMe bot ([dev.groupme.com/bots](https://dev.groupme.com/bots)) | Posts the admin's announcements to the church's GroupMe group. Its id is the `GROUPME_BOT_ID` secret (see [GroupMe announcements](#groupme-announcements)). |
 | Google Cloud project `coloma-bible-church-website` | Owned by `webmaster@colomabible.org`. Holds the keyless service account `site-reader@coloma-bible-church-website.iam.gserviceaccount.com`, which the site acts as to read the bulletin Doc and the events calendar (see [Google](#google)). Free: no billing account. |
@@ -128,6 +128,7 @@ or, in the Azure portal, open `logic-jobs-heedy36tgrl2q` and choose **Disable**.
 The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at `https://app-staging-<unique>.azurewebsites.net` (the address is in each "Deploy to staging" run's summary), every page says it's the staging site, and search engines are kept away.
 
 - **What it is.** Everything in the `rg-cbc-website-staging` resource group, made by the same [`main.bicep`](../main.bicep) as the live site, with `siteEnvironment=staging`: a B1 web app (`app-staging-<unique>`), a Burstable B1ms PostgreSQL server (`pg-staging-<unique>`) of its own, its own media and recordings storage accounts, its own secrets, and a jobs timer, so scheduled publishing works there too. It has none of the live site's alerts, backup account, backup check or log archive: it's refreshed from the live site's backups instead.
+- **Who signs in.** The live site's editors and admins, with their own accounts, which a refresh copies without their passwords: each sets one there with **Forgot password?** (see [Signing in](#signing-in)). Two test accounts are there too, for the deploy's own check and for testers.
 - **Cost:** about $30 a month: about $13 for the web app and $16 for the PostgreSQL server with its storage, plus the storage accounts, which cost about 2 cents a month for each GB of media and recordings copied into them.
 - **It runs the last build that passed its preflight,** with no rollback. A ref that fails to build, or fails its preflight, never replaces what the staging site has; one that fails after the zip deploy stays, for looking into, until the next deploy. After a refresh, until a build passes, the site answers only "being refreshed" (see [Refreshing its data](#refreshing-its-data)). Nothing done on it reaches the live site, and it can't reach the live site's resources.
 
@@ -143,7 +144,7 @@ Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/d
 
 It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address (assembled by the ref's own [`scripts/assemble-release.sh`](../scripts/assemble-release.sh), or `main`'s for a ref from before it), gives the [test accounts](#test-accounts) their passwords, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s. When the ref is `main`, it also checks that the test admin can sign in; no other ref is sent a test account's password.
 
-A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
+A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. It also sends email as the live site would, with the staging site's identity: password resets without "[Staging]", and forms' emails, which the refresh's placeholder addresses keep from reaching anyone on staff. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
 
 **If a run fails, start a new one** with the same command, not **Re-run failed jobs**: the build holds the staging site’s draft-mode and Server Actions keys, so each run deletes it as it ends, and a re-run of the deploy alone finds no build (“Artifact not found for name: staging-webapp”). A run whose data refresh already finished needs no `refresh_data=true` again.
 
@@ -157,38 +158,51 @@ Deploy only code you've read, a fork's pull request above all: it runs with the 
 2. There, [`scripts/staging-sanitize.sql`](../scripts/staging-sanitize.sql) takes people's details out, in one transaction that checks itself and stops at anything unexpected (below).
 3. Once the ref has built (a ref that can't build leaves the staging site as it was), it replaces the staging site's build with a placeholder that answers "being refreshed", so no branch's code runs against the database while it's replaced, nor makes its migrations again afterwards, then empties the staging database ([`scripts/empty-postgres.sql`](../scripts/empty-postgres.sql)) and restores the result into it. It refuses any database but a `pg-staging-…` server's.
 4. It makes the staging site's own storage accounts hold just the media (the bulletins' PDFs among them) and recordings that the sanitized data names, copied from the backups: never a file the live site has deleted, which the backups keep, and nothing from before the refresh that the data no longer names (files the live site has deleted since, or that were uploaded on the staging site). Only what's missing or has changed is copied, so after the first refresh it's quick. Then the speaker model. The run's summary gives counts only. The live site's storage is never written to; the staging site has no key to it.
-5. The deploy then gives the [test accounts](#test-accounts) their passwords before the ref's build first starts. If the deploy fails, the next one, refreshed or not, adds them.
+5. The deploy then gives the [test accounts](#test-accounts) their passwords before the ref's build first starts. If the deploy fails, the next one, refreshed or not, adds them. Everyone else's password is gone after a refresh, so each person asks for a new one (see [Signing in](#signing-in)).
 
 What the sanitizing takes out, and what it keeps:
 
-- **Emptied:** every account, with its roles, sessions and saved preferences; the [activity log](#activity-log); form submissions and the Contact page's messages; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
-- **Changed,** so no staff address is in the copy: forms' email recipients become `forms@staging.example.test`, or nothing (a Reply-To or From stays only if it's nothing but placeholders for a visitor's answers, like `{{email}}`), and so does Site settings' "Contact form messages go to".
-- **Kept:** everything the site shows, with drafts and earlier versions (pages, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages, header, footer and site settings), the website template's posts, categories, forms, redirects and search until a later migration drops them (see [Pages](#pages)), the old site's records and the migrations that have run. A recording whose speaker someone confirmed keeps it, confirmed by "An editor".
+- **Emptied:** every account's sessions and saved preferences; the [activity log](#activity-log); form submissions and the Contact page's messages; voiceprints, which identify people by their voice (the staging site makes them again from the recordings when someone asks for speaker suggestions); GroupMe posts, which went to the church's members-only group and can name people and their news; and Payload's document locks, job queue (scheduled publishing, as the accounts that set it up) and scratch store.
+- **Changed:** every account keeps its name, email address and roles, but nothing that signs in: its password becomes one that no password can match (its stored hash and salt become `staging: no password`, which Payload can't read as a hash at all), and any reset link, failed sign-ins and lock are cleared (accounts have no API keys). So that no staff address is in the copy, forms' email recipients become `forms@staging.example.test`, or nothing (a Reply-To or From stays only if it's nothing but placeholders for a visitor's answers, like `{{email}}`), and so does Site settings' "Contact form messages go to".
+- **Kept:** everything the site shows, with drafts and earlier versions (pages, sermons, speakers, series, recordings' and media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages, header, footer and site settings), who confirmed each recording's speaker, the website template's posts, categories, forms, redirects and search until a later migration drops them (see [Pages](#pages)), the old site's records and the migrations that have run.
 
-The script lists every table the migrations make as emptied or kept, and stops if the database has one it doesn't know (a table newer than the dump, merged since the last nightly backup, has nothing to take out, so it's skipped). So a pull request that adds a collection must add its tables to one list or the other: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
+The script lists every table the migrations make as emptied or kept, and every column of accounts as kept or changed, and stops if the database has one it doesn't know (a table newer than the dump, merged since the last nightly backup, has nothing to take out, so it's skipped). So a pull request that adds a collection must add its tables to one list or the other, and one that adds a field to accounts (or turns on API keys) must add its columns, clearing anything that signs in: until then its checks fail ([`tests/int/stagingSanitize.int.spec.ts`](../tests/int/stagingSanitize.int.spec.ts), which also runs it on a sample of accounts, and the **Tests on PostgreSQL** check runs the script on the migrated tables). Empty a table that holds anything a visitor or an account typed about a person.
+
+### Signing in
+
+Everyone with an account on the live site has the same account on the staging site, as of its last refresh: the same name, email address and role. Its password isn't copied, so to sign in the first time, and again after each refresh:
+
+1. Open `/admin` on the staging site and choose **Forgot password?** under the sign-in form (the sign-in page says so).
+2. Enter your email address. The staging site emails you a reset link, with the subject "[Staging] Reset your Coloma Bible Church website password". The email says first that it's from the test copy.
+3. Choose a password with the link. It works on the staging site only, until the next refresh; your password on the live site doesn't change. Use a different one from your live password: a branch being tried out runs on the staging site, and sees what's typed there.
+
+Like the live site, it sends at most one reset email to an account every 15 minutes. An account made on the staging site lasts until the next refresh. Someone without an account on the live site can use a [test account](#test-accounts), or an admin can add them on the staging site.
+
+The staging site sends the reset email and no other (see [What's switched off](#whats-switched-off)), once its identity may send email: a [one-time setup](#setting-it-up) by the Microsoft 365 admin. Until then, the reset email never arrives (or **Forgot password?** shows an error), and only the test accounts can sign in.
+
+Anyone signed in to the staging site can see who has accounts (names, email addresses and roles), as on the live site, and so can every branch deployed there: deploy only code you've read.
 
 ### Test accounts
 
-A refresh leaves two accounts, and no others, which every deploy to staging puts back as they should be:
+Every deploy to staging adds two accounts, or puts them back as they should be:
 
 | Account                       | Role   |
 | ----------------------------- | ------ |
 | `staging-admin@example.test`  | Admin  |
 | `staging-editor@example.test` | Editor |
 
-Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each deploy gives the accounts those passwords and their one role, unlocks them and signs them out ([`scripts/staging-accounts.sh`](../scripts/staging-accounts.sh)), before the ref's build starts. Share the passwords only with people who test the site, and never in the repository, an issue or a pull request. Anyone signing in to a branch's build hands it the password they type, so sign in only to code you've read.
+They're for the deploy's own check that signing in works, and for testers without an account of their own. Their passwords are in the accounts file that [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) made, `~/.cbc-website/staging-accounts.txt` on the computer it ran on, outside the repository, and in the staging environment's `STAGING_ADMIN_PASSWORD` and `STAGING_EDITOR_PASSWORD` secrets, which GitHub never shows again. Each deploy gives the accounts those passwords and their one role, unlocks them and signs them out ([`scripts/staging-accounts.sh`](../scripts/staging-accounts.sh)), before the ref's build starts. Share the passwords only with people who test the site and may see who has accounts, and never in the repository, an issue or a pull request. Anyone signing in to a branch's build hands it the password they type, so sign in only to code you've read.
 
 - **New passwords** (if they've been shared too widely, or the file is lost): `scripts/setup-staging.sh --new-passwords`, then deploy to staging. The old ones work until then.
-- **Forgot password** sends nothing on the staging site: use the passwords above.
-- Accounts made on the staging site last until the next refresh.
+- **Forgot password?** is no use for them: `example.test` addresses can't receive email. Use the passwords above.
 
 ### What's switched off
 
 The web app's `SITE_ENVIRONMENT` setting is `staging` ([`src/utilities/siteEnvironment.ts`](../src/utilities/siteEnvironment.ts)), which switches these off in the code, and `main.bicep` withholds what they'd need anyway:
 
-- **Email.** It never sends any: a stand-in logs "Email not sent: the staging site sends no email", with the number of addresses and the subject. The web app has no managed identity, so it couldn't sign in to Microsoft 365 anyway. The Contact page's form still keeps what's sent under **Messages**.
+- **Email, but for password resets.** It sends the password-reset email that **Forgot password?** asks for, as the live site does, through Microsoft 365 as `no-reply@colomabible.org` with its own managed identity, with "[Staging] " before the subject and a first line saying it's from the test copy ([`src/email/adapter.ts`](../src/email/adapter.ts)). It sends nothing else: not the Contact page's messages (its form still keeps what's sent under **Messages**), nor a form's emails, nor anything else a branch's code asks Payload to send. For each of those it logs "Email not sent: the staging site sends only password-reset emails", with the number of addresses and the subject. Exchange lets its identity send only as `no-reply@colomabible.org`, as it does the live site's, and read no mail.
 - **GroupMe.** It has no bot id, and the admin's form says posting is switched off.
-- **Google.** It has no Google settings or identity: no Sunday snapshot (upload bulletins by hand to try them out), and the Events page shows its fallback. The admin says Google is switched off.
+- **Google.** It has no Google settings, and Google doesn't trust its identity: no Sunday snapshot (upload bulletins by hand to try them out), and the Events page shows its fallback. The admin says Google is switched off.
 - **Search engines.** `robots.txt` disallows everything, every response has `X-Robots-Tag: noindex`, and every page a `noindex` meta tag. The workflow writes the `robots.txt` itself, so even a branch from before the staging site can't change it; such a branch sends the header only from the `azurewebsites.net` address (see [Deploying a branch](#deploying-a-branch)).
 - **Saying so.** A yellow band at the top of every page, above the admin, and on the admin's sign-in page says it's the staging site.
 
@@ -196,7 +210,7 @@ The web app's `SITE_ENVIRONMENT` setting is `staging` ([`src/utilities/siteEnvir
 
 - **`id-cbc-website-staging`** (in `rg-cbc-website-identity`) applies `main.bicep` and deploys. It's a Contributor on `rg-cbc-website-staging` only, and GitHub can sign in as it only from a job in the `staging` environment, which only `main` may deploy to. The deploy's preflight runs the ref's build on a runner signed in as it, but in a container that can't reach the sign-in, as in the live site's deploy. That job takes only `release.zip` from the build's artifact, downloaded away from `main`'s scripts and checked for links and paths outside its folder, and holds no token that can change workflow runs: a last job of its own, which signs in to nothing, deletes the artifact.
 - **`id-cbc-website-drill`**, the restore drill's identity, refreshes the data: it reads the backups' `database`, `media`, `sermons` and `voice-models` containers, and is a Contributor on `rg-cbc-website-staging` and `rg-cbc-website-drill`. The refresh job runs only `main`'s scripts and pinned tools, none of the ref's code.
-- **The staging web app** has no identity and holds only its own storage accounts' keys and database password: no key to the live site's storage or the backups.
+- **The staging web app** holds only its own storage accounts' keys and database password: no key to the live site's storage or the backups. Its managed identity may only send email as `no-reply@colomabible.org` (Exchange's "RBAC for Applications", as for the live site; see [Email](#email)); it has no Azure roles, and Google doesn't trust it. The site's code sends only password resets with it, but a branch's code could send any email as that mailbox, to anyone: another reason to deploy only code you've read.
 - **Its secrets** are the staging environment's, all starting `STAGING_` (`STAGING_PAYLOAD_SECRET`, `STAGING_PREVIEW_SECRET`, `STAGING_CRON_SECRET`, `STAGING_POSTGRES_ADMIN_PASSWORD`, `STAGING_ADMIN_PASSWORD`, `STAGING_EDITOR_PASSWORD`), with the identity's client id as `AZURE_STAGING_CLIENT_ID`. Their names differ from the live site's, so a missing one stops the workflow rather than falling back to the live site's secret. The resource group is the `STAGING_RESOURCE_GROUP` repository variable.
 
 ### Setting it up
@@ -210,6 +224,14 @@ gh workflow run "Deploy to staging" --ref main -f ref=main -f refresh_data=true
 ```
 
 The script makes no resources that cost money: the resource group, the identity and its access, the `staging` environment with its secrets (made on your computer, handed to `gh` on its standard input, never shown), and the test accounts' passwords. It's safe to run again. The workflow's first run builds the site.
+
+Then, once, so that people can [sign in](#signing-in) with their own accounts, the Microsoft 365 admin lets the staging web app's identity send the password-reset emails, after a deploy to staging from `main` has given the web app its identity. As for the live site (see [Email](#email)), it needs PowerShell 7.6+, the ExchangeOnlineManagement module and the Azure CLI signed in to the church's tenant:
+
+```powershell
+pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address> -Staging
+```
+
+It gives the staging identity the live site's permission, limited the same way to `no-reply@colomabible.org`, and checks it can't send as anyone else. It changes nothing for the live site. Exchange can take up to two hours to let the first email through. Run it again if the staging site is ever taken down and set up again, which gives its web app a new identity.
 
 ### A domain of its own (optional)
 
@@ -237,7 +259,7 @@ gh api -X DELETE "repos/{owner}/{repo}/environments/staging"
 gh variable delete STAGING_RESOURCE_GROUP
 ```
 
-Then remove the drill identity's read access to the backups' `voice-models` container (`az role assignment list --all --assignee <the drill identity's principal id> -o table` lists it), the `staging` DNS records if there are any, and the accounts file.
+Then remove the drill identity's read access to the backups' `voice-models` container (`az role assignment list --all --assignee <the drill identity's principal id> -o table` lists it), the `staging` DNS records if there are any, and the accounts file. In Exchange Online PowerShell, remove the staging identity's permission to send email (`Get-ManagementRoleAssignment -Role 'Application Mail.Send'` lists it as `Website Mail.Send (app-staging-<unique>)`; remove it with `Remove-ManagementRoleAssignment`, and its service principal with `Remove-ServicePrincipal`): the deleted identity can't use it, but it's tidier gone.
 
 ### Approving production deploys (optional, later)
 
@@ -681,7 +703,7 @@ The site sends password-reset emails and the [Contact page's messages](#messages
 pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address>
 ```
 
-The [staging site](#staging) never sends email: it has no identity, and its code logs "Email not sent" instead.
+The [staging site](#staging) sends only password-reset emails, from the same mailbox, with its own identity, which `-Staging` gives the same limited permission (see the staging site's [Setting it up](#setting-it-up)). Everything else it logs as "Email not sent" instead.
 
 If sending fails, the error is in the app's logs ("Error sending email"). `ErrorAccessDenied` means the identity isn't authorized for the mailbox yet: re-run the script, and allow up to two hours for Exchange to pick up new permissions.
 
@@ -715,7 +737,7 @@ The bot belongs to the GroupMe account that made it, and only that account can d
 
 GroupMe can't give a bot a new id, so to change it (because it may have leaked, or the bot's owner is leaving), replace the bot:
 
-1. Make a new bot, as in [Setting it up](#setting-it-up), steps 1 and 2.
+1. Make a new bot, as in [Setting it up](#setting-it-up-1), steps 1 and 2.
 2. Run `gh secret set GROUPME_BOT_ID` with the new bot's id, then `gh workflow run "Deploy to Azure"`.
 3. Once the deploy has finished, the old bot's owner deletes it at [dev.groupme.com/bots](https://dev.groupme.com/bots). Its id stops working, so whoever has it can't post.
 4. Post a test announcement.
