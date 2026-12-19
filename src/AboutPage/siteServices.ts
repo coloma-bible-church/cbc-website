@@ -53,7 +53,7 @@ export function serviceNote(services: SiteService[], id: string | null | undefin
     return 'Site settings has no services yet. Add them there (in the left menu), then pick one here.'
   }
   if (id) {
-    return 'This row’s service is no longer in Site settings, so the page shows no time for it. Pick one from the list.'
+    return 'This row’s service is no longer in Site settings, so the page shows no time for it, and leaves the row out if it has no name of its own. Pick one from the list.'
   }
   return 'Pick the service this row is about. The page shows its day and time from Site settings.'
 }

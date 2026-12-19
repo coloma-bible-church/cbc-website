@@ -651,8 +651,74 @@ describe('the sections’ content from plain data', () => {
         { ...morning, name: ' Lord’s Day Worship ' },
       ]),
     ).toEqual(['Sunday School', 'Sunday Morning Worship', 'Prayer', 'Lord’s Day Worship'])
-    // With neither, nothing: the row's service is gone from Site settings
-    expect(names([{ ...school, name: '', service: 'gone' }])).toEqual([''])
+  })
+
+  it('leaves out a row with no name of its own whose service is gone, keeping the others’ photos', async () => {
+    const data = await import('@/AboutPage/data')
+    const [school, morning, evening] = ABOUT_DEFAULTS.services
+    const prayer = { name: '', service: '6b2363451c7f06758396ec39', lines: [] }
+    const rows = (first: NonNullable<AboutPage['services']>[number]) => [
+      first,
+      { ...morning, name: 'Lord’s Day Worship', service: 'gone' },
+      { ...evening, name: '' },
+      prayer,
+    ]
+    const content = (services: AboutPage['services']) =>
+      data.toAboutContent({ about: { ...ABOUT_DEFAULTS, services }, settings, photos: BUILT_IN })
+        .services
+    const gone = content(rows({ ...school, name: '', service: 'gone' }))
+    // No nameless heading: the row is left out until an editor picks another service. One with a
+    // name of its own stays, without a time.
+    expect(gone.map(({ name, when }) => [name, when])).toEqual([
+      ['Lord’s Day Worship', ''],
+      ['Sunday Evening Worship', 'Sunday, 6:00\u00a0pm'],
+      ['Prayer', 'Thursday, 7:00\u00a0pm'],
+    ])
+    expect(content([{ ...school, name: null, service: 'gone' }])).toEqual([])
+    // The others' photos are the ones they have with that row's service picked again
+    const picked = content(rows({ ...school, name: '' }))
+    expect(picked[0].name).toBe('Sunday School')
+    expect(gone.map(({ photo }) => photo)).toEqual(picked.slice(1).map(({ photo }) => photo))
+  })
+
+  it('keeps the built-in photos with Site settings’ services saved before their ids were fixed', async () => {
+    const data = await import('@/AboutPage/data')
+    // Site settings saved with ids Payload made up, as the live site's were, and services named as
+    // the defaults, whatever their case or spaces
+    const made = (n: number) => `6b23634${n}1c7f06758396ec39`
+    const saved: Pick<SiteSetting, 'serviceTimes'> = {
+      serviceTimes: [
+        ...DEFAULT_SERVICE_TIMES.map((service, n) => ({ ...service, id: made(n) })),
+        { id: made(9), name: ' sunday school ', day: 'sunday', time: '9:45 am' },
+      ],
+    }
+    const [school, morning, evening, wednesday] = ABOUT_DEFAULTS.services
+    const photosOf = (services: AboutPage['services']) =>
+      data
+        .toAboutContent({
+          about: { ...ABOUT_DEFAULTS, services },
+          settings: saved,
+          photos: BUILT_IN,
+        })
+        .services.map(({ photo }) => photo)
+    // Reordered, and the rows renamed on the About page
+    expect(
+      photosOf([
+        { ...wednesday, service: made(3), name: 'Prayer Meeting' },
+        { ...school, service: made(0), name: '' },
+        { ...morning, service: made(1) },
+        { ...evening, service: made(2), name: 'Evening' },
+      ]),
+    ).toEqual([3, 0, 1, 2].map((n) => BUILT_IN.services[n]))
+    // Deleting a row doesn't move the others'; a name differing only in case or spaces still matches
+    expect(
+      photosOf([
+        { ...evening, service: made(2) },
+        { ...school, service: made(9), name: null },
+      ]),
+    ).toEqual([BUILT_IN.services[2], BUILT_IN.services[0]])
+    // A service Site settings no longer has goes by the row's own name
+    expect(photosOf([{ ...wednesday, service: 'gone' }])).toEqual([BUILT_IN.services[3]])
   })
 })
 
@@ -684,7 +750,7 @@ describe('picking a service in the admin', () => {
       'Pick the service this row is about. The page shows its day and time from Site settings.',
     )
     expect(serviceNote(services, 'gone')).toBe(
-      'This row’s service is no longer in Site settings, so the page shows no time for it. Pick one from the list.',
+      'This row’s service is no longer in Site settings, so the page shows no time for it, and leaves the row out if it has no name of its own. Pick one from the list.',
     )
     expect(serviceNote([], null)).toMatch(/^Site settings has no services yet/)
 
