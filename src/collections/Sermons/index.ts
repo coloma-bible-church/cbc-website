@@ -17,6 +17,7 @@ import { newEpisodeGuid } from '../../sermons/podcast'
 import { SERVICES, sermonSlug } from '../../sermons/services'
 import { sermonPath } from '../../sermons/urls'
 import { capPublicReads } from '../../hooks/capPublicReads'
+import { noteLiveState } from '../../utilities/draftSaves'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { possibleDuplicatesEndpoint } from './endpoints/possibleDuplicates'
 import { voiceCheckEndpoint, voiceConfirmEndpoint, voiceMatchesEndpoint } from './endpoints/voice'
@@ -360,8 +361,9 @@ export const Sermons: CollectionConfig<'sermons'> = {
   hooks: {
     beforeOperation: [capPublicReads(), noteRestoreAsDraft],
     beforeValidate: [sermonAddress],
-    // Turning a duplicate away first saves deriving the rest
-    beforeChange: [preventDuplicates, deriveSermonFields],
+    // Turning a duplicate away first saves deriving the rest. noteLiveState notes what the site
+    // shows of the sermon until now, for revalidateSermon.
+    beforeChange: [preventDuplicates, deriveSermonFields, noteLiveState],
     // Revalidating first, so a failure taking back a confirmation can't keep pages stale
     afterChange: [revalidateSermon, forgetSpeakerConfirmation],
     afterDelete: [revalidateSermonDelete],

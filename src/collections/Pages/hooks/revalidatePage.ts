@@ -4,14 +4,15 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 
 import type { Page } from '@/payload-types'
 import { PAGES_TAG } from '@/utilities/cacheTags'
-import { savedOnlyADraft } from '@/utilities/draftSaves'
+import { liveBefore, savedOnlyADraft } from '@/utilities/draftSaves'
 
 // Expired at once, so a page just published shows on the next look, not the one after
 const expirePages = () => revalidateTag(PAGES_TAG, { expire: 0 })
 
 /**
  * Shows a publish, an unpublish or a new address at once. A draft or an autosave of a published
- * page leaves the site, and its caches, as they were.
+ * page leaves the site, and its caches, as they were. What the site showed until now is as
+ * noteLiveState noted it before the save: previousDoc is a pending draft whenever there is one.
  */
 export const revalidatePage: CollectionAfterChangeHook<Page> = async ({
   doc,
@@ -20,7 +21,8 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = async ({
 }) => {
   const { payload, context } = req
   if (context.disableRevalidate) return doc
-  if (await savedOnlyADraft({ collection: 'pages', doc, previousDoc, req })) return doc
+  const before = liveBefore(req, 'pages', doc.id, previousDoc)
+  if (await savedOnlyADraft({ collection: 'pages', doc, before, req })) return doc
 
   if (doc._status === 'published') {
     payload.logger.info(`Revalidating page at path: /${doc.slug}`)
@@ -29,11 +31,8 @@ export const revalidatePage: CollectionAfterChangeHook<Page> = async ({
   }
 
   // If the page was published, its old address too
-  if (
-    previousDoc?._status === 'published' &&
-    (doc._status !== 'published' || previousDoc.slug !== doc.slug)
-  ) {
-    revalidatePath(`/${previousDoc.slug}`)
+  if (before.published && (doc._status !== 'published' || before.slug !== doc.slug)) {
+    revalidatePath(`/${before.slug}`)
     expirePages()
   }
   return doc

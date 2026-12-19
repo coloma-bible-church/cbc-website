@@ -12,6 +12,7 @@ import { PAGE_BLOCKS } from '@/blocks'
 import { photo } from '@/fields/photo'
 import { capPublicReads } from '@/hooks/capPublicReads'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
+import { noteLiveState } from '@/utilities/draftSaves'
 import { generatePreviewPath } from '@/utilities/generatePreviewPath'
 import { revalidateDelete, revalidatePage } from './hooks/revalidatePage'
 
@@ -150,6 +151,8 @@ export const Pages: CollectionConfig<'pages'> = {
   ],
   hooks: {
     beforeOperation: [capPublicReads()],
+    // Notes what the site shows of the page until now, for revalidatePage
+    beforeChange: [noteLiveState],
     afterChange: [revalidatePage],
     afterDelete: [revalidateDelete],
   },
