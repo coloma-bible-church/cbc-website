@@ -75,7 +75,7 @@ describe('the Home page global', () => {
     const expectTab = HomePageConfig.fields
       .flatMap((field) => (field.type === 'tabs' ? field.tabs : []))
       .find((tab) => 'name' in tab && tab.name === 'whatToExpect')
-    expect(expectTab?.description).toContain('Sunday Morning Worship')
+    expect(expectTab?.description).toContain('the About page’s Morning Worship lines')
   })
 
   it('starts with the agreed words, in the admin and on the site', () => {

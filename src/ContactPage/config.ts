@@ -5,16 +5,17 @@ import { CONTACT_DEFAULTS, CONTACT_DESCRIPTION } from './defaults'
 
 /**
  * What the Contact page says, and its photo, in tabs in the order the page shows them. The page
- * is fixed: editors change words and the photo. The address, phone number, email address and
- * service times come from Site settings.
+ * is fixed: editors change words and the photo. The address, phone number and email address come
+ * from Site settings, and the service times from the About page's Services, with their names and
+ * times from the church's Google Calendar.
  */
 export const ContactPage: GlobalConfig = {
   ...pageGlobalBase(
     'contact-page',
     '/contact',
-    'What the Contact page says, and its photo. The address, phone number, email address and ' +
-      'service times come from Site settings (in the left menu), so they’re the same as on the ' +
-      'home page.',
+    'What the Contact page says, and its photo. The address, phone number and email address come ' +
+      'from Site settings (in the left menu). The service times come from the About page’s ' +
+      'Services, with their names and times from the church’s Google Calendar.',
   ),
   label: 'Contact page',
   fields: [
@@ -42,8 +43,8 @@ export const ContactPage: GlobalConfig = {
           name: 'body',
           label: 'Words on the page',
           description:
-            'The words above the church’s address, phone number, email address and service times ' +
-            '(those come from Site settings) and the map.',
+            'The words above the church’s address, phone number and email address (from Site ' +
+            'settings), its service times (from the About page’s Services) and the map.',
           fields: [
             {
               name: 'intro',

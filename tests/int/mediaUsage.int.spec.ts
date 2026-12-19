@@ -11,6 +11,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { samplePdf } from '@/bulletins/preview/samplePdf'
 import { sundayValue } from '@/bulletins/sunday'
+import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
 import { HOME_DEFAULTS } from '@/HomePage/defaults'
 import { mediaFields, mediaUsage, stillUsedMessage } from '@/media/usage'
 import { UsedIn } from '@/media/UsedIn'
@@ -304,6 +305,24 @@ describe('deleting a Media item', () => {
       'This PDF is used in About page > Constitution > PDF (draft). Choose another PDF there, ' +
         'or remove it, before deleting this one.',
     )
+  })
+
+  it('names an About page service by the service it picked on the church’s calendar', async () => {
+    const photo = await addPhoto()
+    // The second row picked Morning Worship, and still has the name it had before the calendar
+    const services = ABOUT_DEFAULTS.services.map((row, i) =>
+      i === 1 ? { ...row, name: 'Sunday Morning Worship', photo: photo.id } : row,
+    )
+    const draft = (data: Record<string, unknown>) =>
+      payload.updateGlobal({ slug: 'about-page', data, draft: true, context: quiet })
+    await draft({ services })
+    try {
+      expect((await usage(photo.id)).map(({ where }) => where)).toEqual([
+        'About page > Services > Morning Worship > Photo',
+      ])
+    } finally {
+      await draft({ services: ABOUT_DEFAULTS.services })
+    }
   })
 
   it('isn’t held up by the bulletin whose preview it is, which the website makes again', async () => {

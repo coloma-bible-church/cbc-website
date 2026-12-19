@@ -125,36 +125,29 @@ describe('the About page global’s shape and defaults', () => {
   })
 
   it('picks each service from the calendar, and no longer asks for a time of its own', () => {
-    expect(configField('services.calendarService')).toMatchObject({ type: 'text' })
-    // Its Site settings service is no longer needed, so a row can be saved without one
-    const service = configField('services.service')
-    expect(service).not.toHaveProperty('required')
-    expect(service).not.toHaveProperty('validate')
-    expect(service).toMatchObject({
+    expect(configField('services.calendarService')).toMatchObject({
       type: 'text',
       admin: {
         components: {
-          Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',
-          Diff: '@/AboutPage/SiteServiceAdmin#SiteServiceDiff',
+          Field: '@/AboutPage/CalendarServiceAdmin#CalendarServiceField',
+          Diff: '@/AboutPage/CalendarServiceAdmin#CalendarServiceDiff',
         },
       },
     })
-    // Its own time is gone: the time is only ever Site settings'
+    // Its Site settings service is no longer needed, so a row can be saved without one; it's
+    // hidden, and the form keeps its value until a later release drops it
+    const service = configField('services.service')
+    expect(service).not.toHaveProperty('required')
+    expect(service).not.toHaveProperty('validate')
+    expect(service).toMatchObject({ type: 'text', admin: { hidden: true } })
+    // Its own time is gone: the time is only ever the calendar's
     expect(() => configField('services.time')).toThrow('No field services.time')
   })
 
-  it('takes each service’s name from Site settings, unless the row gives its own', () => {
+  it('no longer lets a row name its service: the page shows the calendar’s title', () => {
     const name = configField('services.name')
-    expect(name).toMatchObject({
-      type: 'text',
-      label: 'Name on the About page',
-      admin: { description: 'Optional. Leave empty to use the service’s name in Site settings.' },
-    })
+    expect(name).toMatchObject({ type: 'text', admin: { hidden: true } })
     expect(name).not.toHaveProperty('required')
-    // Under the service it overrides
-    const row = configField('services') as { fields: Field[] }
-    const names = row.fields.map((field) => ('name' in field ? field.name : ''))
-    expect(names.indexOf('service')).toBeLessThan(names.indexOf('name'))
   })
 
   it('needs at least one section in “What we believe”', () => {

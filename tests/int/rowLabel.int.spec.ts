@@ -143,7 +143,7 @@ describe('the lists’ row labels', () => {
         .map(({ path, options }) => [`${where}.${path}`, options]),
     )
     expect(Object.fromEntries(others)).toEqual({
-      'about.services': '@/AboutPage/SiteServiceAdmin#SiteServiceRowLabel',
+      'about.services': '@/AboutPage/CalendarServiceAdmin#CalendarServiceRowLabel',
       'siteSettings.serviceTimes': '@/SiteSettings/RowLabel#ServiceRowLabel',
     })
   })

@@ -2,7 +2,6 @@
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { PhotoRows } from '@/blocks/PhotoRows/config'
 import type { User } from '@/payload-types'
 import { SiteSettings } from '@/SiteSettings/config'
 import {
@@ -110,17 +109,6 @@ describe('Site settings in the admin', () => {
       'renaming one here renames it on the About page too, unless the About page gives it its ' +
         'own name',
     )
-  })
-
-  // A service's time is kept here, once; a Photo rows block in Pages points here rather than
-  // inviting it typed again
-  it('is where the Photo rows block sends an editor for a service’s time', () => {
-    const rows = PhotoRows.fields.find((f) => 'name' in f && f.name === 'rows')
-    const detail =
-      rows && 'fields' in rows ? rows.fields.find((f) => 'name' in f && f.name === 'detail') : null
-    const help = String((detail?.admin as { description?: string } | undefined)?.description)
-    expect(help).toContain('For a regular service, use its time from Site settings')
-    expect(help).not.toMatch(/9:45/)
   })
 
   // The maps are Google's embed of where the church is today (src/components/ChurchMap)

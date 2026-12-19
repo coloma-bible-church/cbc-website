@@ -11,14 +11,16 @@ import { HOME_DEFAULTS } from './defaults'
  * What the home page says, and its photos, in tabs in the order the page shows them. The design
  * is a fixed page, so editors fill in words and choose photos; they can't remove, add or reorder
  * its sections. The bulletin, the newest sermon and the newest hymns come from their own
- * collections, and the service times from Site settings.
+ * collections, and the service times from the About page's Services, with their names and times
+ * from the church's Google Calendar.
  */
 export const HomePage: GlobalConfig = {
   ...pageGlobalBase(
     'home-page',
     '/',
-    'What the home page says, and its photos. The service times come from Site settings. The ' +
-      'bulletin, the newest sermon and the newest hymns appear by themselves.',
+    'What the home page says, and its photos. The service times come from the About page’s ' +
+      'Services, with their names and times from the church’s Google Calendar. The bulletin, the ' +
+      'newest sermon and the newest hymns appear by themselves.',
   ),
   label: 'Home page',
   fields: [
@@ -30,7 +32,8 @@ export const HomePage: GlobalConfig = {
           label: 'Top of the page',
           description:
             'The big photo at the top, with the heading and buttons. The service times beside ' +
-            'them come from Site settings.',
+            'them come from the About page’s Services, with their names and times from the ' +
+            'church’s Google Calendar.',
           fields: [
             {
               name: 'heading',
@@ -80,7 +83,7 @@ export const HomePage: GlobalConfig = {
           label: 'What to expect',
           description:
             'A photo beside a heading, a few words, a short list and a button. The list echoes ' +
-            'the About page’s Sunday Morning Worship lines (About page > Services), so when you ' +
+            'the About page’s Morning Worship lines (About page > Services), so when you ' +
             'change one, look at the other.',
           fields: [
             {
@@ -212,7 +215,11 @@ export const HomePage: GlobalConfig = {
         },
         metaTab({
           pageName: 'home page',
-          fallback: { made: 'one made from the address and service times in Site settings' },
+          fallback: {
+            made:
+              'one made from the address in Site settings and the service times from the ' +
+              'church’s calendar',
+          },
         }),
       ],
     },
