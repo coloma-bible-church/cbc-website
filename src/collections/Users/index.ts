@@ -90,7 +90,8 @@ export const Users: CollectionConfig = {
       },
       admin: {
         components: {
-          Description: '@/collections/Users/RolesDescription#RolesDescription',
+          // The checkboxes and what each role allows, in one group (RolesField)
+          Field: '@/collections/Users/RolesField#RolesField',
         },
       },
     },

@@ -3,6 +3,8 @@
 // The sentence, then the list under it, rather than side by side
 .field-description-roles {
   display: block;
+  // Payload's pale gray help text is under 4.5:1 on white; this reads in light and dark mode
+  color: var(--theme-elevation-800);
 
   & p {
     margin: 0 0 base(0.25);
