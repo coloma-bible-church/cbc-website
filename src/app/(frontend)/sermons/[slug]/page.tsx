@@ -21,7 +21,7 @@ import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
 import { getSermon, getSermonDraft, sermonListPath } from '@/sermons/queries'
-import { seriesPath, servicePath, speakerPath } from '@/sermons/urls'
+import { seriesPath, sermonPath, servicePath, speakerPath } from '@/sermons/urls'
 import { getPreviewUser } from '@/utilities/drafts'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { curlyQuotes } from '@/utilities/typography'
@@ -168,7 +168,13 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
           </dl>
 
           <div className="scroll-mt-header" id="listen">
-            <SermonPlayer audio={sermon.audio} className="mt-8" title={title} />
+            <SermonPlayer
+              audio={sermon.audio}
+              className="mt-8"
+              href={sermonPath(sermon)}
+              speaker={speaker && curlyQuotes(speaker.name)}
+              title={title}
+            />
           </div>
 
           {sermon.description && <p className="mt-8 whitespace-pre-line">{sermon.description}</p>}

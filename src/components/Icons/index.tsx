@@ -1,6 +1,8 @@
 // The site's icons, as Josh drew them for the design. His exports are in design/figma/icons/, where
 // manifest.json says which Figma layer each one is and where the design uses it; these are the same
-// drawings without their fixed colors. The sermon play button draws its own (SermonPlayButton).
+// drawings without their fixed colors. The sermon play button draws its own (SermonPlayButton). The
+// design has no player controls, so the sermon player's (SkipBack15Icon to ThinCloseIcon, below)
+// aren't his: they're drawn in the same thin 1px line as his chevrons and arrows.
 //
 // Each takes its color from the text around it (currentColor). Leave it that way where you can: in
 // Windows' high contrast mode an icon with a color class of its own (text-navy) keeps that color,
@@ -154,5 +156,48 @@ export const BulletinIcon: React.FC<IconProps> = ({ className, ...props }) => (
       d="M41.7 41C41.5 41 41.4 41.1 41.3 41.2C41.1 41.3 41.1 41.5 41.1 41.7V47.6H10.9V41.7C10.9 41.5 10.9 41.3 10.7 41.2C10.6 41.1 10.4 41 10.3 41C10.1 41 9.9 41.1 9.8 41.2C9.7 41.3 9.6 41.5 9.6 41.7V48.3C9.6 48.4 9.7 48.6 9.8 48.7C9.9 48.8 10.1 48.9 10.3 48.9H41.7C41.9 48.9 42.1 48.8 42.2 48.7C42.3 48.6 42.4 48.4 42.4 48.3V41.7C42.4 41.5 42.3 41.3 42.2 41.2C42.1 41.1 41.9 41 41.7 41Z"
       fill="currentColor"
     />
+  </Svg>
+)
+
+// The sermon player's: a 24 x 24 circle of radius 9 round (12, 13), open at the top on the side the
+// arrow turns towards, with the seconds it skips inside it
+
+/** Back 15 seconds: the arrow turning back, to the left, round "15", 24 x 24 */
+export const SkipBack15Icon: React.FC<IconProps> = (props) => (
+  <Svg height={24} width={24} {...props}>
+    <path d="M12 4A9 9 0 1 1 4.21 8.5M14.5 1.5L12 4L14.5 6.5" stroke="currentColor" />
+    <path
+      d="M8.6 10.6L10.1 9.5V16.5M15.6 9.5H12.3L11.9 12.6C12.3 12.2 12.9 12 13.5 12C14.8 12 15.7 12.9 15.7 14.25C15.7 15.6 14.8 16.5 13.5 16.5C12.7 16.5 12.1 16.2 11.7 15.6"
+      stroke="currentColor"
+    />
+  </Svg>
+)
+
+/** Forward 30 seconds: the same drawing turned the other way, round "30", 24 x 24 */
+export const SkipForward30Icon: React.FC<IconProps> = (props) => (
+  <Svg height={24} width={24} {...props}>
+    <path d="M12 4A9 9 0 1 0 19.79 8.5M9.5 1.5L12 4L9.5 6.5" stroke="currentColor" />
+    <path
+      d="M8 10.2C8.4 9.7 9 9.5 9.6 9.5C10.7 9.5 11.4 10.2 11.4 11.1C11.4 12 10.7 12.7 9.6 12.7H9.1M9.6 12.7C10.8 12.7 11.6 13.5 11.6 14.6C11.6 15.7 10.8 16.5 9.6 16.5C8.9 16.5 8.2 16.2 7.8 15.6M14.4 9.5C13.3 9.5 12.6 10.9 12.6 13C12.6 15.1 13.3 16.5 14.4 16.5C15.5 16.5 16.2 15.1 16.2 13C16.2 10.9 15.5 9.5 14.4 9.5Z"
+      stroke="currentColor"
+    />
+  </Svg>
+)
+
+/**
+ * Start over: a line, and a play triangle pointing back to it, shaped as Josh's are, 24 x 24 (the
+ * drawing 11 tall, in the middle)
+ */
+export const StartOverIcon: React.FC<IconProps> = (props) => (
+  <Svg height={24} width={24} {...props}>
+    <path d="M6.5 6.5V17.5" stroke="currentColor" />
+    <path d="M17.5 6.5V17.5L8.5 12Z" fill="currentColor" />
+  </Svg>
+)
+
+/** Closing the sermon player: a cross in the thin 1px line, 16 x 16 */
+export const ThinCloseIcon: React.FC<IconProps> = (props) => (
+  <Svg height={16} width={16} {...props}>
+    <path d="M1.5 1.5L14.5 14.5M14.5 1.5L1.5 14.5" stroke="currentColor" />
   </Svg>
 )

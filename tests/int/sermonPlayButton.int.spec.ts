@@ -5,69 +5,12 @@ import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { SermonListItem } from '@/sermons/queries'
+import { FakeAudio } from '../helpers/fakeAudio'
 
 const ID = '4f1c2b3a-1111-4222-8333-944455556666'
 const SRC = `/sermons/audio/${ID}.mp3`
 const TITLE = 'Babylon and the People of God'
 const STORAGE_KEY = 'cbc-sermon-progress'
-
-/** The browser's audio element, as far as the player uses it; the tests move it along by hand */
-class FakeAudio extends EventTarget {
-  static last: FakeAudio
-  preload = ''
-  paused = true
-  ended = false
-  error: { code: number } | null = null
-  duration = NaN
-  currentTime = 0
-  played: string[] = []
-  #src = ''
-  constructor() {
-    super()
-    FakeAudio.last = this
-  }
-  get src() {
-    return this.#src
-  }
-  // A new recording starts from nothing, as the browser's load does
-  set src(value: string) {
-    this.#src = value
-    Object.assign(this, { paused: true, ended: false, error: null, duration: NaN, currentTime: 0 })
-  }
-  play = vi.fn(() => {
-    this.paused = false
-    this.ended = false
-    this.played.push(this.#src)
-    this.fire('play')
-    return Promise.resolve()
-  })
-  pause = vi.fn(() => {
-    if (this.paused) return
-    this.paused = true
-    this.fire('pause')
-  })
-  fire(type: string) {
-    act(() => {
-      this.dispatchEvent(new Event(type))
-    })
-  }
-  /** Loads the recording's length, then plays on to `seconds` */
-  playTo(seconds: number, duration = 1500) {
-    if (Number.isNaN(this.duration)) {
-      this.duration = duration
-      this.fire('loadedmetadata')
-    }
-    this.currentTime = seconds
-    this.fire('timeupdate')
-  }
-  finish() {
-    this.currentTime = this.duration
-    this.paused = true
-    this.ended = true
-    this.fire('pause')
-    this.fire('ended')
-  }
-}
 
 // Each test starts with a fresh player, as a new visit would
 const load = async () => {

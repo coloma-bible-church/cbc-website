@@ -157,6 +157,10 @@ export function clock(seconds: number): string {
     : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, '0')}:${s}`
 }
 
+/** Where the seek slider is, as screen readers say it: "12:05 of 45:10" */
+export const positionText = (position: number, duration: number) =>
+  `${clock(position)} of ${clock(duration)}`
+
 /** "18 min", "1 hr 5 min": what's left, never less than a minute */
 function minutesLeft(seconds: number): string {
   const minutes = Math.max(1, Math.floor(seconds / 60))

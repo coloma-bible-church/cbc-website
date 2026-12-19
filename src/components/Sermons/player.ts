@@ -1,12 +1,16 @@
-// The one audio element that plays sermons from their cards, and what it's up to. Starting a
-// sermon stops the one before it. Its place in each sermon is remembered in the browser
-// (localStorage, see ./progress.ts), so a visitor who comes back can resume where they left off.
+// The one audio element that plays sermons, from their cards, their own pages and the now-playing
+// bar, and what it's up to. Starting a sermon stops the one before it. Its place in each sermon is
+// remembered in the browser (localStorage, see ./progress.ts), so a visitor who comes back can
+// resume where they left off.
 //
-// The cards follow it through useProgress. It does nothing while paused: the audio element's own
-// events drive everything, with no timers. While playing, the time left changes once a second and
-// the ring only when it has grown about half a pixel.
+// Everything that shows a sermon follows it through useProgress, and the bar through useNowPlaying.
+// It does nothing while paused: the audio element's own events drive everything, with no timers.
+// While playing, the times change once a second and the ring only when it has grown about half a
+// pixel. Where the browser has the Media Session API, the lock screen and the system's media
+// controls show the sermon and work it too.
 import { useSyncExternalStore } from 'react'
 
+import { SITE_NAME } from '@/utilities/siteName'
 import {
   MIN_REMEMBERED,
   NOT_STARTED,
@@ -22,6 +26,26 @@ import {
   type Progress,
 } from './progress'
 
+/** A sermon, as the player needs it */
+export type Track = {
+  /**
+   * The recording's address: the site's own (/sermons/audio/<public id>.mp3) wherever there is
+   * one, as its place is remembered by it
+   */
+  src: string
+  title: string
+  /** Who preached it, for the bar and the lock screen */
+  speaker?: string | null
+  /** The sermon's own page, which the bar's title links to */
+  href?: string
+  /** The recording's length in seconds, until the recording itself says */
+  duration?: number | null
+}
+
+/** How far the skip buttons and the media keys go back and forward, in seconds (the icons say so) */
+export const SKIP_BACK = 15
+export const SKIP_FORWARD = 30
+
 /** How often a playing sermon's place is saved, in seconds; also on pause, and as the page closes */
 const SAVE_EVERY = 15
 
@@ -29,9 +53,20 @@ const SAVE_EVERY = 15
 // read the list
 let audio: HTMLAudioElement | undefined
 /** The sermon loaded in it */
-let loaded: { src: string; key?: string; title: string; duration: number } | undefined
-/** Where to start the loaded sermon once the browser knows its length, when resuming it */
+let loaded: (Track & { key?: string; duration: number }) | undefined
+/** Whether the now-playing bar shows: from a sermon's first play until the visitor closes it */
+let barOpen = false
+/**
+ * Where to start the loaded sermon once the browser knows its length: where it was left, or a place
+ * chosen on its slider or skip buttons
+ */
 let resumeAt = 0
+/**
+ * Whether that place was chosen. One chosen past the recording's end (the slider's end is the
+ * site's length until then, which can be a little more) goes to its end; one remembered past it,
+ * from before the recording was replaced, is forgotten.
+ */
+let chosen = false
 /** Whole seconds into the loaded sermon, as its time left shows it */
 let second = 0
 /** Seconds into it as its ring was last drawn */
@@ -65,6 +100,9 @@ const lengthOf = (player: HTMLAudioElement) =>
 /** Where it's up to, counting a resume that hasn't happened yet */
 const positionOf = (player: HTMLAudioElement) => resumeAt || player.currentTime
 
+/** Whether this sermon is the one in the player, and it hasn't failed */
+const isLoaded = (src: string) => Boolean(audio && loaded?.src === src && !audio.error)
+
 /** Saves where the loaded sermon is up to, once it's far enough in to be worth resuming */
 function savePlace() {
   if (!audio || !loaded?.key) return
@@ -82,15 +120,30 @@ function savePlace() {
 
 /** Where a sermon is, `position` being where the loaded one is up to as the caller shows it */
 function progressOf(src: string, position: number): Progress {
+  const key = recordingKey(src)
+  const left = key ? rememberedProgress(remembered().get(key)) : NOT_STARTED
   if (audio && loaded?.src === src) {
     const duration = Math.round(lengthOf(audio))
     if (!audio.paused) return { status: 'playing', position, duration }
     if (audio.ended) return { status: 'played', position: duration, duration }
-    // Paused before it got anywhere (or it couldn't play): as if it weren't loaded
-    if (position >= 1) return { status: 'paused', position, duration }
+    // Paused before it got anywhere (a click by mistake, or it couldn't play) is as if it weren't
+    // loaded; but one started before was taken back to the start, and resumes from there
+    if (position >= 1 || (left.status === 'started' && !audio.error)) {
+      return { status: 'paused', position, duration }
+    }
   }
-  const key = recordingKey(src)
-  return key ? rememberedProgress(remembered().get(key)) : NOT_STARTED
+  return left
+}
+
+/**
+ * Where a sermon is for its seek slider: the loaded one exactly, even paused at the very start, and
+ * any other where it was left
+ */
+function placeOf(src: string): Progress {
+  if (!audio || !isLoaded(src)) return progressOf(src, second)
+  const duration = Math.round(lengthOf(audio))
+  const status = !audio.paused ? 'playing' : audio.ended ? 'played' : 'paused'
+  return { status, position: duration ? Math.min(second, duration) : second, duration }
 }
 
 /**
@@ -135,16 +188,100 @@ function announce(message: string) {
   }, 100)
 }
 
+// The lock screen and the system's media controls ------------------------------------------------
+
+/** The site's icon, as the lock screen shows it beside the sermon */
+const ARTWORK: MediaImage[] = [
+  { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+]
+
+/** The browser's media session, where it has one */
+const mediaSession = () =>
+  typeof navigator !== 'undefined' && 'mediaSession' in navigator
+    ? navigator.mediaSession
+    : undefined
+
+/** Tells the system what's playing: the title, the preacher as its artist, the church as the album */
+function describeLoaded() {
+  const session = mediaSession()
+  if (!session || !loaded || typeof MediaMetadata !== 'function') return
+  session.metadata = new MediaMetadata({
+    title: loaded.title,
+    artist: loaded.speaker ?? '',
+    album: SITE_NAME,
+    artwork: ARTWORK,
+  })
+}
+
+/** Keeps the system's controls in step: playing or not, and where (it counts on from there itself) */
+function updateSession(element: HTMLAudioElement) {
+  const session = mediaSession()
+  if (!session || !loaded) return
+  session.playbackState = element.paused ? 'paused' : 'playing'
+  const duration = lengthOf(element)
+  if (!duration || typeof session.setPositionState !== 'function') return
+  try {
+    session.setPositionState({
+      duration,
+      playbackRate: element.playbackRate || 1,
+      position: Math.min(positionOf(element), duration),
+    })
+  } catch {
+    // A place the browser won't take: it shows none until the next change
+  }
+}
+
+/** Lets the system's controls go, once nothing is loaded */
+function clearSession() {
+  const session = mediaSession()
+  if (!session) return
+  session.metadata = null
+  session.playbackState = 'none'
+  try {
+    session.setPositionState?.()
+  } catch {
+    // Nothing to clear
+  }
+}
+
+/** The media keys and lock screen buttons, which work the loaded sermon as the bar's do */
+function handleMediaKeys(element: HTMLAudioElement) {
+  const session = mediaSession()
+  if (!session) return
+  const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+    ['play', () => loaded && start(element)],
+    ['pause', () => element.pause()],
+    ['seekbackward', ({ seekOffset }) => loaded && skip(loaded, -(seekOffset || SKIP_BACK))],
+    ['seekforward', ({ seekOffset }) => loaded && skip(loaded, seekOffset || SKIP_FORWARD)],
+    ['seekto', ({ seekTime }) => loaded && seekTime !== undefined && seek(loaded, seekTime)],
+    ['stop', () => close()],
+  ]
+  for (const [action, handler] of handlers) {
+    try {
+      session.setActionHandler(action, handler)
+    } catch {
+      // An action this browser doesn't know
+    }
+  }
+}
+
+// The audio element -----------------------------------------------------------------------------
+
 function player(): HTMLAudioElement {
   if (audio) return audio
   const element = new Audio()
   element.preload = 'none'
+  // Any play opens the bar, a media key's included, so what's playing can always be stopped
+  element.addEventListener('play', () => {
+    barOpen = true
+  })
   for (const type of ['play', 'playing', 'durationchange']) {
     element.addEventListener(type, () => sync(true))
   }
   element.addEventListener('loadedmetadata', () => {
-    // Resuming: start where they left off, now the browser can go there
-    if (resumeAt && resumeAt < lengthOf(element)) element.currentTime = resumeAt
+    // Resuming, or going to a place chosen before: start there, now the browser can go there
+    const length = lengthOf(element)
+    if (resumeAt && (chosen || resumeAt < length)) element.currentTime = Math.min(resumeAt, length)
     resumeAt = 0
     sync(true)
   })
@@ -173,38 +310,130 @@ function player(): HTMLAudioElement {
     element.pause()
     sync(true)
   })
+  // 'playing' as well as 'play': the system counts on from the position it's given, so it's given
+  // it again when the audio really starts, after loading and after any stall
+  for (const type of [
+    'play',
+    'playing',
+    'pause',
+    'seeked',
+    'loadedmetadata',
+    'durationchange',
+    'ratechange',
+  ]) {
+    element.addEventListener(type, () => updateSession(element))
+  }
   window.addEventListener('pagehide', savePlace)
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') savePlace()
   })
+  handleMediaKeys(element)
   audio = element
   return element
 }
 
 const start = (element: HTMLAudioElement) => element.play().catch(() => sync(true))
 
+/** Loads a sermon and plays it from `from`, or where it was left; the one before stops */
+function load(track: Track, from?: number) {
+  const element = player()
+  // Made now, so it's on the page before it has anything to say
+  announcer()
+  // Where the one before stopped, before it goes
+  savePlace()
+  const before = progressOf(track.src, 0)
+  loaded = { ...track, key: recordingKey(track.src), duration: track.duration || before.duration }
+  resumeAt = from ?? (before.status === 'started' ? before.position : 0)
+  chosen = from !== undefined
+  second = Math.floor(resumeAt)
+  drawn = saved = resumeAt
+  element.src = track.src
+  describeLoaded()
+  start(element)
+  notify()
+}
+
 /**
  * The play button: plays a sermon, pauses it, or carries on with it. A sermon started before
  * resumes where it was left; one finished starts again.
  */
-export function toggle(src: string, title: string, duration?: number | null) {
+export function toggle(track: Track) {
   const element = player()
-  // Made now, so it's on the page before it has anything to say
-  announcer()
-  if (loaded?.src === src && !element.error) {
-    if (element.paused) start(element)
-    else element.pause()
+  if (!isLoaded(track.src)) load(track)
+  else if (element.paused) start(element)
+  else element.pause()
+}
+
+/**
+ * The seek slider, and the skip buttons: takes the loaded sermon to `seconds`, playing or not as it
+ * was. Any other sermon starts playing from there, as choosing a place is choosing to listen.
+ */
+export function seek(track: Track, seconds: number) {
+  const element = player()
+  if (!isLoaded(track.src)) {
+    load(track, Math.max(0, seconds))
     return
   }
-  // Where the one before stopped, before it goes
+  const length = lengthOf(element)
+  const to = Math.max(0, length ? Math.min(seconds, length) : seconds)
+  // Still loading: it goes there once the browser knows the length (loadedmetadata, above)
+  if (Number.isNaN(element.duration)) {
+    resumeAt = to
+    chosen = true
+  } else {
+    element.currentTime = to
+  }
+  sync(true)
+  updateSession(element)
+}
+
+/**
+ * Back or forward from where the sermon is, as its slider shows it: the loaded one's place, or
+ * where any other was left (the end of a finished one, as when it has just finished playing)
+ */
+export function skip(track: Track, by: number) {
+  let from = 0
+  if (audio && isLoaded(track.src)) {
+    from = positionOf(audio)
+  } else {
+    const left = progressOf(track.src, 0)
+    if (left.status === 'started') from = left.position
+    else if (left.status === 'played') from = left.duration
+  }
+  seek(track, from + by)
+}
+
+/** Start over: the sermon from 0:00, playing */
+export function startOver(track: Track) {
+  const element = player()
+  if (!isLoaded(track.src)) {
+    load(track, 0)
+    return
+  }
+  seek(track, 0)
+  if (element.paused) start(element)
+}
+
+/**
+ * The bar's Close, and the system's Stop: stops the sermon and hides the bar. Its place is saved
+ * first, so its play button and Resume carry on from there; unloading it lets the system's media
+ * controls go too.
+ */
+export function close() {
+  if (!audio) return
+  const element = audio
   savePlace()
-  const from = progressOf(src, 0)
-  loaded = { src, key: recordingKey(src), title, duration: duration || from.duration }
-  resumeAt = from.status === 'started' ? from.position : 0
-  second = Math.floor(resumeAt)
-  drawn = saved = resumeAt
-  element.src = src
-  start(element)
+  loaded = undefined
+  barOpen = false
+  resumeAt = 0
+  element.pause()
+  element.removeAttribute('src')
+  element.load()
+  clearSession()
+  // The keyboard was in the bar, which goes: it moves to the page's content, which stays put
+  if (document.activeElement?.closest('[data-now-playing]')) {
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
   notify()
 }
 
@@ -225,11 +454,18 @@ function subscribe(listener: () => void) {
 }
 
 // What each sermon last showed, so a card only renders again when what it shows changes
-const shown = { second: new Map<string, Progress>(), ring: new Map<string, Progress>() }
+const shown = {
+  second: new Map<string, Progress>(),
+  ring: new Map<string, Progress>(),
+  place: new Map<string, Progress>(),
+}
 
 function snapshot(src: string | undefined, cadence: keyof typeof shown): Progress {
   if (!src) return NOT_STARTED
-  const next = progressOf(src, cadence === 'ring' ? Math.floor(drawn) : second)
+  const next =
+    cadence === 'place'
+      ? placeOf(src)
+      : progressOf(src, cadence === 'ring' ? Math.floor(drawn) : second)
   const last = shown[cadence].get(src)
   if (
     last?.status === next.status &&
@@ -244,13 +480,26 @@ function snapshot(src: string | undefined, cadence: keyof typeof shown): Progres
 
 /**
  * Where a sermon is up to. With `second` it follows a playing sermon every second, for the time
- * left; with `ring`, only when the ring needs drawing again. The server, and the first render in
- * the browser, always say it hasn't started, so every visitor gets the same HTML: what the browser
- * remembers shows once the page is interactive.
+ * left; with `ring`, only when the ring needs drawing again; with `place`, every second too, for
+ * the seek slider, which shows the loaded sermon exactly where it is (even paused at 0:00, where
+ * the cards show one not started before as if it weren't loaded). The server, and the first render
+ * in the browser, always say it hasn't started, so every visitor gets the same HTML: what the
+ * browser remembers shows once the page is interactive.
  */
 export const useProgress = (src: string | undefined, cadence: keyof typeof shown) =>
   useSyncExternalStore(
     subscribe,
     () => snapshot(src, cadence),
     () => NOT_STARTED,
+  )
+
+/**
+ * The sermon the now-playing bar shows, from its first play until the visitor closes the bar.
+ * Never on the server or the first render: a full page load starts with nothing playing.
+ */
+export const useNowPlaying = (): Track | undefined =>
+  useSyncExternalStore(
+    subscribe,
+    () => (barOpen ? loaded : undefined),
+    () => undefined,
   )

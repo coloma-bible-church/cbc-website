@@ -14,10 +14,14 @@ export const SermonTimeLeft: React.FC<{
   /** Starts with a dot when there's something to show, to follow other details on its line */
   dot?: boolean
   fallback?: string
+  /** The sermon's own page, for the now-playing bar */
+  href?: string
+  /** Who preached it, for the now-playing bar */
+  speaker?: string | null
   /** The recording's address */
   src: string
   title: string
-}> = ({ dot, fallback, src, title }) => {
+}> = ({ dot, fallback, href, speaker, src, title }) => {
   const progress = useProgress(src, 'second')
   const text = timeLeft(progress) ?? fallback
   if (!text) return null
@@ -27,7 +31,7 @@ export const SermonTimeLeft: React.FC<{
     const playButton = event.currentTarget
       .closest('[data-sermon-card]')
       ?.querySelector<HTMLElement>('[data-play-button]')
-    toggle(src, title, progress.duration)
+    toggle({ src, title, speaker, href, duration: progress.duration })
     playButton?.focus()
   }
 
