@@ -362,6 +362,85 @@
   display: none;
 }
 
+/*
+ * The sermon player's seek slider (src/components/Sermons/SermonControls.tsx), a native range input:
+ * a thin track in the text's color, faint, filled in the orange as far as it's played (--played,
+ * which the input sets), with an orange thumb. Each browser draws a slider's parts its own way, so
+ * each is styled. The input is 24px tall, so it's easy to grab; the outline shows on focus as on
+ * anything else (:focus-visible, above).
+ */
+.seek-slider {
+  --track: color-mix(in srgb, currentColor 25%, transparent);
+  appearance: none;
+  height: 1.5rem;
+  background: transparent;
+  cursor: pointer;
+}
+
+.seek-slider:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.seek-slider::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--accent) var(--played, 0%),
+    var(--track) var(--played, 0%)
+  );
+}
+
+.seek-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.seek-slider::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--track);
+}
+
+.seek-slider::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.seek-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.seek-slider:enabled:hover::-webkit-slider-thumb {
+  background: theme(--color-accent-hover);
+}
+
+.seek-slider:enabled:hover::-moz-range-thumb {
+  background: theme(--color-accent-hover);
+}
+
+/* While the now-playing bar shows, whatever the keyboard goes to is scrolled clear of it */
+:root:has([data-now-playing]) {
+  scroll-padding-bottom: 8rem;
+}
+
+@media (width >= 48rem) {
+  :root:has([data-now-playing]) {
+    scroll-padding-bottom: 6rem;
+  }
+}
+
 /* Nothing slides or fades for anyone who has asked their device for less motion */
 @media (prefers-reduced-motion: reduce) {
   *,

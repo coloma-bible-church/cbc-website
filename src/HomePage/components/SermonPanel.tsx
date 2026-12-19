@@ -35,6 +35,7 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
               drawing="home"
               duration={sermon.duration}
               href={sermon.href}
+              speaker={sermon.speaker}
               src={sermon.audioSrc}
               title={sermon.title}
             />
@@ -49,7 +50,15 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
             <p className="text-sm">
               <time dateTime={sermon.date}>{sermon.day}</time>
               {/* Once started, the time left, as on the sermon cards; the design shows no length */}
-              {sermon.audioSrc && <SermonTimeLeft dot src={sermon.audioSrc} title={sermon.title} />}
+              {sermon.audioSrc && (
+                <SermonTimeLeft
+                  dot
+                  href={sermon.href}
+                  speaker={sermon.speaker}
+                  src={sermon.audioSrc}
+                  title={sermon.title}
+                />
+              )}
             </p>
           </div>
         </div>

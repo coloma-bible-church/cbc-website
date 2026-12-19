@@ -40,6 +40,10 @@ describe('the icons', () => {
       'MinusIcon',
       'PlusIcon',
       'SearchIcon',
+      'SkipBack15Icon',
+      'SkipForward30Icon',
+      'StartOverIcon',
+      'ThinCloseIcon',
     ])
   })
 

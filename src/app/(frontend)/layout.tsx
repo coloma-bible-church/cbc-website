@@ -7,6 +7,7 @@ import React from 'react'
 import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/Footer/Component'
 import { Header } from '@/Header/Component'
+import { NowPlaying } from '@/components/Sermons/NowPlaying'
 import { StagingBanner } from '@/components/StagingBanner'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { SITE_NAME } from '@/utilities/siteName'
@@ -61,6 +62,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           {children}
         </main>
         <Footer />
+        {/* Last, so at the very end of the page it sits under the footer rather than over it */}
+        <NowPlaying />
       </body>
     </html>
   )

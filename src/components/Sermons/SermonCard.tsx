@@ -46,12 +46,16 @@ export const SermonCard: React.FC<{
   hide?: 'speaker' | 'series' | 'service'
   sermon: SermonListItem
 }> = ({ featured, headingLevel: Heading = 'h3', hide, sermon }) => {
-  const speaker = hide !== 'speaker' && typeof sermon.speaker === 'object' && sermon.speaker
+  const preacher = typeof sermon.speaker === 'object' ? sermon.speaker : undefined
+  const speaker = hide !== 'speaker' && preacher
   const series = hide !== 'series' && typeof sermon.series === 'object' && sermon.series
   const audio = typeof sermon.audio === 'object' ? sermon.audio : undefined
   const service = hide !== 'service' ? sermon.service : undefined
   const audioPath = audio ? sermonAudioPath(audio) : undefined
   const title = curlyQuotes(sermon.title)
+  const href = sermonPath(sermon)
+  // The now-playing bar names the speaker, even on the speaker's own page, where the card doesn't
+  const speakerName = preacher ? curlyQuotes(preacher.name) : undefined
 
   const when = dotted([
     <time className="whitespace-nowrap" key="date" dateTime={sermon.date}>
@@ -69,7 +73,9 @@ export const SermonCard: React.FC<{
       audioPath ? (
         <SermonTimeLeft
           fallback={formatDuration(audio.duration)}
+          href={href}
           key="duration"
+          speaker={speakerName}
           src={audioPath}
           title={title}
         />
@@ -96,7 +102,8 @@ export const SermonCard: React.FC<{
     >
       <SermonPlayButton
         duration={audio?.duration}
-        href={sermonPath(sermon)}
+        href={href}
+        speaker={speakerName}
         src={audioPath}
         title={title}
       />
@@ -110,7 +117,7 @@ export const SermonCard: React.FC<{
             !featured && 'font-sans',
           )}
         >
-          <Link className="hover:underline" href={sermonPath(sermon)}>
+          <Link className="hover:underline" href={href}>
             {title}
           </Link>
         </Heading>
@@ -125,7 +132,9 @@ export const SermonCard: React.FC<{
           {when}
           {/* A recording whose length the site doesn't know shows the time left once it's
               started, as the home page does */}
-          {audioPath && !audio?.duration && <SermonTimeLeft dot src={audioPath} title={title} />}
+          {audioPath && !audio?.duration && (
+            <SermonTimeLeft dot href={href} speaker={speakerName} src={audioPath} title={title} />
+          )}
         </p>
         {about.length > 0 && !featured && <p className="mt-0.5 text-sm text-navy/75">{about}</p>}
         {audioPath && !featured && (

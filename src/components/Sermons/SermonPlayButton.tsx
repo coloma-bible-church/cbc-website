@@ -56,7 +56,10 @@ const Face: React.FC<{ drawing: Drawing; progress?: Progress }> = ({ drawing, pr
   </svg>
 )
 
-/** The round play button of a sermon in a list, which plays it in place */
+/**
+ * The round play button of a sermon, which plays it in place: in the lists, on the sermon's own
+ * page, and in the now-playing bar
+ */
 export const SermonPlayButton: React.FC<{
   className?: string
   /** Which of Josh's play buttons: the sermon lists' (the default) or the home page's */
@@ -65,10 +68,12 @@ export const SermonPlayButton: React.FC<{
   duration?: number | null
   /** The sermon's own page: where the button goes without JavaScript, or without a recording */
   href: string
+  /** Who preached it, for the now-playing bar and the lock screen */
+  speaker?: string | null
   /** The recording's address, if it has one */
   src?: string
   title: string
-}> = ({ className, drawing = 'watch', duration, href, src, title }) => {
+}> = ({ className, drawing = 'watch', duration, href, speaker, src, title }) => {
   // Until the page is interactive, the button is a link to the sermon, where the player is
   const ready = useSyncExternalStore(
     () => () => {},
@@ -112,7 +117,7 @@ export const SermonPlayButton: React.FC<{
         aria-label={playButtonName(title, progress)}
         className={circle}
         data-play-button=""
-        onClick={() => toggle(src, title, duration)}
+        onClick={() => toggle({ src, title, speaker, href, duration })}
         type="button"
       >
         <Face drawing={drawing} progress={progress} />

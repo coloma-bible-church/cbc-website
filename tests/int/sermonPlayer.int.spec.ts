@@ -1,13 +1,20 @@
-import { cleanup, render, screen } from '@testing-library/react'
-import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { createElement, type ReactElement } from 'react'
+import { hydrateRoot, type Root } from 'react-dom/client'
+import { renderToString } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { SermonAudio } from '@/payload-types'
+import { FakeAudio } from '../helpers/fakeAudio'
+
+const ID = '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e'
+const SRC = `/sermons/audio/${ID}.mp3`
+const STORED = 'https://staudabc123.blob.core.windows.net/sermons/Sermon%203.mp3'
+const STORAGE_KEY = 'cbc-sermon-progress'
 
 const recording: SermonAudio = {
   id: 7,
-  publicId: '0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e',
+  publicId: ID,
   filename: 'Sermon 3.mp3',
   mimeType: 'audio/mpeg',
   filesize: 40_000_000,
@@ -17,24 +24,67 @@ const recording: SermonAudio = {
   createdAt: '2024-03-10T16:00:00.000Z',
 }
 
-const player = (audio: SermonAudio) =>
-  render(createElement(SermonPlayer, { audio, title: 'Grace' })).container
+// Each test starts with a fresh player, as a new visit would
+const load = async () => {
+  const [{ SermonPlayer }, { SermonPlayButton }, { NowPlaying }] = await Promise.all([
+    import('@/components/Sermons/SermonPlayer'),
+    import('@/components/Sermons/SermonPlayButton'),
+    import('@/components/Sermons/NowPlaying'),
+  ])
+  return { SermonPlayer, SermonPlayButton, NowPlaying }
+}
+let ui: Awaited<ReturnType<typeof load>>
+
+const page = (audio: SermonAudio = recording) =>
+  createElement(ui.SermonPlayer, {
+    audio,
+    href: '/sermons/grace',
+    speaker: 'Dan Smith',
+    title: 'Grace',
+  })
+const player = (audio: SermonAudio = recording) => render(page(audio)).container
+/** The sermon's page: its player, in its own group */
+const onPage = () => within(screen.getByRole('group', { name: 'Recording of Grace' }))
+const slider = () => onPage().getByRole('slider', { name: 'Position in Grace' })
+
+const remember = (value: unknown) => localStorage.setItem(STORAGE_KEY, JSON.stringify(value))
+const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
 
 describe('the sermon player', () => {
-  afterEach(cleanup)
+  beforeEach(async () => {
+    vi.resetModules()
+    localStorage.clear()
+    vi.stubGlobal('Audio', FakeAudio)
+    ui = await load()
+  })
+  afterEach(() => {
+    cleanup()
+    hydrated.splice(0).forEach((root) => act(() => root.unmount()))
+    document.body.innerHTML = ''
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+  })
 
-  it('plays the stored file, and downloads it through the site’s own address', () => {
-    const page = player(recording)
-    expect(page.querySelector('audio')?.getAttribute('src')).toBe(
-      'https://staudabc123.blob.core.windows.net/sermons/Sermon%203.mp3',
-    )
+  // Was: the page's player was always the browser's own, of the stored file. It now is only until
+  // the page is interactive (and without JavaScript); then it's the site's, on the shared audio.
+  it('sends the browser’s own player of the stored file, for before the page is interactive', () => {
+    const html = document.createElement('div')
+    html.innerHTML = renderToString(page())
+    expect(html.querySelector('audio')?.getAttribute('src')).toBe(STORED)
+    expect(html.querySelector('audio')?.getAttribute('preload')).toBe('none')
     // Made from the recording's public id, never its id
-    const download = '/sermons/audio/0d9a4c6e-5b1f-4e2a-9c3d-4f5a6b7c8d9e.mp3?download'
-    expect(screen.getByRole('link', { name: 'Download Audio' }).getAttribute('href')).toBe(download)
-    expect([...page.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
+    const download = `${SRC}?download`
+    expect([...html.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual([
       download,
       download,
     ])
+  })
+
+  it('downloads through the site’s own address', () => {
+    player()
+    expect(screen.getByRole('link', { name: 'Download Audio' }).getAttribute('href')).toBe(
+      `${SRC}?download`,
+    )
   })
 
   it('says “Download Audio”, as the sermon lists do, then what the file is', () => {
@@ -46,12 +96,190 @@ describe('the sermon player', () => {
     expect(player(m4a).querySelector('p')?.textContent).toBe('Download Audio (M4A)')
   })
 
+  // Was: checked the browser's own player's src. The site's player plays the stored file now.
   it('only plays a recording that has no public id yet, which has no address', () => {
-    const page = player({ ...recording, publicId: null })
-    expect(page.querySelector('audio')?.getAttribute('src')).toBe(
-      'https://staudabc123.blob.core.windows.net/sermons/Sermon%203.mp3',
+    const container = player({ ...recording, publicId: null })
+    expect(container.querySelectorAll('a')).toHaveLength(0)
+    expect(container.textContent).not.toContain('Download')
+    fireEvent.click(onPage().getByRole('button', { name: 'Play Grace' }))
+    expect(FakeAudio.last.played).toEqual([STORED])
+
+    const html = renderToString(page({ ...recording, publicId: null }))
+    expect(html).toContain(`src="${STORED}"`)
+    expect(html).not.toContain('href')
+  })
+
+  it('becomes the site’s player once interactive, with no audio element of its own', async () => {
+    const element = page()
+    const html = renderToString(element)
+    expect(await hydrate(element, html)).toEqual([])
+    expect(document.querySelector('audio')).toBeNull()
+    expect(onPage().getByRole('button', { name: 'Play Grace' })).toBeTruthy()
+    for (const name of ['Back 15 seconds', 'Forward 30 seconds', 'Start over']) {
+      expect(onPage().getByRole('button', { name })).toBeTruthy()
+    }
+    expect(slider().getAttribute('aria-valuetext')).toBe('0:00 of 45:00')
+    // The download link and what the file is stay as they were
+    expect(screen.getByRole('link', { name: 'Download Audio' }).getAttribute('href')).toBe(
+      `${SRC}?download`,
     )
-    expect(page.querySelectorAll('a')).toHaveLength(0)
-    expect(page.textContent).not.toContain('Download')
+  })
+
+  it('plays the recording the cards play, at the site’s own address', () => {
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Play Grace' }))
+    expect(FakeAudio.last.played).toEqual([SRC])
+  })
+
+  it('is the same sermon as its card: playing at its place, one audio element, one at a time', () => {
+    const constructed = vi.fn()
+    class CountedAudio extends FakeAudio {
+      constructor() {
+        super()
+        constructed()
+      }
+    }
+    vi.stubGlobal('Audio', CountedAudio)
+    render(
+      createElement(
+        'div',
+        null,
+        createElement(
+          'div',
+          { 'data-testid': 'card' },
+          createElement(ui.SermonPlayButton, {
+            duration: 2700,
+            href: '/sermons/grace',
+            src: SRC,
+            title: 'Grace',
+          }),
+        ),
+        page(),
+      ),
+    )
+    const card = within(screen.getByTestId('card'))
+    fireEvent.click(card.getByRole('button', { name: 'Play Grace' }))
+    FakeAudio.last.playTo(378, 2700)
+
+    // The page shows it playing, where it's up to
+    expect(onPage().getByRole('button', { name: 'Pause Grace' })).toBeTruthy()
+    expect(slider().getAttribute('aria-valuetext')).toBe('6:18 of 45:00')
+
+    // Pausing it on the page pauses the card's: they're the same
+    fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
+    expect(FakeAudio.last.paused).toBe(true)
+    expect(card.getByRole('button', { name: 'Resume Grace at 6:18' })).toBeTruthy()
+    fireEvent.click(onPage().getByRole('button', { name: 'Resume Grace at 6:18' }))
+    expect(FakeAudio.last.paused).toBe(false)
+    expect(FakeAudio.last.played).toEqual([SRC, SRC])
+    expect(FakeAudio.last.currentTime).toBe(378)
+
+    // One audio element for the whole site, never on the page itself
+    expect(constructed).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('audio')).toBeNull()
+  })
+
+  it('stops whatever else was playing', () => {
+    render(
+      createElement(
+        'div',
+        null,
+        createElement(ui.SermonPlayButton, {
+          duration: 1500,
+          href: '/sermons/babylon',
+          src: '/sermons/audio/other.mp3',
+          title: 'Babylon',
+        }),
+        page(),
+      ),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Play Babylon' }))
+    fireEvent.click(onPage().getByRole('button', { name: 'Play Grace' }))
+    expect(FakeAudio.last.played).toEqual(['/sermons/audio/other.mp3', SRC])
+    expect(FakeAudio.last.src).toBe(SRC)
+    expect(screen.getByRole('button', { name: 'Play Babylon' })).toBeTruthy()
+  })
+
+  it('shows a remembered place, and resumes it', () => {
+    remember({ v: 1, s: [[ID, 432, 2700]] })
+    player()
+    const button = onPage().getByRole('button', { name: 'Resume Grace at 7:12' })
+    expect(slider().getAttribute('aria-valuetext')).toBe('7:12 of 45:00')
+    expect(onPage().getByText('7:12')).toBeTruthy()
+    fireEvent.click(button)
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(432)
+  })
+
+  it('starts a sermon that isn’t playing from where its skip buttons go', () => {
+    remember({ v: 1, s: [[ID, 432, 2700]] })
+    player()
+    // Forward from the remembered place
+    fireEvent.click(onPage().getByRole('button', { name: 'Forward 30 seconds' }))
+    expect(FakeAudio.last.paused).toBe(false)
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(462)
+  })
+
+  it('starts from a place chosen on the slider before it’s played', () => {
+    player()
+    fireEvent.change(slider(), { target: { value: '600' } })
+    expect(FakeAudio.last.played).toEqual([SRC])
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(600)
+    expect(slider().getAttribute('aria-valuetext')).toBe('10:00 of 45:00')
+  })
+
+  it('starts over from 0:00, forgetting nothing until the new listen counts', () => {
+    remember({ v: 1, s: [[ID, 432, 2700]] })
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Start over' }))
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(0)
+    expect(FakeAudio.last.paused).toBe(false)
+    // A few seconds in isn't a listen yet: a Start over by mistake doesn't lose the place
+    FakeAudio.last.playTo(5, 2700)
+    fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 432, 2700]] })
+    FakeAudio.last.play()
+    FakeAudio.last.playTo(20, 2700)
+    fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 20, 2700]] })
+  })
+
+  it('works by keyboard, its buttons named for what they do', () => {
+    player()
+    const names = [...onPage().getAllByRole('button')].map(
+      (button) => button.getAttribute('aria-label') ?? button.textContent,
+    )
+    expect(names).toEqual(['Play Grace', 'Back 15 seconds', 'Forward 30 seconds', 'Start over'])
+    for (const control of [...onPage().getAllByRole('button'), slider()]) {
+      expect(control.tagName).toMatch(/^(BUTTON|INPUT)$/)
+      expect(control.getAttribute('tabindex')).toBeNull()
+    }
   })
 })
+
+const hydrated: Root[] = []
+
+/** Hydrates the server's HTML as the browser would, and returns any mismatch React reports */
+async function hydrate(element: ReactElement, html: string) {
+  const container = document.createElement('div')
+  container.innerHTML = html
+  document.body.append(container)
+  const errors: unknown[] = []
+  const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
+    errors.push(args)
+  })
+  await act(async () => {
+    hydrated.push(
+      hydrateRoot(container, element, { onRecoverableError: (error) => errors.push(error) }),
+    )
+  })
+  consoleError.mockRestore()
+  return errors
+}
