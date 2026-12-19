@@ -20,3 +20,11 @@ export type LinkProps = React.ComponentProps<typeof NextLink>
 export default function Link({ prefetch = false, ...props }: LinkProps) {
   return <NextLink prefetch={prefetch} {...props} />
 }
+
+/**
+ * Whether an address is on this site, a page ("/about#services") or a part of this one
+ * ("#beliefs"), so a link to it goes through Link. Anything else (https://…, mailto:, tel:,
+ * webcal:, or //another.site) is another site's, for a plain <a>.
+ */
+export const isOnSite = (href: string) =>
+  (href.startsWith('/') && !href.startsWith('//')) || href.startsWith('#')

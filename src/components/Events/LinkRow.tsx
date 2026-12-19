@@ -1,4 +1,4 @@
-import Link from '@/components/Link'
+import Link, { isOnSite } from '@/components/Link'
 import React from 'react'
 
 import { cn } from '@/utilities/ui'
@@ -29,8 +29,9 @@ export const LinkRow: React.FC<{
     <span className="font-semibold">{label}</span>
     <ul className="flex flex-wrap gap-x-6 gap-y-3">
       {links.map(({ href, label }) => {
-        // The site's own pages through Next.js; another site's (Google, webcal:) as a plain link
-        const LinkTag = href.startsWith('/') ? Link : 'a'
+        // The site's own pages through Next.js; another site's (Google, webcal:) as a plain link,
+        // in the same tab, as ButtonLink's are
+        const LinkTag = isOnSite(href) ? Link : 'a'
         return (
           <li key={href}>
             <LinkTag className="underline underline-offset-2 hover:no-underline" href={href}>

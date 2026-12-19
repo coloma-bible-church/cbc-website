@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { NewTabLink } from '@/components/NewTabLink'
 import { cn } from '@/utilities/ui'
 import { SITE_NAME } from '@/utilities/siteName'
 import { NearScreen } from './NearScreen'
@@ -12,9 +13,6 @@ import { NearScreen } from './NearScreen'
  */
 export const MAP_EMBED_URL =
   'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2955.9736407669598!2d-86.3085377!3d42.1936311!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8810b5970ac611ad%3A0xe2a81d78c197b19a!2sColoma%20Bible%20Church!5e0!3m2!1sen!2sus!4v1797035603557!5m2!1sen!2sus'
-
-/** What a link that opens in a new tab carries. Its words say so too, for screen readers. */
-export const NEW_TAB = { rel: 'noopener noreferrer', target: '_blank' } as const
 
 /** "Map of Coloma Bible Church, 211 Wilson St, Coloma, MI 49038": the map's name, from Site settings */
 export const mapTitle = (addressLines: string[]) =>
@@ -54,7 +52,7 @@ export const DirectionsLink: React.FC<{ className?: string; href: string }> = ({
   className,
   href,
 }) => (
-  <a className={className} href={href} {...NEW_TAB}>
-    Get directions <span className="sr-only">to {SITE_NAME} (opens in a new tab)</span>
-  </a>
+  <NewTabLink className={className} href={href}>
+    Get directions <span className="sr-only">to {SITE_NAME}</span>
+  </NewTabLink>
 )

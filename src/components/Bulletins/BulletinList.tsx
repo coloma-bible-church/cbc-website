@@ -3,8 +3,8 @@ import React from 'react'
 
 import type { BulletinSummary } from '@/bulletins/queries'
 import { BulletinPage } from '@/components/BulletinPage'
-import { formatFileSize } from '@/components/Sermons/format'
 import { Button } from '@/components/ui/button'
+import { fileDetails } from '@/utilities/fileDetails'
 import { cn } from '@/utilities/ui'
 
 import { BulletinLabel, BulletinName } from './BulletinLabel'
@@ -30,7 +30,8 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
   bulletin,
   className,
 }) => {
-  const size = formatFileSize(bulletin.filesize)
+  // "(338 KB)": the button's own words say it's a PDF
+  const details = fileDetails({ bytes: bulletin.filesize })
   return (
     <section
       aria-labelledby="featured-bulletin"
@@ -43,7 +44,6 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
         aria-hidden="true"
         className="group shrink-0 self-center"
         href={bulletin.url}
-        rel="noopener"
         tabIndex={-1}
       >
         <BulletinPage
@@ -62,11 +62,11 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           <BulletinName bulletin={bulletin} />
         </p>
         <Button asChild className="mt-5">
-          <a href={bulletin.url} rel="noopener">
+          <a href={bulletin.url}>
             <FileText aria-hidden="true" />
             Open the PDF
             <span className="sr-only"> for {bulletin.title}</span>
-            {size && <span className="font-sans font-normal"> ({size})</span>}
+            {details && <span className="font-sans font-normal"> ({details})</span>}
           </a>
         </Button>
       </div>
@@ -85,7 +85,10 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
 }) => (
   <ul className={cn('grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 md:grid-cols-4', className)}>
     {bulletins.map((bulletin) => {
-      const size = formatFileSize(bulletin.filesize)
+      // "PDF, 338 KB", or nothing when its size isn't known
+      const details = bulletin.filesize
+        ? fileDetails({ type: 'PDF', bytes: bulletin.filesize })
+        : undefined
       return (
         <li className="text-center" key={bulletin.id}>
           <a className="group flex flex-col items-center gap-3" href={bulletin.url}>
@@ -99,12 +102,7 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
               <BulletinLabel bulletin={bulletin} />
             </span>
           </a>
-          {size && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              <span aria-hidden="true">PDF · </span>
-              {size}
-            </p>
-          )}
+          {details && <p className="mt-1 text-sm text-muted-foreground">{details}</p>}
         </li>
       )
     })}

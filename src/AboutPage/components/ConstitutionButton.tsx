@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { NewTabLink } from '@/components/NewTabLink'
 import { Button } from '@/components/ui/button'
 
 import type { AboutContent } from '../types'
@@ -15,12 +16,9 @@ export const ConstitutionButton: React.FC<{
   if (!constitution) return null
   return (
     <Button asChild className={className}>
-      <a href={constitution.href} rel="noopener" target="_blank">
+      <NewTabLink href={constitution.href} what={constitution.isFile ? 'PDF' : undefined}>
         {constitution.label}
-        <span className="sr-only">
-          {constitution.isFile ? ' (PDF, opens in a new tab)' : ' (opens in a new tab)'}
-        </span>
-      </a>
+      </NewTabLink>
     </Button>
   )
 }

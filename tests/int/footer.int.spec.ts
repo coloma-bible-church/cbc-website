@@ -34,6 +34,9 @@ vi.mock('next/cache', () => ({
 }))
 // The cached reads never reach Payload here
 vi.mock('@payload-config', () => ({ default: {} }))
+// The page the visitor is on, for the footer's links to mark
+const navigation = vi.hoisted(() => ({ pathname: null as string | null }))
+vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }))
 
 /** The Header's links on a new site, as the footer shows them */
 const defaultLinks = () => {
@@ -68,6 +71,7 @@ const DIRECTIONS =
 beforeEach(() => {
   FakeIntersectionObserver.made = []
   vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+  navigation.pathname = null
 })
 
 afterEach(() => {
@@ -98,6 +102,39 @@ describe('the footer', () => {
       ['Events', '/events'],
       ['Contact', '/contact'],
     ])
+  })
+
+  // The header's own list (HeaderNav), so the two mark the page the same way
+  it('marks the page the visitor is on, or a page within it, as the header does', () => {
+    navigation.pathname = '/sermons/grace-alone'
+    renderFooter()
+    const nav = screen.getByRole('navigation', { name: 'Footer' })
+    const current = within(nav)
+      .getAllByRole('link')
+      .filter((link) => link.getAttribute('aria-current') === 'page')
+    expect(current.map((link) => link.textContent)).toEqual(['Sermons'])
+    cleanup()
+
+    navigation.pathname = '/'
+    renderFooter()
+    expect(
+      within(screen.getByRole('navigation', { name: 'Footer' }))
+        .getByRole('link', { name: 'Home' })
+        .getAttribute('aria-current'),
+    ).toBe('page')
+  })
+
+  // Manrope, and underlined 4px below rather than the header's Poppins 8px below
+  it('keeps the footer’s own look for its links', () => {
+    renderFooter()
+    const nav = screen.getByRole('navigation', { name: 'Footer' })
+    expect(nav.className.split(' ')).toEqual(['font-semibold', 'leading-[1.5]'])
+    const classes = within(nav).getByRole('link', { name: 'Home' }).className.split(' ')
+    expect(classes).toEqual(
+      expect.arrayContaining(['font-sans', 'min-h-6', 'underline-offset-4', 'hover:underline']),
+    )
+    expect(classes).not.toContain('font-heading')
+    expect(classes).not.toContain('underline-offset-8')
   })
 
   it('links the address to directions and the phone number to a call', () => {

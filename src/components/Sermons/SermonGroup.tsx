@@ -1,12 +1,12 @@
 import type { Metadata } from 'next'
 
-import Link from '@/components/Link'
 import { permanentRedirect } from 'next/navigation'
 import React from 'react'
 
 import type { Breadcrumb } from '@/components/Breadcrumbs'
 import { InnerPage } from '@/components/InnerPage'
 import { Media } from '@/components/Media'
+import { PastLastPage } from '@/components/PastLastPage'
 import type { Media as MediaType } from '@/payload-types'
 import {
   getSermonFacets,
@@ -19,6 +19,7 @@ import {
   type SermonQuery,
 } from '@/sermons/queries'
 import { SERMONS_CRUMB } from '@/sermons/urls'
+import { EMPTY } from '@/utilities/emptyStates'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { curlyQuotes } from '@/utilities/typography'
 import { SermonList } from './SermonList'
@@ -140,9 +141,7 @@ export const SermonGroup: React.FC<{
       >
         <div className="mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
           <h2 className="text-h3 font-heading font-semibold">
-            {totalDocs
-              ? `${totalDocs} ${totalDocs === 1 ? 'sermon' : 'sermons'}`
-              : 'No sermons yet'}
+            {totalDocs ? `${totalDocs} ${totalDocs === 1 ? 'sermon' : 'sermons'}` : EMPTY.sermons}
           </h2>
           {totalDocs > 1 && <SermonSort path={path} query={query} />}
         </div>
@@ -151,12 +150,11 @@ export const SermonGroup: React.FC<{
           <SermonList headingLevel="h3" hide={hide} sermons={docs} />
         ) : (
           totalDocs > 0 && (
-            <p>
-              There are no more sermons after page {totalPages}.{' '}
-              <Link className="underline" href={sermonListPath(query, 1, path)}>
-                Back to the first page
-              </Link>
-            </p>
+            <PastLastPage
+              firstPage={sermonListPath(query, 1, path)}
+              lastPage={totalPages}
+              noun="sermons"
+            />
           )
         )}
 

@@ -105,7 +105,8 @@ describe('HomeHero', () => {
     )
     const link = screen.getByRole('link', { name: 'Give' })
     expect(link.getAttribute('href')).toBe('https://example.org/give')
-    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    expect(link.hasAttribute('target')).toBe(false)
+    expect(link.hasAttribute('rel')).toBe(false)
   })
 })
 
@@ -361,7 +362,8 @@ describe('BottomPanels', () => {
     it('says so when there are no sermons, and keeps the button', () => {
       renderPanels({ sermon: { heading: 'Most Recent Sermon', sermon: null } })
       const region = screen.getByRole('region', { name: 'Most Recent Sermon' })
-      const line = within(region).getByText('Sermons will be listed here once they’re published.')
+      // The words the Sermons page and the sermon index pages use (EMPTY)
+      const line = within(region).getByText('No sermons yet.')
       expect(line.className.split(' ')).toContain('text-balance')
       expect(within(region).getByRole('link', { name: 'View All Sermons' })).toBeTruthy()
     })

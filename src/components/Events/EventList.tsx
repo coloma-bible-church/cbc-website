@@ -26,12 +26,7 @@ const Description: React.FC<{ text: string }> = ({ text }) => (
   <p className="mt-2 whitespace-pre-line break-words text-sm">
     {linkifyText(text).map((part, index) =>
       part.href ? (
-        <a
-          className="underline underline-offset-2 hover:no-underline"
-          href={part.href}
-          key={index}
-          rel="noopener noreferrer"
-        >
+        <a className="underline underline-offset-2 hover:no-underline" href={part.href} key={index}>
           {part.text}
         </a>
       ) : (
