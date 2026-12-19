@@ -579,7 +579,7 @@ export interface Sermon {
    */
   title: string;
   /**
-   * When it was preached. The time orders sermons on the same day.
+   * The day it was preached. Its service sets the time.
    */
   date: string;
   service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;

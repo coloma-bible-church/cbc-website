@@ -12,6 +12,7 @@ import {
   type MockInstance,
 } from 'vitest'
 
+import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon, User } from '@/payload-types'
 import type { Passage } from '@/sermons/bible'
 import { kebab, sermonSlug } from '@/sermons/services'
@@ -671,7 +672,8 @@ describe('sermon queries on a database', () => {
   let facets: SermonFacets
   const slugs: Record<string, string> = {}
   const ids: Record<string, number> = {}
-  const context = { disableRevalidate: true }
+  // The times as given: one is off its service's time, as a sermon timed by hand before can be
+  const context = { disableRevalidate: true, [KEEP_SERMON_TIME]: true }
   // Drafts are only read for a signed-in user
   let editor: User
 

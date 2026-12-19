@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { ACTIVITY_ACTOR } from '@/activity/context'
 import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
+import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
 import {
@@ -1207,6 +1208,7 @@ describe('re-runs and failures', () => {
     expect(importContext()).toEqual({
       disableRevalidate: true,
       [SKIP_DUPLICATE_CHECKS]: true,
+      [KEEP_SERMON_TIME]: true,
       [ACTIVITY_ACTOR]: 'the sermon import',
     })
   })
