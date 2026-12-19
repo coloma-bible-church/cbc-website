@@ -4,6 +4,7 @@ import {
   MAX_REMEMBERED,
   RING_LENGTH,
   clock,
+  forgetPlace,
   isFinished,
   playButtonName,
   progressDescription,
@@ -135,6 +136,18 @@ describe('remembering where each sermon was left', () => {
     // Small: well under 10 KB with the longest ids
     const long = new Map([...places].map(([, place], i) => [`${ID.slice(0, 32)}${i}`, place]))
     expect(writePlaces(long).length).toBeLessThan(10_000)
+  })
+
+  it('forgets one place, keeping the others in their order', () => {
+    const places = new Map([
+      ['a', { position: 500, duration: 1500 }],
+      ['b', { position: 60, duration: 1800 }],
+      ['c', { position: 90, duration: 1800 }],
+    ])
+    expect([...forgetPlace(places, 'b').keys()]).toEqual(['a', 'c'])
+    // A new map: the one read isn't changed
+    expect(places.size).toBe(3)
+    expect(writePlaces(forgetPlace(new Map([['a', places.get('a')!]]), 'a'))).toBe('{"v":1,"s":[]}')
   })
 
   it('ignores anything it didn’t write', () => {

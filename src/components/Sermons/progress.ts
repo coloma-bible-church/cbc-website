@@ -34,7 +34,11 @@ export const STORAGE_KEY = 'cbc-sermon-progress'
 const STORAGE_VERSION = 1
 /** The most sermons remembered; the ones heard longest ago are forgotten first */
 export const MAX_REMEMBERED = 100
-/** A shorter listen isn't remembered, so a click by mistake doesn't offer Resume next time */
+/**
+ * A shorter listen from the start isn't remembered, so a click by mistake doesn't offer Resume next
+ * time. A sermon taken back nearer the start than this on purpose forgets its place instead
+ * (./player.ts), so it starts from the beginning next time.
+ */
 export const MIN_REMEMBERED = 10
 
 const KEY = /^[\w-]{1,64}$/
@@ -105,6 +109,13 @@ export function rememberPlace(
     if (next.size >= MAX_REMEMBERED) break
     if (other !== key) next.set(other, place)
   }
+  return next
+}
+
+/** The places without this one, the rest in the same order */
+export function forgetPlace(places: Map<string, Place>, key: string): Map<string, Place> {
+  const next = new Map(places)
+  next.delete(key)
   return next
 }
 

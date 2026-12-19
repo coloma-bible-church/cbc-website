@@ -15,6 +15,7 @@ import {
   MIN_REMEMBERED,
   NOT_STARTED,
   STORAGE_KEY,
+  forgetPlace,
   isFinished,
   readPlaces,
   recordingKey,
@@ -62,9 +63,12 @@ let barOpen = false
  */
 let resumeAt = 0
 /**
- * Whether that place was chosen. One chosen past the recording's end (the slider's end is the
- * site's length until then, which can be a little more) goes to its end; one remembered past it,
- * from before the recording was replaced, is forgotten.
+ * Whether the visitor chose where the loaded sermon is (on its slider, by a key on it, its skip
+ * buttons, Start over or the system's controls) rather than it carrying on from where it was left.
+ * A place chosen past the recording's end (the slider's end is the site's length until then, which
+ * can be a little more) goes to its end, where one remembered past it, from before the recording was
+ * replaced, is forgotten. And one chosen near the start forgets the place remembered before (see
+ * savePlace).
  */
 let chosen = false
 /** Whole seconds into the loaded sermon, as its time left shows it */
@@ -103,16 +107,31 @@ const positionOf = (player: HTMLAudioElement) => resumeAt || player.currentTime
 /** Whether this sermon is the one in the player, and it hasn't failed */
 const isLoaded = (src: string) => Boolean(audio && loaded?.src === src && !audio.error)
 
-/** Saves where the loaded sermon is up to, once it's far enough in to be worth resuming */
+/**
+ * Saves where the loaded sermon is up to, once it's far enough in to be worth resuming. Nearer the
+ * start than that, it's left as the visitor left it: taken back there on purpose, it forgets the
+ * place it had, so it starts from the beginning next time with no Resume; only played that far (a
+ * click by mistake, or one on a finished sermon), it changes nothing. A recording that can't play
+ * keeps its place, as it was never heard from where it stopped.
+ */
 function savePlace() {
   if (!audio || !loaded?.key) return
+  const key = loaded.key
   const duration = lengthOf(audio)
   const position = audio.ended ? duration : positionOf(audio)
   saved = position
-  if (!duration || (position < MIN_REMEMBERED && !isFinished({ position, duration }))) return
-  places = rememberPlace(remembered(), loaded.key, { position, duration })
+  if (position < MIN_REMEMBERED && !isFinished({ position, duration })) {
+    if (chosen && !audio.error && remembered().has(key)) keep(forgetPlace(remembered(), key))
+    return
+  }
+  if (duration) keep(rememberPlace(remembered(), key, { position, duration }))
+}
+
+/** Stores the places, which are kept in memory meanwhile */
+function keep(next: Map<string, Place>) {
+  places = next
   try {
-    localStorage.setItem(STORAGE_KEY, writePlaces(places))
+    localStorage.setItem(STORAGE_KEY, writePlaces(next))
   } catch {
     // Full or turned off: it's remembered until the visitor leaves the site
   }
@@ -376,13 +395,10 @@ export function seek(track: Track, seconds: number) {
   }
   const length = lengthOf(element)
   const to = Math.max(0, length ? Math.min(seconds, length) : seconds)
+  chosen = true
   // Still loading: it goes there once the browser knows the length (loadedmetadata, above)
-  if (Number.isNaN(element.duration)) {
-    resumeAt = to
-    chosen = true
-  } else {
-    element.currentTime = to
-  }
+  if (Number.isNaN(element.duration)) resumeAt = to
+  else element.currentTime = to
   sync(true)
   updateSession(element)
 }
@@ -416,8 +432,8 @@ export function startOver(track: Track) {
 
 /**
  * The bar's Close, and the system's Stop: stops the sermon and hides the bar. Its place is saved
- * first, so its play button and Resume carry on from there; unloading it lets the system's media
- * controls go too.
+ * first, so its play button and Resume carry on from there (or, taken back to the start, it starts
+ * there); unloading it lets the system's media controls go too.
  */
 export function close() {
   if (!audio) return

@@ -399,7 +399,8 @@ describe('the sermon player', () => {
     expect(FakeAudio.last.currentTime).toBe(42)
   })
 
-  it('starts over from 0:00, forgetting nothing until the new listen counts', () => {
+  // Was: a Start over left a few seconds in kept the place before, so it offered Resume there
+  it('starts over from 0:00, and from there next time when it’s left there', () => {
     remember({ v: 1, s: [[ID, 432, 2700]] })
     player()
     fireEvent.click(onPage().getByRole('button', { name: 'Start over' }))
@@ -407,14 +408,24 @@ describe('the sermon player', () => {
     FakeAudio.last.fire('loadedmetadata')
     expect(FakeAudio.last.currentTime).toBe(0)
     expect(FakeAudio.last.paused).toBe(false)
-    // A few seconds in isn't a listen yet: a Start over by mistake doesn't lose the place
+    // Going back to the start is meant, so the place before is forgotten as it's left there
     FakeAudio.last.playTo(5, 2700)
     fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
-    expect(stored()).toEqual({ v: 1, s: [[ID, 432, 2700]] })
+    expect(stored()).toEqual({ v: 1, s: [] })
     FakeAudio.last.play()
     FakeAudio.last.playTo(20, 2700)
     fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
     expect(stored()).toEqual({ v: 1, s: [[ID, 20, 2700]] })
+  })
+
+  it('keeps the place it had when a Start over can’t play', () => {
+    remember({ v: 1, s: [[ID, 432, 2700]] })
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Start over' }))
+    FakeAudio.last.error = { code: 2 }
+    FakeAudio.last.fire('error')
+    expect(stored()).toEqual({ v: 1, s: [[ID, 432, 2700]] })
+    expect(onPage().getByRole('button', { name: 'Resume Grace at 7:12' })).toBeTruthy()
   })
 
   it('works by keyboard, its buttons named for what they do', () => {
