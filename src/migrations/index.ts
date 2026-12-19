@@ -19,6 +19,7 @@ import * as migration_20261219_082651_contact_heading_default from './20261219_0
 import * as migration_20261219_082723_media_bulletin_preview from './20261219_082723_media_bulletin_preview'
 import * as migration_20261219_132542_media_copy_widths from './20261219_132542_media_copy_widths'
 import * as migration_20261219_132856_about_service_names from './20261219_132856_about_service_names'
+import * as migration_20261219_165434_tidy_empty_page_drafts from './20261219_165434_tidy_empty_page_drafts'
 import * as migration_20261219_165501 from './20261219_165501'
 import * as migration_20261219_165847_drop_unused_data from './20261219_165847_drop_unused_data'
 
@@ -127,6 +128,11 @@ export const migrations = [
     up: migration_20261219_132856_about_service_names.up,
     down: migration_20261219_132856_about_service_names.down,
     name: '20261219_132856_about_service_names',
+  },
+  {
+    up: migration_20261219_165434_tidy_empty_page_drafts.up,
+    down: migration_20261219_165434_tidy_empty_page_drafts.down,
+    name: '20261219_165434_tidy_empty_page_drafts',
   },
   {
     up: migration_20261219_165501.up,
