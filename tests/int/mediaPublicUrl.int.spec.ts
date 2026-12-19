@@ -161,6 +161,28 @@ describe('mediaSrcSet', () => {
     expect(srcSet).toContain(`/api/media/file/church-1920x1280.webp${V} 1920w`)
   })
 
+  it('leaves out the copies narrower than minWidth, never the picture itself', () => {
+    // A bulletin's preview, a page of text, offers its 600 copy and itself
+    expect(mediaSrcSet(preview, { minWidth: 600 })).toBe(
+      [
+        `/api/media/file/2026-12-13-bulletin-preview-600x464.webp${V} 600w`,
+        `/api/media/file/2026-12-13-bulletin-preview.webp${V} 800w`,
+      ].join(', '),
+    )
+    expect(mediaSrcSet(photo, { minWidth: 900 })).toBe(
+      [
+        `/api/media/file/church-900x600.webp${V} 900w`,
+        `/api/media/file/church-1400x933.webp${V} 1400w`,
+        `/api/media/file/church-1920x1280.webp${V} 1920w`,
+        `/api/media/file/church.webp${V} 2400w`,
+      ].join(', '),
+    )
+    // The picture stays, however narrow
+    expect(mediaSrcSet(preview, { minWidth: 1000 })).toBe(
+      `/api/media/file/2026-12-13-bulletin-preview.webp${V} 800w`,
+    )
+  })
+
   it('lists the picture alone when Payload made no copies, and nothing without a file', () => {
     expect(mediaSrcSet({ ...photo, sizes: undefined })).toBe(
       `/api/media/file/church.webp${V} 2400w`,

@@ -68,6 +68,10 @@ const savedAgain = (day: number): Media => ({
   updatedAt: `2026-12-${String(day).padStart(2, '0')}T00:00:00.000Z`,
 })
 
+// How wide a full hero's photo is drawn: wider than a phone's screen, as the hero is taller than
+// the photo's shape there and object-cover enlarges it
+const FULL_SIZES = '(min-width: 40rem) 100vw, (min-width: 30rem) 120vw, 145vw'
+
 /** The hero's section, its photo and its overlay, with the qualities next.config.ts allows */
 function renderHero(props: Partial<ComponentProps<typeof Hero>>) {
   const { container } = render(
@@ -106,7 +110,7 @@ describe('the hero', () => {
     // Payload's own copies, for the browser to pick from, never resized on the server
     expect(img?.getAttribute('src')).toBe(`/api/media/file/church.jpg${V}`)
     expect(img?.getAttribute('srcset')).toBe(SRCSET('/api/media/file'))
-    expect(img?.getAttribute('sizes')).toBe('100vw')
+    expect(img?.getAttribute('sizes')).toBe(FULL_SIZES)
     expect(img?.style.objectPosition).toBe('50% 30%')
     expect(overlay.classList.contains('mix-blend-multiply')).toBe(true)
   })
@@ -125,7 +129,7 @@ describe('the hero', () => {
     expect(img?.getAttribute('decoding')).toBe('async')
     const hint = document.head.querySelector('link[rel="preload"][as="image"]')!
     expect(hint.getAttribute('imagesrcset')).toBe(SRCSET('/api/media/file', photo.updatedAt))
-    expect(hint.getAttribute('imagesizes')).toBe('100vw')
+    expect(hint.getAttribute('imagesizes')).toBe(FULL_SIZES)
     expect(hint.getAttribute('fetchpriority')).toBe('high')
   })
 
@@ -141,6 +145,20 @@ describe('the hero', () => {
     expect(document.head.querySelector('link[rel="preconnect"]')?.getAttribute('href')).toBe(
       'https://stexample.blob.core.windows.net',
     )
+  })
+
+  it('asks for a copy as wide as a full hero draws the photo, and the screen’s width for a low one', () => {
+    // Home's and About's: on a 390-pixel phone the hero is about 351 pixels tall, so a 3:2 photo is
+    // drawn about 527 wide (135vw), which 100vw would leave a copy too narrow for
+    expect(renderHero({ media }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
+    cleanup()
+    // Sermons', Resources' and Contact's, 280 pixels tall on a phone, and an inner page's
+    expect(renderHero({ media, short: true }).img?.getAttribute('sizes')).toBe('100vw')
+    cleanup()
+    expect(renderHero({ media, compact: true }).img?.getAttribute('sizes')).toBe('100vw')
+    cleanup()
+    // A built-in photo too, which next/image picks its size for by the same sizes
+    expect(renderHero({ image: picture }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
   })
 
   it('treats a picture given piece by piece the same way (the Sermons page’s)', () => {
@@ -238,5 +256,23 @@ describe('photos from Media elsewhere', () => {
       }),
     )
     expect(screen.getAllByRole('img', { name: 'The church in spring' })).toHaveLength(3)
+  })
+
+  it('ask for a copy as wide as the photo is drawn, which object-cover makes wider than its box', () => {
+    // The community strip: 4:3 boxes 38vw wide on a phone, so a 3:2 photo is drawn about 43vw
+    const strip = render(createElement(PhotoStrip, { photos: [photo] }))
+    expect(strip.container.querySelector('img')?.getAttribute('sizes')).toBe(
+      '(min-width: 48rem) 25vw, 43vw',
+    )
+    // What to Expect: from lg up, half the width but at least 39.625rem tall, so a 3:2 photo is
+    // drawn about 59.4rem wide until half the screen is wider
+    const split = render(
+      createElement(WhatToExpect, {
+        content: { heading: 'What to Expect', intro: 'A warm welcome.', items: [], photo },
+      }),
+    )
+    expect(split.container.querySelector('img')?.getAttribute('sizes')).toBe(
+      '(min-width: 120rem) 50vw, (min-width: 64rem) 60rem, 100vw',
+    )
   })
 })

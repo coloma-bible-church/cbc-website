@@ -33,10 +33,12 @@ export function bulletinPreview(height = 618): BulletinPreview {
 /** Its picture's address on a page, through the site (MEDIA_PUBLIC_URL unset) */
 export const PREVIEW_SRC = `/api/media/file/page.webp${PREVIEW_VERSION}`
 
-/** Its srcset through the site, for a preview of that height */
+/**
+ * Its srcset through the site, for a preview of that height: the 600 copy and the picture, never
+ * the 300 copy, which leaves a page of text gray and soft in a box a little narrower than it
+ */
 export const previewSrcSet = (height = 618, base = '/api/media/file') =>
   [
-    `${base}/page-300x${Math.round((height * 300) / 800)}.webp${PREVIEW_VERSION} 300w`,
     `${base}/page-600x${Math.round((height * 600) / 800)}.webp${PREVIEW_VERSION} 600w`,
     `${base}/page.webp${PREVIEW_VERSION} 800w`,
   ].join(', ')

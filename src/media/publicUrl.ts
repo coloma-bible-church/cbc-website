@@ -70,11 +70,20 @@ const SAME_SHAPE = ['thumbnail', 'small', 'medium', 'large', 'xlarge'] as const
  * and the picture itself, each at its real width, for the browser to pick from by the sizes a page
  * gives. Payload makes no copy wider than the picture, so a small picture has fewer; one width is
  * listed once. Empty when there's nothing to list.
+ *
+ * `minWidth` leaves out the copies narrower than it (never the picture itself): for a picture of
+ * text, which comes out gray and soft drawn from a copy barely wider than its box, as the browser
+ * picks the narrowest copy at least as wide as the box.
  */
-export function mediaSrcSet(resource: MediaFiles): string {
-  const candidates = [...SAME_SHAPE.map((name) => resource.sizes?.[name]), resource]
+export function mediaSrcSet(
+  resource: MediaFiles,
+  { minWidth = 0 }: { minWidth?: number } = {},
+): string {
+  const copies = SAME_SHAPE.map((name) => resource.sizes?.[name]).filter(
+    (copy) => (copy?.width ?? 0) >= minWidth,
+  )
   const widths = new Set<number>()
-  return candidates
+  return [...copies, resource]
     .flatMap((file) => {
       if (!file?.url || !file.width || widths.has(file.width)) return []
       widths.add(file.width)

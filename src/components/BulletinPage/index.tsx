@@ -14,12 +14,14 @@ import { cn } from '@/utilities/ui'
  * Without a picture yet, the PDF icon, in the middle of the same box, so a row of them lines up on
  * what's under them either way. Decorative: the link around it names the PDF.
  *
- * The picture is the WebP the site drew, 800 pixels wide, with the copies Media made of it (300
- * and 600 wide) for the browser to pick from by `sizes`, straight from storage when
- * MEDIA_PUBLIC_URL is set (src/media/publicUrl.ts). Never through Next.js' image optimizer: that
- * fetched it from storage and resized it on the server, for each size a page asked for, which took
- * over a second a picture after each deploy emptied its cache. Its address changes with it, so a
- * new picture is never shown as the old. Loaded as it comes into view, unless `preload`.
+ * The picture is the WebP the site drew, 800 pixels wide, and the 600-pixel copy Media made of it,
+ * for the browser to pick from by `sizes`, straight from storage when MEDIA_PUBLIC_URL is set
+ * (src/media/publicUrl.ts). Not the 300-pixel copy: a box 128 to 144 pixels wide on a sharp screen
+ * would pick it, and a page of text drawn from a copy barely wider than its box comes out gray and
+ * soft. Never through Next.js' image optimizer: that fetched it from storage and resized it on the
+ * server, for each size a page asked for, which took over a second a picture after each deploy
+ * emptied its cache. Its address changes with it, so a new picture is never shown as the old.
+ * Loaded as it comes into view, unless `preload`.
  */
 export const BulletinPage: React.FC<{
   preview?: BulletinPreview | null
@@ -63,13 +65,16 @@ export const BulletinPage: React.FC<{
   </span>
 )
 
+/** The narrowest copy a preview offers: Media's 600-pixel one, never its 300 (see above) */
+const PREVIEW_MIN_WIDTH = 600
+
 const PreviewImage: React.FC<{ preview: BulletinPreview; sizes: string; preload?: boolean }> = ({
   preview,
   sizes,
   preload,
 }) => {
   const src = mediaSrc(preview)
-  const srcSet = mediaSrcSet(preview) || undefined
+  const srcSet = mediaSrcSet(preview, { minWidth: PREVIEW_MIN_WIDTH }) || undefined
   hintMediaImage({ src, srcSet, sizes, first: preload })
   return (
     /* eslint-disable-next-line @next/next/no-img-element -- Media's own copies, not resized on the server */

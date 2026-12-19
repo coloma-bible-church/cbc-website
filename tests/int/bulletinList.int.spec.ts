@@ -69,8 +69,10 @@ describe('BulletinPage', () => {
     const img = container.querySelector('img')!
     // Its own address in Media, with its version, so browsers keep it: never /_next/image
     expect(img.getAttribute('src')).toBe(PREVIEW_SRC)
-    // The 300 and 600 copies and the picture, for the browser to pick by the box's width
+    // The 600 copy and the picture, for the browser to pick by the box's width: never the 300,
+    // which a 9rem box on a sharp screen would pick, and its text come out gray and soft
     expect(img.getAttribute('srcset')).toBe(previewSrcSet())
+    expect(img.getAttribute('srcset')).not.toContain('300w')
     expect(img.getAttribute('sizes')).toBe('9rem')
     // Its real size, so the page keeps its place before it loads
     expect(img.getAttribute('width')).toBe('800')
