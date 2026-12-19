@@ -57,7 +57,7 @@ async function refuseWhileLinked(req: PayloadRequest, slug: string) {
   const one = labels.length === 1
   throw new APIError(
     `The menu ${one ? 'link' : 'links'} ${quoted(labels)} ${one ? 'goes' : 'go'} to ${path}. ` +
-      `Change or remove ${one ? 'it' : 'them'} first, in Header > Menu links, or ` +
+      `Change or remove ${one ? 'it' : 'them'} first, in Menu links, or ` +
       `${one ? 'it’d' : 'they’d'} lead nowhere.`,
     409,
     undefined,

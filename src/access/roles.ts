@@ -61,7 +61,7 @@ export const ROLES = {
     label: 'Pages',
     description:
       'The home, About, Sermons, Resources and Contact pages, other pages, photos and files ' +
-      '(Media), the links at the top and bottom of the website, and Site settings.',
+      '(Media), the links at the top and bottom of the website (Menu links), and Site settings.',
     edits: PAGES,
   },
   sermons: {

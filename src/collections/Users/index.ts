@@ -4,6 +4,7 @@ import { admins, adminsFieldLevel } from '../../access/admins'
 import { adminsOrSelf } from '../../access/adminsOrSelf'
 import { hasRole, isAdmin, ROLE_OPTIONS } from '../../access/roles'
 import { PASSWORD_RESET_SUBJECT, passwordResetHTML } from '../../email/passwordReset'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { getServerSideURL } from '../../utilities/getURL'
 import {
   defaultRoles,
@@ -28,6 +29,7 @@ export const Users: CollectionConfig = {
   admin: {
     // Everyone reaches their own account from the button at the bottom of the menu
     hidden: ({ user }) => !isAdmin(user),
+    group: MENU_GROUPS.admin,
     defaultColumns: ['name', 'email', 'roles'],
     useAsTitle: 'name',
   },

@@ -181,10 +181,13 @@ export const activityLog = (): Plugin => (incoming) => {
     throw new Error(`The activity log lists collections the site doesn't have: ${missing}`)
   }
 
+  // The collections in LOGGED's order, not the config's (the admin menu's), so moving one in the
+  // menu doesn't reorder the database's list of kinds, which a migration would have to remake
   const itemTypes = [
-    ...collections
-      .filter(({ slug }) => LOGGED[slug])
-      .map((collection) => ({ value: collection.slug, label: labelsOf(collection).plural })),
+    ...Object.keys(LOGGED).map((slug) => ({
+      value: slug,
+      label: labelsOf(collections.find((collection) => collection.slug === slug)!).plural,
+    })),
     { value: 'payload-folders', label: FOLDERS.labels!.plural },
     ...globals
       .filter(({ slug }) => LOGGED_GLOBALS.includes(slug))
@@ -193,12 +196,13 @@ export const activityLog = (): Plugin => (incoming) => {
 
   return {
     ...incoming,
-    collections: [
-      ...collections.map((collection) =>
-        LOGGED[collection.slug] ? withActivity(collection, LOGGED[collection.slug]) : collection,
-      ),
-      activityCollection(itemTypes),
-    ],
+    // The log comes after Users, in the admin menu's Admin group
+    collections: collections.flatMap((collection) => {
+      const logged = LOGGED[collection.slug]
+        ? withActivity(collection, LOGGED[collection.slug])
+        : collection
+      return collection.slug === 'users' ? [logged, activityCollection(itemTypes)] : [logged]
+    }),
     globals: globals.map((global) =>
       LOGGED_GLOBALS.includes(global.slug) ? withGlobalActivity(global) : global,
     ),

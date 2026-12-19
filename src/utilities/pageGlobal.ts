@@ -20,6 +20,7 @@ import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '
 import { canEdit } from '@/access/roles'
 import { photo } from '@/fields/photo'
 import type { Config } from '@/payload-types'
+import { MENU_GROUPS } from './adminMenu'
 import { globalTag, MEDIA_TAG } from './cacheTags'
 import { draftOptions } from './drafts'
 import { previewPath } from './generatePreviewPath'
@@ -121,8 +122,9 @@ export const revalidatePageGlobal =
 
 /**
  * What every fixed page's global has besides its label and fields: who sees, reads and changes it
- * (src/access/byRole.ts), its live preview of `path`, drafts and versions, its hooks, and its
- * description in the admin, which ends with how to go back to an older version.
+ * (src/access/byRole.ts), its place in the admin menu's Website group, its live preview of `path`,
+ * drafts and versions, its hooks, and its description in the admin, which ends with how to go back
+ * to an older version.
  */
 export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: string) {
   const preview = () => previewPath(path)
@@ -130,6 +132,7 @@ export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: 
     slug,
     admin: {
       hidden: hiddenUnlessReader(slug),
+      group: MENU_GROUPS.website,
       description: `${description} ${RESTORE_HINT}`,
       livePreview: { url: preview },
       preview,

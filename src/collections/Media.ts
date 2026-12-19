@@ -16,6 +16,7 @@ import { altIsNeeded } from '../media/altText'
 import { mediaFileEndpoint } from '../media/fileCache'
 import { keepWhatIsUsed } from '../media/usage'
 import { expireTags, MEDIA_TAG } from '../utilities/cacheTags'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -44,6 +45,7 @@ export const Media: CollectionConfig = {
   },
   admin: {
     hidden: hiddenUnlessReader('media'),
+    group: MENU_GROUPS.website,
     description:
       'Photos and PDFs for the website. Everything here is public: anyone can find and download ' +
       'it, linked or not, so never upload anything private (directories, giving records, names ' +

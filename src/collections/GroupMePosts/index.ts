@@ -2,6 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { hiddenUnlessReader, readersOf } from '../../access/byRole'
 import { MESSAGE_LIMIT } from '../../groupme/announcement'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { postToGroupMeEndpoint } from './endpoints/post'
 
 // Only the endpoint that posts writes these
@@ -27,6 +28,7 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
   endpoints: [postToGroupMeEndpoint],
   admin: {
     hidden: hiddenUnlessReader('groupme-posts'),
+    group: MENU_GROUPS.office,
     useAsTitle: 'summary',
     defaultColumns: ['summary', 'outcome', 'postedBy', 'createdAt'],
     description:

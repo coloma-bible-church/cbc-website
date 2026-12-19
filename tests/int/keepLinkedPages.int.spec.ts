@@ -61,8 +61,8 @@ const update = (id: number, data: Record<string, unknown>, options = {}) =>
   payload.update({ collection: 'pages', id, data, context: quiet(), ...options })
 
 const ONE_LINK =
-  'The menu link “Missions” goes to /missions. Change or remove it first, in Header > Menu ' +
-  'links, or it’d lead nowhere.'
+  'The menu link “Missions” goes to /missions. Change or remove it first, in Menu links, or ' +
+  'it’d lead nowhere.'
 
 const turnedAway = (message: string) => ({ status: 409, message })
 
@@ -168,7 +168,7 @@ describe('a published page the menu links to', () => {
     await expect(update(id, { _status: 'draft' })).rejects.toMatchObject(
       turnedAway(
         'The menu links “Trips”, “Giving” and “Missionaries” go to /missions. Change or remove ' +
-          'them first, in Header > Menu links, or they’d lead nowhere.',
+          'them first, in Menu links, or they’d lead nowhere.',
       ),
     )
   })

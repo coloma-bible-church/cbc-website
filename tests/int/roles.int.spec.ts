@@ -596,16 +596,26 @@ describe('what each role may do', () => {
       '<a href="/admin/collections/groupme-posts">Post an announcement to GroupMe</a>',
     )
     expect(html('office')).not.toContain('Add a sermon')
-    expect(html('office')).not.toContain('Change the home page')
+    expect(html('office')).not.toContain('Change the Home page')
     expect(html('office')).not.toContain('Add a photo or PDF')
     expect(html('sermons')).toContain('Add a sermon')
     expect(html('sermons')).not.toContain('Check or fix a bulletin')
     expect(html('sermons')).not.toContain('GroupMe')
     // Sermons add a photo only from a speaker's or series' form
     expect(html('sermons')).not.toContain('Add a photo or PDF')
-    expect(html('pages')).toContain('Change the links at the top and bottom of the website')
+    // Named as the admin's menu names them
     expect(html('pages')).toContain(
-      '<a href="/admin/collections/media/create">Add a photo or PDF</a>',
+      '<a href="/admin/globals/header">Change the links at the top and bottom of the website in Menu links</a>',
+    )
+    expect(html('pages')).toContain(
+      '<a href="/admin/collections/media/create">Add a photo or PDF to Media</a>',
+    )
+    expect(html('pages')).toContain(
+      'Change the service times, address, phone number or email in Site settings',
+    )
+    expect(html('pages')).toContain('<a href="/admin/globals/home-page">Change the Home page</a>')
+    expect(html('pages')).toContain(
+      '<a href="/admin/collections/pages">Add or change another page in Pages, such as Missions</a>',
     )
     expect(html('pages')).not.toContain('GroupMe')
     expect(html('reviewer')).toContain('You can read everything in the menu, drafts included')

@@ -2,6 +2,7 @@ import type { Access, CollectionConfig, Where } from 'payload'
 
 import { hiddenUnlessReader } from '../access/byRole'
 import { canRead, hasRole, isAdmin, type Slug, type WithRoles } from '../access/roles'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 import { CLOCK_PATTERN } from '../utilities/clock'
 import { ACTIONS, AUDIENCES } from './actions'
 import { ACTIVITY_SLUG } from './record'
@@ -53,6 +54,7 @@ export const activityCollection = (
   lockDocuments: false,
   admin: {
     hidden: hiddenUnlessReader(ACTIVITY_SLUG),
+    group: MENU_GROUPS.admin,
     useAsTitle: 'summary',
     // The account beside the name: anyone can give their account another person's name
     defaultColumns: ['createdAt', 'who', 'user', 'action', 'title', 'itemType', 'changedFields'],

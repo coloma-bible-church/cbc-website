@@ -27,6 +27,7 @@ import {
 } from '../../bulletins/sunday'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import type { Bulletin } from '../../payload-types'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { BULLETINS_TAG, expireTags } from '../../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
@@ -159,6 +160,7 @@ export const Bulletins: CollectionConfig<'bulletins'> = {
   defaultSort: '-sunday',
   admin: {
     hidden: hiddenUnlessReader('bulletins'),
+    group: MENU_GROUPS.office,
     useAsTitle: 'title',
     defaultColumns: ['title', 'source', 'filename', 'updatedAt'],
     listSearchableFields: ['title'],
