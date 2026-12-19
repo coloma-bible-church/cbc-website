@@ -19,6 +19,7 @@ import { getUpcomingEvents } from '@/google/upcomingEvents'
 import { localDate } from '@/sermons/services'
 import { cn } from '@/utilities/ui'
 import { CanceledBadge, CanceledNotice } from './Canceled'
+import { LinkRow } from './LinkRow'
 import { WeeklyServices } from './WeeklyServices'
 
 const Description: React.FC<{ text: string }> = ({ text }) => (
@@ -200,21 +201,16 @@ export const UpcomingEvents: React.FC<{ className?: string }> = async ({ classNa
 export const BrowseByMonth: React.FC<{ className?: string; now?: Date }> = ({ className, now }) => {
   const month = thisMonth(now)
   const year = Number(month.slice(0, 4))
-  const link = 'underline underline-offset-2 hover:no-underline'
   return (
-    <nav
+    <LinkRow
       aria-label="Browse the calendar by month"
-      className={cn('flex flex-wrap items-center gap-x-6 gap-y-3 text-sm', className)}
-    >
-      <span className="font-semibold">Browse by month:</span>
-      <Link className={link} href={eventsMonthPath(month)}>
-        {monthLabel(month)}
-      </Link>
-      {[year, year + 1].map((y) => (
-        <Link className={link} href={eventsYearPath(y)} key={y}>
-          All of {y}
-        </Link>
-      ))}
-    </nav>
+      as="nav"
+      className={className}
+      label="Browse by month:"
+      links={[
+        { href: eventsMonthPath(month), label: monthLabel(month) },
+        ...[year, year + 1].map((y) => ({ href: eventsYearPath(y), label: `All of ${y}` })),
+      ]}
+    />
   )
 }

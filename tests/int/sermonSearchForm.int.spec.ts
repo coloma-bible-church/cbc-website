@@ -93,3 +93,53 @@ describe('the folding filters on a phone', () => {
     expect(screen.queryByText(/filters? on/)).toBeNull()
   })
 })
+
+// The dropdowns draw Josh's chevron (appearance-none), so the browser's own arrow and its inner
+// padding are gone; their words line up with the text boxes' beside them
+describe('the fields’ words', () => {
+  afterEach(cleanup)
+
+  const classes = (label: string) => screen.getByLabelText(label).className.split(' ')
+  const show = () =>
+    render(createElement(SermonFilters, { facets, query: parseSermonQuery({ speaker: 'pat' }) }))
+
+  it('start 13px in, in the dropdowns as in the text boxes', () => {
+    show()
+    for (const label of [
+      'Search',
+      'Chapter',
+      'Series',
+      'Speaker',
+      'Service',
+      'Book of the Bible',
+      'Year',
+    ]) {
+      expect(classes(label)).toContain('border')
+    }
+    for (const label of ['Chapter', 'Series', 'Speaker', 'Service', 'Book of the Bible', 'Year']) {
+      expect(classes(label)).toContain('px-3')
+    }
+  })
+
+  // A text box centers its words by the font's own height, whatever the line height. With the
+  // fields' 20px line height, the Book and Year dropdowns' words drew a pixel above the Chapter
+  // box's in the 30px row on a computer.
+  it('sit at the same height in the dropdowns as in the text boxes', () => {
+    show()
+    for (const label of ['Series', 'Speaker', 'Service', 'Book of the Bible', 'Year']) {
+      expect(classes(label)).toEqual(
+        expect.arrayContaining(['appearance-none', 'leading-[normal]']),
+      )
+    }
+  })
+
+  // The text boxes' own md:text-sm made the Chapter box 14px beside the Year dropdown's 16px on a
+  // tablet, and an iPad zooms in on a text box under 16px as it's typed in
+  it('are 16px in every field until lg, and 14px from lg', () => {
+    show()
+    for (const label of ['Search', 'Chapter', 'Series', 'Year']) {
+      expect(classes(label)).toEqual(expect.arrayContaining(['text-base', 'lg:text-sm']))
+      expect(classes(label)).not.toContain('md:text-sm')
+    }
+  })
+})
