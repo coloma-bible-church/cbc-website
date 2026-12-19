@@ -7,7 +7,12 @@ import { handleEndpoints, type Payload } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { backfillPreviews, PREVIEWS_CRON, PREVIEWS_PER_RUN } from '@/bulletins/preview/backfill'
+import {
+  backfillPreviews,
+  markPreviews,
+  PREVIEWS_CRON,
+  PREVIEWS_PER_RUN,
+} from '@/bulletins/preview/backfill'
 import { makeBulletinPreview, PREVIEW_FOLDER, retryDelay } from '@/bulletins/preview/make'
 import { DRAW_LIMITS, PREVIEW_WIDTH, renderFirstPage } from '@/bulletins/preview/render'
 import { samplePdf } from '@/bulletins/preview/samplePdf'
@@ -611,10 +616,78 @@ describe('the previews job', () => {
     expect(done).toEqual([true, true, true, true, true, false, false])
 
     expect(await backfillPreviews(payload)).toEqual({ made: 2, failed: 0 })
-    // With every preview made, a run is one query and draws nothing
+    // With every preview made (and marked), a run is two queries and draws nothing
     const find = vi.spyOn(payload, 'find')
+    const update = vi.spyOn(payload, 'update')
     expect(await backfillPreviews(payload)).toEqual({ made: 0, failed: 0 })
-    expect(find).toHaveBeenCalledTimes(1)
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('marks a preview the build before made during a deploy, after the migration', async () => {
+    const [id, other] = await addSundays(2)
+    await backfillPreviews(payload)
+    await payload.db.deleteMany({ collection: 'activity', where: {} })
+    const preview = mediaOf(await read(id))
+    // As the build before saves one: without the mark, which it doesn't know
+    await payload.db.updateOne({
+      collection: 'media',
+      id: preview.id,
+      data: { bulletinPreview: null },
+    })
+    const now = new Date().toISOString()
+    const photo = await payload.db.create({
+      collection: 'media',
+      data: {
+        alt: 'The church',
+        filename: 'church.webp',
+        mimeType: 'image/webp',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    const choices = async () =>
+      (await payload.find({ collection: 'media', where: PHOTO_CHOICES, depth: 0 })).docs
+        .map(({ id }) => id)
+        .sort((a, b) => a - b)
+    expect(await choices()).toEqual([preview.id, photo.id].sort((a, b) => a - b))
+
+    // The next run marks it, and nothing else
+    vi.spyOn(payload.logger, 'info').mockImplementation(() => undefined)
+    expect(await backfillPreviews(payload)).toEqual({ made: 0, failed: 0 })
+    expect(await choices()).toEqual([photo.id])
+    expect(mediaOf(await read(id))).toMatchObject({
+      id: preview.id,
+      bulletinPreview: true,
+      alt: preview.alt,
+      filename: preview.filename,
+    })
+    expect(mediaOf(await read(other)).bulletinPreview).toBe(true)
+    // The site's own work, not a change anyone made
+    expect(await payload.count({ collection: 'activity' })).toEqual({ totalDocs: 0 })
+
+    // Then a run has nothing to mark
+    const update = vi.spyOn(payload, 'update')
+    await backfillPreviews(payload)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('makes the missing previews even when marking them fails', async () => {
+    const [id] = await addSundays(1)
+    const error = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+    const find = payload.find.bind(payload)
+    vi.spyOn(payload, 'find').mockImplementation((async (args: Parameters<typeof find>[0]) => {
+      if (JSON.stringify(args.where).includes('preview.bulletinPreview')) {
+        throw new Error('The database is busy')
+      }
+      return find(args)
+    }) as typeof payload.find)
+    expect(await markPreviews(payload)).toBe(0)
+    expect(await backfillPreviews(payload)).toEqual({ made: 1, failed: 0 })
+    expect(mediaOf(await read(id)).bulletinPreview).toBe(true)
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: 'Couldn’t check that bulletins’ previews are marked' }),
+    )
   })
 
   it('leaves a PDF that failed until its time to try again', async () => {
