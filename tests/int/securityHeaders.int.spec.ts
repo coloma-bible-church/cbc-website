@@ -1,9 +1,11 @@
 // @vitest-environment node
+import { existsSync, readdirSync } from 'fs'
 import type { IncomingMessage } from 'http'
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match'
 import { matchHas } from 'next/dist/shared/lib/router/utils/prepare-destination'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { logoSrc } from '@/components/Logo/Logo'
 import nextConfig from '../../next.config'
 
 /** The headers Next would send for a request, matched the way its router matches next.config's rules */
@@ -86,6 +88,43 @@ describe('The color-scheme client hint', () => {
     )
 
     expect(hinted.map(({ source }) => source)).toEqual(['/admin/:path*'])
+  })
+})
+
+// Every page loads the logo and the icons. Next.js' own default for the public folder, max-age=0,
+// sent only when no rule sets Cache-Control, has the browser ask about each on every page load.
+describe('Cache-Control on the logo and the icons', () => {
+  const icons = [
+    ...readdirSync('public/logo').map((file) => `/logo/${file}`),
+    '/favicon.svg',
+    '/favicon.ico',
+    '/apple-touch-icon.png',
+  ]
+
+  it.each(icons)('keeps %s for a day', async (pathname) => {
+    expect(existsSync(`public${pathname}`)).toBe(true)
+    const headers = await headersFor('colomabible.org', pathname)
+
+    expect(headers['cache-control']).toBe('public, max-age=86400, stale-while-revalidate=604800')
+    // The security headers still apply
+    expect(headers['content-security-policy']).toContain("frame-ancestors 'self'")
+  })
+
+  it('covers the logo the site and the admin show', () => {
+    expect(icons).toEqual(expect.arrayContaining([logoSrc('navy'), logoSrc('white')]))
+  })
+
+  it.each([
+    '/',
+    '/about',
+    '/admin',
+    '/og-image.png',
+    '/podcast.xml',
+    '/pages-sitemap.xml',
+    '/api/media/file/photo.webp',
+    '/_next/static/chunks/main.js',
+  ])('leaves %s to Next.js', async (pathname) => {
+    expect((await headersFor('colomabible.org', pathname))['cache-control']).toBeUndefined()
   })
 })
 

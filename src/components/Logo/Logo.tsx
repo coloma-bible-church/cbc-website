@@ -9,7 +9,10 @@ export type LogoVariant = 'navy' | 'white'
  * The church's logo, "CBC Logo Vector" in the Figma file, in navy (on light bands) or white (on
  * navy and over photos). The files are public/logo/cbc-logo-navy.svg and cbc-logo-white.svg; to
  * change the logo, replace them (design/figma/README.md says how) and, if its shape changed, the
- * width and height below, which are its SVG's viewBox.
+ * width and height below, which are its SVG's viewBox. Keep the file names: the admin shows them
+ * too (logoSrc). Browsers keep the files for a day (next.config.ts), so a returning visitor can
+ * still see the old logo for a day after it's replaced, and once more on their next visit after
+ * that, while the browser fetches the new one.
  */
 export const LOGO_WIDTH = 807
 export const LOGO_HEIGHT = 664
