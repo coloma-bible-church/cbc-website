@@ -542,7 +542,7 @@ export interface TextBlock {
 export interface User {
   id: number;
   /**
-   * Your name as the church knows you. GroupMe announcements you post end with it.
+   * The person’s name as the church knows them. GroupMe announcements they post end with it.
    */
   name: string;
   roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
@@ -910,7 +910,7 @@ export interface GroupMePost {
   createdAt: string;
 }
 /**
- * The bulletin as a PDF for each Sunday, which the website shows. Every Sunday at 10:30 AM the website saves the bulletin Google Doc here by itself, so there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a wrong one, open it and choose a new file.
+ * The bulletin as a PDF for each Sunday, which the website shows. Every Sunday between 10:30 am and 12:00 pm the website saves the bulletin Google Doc here by itself, so there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a wrong one, open it and choose a new file.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "bulletins".
@@ -2168,7 +2168,7 @@ export interface ContactPage {
   createdAt?: string | null;
 }
 /**
- * The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.
+ * The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page. Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".

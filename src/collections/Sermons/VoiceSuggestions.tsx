@@ -3,6 +3,8 @@ import { Button, useConfig, useDocumentInfo, useField, useFormFields } from '@pa
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
+import { TIME_ZONE } from '@/sermons/services'
+
 import './VoiceSuggestions.scss'
 
 type Strength = 'strong' | 'possible'
@@ -24,7 +26,7 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
-  timeZone: 'America/Detroit',
+  timeZone: TIME_ZONE,
 })
 
 const idOf = (value: unknown) =>

@@ -1,4 +1,6 @@
 // @vitest-environment node
+import type { Payload } from 'payload'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Outside Next.js there's no data cache: cached functions just run
@@ -116,8 +118,9 @@ describe('checkGoogleStatus', () => {
       // The private event isn't counted: the website never shows it
       calendar: { state: 'ok', name: 'Church events', upcomingEvents: 1 },
     })
-    expect(result.bulletinDoc.summary.replace(/\s/g, ' ')).toBe(
-      'Reads “Weekly bulletin”, last edited Sunday, December 13, 2026 at 9:58 AM.',
+    // The time as the site writes one (src/utilities/clock.ts), joined to its pm
+    expect(result.bulletinDoc.summary).toBe(
+      'Reads “Weekly bulletin”, last edited Sunday, December 13, 2026 at 9:58\u00a0am.',
     )
     expect(result.calendar.summary).toBe(
       'Reads “Church events”: 1 event in the next 120 days that the website can show.',
@@ -261,5 +264,26 @@ describe('checkGoogleStatus', () => {
     const calls = fetchMock.mock.calls.length
     await status.getGoogleStatus()
     expect(fetchMock.mock.calls.length).toBe(calls)
+  })
+})
+
+// Between 10:30 and noon in Coloma (SNAPSHOT_FROM and SNAPSHOT_UNTIL), as the site writes times
+const SNAPSHOT_WINDOW = 'between 10:30\u00a0am and 12:00\u00a0pm'
+
+describe('when the weekly snapshot is taken', () => {
+  it('is said the same way above the list of bulletins and in the list’s help', async () => {
+    const { GoogleStatus } = await import('@/collections/Bulletins/GoogleStatus')
+    // No database here: last Sunday's bulletin just can't be found
+    const payload = {
+      find: () => Promise.reject(new Error('No database here')),
+    } as unknown as Payload
+    const user = { id: 1, roles: ['office'], collection: 'users' } as never
+    const html = renderToStaticMarkup((await GoogleStatus({ payload, user }))!)
+    expect(html).toContain(
+      `The website saves the bulletin Doc here as a PDF every Sunday ${SNAPSHOT_WINDOW}.`,
+    )
+
+    const { Bulletins } = await import('@/collections/Bulletins')
+    expect(Bulletins.admin?.description).toContain(`Every Sunday ${SNAPSHOT_WINDOW} the website`)
   })
 })

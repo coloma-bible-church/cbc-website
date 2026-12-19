@@ -3,7 +3,14 @@ import React from 'react'
 
 import { canEdit } from '@/access/roles'
 import { findBulletinFor } from '@/bulletins/find'
-import { bulletinTitle, lastSnapshotSunday, nextSnapshotSunday } from '@/bulletins/sunday'
+import {
+  bulletinTitle,
+  lastSnapshotSunday,
+  nextSnapshotSunday,
+  SNAPSHOT_FROM,
+  SNAPSHOT_UNTIL,
+} from '@/bulletins/sunday'
+import { formatTimeOfDay } from '@/google/events'
 import { getGoogleStatus, type GoogleCheck, type GoogleStatus as Status } from '@/google/status'
 
 import './GoogleStatus.scss'
@@ -80,8 +87,9 @@ export async function GoogleStatus({
         <>
           <p className={`${baseClass}__help`}>
             {status.configured
-              ? 'The website saves the bulletin Doc here as a PDF every Sunday between 10:30 AM ' +
-                `and noon. The next is ${bulletinTitle(nextSnapshotSunday(now))}.`
+              ? 'The website saves the bulletin Doc here as a PDF every Sunday between ' +
+                `${formatTimeOfDay(SNAPSHOT_FROM)} and ${formatTimeOfDay(SNAPSHOT_UNTIL)}. ` +
+                `The next is ${bulletinTitle(nextSnapshotSunday(now))}.`
               : 'Bulletins aren’t saved from Google on this copy of the website: upload them here.'}
           </p>
           <ul className={`${baseClass}__list`}>
