@@ -63,13 +63,14 @@ export function mediaSrc(resource: Pick<Media, 'url' | 'updatedAt'>): string {
 
 // The copies Payload makes of every picture (src/collections/Media.ts), which keep its shape. The
 // square and og crops show only part of it, so they're never offered in its place.
-const SAME_SHAPE = ['thumbnail', 'small', 'medium', 'large', 'xlarge'] as const
+const SAME_SHAPE = ['thumbnail', 'small', 'medium', 'w1200', 'large', 'w1600', 'xlarge'] as const
 
 /**
- * A srcset of the copies Payload made of the picture (300, 600, 900, 1400 and 1920 pixels wide)
- * and the picture itself, each at its real width, for the browser to pick from by the sizes a page
- * gives. Payload makes no copy wider than the picture, so a small picture has fewer; one width is
- * listed once. Empty when there's nothing to list.
+ * A srcset of the copies Payload made of the picture (300, 600, 900, 1200, 1400, 1600 and 1920
+ * pixels wide) and the picture itself, each at its real width, for the browser to pick from by the
+ * sizes a page gives. Payload makes no copy wider than the picture, so a small picture has fewer;
+ * one width is listed once. Empty when there's nothing to list. A photo stored before the 1200 and
+ * 1600 copies existed lists the others until scripts/regenerate-media-copies.ts makes them.
  *
  * `minWidth` leaves out the copies narrower than it (never the picture itself): for a picture of
  * text, which comes out gray and soft drawn from a copy barely wider than its box, as the browser
