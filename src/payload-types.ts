@@ -179,7 +179,7 @@ export interface UserAuthOperations {
   };
 }
 /**
- * Extra pages, like About the Pastor or Missions, built from sections in any order. The home, About, Resources and Contact pages have their own places in the menu on the left.
+ * Extra pages, like About the Pastor or Missions, built from sections in any order. The home, About, Sermons, Resources and Contact pages have their own places in the menu on the left. Nothing links to a new page until you add it to Header > Menu links or point a button at it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
@@ -211,7 +211,7 @@ export interface Page {
    */
   generateSlug?: boolean | null;
   /**
-   * The end of the page’s web address: “missions” puts it at /missions. Made from the title until you change it.
+   * The end of the page’s web address: “missions” puts it at /missions. Made from the title until you change it. Once the page is published and linked, changing this breaks links to the old address.
    */
   slug: string;
   updatedAt: string;

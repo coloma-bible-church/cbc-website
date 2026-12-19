@@ -48,15 +48,37 @@ const clear = () => {
 }
 
 // Restoring a version as the admin does it: Payload's Local API can't restore as a draft
-const restore = async (versionId: number | string, asDraft: boolean) => {
+const restore = async (
+  versionId: number | string,
+  asDraft: boolean,
+  collection: 'sermons' | 'pages' = 'sermons',
+) => {
   const res = await handleEndpoints({
     config: payload.config,
     request: new Request(
-      `http://localhost/api/sermons/versions/${versionId}${asDraft ? '?draft=true' : ''}`,
+      `http://localhost/api/${collection}/versions/${versionId}${asDraft ? '?draft=true' : ''}`,
       { method: 'POST', headers: { Authorization: `JWT ${token}` } },
     ),
   })
   expect(res.status).toBe(200)
+}
+
+// The latest draft version of a sermon or page: the pending draft
+const pendingDraft = async (collection: 'sermons' | 'pages', id: number) =>
+  (
+    await payload.findVersions({
+      collection,
+      where: { and: [{ parent: { equals: id } }, { 'version._status': { equals: 'draft' } }] },
+      sort: '-updatedAt',
+      depth: 0,
+      limit: 1,
+    })
+  ).docs[0].id
+
+// What the site shows of a sermon or page: the document itself
+const live = async (collection: 'sermons' | 'pages', id: number) => {
+  const { _status, slug } = await payload.findByID({ collection, id, draft: false, depth: 0 })
+  return { _status, slug }
 }
 
 // Payload passes a draft save the latest version as its previousDoc, which is the published one
@@ -165,5 +187,123 @@ describe('what a save of a published page expires', () => {
       expect(expired()).toContain(PAGES_TAG)
       expect(refreshed()).toContain('/missions')
     }
+  })
+})
+
+// With a draft pending, Payload passes that draft as the save's previousDoc: an unpublish or a
+// restore then looked like a change to a sermon or page that was never on the site, at the
+// draft's address, and expired nothing, so the old page stayed up
+describe('what a save of a published sermon with a draft at another address pending expires', () => {
+  let day = 10
+  // Published at old, with a draft at new; each on a day of its own
+  const pending = async () => {
+    const date = `2026-02-${day++}T16:00:00.000Z`
+    const old = `${date.slice(0, 10)}-before`
+    const { id } = await payload.create({
+      collection: 'sermons',
+      data: { title: 'Before', date, slug: old, generateSlug: false, _status: 'published' },
+    })
+    const now = `${old}-after`
+    await payload.update({ collection: 'sermons', id, data: { slug: now }, draft: true })
+    clear()
+    return { id, old: `/sermons/${old}`, now: `/sermons/${now}` }
+  }
+
+  it('the sermons and the voice references, and its old page, for an unpublish', async () => {
+    const { id, old } = await pending()
+    await payload.update({ collection: 'sermons', id, data: { _status: 'draft' } })
+    expect(await live('sermons', id)).toEqual({
+      _status: 'draft',
+      slug: expect.stringMatching(/-after$/),
+    })
+    expect(expired()).toContain(SERMONS_TAG)
+    expect(expired()).toContain(VOICES_TAG)
+    expect(refreshed()).toContain(old)
+  })
+
+  it('the sermons, and its old page, for restoring a draft version, not as a draft', async () => {
+    const { id, old } = await pending()
+    await restore(await pendingDraft('sermons', id), false)
+    expect((await live('sermons', id))._status).toBe('draft')
+    expect(expired()).toContain(SERMONS_TAG)
+    expect(refreshed()).toContain(old)
+  })
+
+  it('the sermons, and both its pages, for publishing the draft', async () => {
+    const { id, old, now } = await pending()
+    await payload.update({ collection: 'sermons', id, data: { _status: 'published' } })
+    expect(expired()).toContain(SERMONS_TAG)
+    expect(refreshed()).toEqual(expect.arrayContaining([old, now]))
+  })
+
+  it('nothing for another draft, or restoring a version as a draft', async () => {
+    const { id } = await pending()
+    await payload.update({ collection: 'sermons', id, data: { title: 'After' }, draft: true })
+    await restore(await pendingDraft('sermons', id), true)
+    nothingExpired()
+  })
+})
+
+describe('what a save of a published page with a draft at another address pending expires', () => {
+  let n = 0
+  // Published at old, with a draft at new
+  const pending = async () => {
+    const old = `outreach-${++n}`
+    const { id } = await payload.create({
+      collection: 'pages',
+      data: {
+        title: 'Outreach',
+        slug: old,
+        generateSlug: false,
+        layout: [{ blockType: 'pageHeading', size: 'short' }],
+        _status: 'published',
+      },
+    })
+    const now = `${old}-near-and-far`
+    await payload.update({
+      collection: 'pages',
+      id,
+      data: { slug: now },
+      draft: true,
+      autosave: true,
+    })
+    clear()
+    return { id, old: `/${old}`, now: `/${now}` }
+  }
+
+  it('the pages, and its old address, for an unpublish', async () => {
+    const { id, old, now } = await pending()
+    await payload.update({ collection: 'pages', id, data: { _status: 'draft' } })
+    expect(await live('pages', id)).toEqual({ _status: 'draft', slug: now.slice(1) })
+    expect(expired()).toContain(PAGES_TAG)
+    expect(refreshed()).toContain(old)
+  })
+
+  it('the pages, and its old address, for restoring a draft version, not as a draft', async () => {
+    const { id, old } = await pending()
+    await restore(await pendingDraft('pages', id), false, 'pages')
+    expect((await live('pages', id))._status).toBe('draft')
+    expect(expired()).toContain(PAGES_TAG)
+    expect(refreshed()).toContain(old)
+  })
+
+  it('the pages, and both its addresses, for publishing the draft', async () => {
+    const { id, old, now } = await pending()
+    await payload.update({ collection: 'pages', id, data: { _status: 'published' } })
+    expect(expired()).toContain(PAGES_TAG)
+    expect(refreshed()).toEqual(expect.arrayContaining([old, now]))
+  })
+
+  it('nothing for another autosave, or restoring a version as a draft', async () => {
+    const { id } = await pending()
+    await payload.update({
+      collection: 'pages',
+      id,
+      data: { title: 'Outreach near and far' },
+      draft: true,
+      autosave: true,
+    })
+    await restore(await pendingDraft('pages', id), true, 'pages')
+    nothingExpired()
   })
 })
