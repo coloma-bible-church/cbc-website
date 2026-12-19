@@ -60,6 +60,13 @@ export function withAboutDefaults(doc: Partial<AboutPage> | null | undefined): A
   }
 }
 
+/**
+ * About page > Why and who > Why we exist, which the home page's mission band shows too: what was
+ * saved, or the default for a page never published
+ */
+export const whyWeExist = (doc: Partial<AboutPage> | null | undefined): string =>
+  withAboutDefaults(doc).why?.text ?? ''
+
 /** A PDF chosen from Media, if it's still there and is a PDF */
 function pdfHref(value: number | Media | null | undefined): string | undefined {
   if (!value || typeof value !== 'object' || !value.url) return undefined

@@ -485,7 +485,9 @@ The [staging site](#staging)'s secrets are its own: to renew one, delete it (`gh
 
 ## The home page
 
-**Home page** in the admin holds what the home page says, and its photos, in tabs in the order the page shows them: the top of the page, the mission, What to expect, Our community, and the headings of the three colored boxes near the bottom. Editors change the words and choose photos; they can't remove, add or reorder the page's sections, which the design fixes.
+**Home page** in the admin holds what the home page says, and its photos, in tabs in the order the page shows them: the top of the page, the mission (only a note: see below), What to expect, Our community, and the headings of the three colored boxes near the bottom. Editors change the words and choose photos; they can't remove, add or reorder the page's sections, which the design fixes.
+
+**The mission** in the navy band under the photo is written once, in **About page > Why and who > Why we exist**, and the home page shows the About page's *published* words (so Home's live preview doesn't show an About draft, and publishing the About page updates the home page too). Home's **Mission** tab only says so. The old Home page field is hidden and no longer read; its column stays for now, since the previous build still reads it during a deploy, and a later release drops it. **What to expect** stays its own words, which echo the About page's Sunday Morning Worship lines (**About page > Services**): when you change one, look at the other.
 
 What comes from elsewhere, by itself:
 
