@@ -3,14 +3,17 @@ import { sql, type MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { toAboutContent, withAboutDefaults } from '@/AboutPage/data'
 import {
   down,
   emptyServiceNames,
   namesToEmpty,
   up,
 } from '@/migrations/20261219_132856_about_service_names'
-import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
+import {
+  addOldServiceColumns,
+  OLD_SITE_SERVICES,
+  saveOldSiteServices,
+} from '../helpers/oldServiceColumns'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -70,7 +73,9 @@ describe('the migration that empties About service names Site settings already g
   })
 })
 
-// On the test's own database: SQLite here, or PostgreSQL in the Tests on PostgreSQL check
+// On the test's own database: SQLite here, or PostgreSQL in the Tests on PostgreSQL check. The code
+// no longer has the columns the migration reads, so the tests add them back
+// (../helpers/oldServiceColumns).
 describe('the migration on a database', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -123,7 +128,7 @@ describe('the migration on a database', () => {
     }
   }
 
-  const [school, morning, evening, wednesday] = DEFAULT_SERVICE_TIMES
+  const [school, morning, evening, wednesday] = OLD_SITE_SERVICES
 
   it('empties the names Site settings’ defaults give, while it was never saved', async () => {
     // Published, then a draft on top: both kinds of version
@@ -134,6 +139,7 @@ describe('the migration on a database', () => {
       draft: true,
       ...quiet,
     })
+    await addOldServiceColumns(db())
     await name({
       [school.id]: ' sunday SCHOOL ',
       [morning.id]: morning.name,
@@ -153,19 +159,18 @@ describe('the migration on a database', () => {
     }
   })
 
-  it('compares with the saved services once Site settings is saved, and a rename there follows', async () => {
-    await payload.updateGlobal({
+  it('compares with the saved services once Site settings is saved', async () => {
+    const settings = await payload.updateGlobal({
       slug: 'site-settings',
-      data: {
-        // The morning service renamed; Wednesday's taken out
-        serviceTimes: [
-          { id: school.id, name: school.name, day: 'sunday', time: '9:45 am' },
-          { id: morning.id, name: 'Lord’s Day Worship', day: 'sunday', time: '11:00 am' },
-          { id: evening.id, name: evening.name, day: 'sunday', time: '6:00 pm' },
-        ],
-      },
+      data: { phone: '(269) 468-3411' },
       ...quiet,
     })
+    // The morning service renamed; Wednesday's taken out
+    await saveOldSiteServices(db(), settings.id, [
+      school,
+      { ...morning, name: 'Lord’s Day Worship' },
+      evening,
+    ])
     await name({
       [school.id]: school.name,
       [morning.id]: morning.name,
@@ -174,7 +179,7 @@ describe('the migration on a database', () => {
     })
     await emptyServiceNames(db())
     // The morning row's name is now its own (it differs from Site settings'), and Wednesday's
-    // service is gone, so its name is all the page has
+    // service is gone, so its name is all the row has
     const left = [null, morning.name, null, wednesday.name]
     const result = await names()
     expect(result.about_page_services).toEqual(left)
@@ -182,30 +187,5 @@ describe('the migration on a database', () => {
     // Running it again changes nothing
     await emptyServiceNames(db())
     expect(await names()).toEqual(result)
-
-    // The page shows Site settings' names for the emptied rows, so renaming one there renames it
-    // on the page
-    await payload.updateGlobal({
-      slug: 'site-settings',
-      data: {
-        serviceTimes: [
-          { id: school.id, name: 'Bible School', day: 'sunday', time: '9:45 am' },
-          { id: morning.id, name: 'Lord’s Day Worship', day: 'sunday', time: '11:00 am' },
-          { id: evening.id, name: 'Evening Worship', day: 'sunday', time: '6:00 pm' },
-        ],
-      },
-      ...quiet,
-    })
-    const content = toAboutContent({
-      about: withAboutDefaults(await payload.findGlobal({ slug: 'about-page' })),
-      settings: await payload.findGlobal({ slug: 'site-settings' }),
-      photos: { hero: { alt: '' }, services: [{ alt: '' }] },
-    })
-    expect(content.services.map((service) => service.name)).toEqual([
-      'Bible School',
-      morning.name,
-      'Evening Worship',
-      wednesday.name,
-    ])
   })
 })

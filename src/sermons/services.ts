@@ -8,8 +8,8 @@ export { TIME_ZONE, addDays, fromLocal, localDate } from '@/utilities/churchTime
 // which orders sermons on the same day
 export const SERVICES = [
   { value: 'sunday-school', label: 'Sunday School', time: '09:45' },
-  { value: 'morning', label: 'Morning worship', time: '11:00' },
-  { value: 'evening', label: 'Evening service', time: '18:00' },
+  { value: 'morning', label: 'Morning Worship', time: '11:00' },
+  { value: 'evening', label: 'Evening Worship', time: '18:00' },
   { value: 'other', label: 'Other', time: '12:00' },
 ] as const
 

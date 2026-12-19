@@ -1,19 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
+import type { WeeklyService } from '@/events/arrange'
 import {
   churchStructuredData,
   homeDescription,
   jsonLd,
   serviceSummary,
 } from '@/HomePage/structuredData'
-import { DEFAULT_ADDRESS, DEFAULT_EMAIL, DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
+import { DEFAULT_ADDRESS, DEFAULT_EMAIL } from '@/SiteSettings/format'
 
 const settings = {
-  serviceTimes: DEFAULT_SERVICE_TIMES,
   address: DEFAULT_ADDRESS,
   phone: '(269) 468-3411',
   email: DEFAULT_EMAIL,
 }
+
+const service = (title: string, weekday: number, time: string | null) =>
+  ({ title, weekday, time }) as WeeklyService
+
+// The church's services as the home page's Service Times lists them (getChurchServices): the About
+// page's rows, in their order, with their days and times from the calendar
+const SERVICES = [
+  service('Sunday School', 0, '09:45'),
+  service('Morning Worship', 0, '11:00'),
+  service('Evening Worship', 0, '18:00'),
+  service('Bible Study and Prayer Meeting', 3, '18:30'),
+]
 
 describe('the church for search engines', () => {
   it('is a schema.org Church with its address, phone number and email from Site settings', () => {
@@ -55,35 +67,42 @@ describe('the church for search engines', () => {
 describe('the home page description', () => {
   it('names the church, where it is and its services, by day', () => {
     // With plain spaces, though the times on pages have a no-break space before am or pm
-    expect(homeDescription(settings)).toBe(
+    expect(homeDescription(settings, SERVICES)).toBe(
       'Coloma Bible Church, 211 Wilson St, Coloma, MI. Sundays 9:45 am, 11:00 am and 6:00 pm; ' +
         'Wednesdays 6:30 pm.',
     )
   })
 
-  it('lists the days from Sunday, whatever order the services are in', () => {
+  it('lists the days from Sunday and the times from the earliest, whatever order the rows are in', () => {
     expect(
       serviceSummary([
-        { day: 'wednesday', time: '18:30' },
-        { day: 'sunday', time: '11am' },
-        { day: 'saturday', time: '' },
+        service('Bible Study and Prayer Meeting', 3, '18:30'),
+        service('Evening Worship', 0, '18:00'),
+        service('Sunday School', 0, '09:45'),
+        // Each time once, and an all-day service has none to give
+        service('Nursery', 0, '09:45'),
+        service('Fasting', 6, null),
       ]),
-    ).toBe('Sundays 11:00\u00a0am; Wednesdays 6:30\u00a0pm')
+    ).toBe('Sundays 9:45\u00a0am and 6:00\u00a0pm; Wednesdays 6:30\u00a0pm')
+  })
+
+  it('leaves the times out when there are none, as when the calendar was never read', () => {
+    expect(homeDescription(settings, [])).toBe('Coloma Bible Church, 211 Wilson St, Coloma, MI.')
+    expect(homeDescription(settings)).toBe('Coloma Bible Church, 211 Wilson St, Coloma, MI.')
   })
 
   it('still says something without an address or services', () => {
     expect(homeDescription({})).toBe('Coloma Bible Church in Coloma, Michigan.')
-    expect(homeDescription({ serviceTimes: [{ day: 'sunday', time: '9:45 am' }] })).toBe(
+    expect(homeDescription({}, [service('Sunday School', 0, '09:45')])).toBe(
       'Coloma Bible Church. Sundays 9:45 am.',
     )
   })
 
   it('is at most 160 characters', () => {
-    const many = Array.from({ length: 12 }, (_, index) => ({
-      day: 'sunday',
-      time: `${(index % 12) + 1}:15 pm`,
-    }))
-    const text = homeDescription({ ...settings, serviceTimes: many })
+    const many = Array.from({ length: 12 }, (_, index) =>
+      service(`Service ${index}`, index % 7, `${String(index + 8).padStart(2, '0')}:15`),
+    )
+    const text = homeDescription(settings, many)
     expect(text.length).toBeLessThanOrEqual(160)
     expect(text.endsWith('…')).toBe(true)
   })

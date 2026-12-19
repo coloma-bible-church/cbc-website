@@ -205,7 +205,7 @@ export default async function SermonsPage({ searchParams }: Args) {
 
 /**
  * What the list is, naming the search with the filters' own words: "Sermons by William Brown in
- * Isaiah 53", "Morning worship sermons matching “grace” from 2026". A series or speaker that no
+ * Isaiah 53", "Morning Worship sermons matching “grace” from 2026". A series or speaker that no
  * sermon has, which the filters don't offer, isn't named.
  */
 async function listName(query: SermonQuery): Promise<string> {

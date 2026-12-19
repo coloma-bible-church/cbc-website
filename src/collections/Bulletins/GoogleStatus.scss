@@ -51,6 +51,20 @@
     color: var(--theme-error-500);
   }
 
+  &__check--attention &__mark {
+    color: var(--theme-warning-800);
+  }
+
+  &__notes {
+    margin: base(0.25) 0 0 base(0.75);
+    padding-left: base(0.75);
+    list-style: disc;
+  }
+
+  &__notes li + li {
+    margin-top: base(0.25);
+  }
+
   &__fix {
     display: block;
     margin-left: base(0.75);

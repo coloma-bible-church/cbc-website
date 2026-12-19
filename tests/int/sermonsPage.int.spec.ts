@@ -330,7 +330,7 @@ describe('the Sermons page on a database', () => {
     // Its title, speaker and day, and neither its service nor its length
     expect(band).toContain('Beth Brown')
     expect(band).toContain('Sunday, December 13, 2026')
-    expect(band).not.toMatch(/Morning worship|45 min/)
+    expect(band).not.toMatch(/Morning Worship|45 min/)
 
     // The archive lists both, the newer first
     const archive = markup.slice(markup.indexOf('id="sermon-archive"'))

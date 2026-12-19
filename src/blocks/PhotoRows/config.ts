@@ -48,8 +48,9 @@ export const PhotoRows: Block = {
           maxLength: 80,
           admin: {
             description:
-              'Optional. A short line under the heading, like a role or when it meets. For a ' +
-              'regular service, use its time from Site settings: the About page’s Services show it.',
+              'Optional. A short line under the heading, like a role. For a regular service, ' +
+              'leave it empty and link to the About page’s Services, whose times follow the ' +
+              'church’s Google Calendar.',
           },
         },
         {

@@ -460,7 +460,7 @@ export interface PhotoRowsBlock {
   rows: {
     heading: string;
     /**
-     * Optional. A short line under the heading, like a role or when it meets. For a regular service, use its time from Site settings: the About page’s Services show it.
+     * Optional. A short line under the heading, like a role. For a regular service, leave it empty and link to the About page’s Services, whose times follow the church’s Google Calendar.
      */
     detail?: string | null;
     /**
@@ -1892,7 +1892,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves. To go back to an older version, restore one marked Previously Published.
+ * What the home page says, and its photos. The service times come from the About page’s Services, with their names and times from the church’s Google Calendar. The bulletin, the newest sermon and the newest hymns appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home-page".
@@ -1966,7 +1966,7 @@ export interface HomePage {
   };
   meta?: {
     /**
-     * Optional. What search results and shared links show under the page’s title. Leave empty to use one made from the address and service times in Site settings.
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use one made from the address in Site settings and the service times from the church’s calendar.
      */
     description?: string | null;
     /**
@@ -1979,7 +1979,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published.
+ * What the About page says, with its photos. The services’ names, days and times come from the church’s Google Calendar. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -2012,11 +2012,10 @@ export interface AboutPage {
    * Drag a row to move it.
    */
   services: {
-    service: string;
     /**
-     * Optional. Leave empty to use the service’s name in Site settings.
+     * From the church’s Google Calendar. To change its name, day or time, change the event there.
      */
-    name?: string | null;
+    calendarService?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
@@ -2171,7 +2170,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published.
+ * What the Contact page says, and its photo. The address, phone number and email address come from Site settings (in the left menu). The service times come from the About page’s Services, with their names and times from the church’s Google Calendar. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".
@@ -2240,31 +2239,13 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too. The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too. Saving changes the website at once.
+ * The church’s address, phone number and email address, which the footer on every page and the Contact page show. Service times aren’t here: they come from the church’s Google Calendar (see About page > Services). Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
  */
 export interface SiteSetting {
   id: number;
-  /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here renames it on the About page too, unless the About page gives it its own name. Deleting one takes its time off the About page, and the service too unless the About page gives it its own name, until you pick another there (About page > Services). The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too.
-   */
-  serviceTimes?:
-    | {
-        name: string;
-        /**
-         * Optional. For small spaces, like the service times at the top of the home page. Leave empty to use the name.
-         */
-        shortName?: string | null;
-        day: 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
-        /**
-         * When it starts, like 9:45 am
-         */
-        time: string;
-        id?: string | null;
-      }[]
-    | null;
   /**
    * Where the church meets. It’s at the bottom of every page, with a link to directions. The maps don’t move with it: if the church moves, ask the webmaster to remake them.
    */
@@ -2394,8 +2375,7 @@ export interface AboutPageSelect<T extends boolean = true> {
   services?:
     | T
     | {
-        service?: T;
-        name?: T;
+        calendarService?: T;
         lines?:
           | T
           | {
@@ -2567,15 +2547,6 @@ export interface HeaderSelect<T extends boolean = true> {
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
-  serviceTimes?:
-    | T
-    | {
-        name?: T;
-        shortName?: T;
-        day?: T;
-        time?: T;
-        id?: T;
-      };
   address?:
     | T
     | {

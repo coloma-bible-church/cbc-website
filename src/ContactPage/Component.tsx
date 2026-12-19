@@ -15,10 +15,11 @@ import { getContactContent } from './data'
 import { CONTACT_PHOTOS } from './images'
 
 /**
- * The Contact page: the photo and heading, then the words and the church's facts from Site
- * settings beside a map, then the form for sending a message. The hero comes first, as the
- * header's see-through bar needs. Made for each visit, as the form carries the time it was made
- * (src/messages/token.ts); the content is read through its caches.
+ * The Contact page: the photo and heading, then the words and the church's facts (from Site
+ * settings, and its services as the About page lists them) beside a map, then the form for
+ * sending a message. The hero comes first, as the header's see-through bar needs. Made for each
+ * visit, as the form carries the time it was made (src/messages/token.ts); the content is read
+ * through its caches.
  */
 export async function Contact({ result = null }: { result?: ResultCode | null }) {
   const { isEnabled: draft } = await draftMode()

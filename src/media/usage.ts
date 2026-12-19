@@ -12,6 +12,8 @@ import {
 } from 'payload'
 import { formatAdminURL, toWords } from 'payload/shared'
 
+import { parseServiceKey } from '@/events/weekly'
+
 const MEDIA = 'media'
 
 /**
@@ -185,6 +187,12 @@ function isChosen(value: unknown, id: string): boolean {
 
 /** A row's own name, as its bar in the admin shows it, else its kind and number */
 function rowName(row: Data | undefined, number: number, singular: string): string {
+  // An About page service goes by the title of the service it picked on the church's calendar, as
+  // the row stored it (src/AboutPage/servicePicker.ts): "About page > Services > Morning Worship"
+  const service = parseServiceKey(
+    typeof row?.calendarService === 'string' ? row.calendarService : null,
+  )
+  if (service) return service.title.trim()
   for (const key of ['heading', 'name', 'title', 'label']) {
     const value = row?.[key]
     if (typeof value === 'string' && value.trim()) return value.trim()

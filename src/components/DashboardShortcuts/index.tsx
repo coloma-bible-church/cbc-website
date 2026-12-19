@@ -27,7 +27,7 @@ export const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
   // Posted from the form above the list
   ['Post an announcement to GroupMe', '/collections/groupme-posts', 'groupme-posts'],
   [
-    'Change the service times, address, phone number or email in Site settings',
+    'Change the address, phone number or email in Site settings',
     '/globals/site-settings',
     'site-settings',
   ],

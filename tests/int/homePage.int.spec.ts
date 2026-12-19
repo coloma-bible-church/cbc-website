@@ -5,6 +5,8 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 
 import { isSiteLink, LINK_ERROR } from '@/fields/siteLink'
 import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
+import type { WeeklyService } from '@/events/arrange'
+import { WEEKLY_SERVICES_KEY } from '@/google/weeklyServices'
 import { HOME_DEFAULTS } from '@/HomePage/defaults'
 import { HomePage as HomePageConfig } from '@/HomePage/config'
 import type { HomeBuiltInPhotos } from '@/HomePage/data'
@@ -20,6 +22,9 @@ vi.mock('next/cache', () => ({
   revalidatePath: nextCache.revalidatePath,
   revalidateTag: nextCache.revalidateTag,
 }))
+
+const service = (title: string, weekday: number, time: string | null) =>
+  ({ title, weekday, time }) as WeeklyService
 
 // The built-in photos, as src/HomePage/images gives them
 const image = (src: string) => ({ src, width: 1600, height: 1200 }) as StaticImageData
@@ -70,7 +75,7 @@ describe('the Home page global', () => {
     const expectTab = HomePageConfig.fields
       .flatMap((field) => (field.type === 'tabs' ? field.tabs : []))
       .find((tab) => 'name' in tab && tab.name === 'whatToExpect')
-    expect(expectTab?.description).toContain('Sunday Morning Worship')
+    expect(expectTab?.description).toContain('the About page’s Morning Worship lines')
   })
 
   it('starts with the agreed words, in the admin and on the site', () => {
@@ -423,24 +428,23 @@ describe('the Home page global on a database', () => {
       hero: { heading: 'Welcome', photo: photo.id, buttons: HOME_DEFAULTS.hero.buttons },
       community: { ...HOME_DEFAULTS.community, photos: [photo.id] },
     })
-    await payload.updateGlobal({
-      slug: 'site-settings',
-      data: {
-        serviceTimes: [
-          {
-            name: 'Sunday Morning Worship',
-            shortName: 'Sun. Morning',
-            day: 'sunday',
-            time: '11am',
-          },
-          { name: 'Prayer Meeting', day: 'wednesday', time: '18:30' },
-        ],
-      },
-      context: { disableRevalidate: true },
-      ...asEditor(),
+    // No service times while the website has never read the church's calendar…
+    expect((await data.getHomeContent({ photos: BUILT_IN })).serviceTimes).toEqual([])
+    // …and the About page's, once it has: here from the copy the calendar refresh saves, as when
+    // Google can't be read (src/google/weeklyServices.ts)
+    await payload.kv.set(WEEKLY_SERVICES_KEY, {
+      savedAt: new Date().toISOString(),
+      services: [
+        service('Bible Study and Prayer Meeting', 3, '18:30'),
+        service('Lord’s Day Worship', 0, '11:00'),
+        service('Sunday School', 0, '09:45'),
+        // On the calendar, but no row on the About page
+        service('Youth Group', 5, '19:00'),
+      ],
     })
 
     const content = await data.getHomeContent({ photos: BUILT_IN })
+    await payload.kv.delete(WEEKLY_SERVICES_KEY)
     expect(content.hero).toMatchObject({
       heading: 'Welcome',
       photo: { alt: 'The church at sunset', position: '40% 60%' },
@@ -450,9 +454,12 @@ describe('the Home page global on a database', () => {
       ],
     })
     expect(content.hero.photo.media?.id).toBe(photo.id)
+    // The About page's rows (its defaults here, as it was never published), in their order, as the
+    // calendar has them now: Morning Worship renamed there, and Evening Worship no longer on it
     expect(content.serviceTimes).toEqual([
-      { name: 'Sun. Morning', time: '11:00\u00a0am' },
-      { name: 'Prayer Meeting', time: '6:30\u00a0pm' },
+      { title: 'Sunday School', when: 'Sun\u00a09:45\u00a0am' },
+      { title: 'Lord’s Day Worship', when: 'Sun\u00a011:00\u00a0am' },
+      { title: 'Bible Study and Prayer Meeting', when: 'Wed\u00a06:30\u00a0pm' },
     ])
     // From the About page's Why we exist (its default here, as it was never published)
     expect(content.mission).toBe(ABOUT_DEFAULTS.why.text)
@@ -472,7 +479,7 @@ describe('the Home page global on a database', () => {
   })
 
   it("shows the About page's published Why we exist, also in the home page's preview", async () => {
-    // Straight to the database: publishing About also wants its services to match Site settings
+    // Straight to the database: only Why we exist matters here
     await payload.db.updateGlobal({
       slug: 'about-page',
       data: { why: { text: 'One place for the mission.' }, _status: 'published' },
@@ -489,7 +496,7 @@ describe('the Home page global on a database', () => {
   it('uses the built-in photos where none is chosen', () => {
     const content = data.toHomeContent({
       home: HOME_DEFAULTS,
-      settings: null,
+      services: null,
       bulletin: null,
       sermon: null,
       hymns: null,
@@ -535,7 +542,7 @@ describe('the Home page global on a database', () => {
     const content = (latest: typeof sermon | null) =>
       data.toHomeContent({
         home: HOME_DEFAULTS,
-        settings: null,
+        services: null,
         bulletin: null,
         sermon: latest,
         hymns: null,
@@ -591,11 +598,7 @@ describe('the Home page global on a database', () => {
           hymnsHeading: "Hymns We're Learning",
         },
       },
-      settings: {
-        serviceTimes: [
-          { name: "Children's Church", shortName: "Kids' Church", day: 'sunday', time: '11am' },
-        ],
-      },
+      services: [service("Kids' Church", 0, '11:00')],
       bulletin: null,
       sermon: null,
       hymns: null,
@@ -604,7 +607,9 @@ describe('the Home page global on a database', () => {
     })
     expect(content.hero.heading).toBe('God’s House')
     expect(content.hero.buttons).toEqual([{ label: 'Plan a Visit ’26', href: '/about#services' }])
-    expect(content.serviceTimes).toEqual([{ name: 'Kids’ Church', time: '11:00\u00a0am' }])
+    expect(content.serviceTimes).toEqual([
+      { title: 'Kids’ Church', when: 'Sun\u00a011:00\u00a0am' },
+    ])
     expect(content.mission).toBe("We're a church.")
     expect(content.whatToExpect).toMatchObject({
       heading: 'What You’ll Find',

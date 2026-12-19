@@ -1,28 +1,12 @@
 import type { GlobalConfig, TextFieldSingleValidation } from 'payload'
 import { text } from 'payload/shared'
 
-import {
-  DAYS,
-  DEFAULT_ADDRESS,
-  DEFAULT_EMAIL,
-  DEFAULT_PHONE,
-  DEFAULT_SERVICE_TIMES,
-  parseTime,
-  phoneDigits,
-} from './format'
+import { DEFAULT_ADDRESS, DEFAULT_EMAIL, DEFAULT_PHONE, phoneDigits } from './format'
 import { revalidateSiteSettings } from './hooks/revalidateSiteSettings'
 import { adminsFieldLevel } from '../access/admins'
 import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
 import { MENU_GROUPS } from '../utilities/adminMenu'
-
-/** Turns down a time the site couldn't read, saying how to write one */
-export const validateTime: TextFieldSingleValidation = (value, options) => {
-  if (value && !parseTime(value)) {
-    return 'Write the time like “9:45 am” or “6 pm”.'
-  }
-  return text(value, options)
-}
 
 export const validatePhone: TextFieldSingleValidation = (value, options) => {
   if (value && !phoneDigits(value)) {
@@ -46,17 +30,12 @@ export const validateZip: TextFieldSingleValidation = (value, options) => {
 }
 
 /**
- * The Events pages' weekly services are the calendar's repeating events (src/google), not these:
- * until one feeds the other, editors are told to change both
- */
-const EVENTS_SERVICES_NOTE =
-  'The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or ' +
-  'name there too.'
-
-/**
  * Facts about the church that appear in more than one place on the site, so they're changed once:
- * the service times, the address, the phone number and the email address. A new site starts with
- * today's (from https://www.colomabible.org); editors change them in the admin.
+ * the address, the phone number and the email address. A new site starts with today's (from
+ * https://www.colomabible.org); editors change them in the admin. The service times come from the
+ * church's Google Calendar instead (src/google/weeklyServices.ts). Its old service times' table
+ * stays in the database for the build before this one, which reads it, until a later release
+ * drops it (src/migrations/20261219_221957_retire_site_service_times.ts).
  */
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
@@ -66,86 +45,15 @@ export const SiteSettings: GlobalConfig = {
     group: MENU_GROUPS.website,
     // Site settings has no drafts: a save is live at once
     description:
-      'The church’s service times, address, phone number and email address. Change them here and ' +
-      'the home page, the About page, the Contact page and the footer change too. ' +
-      EVENTS_SERVICES_NOTE +
-      ' Saving changes the website at once.',
+      'The church’s address, phone number and email address, which the footer on every page and ' +
+      'the Contact page show. Service times aren’t here: they come from the church’s Google ' +
+      'Calendar (see About page > Services). Saving changes the website at once.',
   },
   access: {
     read: () => true,
     update: editorsOf('site-settings'),
   },
   fields: [
-    {
-      name: 'serviceTimes',
-      label: 'Service times',
-      labels: { singular: 'Service', plural: 'Services' },
-      type: 'array',
-      defaultValue: DEFAULT_SERVICE_TIMES,
-      maxRows: 12,
-      admin: {
-        description:
-          'Every regular service or meeting, in the order the website lists them. Drag one to ' +
-          'move it. These times show on the home page, the About page and the Contact page. ' +
-          'Each service on the About page picks one of these, so renaming one here renames it on ' +
-          'the About page too, unless the About page gives it its own name. Deleting one takes ' +
-          'its time off the About page, and the service too unless the About page gives it its ' +
-          'own name, until you pick another there (About page > Services). ' +
-          EVENTS_SERVICES_NOTE,
-        components: {
-          RowLabel: '@/SiteSettings/RowLabel#ServiceRowLabel',
-        },
-      },
-      fields: [
-        {
-          type: 'row',
-          fields: [
-            {
-              name: 'name',
-              type: 'text',
-              label: 'Name',
-              required: true,
-              maxLength: 80,
-              admin: { placeholder: 'Sunday School', width: '35%' },
-            },
-            {
-              name: 'shortName',
-              type: 'text',
-              label: 'Short name',
-              maxLength: 24,
-              admin: {
-                placeholder: 'Sun. Morning',
-                description:
-                  'Optional. For small spaces, like the service times at the top of the home ' +
-                  'page. Leave empty to use the name.',
-                width: '25%',
-              },
-            },
-            {
-              name: 'day',
-              type: 'select',
-              label: 'Day',
-              required: true,
-              defaultValue: 'sunday',
-              options: DAYS.map(({ label, value }) => ({ label, value })),
-              admin: { width: '20%' },
-            },
-            {
-              name: 'time',
-              type: 'text',
-              label: 'Time',
-              required: true,
-              validate: validateTime,
-              admin: {
-                placeholder: '9:45 am',
-                description: 'When it starts, like 9:45 am',
-                width: '20%',
-              },
-            },
-          ],
-        },
-      ],
-    },
     {
       name: 'address',
       type: 'group',

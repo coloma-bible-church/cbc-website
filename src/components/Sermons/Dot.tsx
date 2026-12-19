@@ -1,7 +1,7 @@
 import React, { Fragment } from 'react'
 
 /**
- * The dot between two details on a line ("Sunday, December 6, 2026 · Morning worship"), the one
+ * The dot between two details on a line ("Sunday, December 6, 2026 · Morning Worship"), the one
  * used wherever the site lines details up. Screen readers skip the dot and hear a comma instead, so
  * the details don't run together ("17 sermons, most recent December 6, 2026", not "17 sermonsmost
  * recent"). The space after it is outside both, so screen readers hear it too. A line never breaks

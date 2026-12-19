@@ -1,14 +1,15 @@
 import React from 'react'
 
+import { type ServiceTime, ServiceTimeList } from '@/components/ServiceTimes'
 import { cn } from '@/utilities/ui'
-
-import type { HomeServiceTime } from '../types'
 
 /**
  * The service times in the top corner of the hero on a wide screen, and under the buttons on a
- * narrow one. White on the photo. Nothing if Site settings has none.
+ * narrow one: the About page's services, each with its day and time from the church's calendar,
+ * one to a line ("Morning Worship · Sun 11:00 am"), as the Contact page lists them. White on the
+ * photo. Nothing when there are none (the website has never read the calendar).
  */
-export const ServiceTimes: React.FC<{ times: HomeServiceTime[]; className?: string }> = ({
+export const ServiceTimes: React.FC<{ times: ServiceTime[]; className?: string }> = ({
   times,
   className,
 }) => {
@@ -17,13 +18,8 @@ export const ServiceTimes: React.FC<{ times: HomeServiceTime[]; className?: stri
     <div className={cn('text-center text-sm leading-[1.4] text-white xl:text-left', className)}>
       {/* Manrope SemiBold, as the frame draws it, not the headings' Poppins */}
       <h2 className="font-sans font-semibold">Service Times</h2>
-      <ul className="mt-1">
-        {times.map((service, index) => (
-          <li key={`${service.name}-${index}`}>
-            {service.name} {service.time}
-          </li>
-        ))}
-      </ul>
+      {/* A little room between services, so a title that wraps still reads as one */}
+      <ServiceTimeList className="mt-1 grid gap-1" services={times} />
     </div>
   )
 }

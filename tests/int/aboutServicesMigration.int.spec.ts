@@ -3,11 +3,15 @@ import { sql, type MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
 import {
   fillServices,
   matchServices,
 } from '@/migrations/20261217_053325_about_services_from_settings'
+import {
+  addOldServiceColumns,
+  OLD_SITE_SERVICES,
+  saveOldSiteServices,
+} from '../helpers/oldServiceColumns'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -58,7 +62,9 @@ describe('the migration that links the About page’s services to Site settings'
   })
 })
 
-// It runs only on PostgreSQL, as the Tests on PostgreSQL check does (TEST_DATABASE_URL)
+// It runs only on PostgreSQL, as the Tests on PostgreSQL check does (TEST_DATABASE_URL). The code
+// no longer has the columns the migration reads, so the tests add them back
+// (../helpers/oldServiceColumns).
 describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('the migration on PostgreSQL', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -103,9 +109,10 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('the migration on Postgre
 
   it('links each published and saved row by name, to the defaults while Site settings was never saved', async () => {
     await payload.updateGlobal({ slug: 'about-page', data: { _status: 'published' }, ...quiet })
+    await addOldServiceColumns(db())
     await unlink()
     await fillServices(db())
-    const [school, morning, evening, wednesday] = DEFAULT_SERVICE_TIMES.map(({ id }) => id)
+    const [school, morning, evening, wednesday] = OLD_SITE_SERVICES.map(({ id }) => id)
     expect(await linked()).toEqual({
       about_page_services: [
         [' sunday SCHOOL ', school],
@@ -123,17 +130,16 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('the migration on Postgre
   })
 
   it('links to the saved services once Site settings is saved, and leaves linked rows alone', async () => {
-    await payload.updateGlobal({
+    const settings = await payload.updateGlobal({
       slug: 'site-settings',
-      data: {
-        serviceTimes: [
-          { name: 'Sunday School', day: 'sunday', time: '9:30 am' },
-          { name: 'Prayer', day: 'thursday', time: '7 pm' },
-        ],
-      },
+      data: { phone: '(269) 468-3411' },
       ...quiet,
     })
-    const [school, prayer] = (await payload.findGlobal({ slug: 'site-settings' })).serviceTimes!
+    const [school, prayer] = [
+      { id: '6763a1f00000000000000001', name: 'Sunday School', day: 'sunday', time: '9:30 am' },
+      { id: '6763a1f00000000000000002', name: 'Prayer', day: 'thursday', time: '7 pm' },
+    ]
+    await saveOldSiteServices(db(), settings.id, [school, prayer])
     await unlink()
     await db().execute(
       sql`UPDATE "_about_page_v_version_services" SET "service" = 'kept' WHERE "name" = 'Sunday School'`,

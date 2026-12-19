@@ -4,6 +4,8 @@ import path from 'node:path'
 import { handleEndpoints, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { WeeklyService } from '@/events/arrange'
+import { WEEKLY_SERVICES_KEY } from '@/google/weeklyServices'
 import type {
   ActivityEntry,
   ContactPage as ContactPageDoc,
@@ -66,25 +68,29 @@ describe('the Contact page global', () => {
   })
 })
 
+const service = (title: string, weekday: number, time: string | null) =>
+  ({ title, weekday, time }) as WeeklyService
+
 describe('what the page shows', () => {
   const settings: Partial<SiteSetting> = {
     address: { street: '1 Main St', city: 'Coloma', state: 'MI', zip: '49038' },
     phone: '269-468-3411',
     email: ' info@example.org ',
-    serviceTimes: [
-      { name: 'Sunday Worship', day: 'sunday' as const, time: '11am' },
-      { name: ' ', day: 'sunday' as const, time: '9am' },
-    ],
   }
+  // As getChurchServices gives them: the About page's services, as the calendar has them now
+  const services = [service('Morning Worship', 0, '11:00'), service('Prayer', 3, '18:30')]
 
-  it('makes the facts from Site settings, leaving out what is blank', () => {
-    const facts = toContactFacts(settings)
+  it('makes the facts from Site settings and the church’s services, leaving out what is blank', () => {
+    const facts = toContactFacts(settings, services)
     expect(facts).toMatchObject({
       addressLines: ['1 Main St', 'Coloma, MI 49038'],
       phone: '269-468-3411',
       telHref: 'tel:+12694683411',
       email: 'info@example.org',
-      services: [{ name: 'Sunday Worship', when: 'Sunday, 11:00\u00a0am' }],
+      services: [
+        { title: 'Morning Worship', when: 'Sun\u00a011:00\u00a0am' },
+        { title: 'Prayer', when: 'Wed\u00a06:30\u00a0pm' },
+      ],
     })
     expect(facts.directionsUrl).toContain('https://www.google.com/maps/search/?api=1&query=')
     expect(toContactFacts(null)).toEqual({
@@ -101,6 +107,7 @@ describe('what the page shows', () => {
     const content = toContactContent({
       page: { ...withContactDefaults(null), body: { intro: 'A\n\nB', note: '' } },
       settings,
+      services,
       photos: { hero: { image, alt: '' } },
     })
     expect(content.hero.photo.image).toBe(image)
@@ -115,12 +122,13 @@ describe('what the page shows', () => {
         hero: { heading: "We'd Love to Hear From You" },
         body: { intro: 'Say "hello."', note: "We'll reply." },
       },
-      settings: { serviceTimes: [{ name: "Children's Church", day: 'sunday', time: '11am' }] },
+      settings: null,
+      services: [service("Children's Church", 0, '11:00')],
       photos: { hero: { image, alt: '' } },
     })
     expect(content.hero.heading).toBe('We’d Love to Hear From You')
     expect([content.intro, content.note]).toEqual([['Say “hello.”'], ['We’ll reply.']])
-    expect(content.facts.services.map(({ name }) => name)).toEqual(['Children’s Church'])
+    expect(content.facts.services.map(({ title }) => title)).toEqual(['Children’s Church'])
   })
 })
 
@@ -224,10 +232,38 @@ describe('the Contact page global on a database', () => {
     expect(content.facts.addressLines).toEqual(['211 Wilson St', 'Coloma, MI 49038'])
     expect(content.facts.telHref).toBe('tel:+12694683411')
     expect(content.facts.email).toBe('info@colomabible.org')
-    expect(content.facts.services[3]).toEqual({
-      name: 'Wednesday Evening Bible Study and Prayer Meeting',
-      when: 'Wednesday, 6:30\u00a0pm',
+    // No times while the website has never read the church's calendar, never times of its own
+    expect(content.facts.services).toEqual([])
+  })
+
+  it('lists the About page’s services with their days and times from the calendar', async () => {
+    // The copy the calendar refresh saves (src/google/weeklyServices.ts), as when Google can't be
+    // read: here it never can be
+    await payload.kv.set(WEEKLY_SERVICES_KEY, {
+      savedAt: new Date().toISOString(),
+      services: [
+        service('Bible Study and Prayer Meeting', 3, '18:30'),
+        service('Evening Worship', 0, '18:00'),
+        service('Morning Worship', 0, '11:00'),
+        service('Sunday School', 0, '09:45'),
+        // On the calendar, but no row on the About page
+        service('Youth Group', 5, '19:00'),
+      ],
     })
+    try {
+      const lines = (await data.getContactContent({ photos })).facts.services.map(
+        ({ title, when }) => `${title} · ${when.replace(/\u00a0/g, ' ')}`,
+      )
+      // The About page's default rows, in their order
+      expect(lines).toEqual([
+        'Sunday School · Sun 9:45 am',
+        'Morning Worship · Sun 11:00 am',
+        'Evening Worship · Sun 6:00 pm',
+        'Bible Study and Prayer Meeting · Wed 6:30 pm',
+      ])
+    } finally {
+      await payload.kv.delete(WEEKLY_SERVICES_KEY)
+    }
   })
 
   it('publishes for everyone, refreshes the Contact page at once, and records it', async () => {

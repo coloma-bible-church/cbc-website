@@ -29,8 +29,8 @@ describe('a line of parts joined by dots, as the sermon lists show', () => {
 
   it('breaks after a dot, but never before the last part', () => {
     // A space after each dot but the last, where a narrow line may break; none before a dot
-    expect(shown(line(['Sunday, October 25, 2026', 'Evening service', '45 min']))).toBe(
-      `Sunday, October 25, 2026${NBSP}· Evening service${NBSP}·${NBSP}45 min`,
+    expect(shown(line(['Sunday, October 25, 2026', 'Evening Worship', '45 min']))).toBe(
+      `Sunday, October 25, 2026${NBSP}· Evening Worship${NBSP}·${NBSP}45 min`,
     )
   })
 
@@ -42,8 +42,8 @@ describe('a line of parts joined by dots, as the sermon lists show', () => {
 
   // Was: the dot and the spaces around it were hidden together, so the parts ran together
   it('is heard with a comma between the parts, not the dot', () => {
-    expect(heard(line(['Sunday, October 25, 2026', 'Evening service', '45 min']))).toBe(
-      'Sunday, October 25, 2026, Evening service, 45 min',
+    expect(heard(line(['Sunday, October 25, 2026', 'Evening Worship', '45 min']))).toBe(
+      'Sunday, October 25, 2026, Evening Worship, 45 min',
     )
     // The same dot on its own, as the time left uses it
     const { container } = render(
@@ -96,7 +96,7 @@ describe('a sermon card’s details', () => {
   // Was: the same color as the words around them, and underlined only under the mouse
   it('underlines the links among its words', () => {
     render(createElement(SermonCard, { sermon }))
-    for (const name of ['Morning worship', 'Isaiah']) {
+    for (const name of ['Morning Worship', 'Isaiah']) {
       const link = screen.getByRole('link', { name })
       expect(link.className.split(' '), name).toEqual(
         expect.arrayContaining(['underline', 'hover:no-underline']),
@@ -107,7 +107,7 @@ describe('a sermon card’s details', () => {
   it('is heard a part at a time', () => {
     render(createElement(SermonCard, { sermon }))
     const [when, about] = [...document.querySelectorAll('[data-sermon-card] p')].slice(1)
-    expect(heard(when)).toBe('Sunday, December 6, 2026, Morning worship, 43 min')
+    expect(heard(when)).toBe('Sunday, December 6, 2026, Morning Worship, 43 min')
     expect(heard(about)).toBe('Isaiah 53, Isaiah')
   })
 })

@@ -2,10 +2,15 @@
 import type { Payload } from 'payload'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { revalidateTag } from 'next/cache'
+
 import { forgetCalendarReads } from '@/google/calendarCache'
+import type { GoogleEvent } from '@/google/events'
 import { getMonthEvents, getEventYears } from '@/google/monthEvents'
 import { CALENDAR_REFRESH_CRON, refreshCalendar } from '@/google/refreshCalendar'
 import { getUpcomingEvents } from '@/google/upcomingEvents'
+import { getWeeklyServices, WEEKLY_SERVICES_KEY } from '@/google/weeklyServices'
+import { addDays, fromLocal } from '@/utilities/churchTime'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Outside Next.js there's no data cache: cached functions just run
@@ -22,9 +27,26 @@ const KEY = 'AIzaTestOnly-calendar-key-0000'
 // Monday, December 14, 2026, 10 AM in Coloma
 const NOW = new Date('2026-12-14T15:00:00Z')
 
+// A weekly service's dates, as Google gives each date of a repeating event, an hour long: every
+// Sunday of the snapshot
+function everySunday(series: string, title: string, time: string): GoogleEvent[] {
+  return Array.from({ length: 157 }, (_, week) => {
+    const start = fromLocal(addDays('2025-01-05', week * 7), time)
+    return {
+      id: `${series}_${week}`,
+      summary: title,
+      recurringEventId: series,
+      originalStartTime: { dateTime: start.toISOString() },
+      start: { dateTime: start.toISOString() },
+      end: { dateTime: new Date(start.getTime() + 3600_000).toISOString() },
+    }
+  })
+}
+
 // Google's calendar, as the site sees it: one event a week after the start of what was asked (the
-// snapshot's: New Year's Day, 2025)
+// snapshot's: New Year's Day, 2025), and the weekly services a test puts on it
 let failing = false
+let services: GoogleEvent[] = []
 const google = vi.fn<typeof fetch>(async (input) => {
   const url = new URL(String(input))
   if (!url.href.startsWith('https://www.googleapis.com/calendar/')) {
@@ -37,7 +59,16 @@ const google = vi.fn<typeof fetch>(async (input) => {
     )
   }
   const from = url.searchParams.get('timeMin')
+  const to = url.searchParams.get('timeMax')
   const start = new Date(Date.parse(from ?? '2025-03-02T15:00:00Z') + 7 * 86_400_000)
+  // The services' dates within what was asked; none for the first year's read
+  const within = services.filter(
+    (item) =>
+      from &&
+      to &&
+      Date.parse(item.end!.dateTime!) > Date.parse(from) &&
+      Date.parse(item.start!.dateTime!) < Date.parse(to),
+  )
   return Response.json({
     summary: 'Church events',
     items: [
@@ -47,6 +78,7 @@ const google = vi.fn<typeof fetch>(async (input) => {
         start: { dateTime: start.toISOString() },
         end: { dateTime: new Date(start.getTime() + 3600_000).toISOString() },
       },
+      ...within,
     ],
   })
 })
@@ -64,13 +96,16 @@ afterAll(async () => {
   await stop?.()
 })
 
-beforeEach(() => {
+beforeEach(async () => {
   vi.stubGlobal('fetch', google)
   // As the staging site reads it: with the API key, without signing in
   vi.stubEnv('GOOGLE_CALENDAR_ID', CALENDAR_ID)
   vi.stubEnv('GOOGLE_CALENDAR_API_KEY', KEY)
   forgetCalendarReads()
   failing = false
+  services = []
+  await payload.kv.delete(WEEKLY_SERVICES_KEY)
+  vi.mocked(revalidateTag).mockClear()
 })
 
 afterEach(() => {
@@ -128,6 +163,97 @@ describe('the calendar refresh', () => {
     expect(message).not.toContain(KEY)
     // The last read is still shown
     expect(await getMonthEvents('2025-01')).toMatchObject({ events: [{ title: 'Potluck' }] })
+  })
+})
+
+describe('the saved copy of the weekly services', () => {
+  const MORNING = { title: 'Morning Worship', weekday: 0, time: '11:00' }
+  const saved = () => payload.kv.get<{ savedAt: string; services: unknown[] }>(WEEKLY_SERVICES_KEY)
+  const expired = () =>
+    vi.mocked(revalidateTag).mock.calls.filter(([tag]) => tag === 'weekly-services')
+
+  it('is saved after a good read, for the pages to show when Google can’t be read', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    services = everySunday('morning', 'Morning Worship', '11:00')
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'refreshed' })
+    await expect(saved()).resolves.toEqual({ savedAt: NOW.toISOString(), services: [MORNING] })
+    // Pages read the new copy, not the one they cached
+    expect(expired()).toEqual([['weekly-services', { expire: 0 }]])
+
+    // The server restarts, and Google is out of reach: the pages show the saved copy
+    forgetCalendarReads()
+    failing = true
+    vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+    await expect(getWeeklyServices()).resolves.toEqual({
+      services: [MORNING],
+      source: 'saved',
+      savedAt: NOW.toISOString(),
+    })
+  })
+
+  it('isn’t saved again while unchanged and under a day old, but is once it’s a day old', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    services = everySunday('morning', 'Morning Worship', '11:00')
+    await refreshCalendar(payload)
+    vi.mocked(revalidateTag).mockClear()
+
+    vi.setSystemTime(NOW.getTime() + 23 * 3600_000)
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'refreshed' })
+    expect((await saved())?.savedAt).toBe(NOW.toISOString())
+    expect(expired()).toEqual([])
+
+    const dayLater = new Date(NOW.getTime() + 24 * 3600_000)
+    vi.setSystemTime(dayLater)
+    await refreshCalendar(payload)
+    await expect(saved()).resolves.toEqual({
+      savedAt: dayLater.toISOString(),
+      services: [MORNING],
+    })
+    expect(expired()).toHaveLength(1)
+  })
+
+  it('is saved again as soon as the services change', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    services = everySunday('morning', 'Morning Worship', '11:00')
+    await refreshCalendar(payload)
+
+    // Retitled in Google Calendar, for all events
+    services = everySunday('morning', 'Lord’s Day Worship', '11:00')
+    const later = new Date(NOW.getTime() + 5 * 60_000)
+    vi.setSystemTime(later)
+    await refreshCalendar(payload)
+    await expect(saved()).resolves.toEqual({
+      savedAt: later.toISOString(),
+      services: [{ ...MORNING, title: 'Lord’s Day Worship' }],
+    })
+  })
+
+  it('isn’t saved when Google fails, or isn’t set up', async () => {
+    services = everySunday('morning', 'Morning Worship', '11:00')
+    failing = true
+    vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'failed' })
+    await expect(saved()).resolves.toBeNull()
+
+    failing = false
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', '')
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'not-configured' })
+    await expect(saved()).resolves.toBeNull()
+    expect(expired()).toEqual([])
+  })
+
+  it('logs one line when it can’t be saved, and the refresh still counts', async () => {
+    services = everySunday('morning', 'Morning Worship', '11:00')
+    vi.spyOn(payload.kv, 'set').mockRejectedValue(new Error('Connection refused'))
+    const error = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'refreshed' })
+    expect(error).toHaveBeenCalledTimes(1)
+    const [message] = error.mock.calls[0] as unknown as [string]
+    expect(message).toContain('Couldn’t save the church’s weekly services')
+    expect(message).toContain('Connection refused')
   })
 })
 

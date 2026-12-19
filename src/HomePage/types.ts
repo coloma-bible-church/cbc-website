@@ -1,14 +1,13 @@
 // What the home page shows, as its sections take it. getHomeContent (./data) makes it from the
-// Home page global, Site settings, Bulletins, Sermons and Hymns; the sections in ./components only
-// ever see this, never Payload, except the newest sermon, which is passed as the sermon lists have
-// it (SermonListItem) so SermonCard draws it the same way as the Sermons page's Latest Sermon.
+// Home page global, the About page's services with their times from the church's calendar,
+// Bulletins, Sermons and Hymns; the sections in ./components only ever see this, never Payload,
+// except the newest sermon, which is passed as the sermon lists have it (SermonListItem) so
+// SermonCard draws it the same way as the Sermons page's Latest Sermon.
 import type { BulletinPreview } from '@/bulletins/queries'
 import type { ButtonLinkData } from '@/components/ButtonLink/toLink'
+import type { ServiceTime } from '@/components/ServiceTimes'
 import type { SermonListItem } from '@/sermons/queries'
 import type { Photo } from '@/utilities/mediaPhoto'
-
-/** "Sun. Morning", "11:00 am" */
-export type HomeServiceTime = { name: string; time: string }
 
 /** The newest bulletin, or null before the first one is saved */
 export type HomeBulletin = {
@@ -34,7 +33,12 @@ export type HomeHymn = { title: string; youtubeUrl?: string }
 
 export type HomeContent = {
   hero: { heading: string; photo: Photo; buttons: ButtonLinkData[] }
-  serviceTimes: HomeServiceTime[]
+  /**
+   * The church's services, as the About page lists them (getChurchServices), with their titles,
+   * days and times from the church's Google Calendar: "Morning Worship", "Sun 11:00 am". None when
+   * the website has never read the calendar.
+   */
+  serviceTimes: ServiceTime[]
   mission: string
   whatToExpect: {
     heading: string

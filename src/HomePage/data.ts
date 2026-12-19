@@ -1,23 +1,24 @@
-// What the home page shows: the Home page global, with the service times from Site settings, the
-// newest bulletin, sermon and hymns, made into the sections' view model (./types). Its words have
-// curly quotes, as everywhere on the site (curlyQuotes); paragraphs get theirs where they're drawn.
+// What the home page shows: the Home page global, with the church's services as the About page
+// lists them and the church's calendar times them, and the newest bulletin, sermon and hymns, made
+// into the sections' view model (./types). Its words have curly quotes, as everywhere on the site
+// (curlyQuotes); paragraphs get theirs where they're drawn.
 import type { Payload, TypedUser } from 'payload'
 
-import { getAboutPage, whyWeExist } from '@/AboutPage/data'
+import { getChurchServices } from '@/AboutPage/churchServices'
+import { getAboutPage, toServiceTime, whyWeExist } from '@/AboutPage/data'
 import { getLatestBulletin, type BulletinSummary } from '@/bulletins/queries'
 import { toLink, toLinks } from '@/components/ButtonLink/toLink'
+import type { WeeklyService } from '@/events/arrange'
 import { getNewestHymns, type NewHymn } from '@/hymns/queries'
 import { isYouTubeUrl } from '@/hymns/youtube'
-import type { HomePage, SiteSetting } from '@/payload-types'
+import type { HomePage } from '@/payload-types'
 import { getLatestSermon, type SermonListItem } from '@/sermons/queries'
-import { formatTime, serviceShortName } from '@/SiteSettings/format'
-import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
 import { curlyQuotes } from '@/utilities/typography'
 import { HOME_DEFAULTS } from './defaults'
-import type { HomeBulletin, HomeContent, HomeHymn, HomeServiceTime } from './types'
+import type { HomeBulletin, HomeContent, HomeHymn } from './types'
 
 /** The Home page global's own fields, as saved or as on a new site */
 export type HomePageFields = Pick<
@@ -65,14 +66,6 @@ export function withHomeDefaults(doc: Partial<HomePage> | null | undefined): Hom
   }
 }
 
-/** Site settings' services, in their order: short names and times as the home page shows them */
-export function homeServiceTimes(settings: Partial<SiteSetting> | null | undefined) {
-  return (settings?.serviceTimes ?? []).flatMap((service): HomeServiceTime[] => {
-    const name = curlyQuotes(serviceShortName(service))
-    return name && service.time ? [{ name, time: formatTime(service.time) }] : []
-  })
-}
-
 /** The newest bulletin, linked to its PDF; none without a PDF to link to */
 export function toHomeBulletin(bulletin: BulletinSummary | null | undefined): HomeBulletin {
   if (!bulletin?.url) return null
@@ -95,7 +88,7 @@ export const toHomeHymns = (hymns: NewHymn[] | null | undefined): HomeHymn[] =>
 /** Everything the home page shows, from what was read */
 export function toHomeContent({
   home,
-  settings,
+  services,
   bulletin,
   sermon,
   hymns,
@@ -103,7 +96,11 @@ export function toHomeContent({
   mission,
 }: {
   home: HomePageFields
-  settings: Partial<SiteSetting> | null | undefined
+  /**
+   * The church's services, as the About page lists them and the calendar has them now
+   * (getChurchServices), which Service Times shows
+   */
+  services: readonly WeeklyService[] | null | undefined
   bulletin: BulletinSummary | null | undefined
   sermon: SermonListItem | null | undefined
   hymns: NewHymn[] | null | undefined
@@ -120,7 +117,7 @@ export function toHomeContent({
       photo: mediaPhoto(hero?.photo) ?? photos.hero,
       buttons: toLinks(hero?.buttons),
     },
-    serviceTimes: homeServiceTimes(settings),
+    serviceTimes: (services ?? []).map(toServiceTime),
     mission: mission ?? '',
     whatToExpect: {
       heading: curlyQuotes(whatToExpect?.heading ?? ''),
@@ -161,11 +158,12 @@ export async function getHomeContent({
   previewUser?: TypedUser | null
   photos: HomeBuiltInPhotos
 }): Promise<HomeContent> {
-  const [home, settings, sermon, hymns, bulletin, about] = await Promise.all([
+  const [home, services, sermon, hymns, bulletin, about] = await Promise.all([
     previewUser
       ? payloadClient().then((payload) => findHomePage(payload, previewUser))
       : getHomePage(),
-    getCachedGlobal('site-settings', 0)(),
+    // The services the published About page lists, as the Contact page shows them too
+    getChurchServices(),
     getLatestSermon(),
     getNewestHymns(),
     getLatestBulletin(),
@@ -174,7 +172,7 @@ export async function getHomeContent({
   ])
   return toHomeContent({
     home: withHomeDefaults(home),
-    settings,
+    services,
     bulletin,
     sermon,
     hymns,

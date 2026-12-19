@@ -309,10 +309,10 @@ describe('sermon navigation', () => {
       const markup = await html(services.default())
       expect(links(markup).slice(1)).toEqual([
         ['/sermons/services/sunday-school', 'Sunday School'],
-        ['/sermons/services/morning', 'Morning worship'],
-        ['/sermons/services/evening', 'Evening service'],
+        ['/sermons/services/morning', 'Morning Worship'],
+        ['/sermons/services/evening', 'Evening Worship'],
       ])
-      expect(markup).toMatch(/Morning worship.*23 sermons.*Evening service.*1 sermon\b/)
+      expect(markup).toMatch(/Morning Worship.*23 sermons.*Evening Worship.*1 sermon\b/)
     })
 
     it('come from the cached filter choices, without queries of their own', async () => {
@@ -373,7 +373,7 @@ describe('sermon navigation', () => {
     it('lists all the service’s sermons, newest first, a page at a time', async () => {
       const { default: ServicePage } = await servicePage()
       const markup = await html(ServicePage(pageArgs({ service: 'morning' })))
-      expect(markup).toMatch(/>Service<\/p><\/div><h1[^>]*>Morning worship<\/h1>/)
+      expect(markup).toMatch(/>Service<\/p><\/div><h1[^>]*>Morning Worship<\/h1>/)
       expect(markup).toContain('23 sermons</h2>')
       const sermons = sermonLinks(markup)
       expect(sermons).toHaveLength(SERMONS_PER_PAGE)
@@ -381,7 +381,7 @@ describe('sermon navigation', () => {
       expect(links(markup)).toContainEqual(['/sermons/services/morning?page=2', 'Next'])
       expect(markup).not.toContain('See all')
       // Not the service each sermon is from, which the page is about
-      expect(links(markup).map(([, text]) => text)).not.toContain('Morning worship')
+      expect(links(markup).map(([, text]) => text)).not.toContain('Morning Worship')
       // The same cached list as /sermons?service=morning
       expect(cachedArgs('sermon-list')).toEqual([[{ page: 1, service: 'morning' }, {}]])
 
@@ -418,7 +418,7 @@ describe('sermon navigation', () => {
     it('lists them all when they fit, without pages or orders for one sermon', async () => {
       const { default: ServicePage } = await servicePage()
       const markup = await html(ServicePage(pageArgs({ service: 'evening' })))
-      expect(markup).toContain('Evening service</h1>')
+      expect(markup).toContain('Evening Worship</h1>')
       expect(markup).toContain('1 sermon</h2>')
       expect(sermonLinks(markup)).toEqual(['God So Loved the World'])
       expect(markup).not.toContain('Pages of sermons')
@@ -454,7 +454,7 @@ describe('sermon navigation', () => {
       // Each page past the first says which it is, as Bulletins' do
       const second = await generateMetadata(pageArgs({ service: 'morning' }, { page: '2' }))
       expect(second).toMatchObject({
-        title: 'Service: Morning worship, page 2 | Coloma Bible Church',
+        title: 'Service: Morning Worship, page 2 | Coloma Bible Church',
         alternates: { canonical: '/sermons/services/morning?page=2' },
       })
       expect(second.robots).toBeUndefined()
@@ -465,6 +465,16 @@ describe('sermon navigation', () => {
         alternates: { canonical: '/sermons/services/morning?sort=oldest&page=2' },
         robots: { index: false },
       })
+    })
+
+    // The labels are the church calendar's event titles (and Other)
+    it('are named as the calendar names its services', () => {
+      expect(SERVICES.map(({ label }) => label)).toEqual([
+        'Sunday School',
+        'Morning Worship',
+        'Evening Worship',
+        'Other',
+      ])
     })
 
     it('exists for each service and no other', async () => {
@@ -483,7 +493,7 @@ describe('sermon navigation', () => {
       const { docs } = await getSermons({ page: 1, service: 'evening' })
       expect(links(await html(createElement(SermonList, { sermons: docs })))).toContainEqual([
         '/sermons/services/evening',
-        'Evening service',
+        'Evening Worship',
       ])
 
       const { default: SermonPage } = await import('@/app/(frontend)/sermons/[slug]/page')
@@ -856,7 +866,7 @@ describe('sermon navigation', () => {
         [{ series: ascents }, 'Sermons in the series “Songs of Ascents”'],
         [{ speaker: beth }, 'Sermons by Beth Brown'],
         // As the service's own page describes its sermons
-        [{ service: 'morning' }, 'Morning worship sermons'],
+        [{ service: 'morning' }, 'Morning Worship sermons'],
         [{ book: 'Isa' }, 'Sermons in Isaiah'],
         [{ book: 'Isa', chapter: '53' }, 'Sermons in Isaiah 53'],
         [{ year: '2024' }, 'Sermons from 2024'],
@@ -874,7 +884,7 @@ describe('sermon navigation', () => {
             sort: 'oldest',
             page: '2',
           },
-          'Morning worship sermons matching “grace” in the series “Songs of Ascents” by Beth Brown in John 3 from 2024, oldest first, page 2',
+          'Morning Worship sermons matching “grace” in the series “Songs of Ascents” by Beth Brown in John 3 from 2024, oldest first, page 2',
         ],
         // A speaker or series no sermon has, which the filters don't offer, goes unnamed
         [{ speaker: 'nobody', series: slugs['Not Started'] }, 'Sermons'],

@@ -18,8 +18,9 @@ import { churchStructuredData, jsonLd } from './structuredData'
 
 /**
  * The home page: what the Home page global says (an editor's latest draft, in live preview), the
- * service times from Site settings, and the newest bulletin, sermon and hymns. Photos an editor
- * hasn't chosen are the built-in ones. The hero comes first, as the header's see-through bar needs.
+ * About page's services with their times from the church's calendar, and the newest bulletin,
+ * sermon and hymns. Photos an editor hasn't chosen are the built-in ones. The hero comes first, as
+ * the header's see-through bar needs.
  */
 export async function Home() {
   const { isEnabled: draft } = await draftMode()

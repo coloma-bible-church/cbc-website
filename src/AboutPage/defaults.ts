@@ -5,6 +5,7 @@
  * uses the built-in photos (./images).
  */
 import type { SiteLinkValue } from '@/components/ButtonLink/toLink'
+import { serviceKey } from '@/events/weekly'
 
 import { BELIEFS_ARTICLES } from './beliefs'
 
@@ -21,17 +22,15 @@ export const ABOUT_DEFAULTS = {
       'We are a multigenerational community of believers from all walks of life who love to live ' +
       'in community.',
   },
-  // Names as on colomabible.org/service-times. Each picks Site settings' default service of that
-  // name by its id (DEFAULT_SERVICE_TIMES in src/SiteSettings/format.ts), for its day and time.
+  // Each picks its weekly service on the church's Google Calendar: the event's title there, its day
+  // (0 for Sunday) and its time, as ./serviceRows looks it up
   services: [
     {
-      name: 'Sunday School',
-      service: 'sunday-school',
+      calendarService: serviceKey({ title: 'Sunday School', weekday: 0, time: '09:45' }),
       lines: [{ text: 'Join us for thought-provoking conversation on the week’s Scripture.' }],
     },
     {
-      name: 'Sunday Morning Worship',
-      service: 'sunday-morning-worship',
+      calendarService: serviceKey({ title: 'Morning Worship', weekday: 0, time: '11:00' }),
       lines: [
         { text: 'We sing together in praise of our Lord.' },
         { text: 'We pray together, depending on him.' },
@@ -39,13 +38,15 @@ export const ABOUT_DEFAULTS = {
       ],
     },
     {
-      name: 'Sunday Evening Worship',
-      service: 'sunday-evening-worship',
+      calendarService: serviceKey({ title: 'Evening Worship', weekday: 0, time: '18:00' }),
       lines: [{ text: 'Join us for songs, fellowship and prayer.' }],
     },
     {
-      name: 'Wednesday Evening Bible Study and Prayer Meeting',
-      service: 'wednesday-evening',
+      calendarService: serviceKey({
+        title: 'Bible Study and Prayer Meeting',
+        weekday: 3,
+        time: '18:30',
+      }),
       lines: [{ text: 'Join us for Bible study and prayer.' }],
     },
   ],

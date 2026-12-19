@@ -9,7 +9,7 @@ export type RowLink = {
 }
 
 /**
- * A label and its links, as on the events pages ("Browse by month:", "Follow the calendar:"). The
+ * A label and its links, as on the events pages ("Browse by month:", "Subscribe to the calendar:"). The
  * links are one list beside the label, so when the line is too short for them all (on a phone)
  * they move under the label together rather than leaving the last one alone on a line, and then
  * wrap a whole link at a time.

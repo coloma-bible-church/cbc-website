@@ -25,7 +25,7 @@ export const SubscribeLinks: React.FC<{ className?: string }> = ({ className }) 
   return (
     <LinkRow
       className={className}
-      label="Follow the calendar:"
+      label="Subscribe to the calendar:"
       links={[
         { href: links.google, label: 'Add to Google Calendar' },
         { href: links.ical, label: 'Subscribe in Apple Calendar or Outlook' },

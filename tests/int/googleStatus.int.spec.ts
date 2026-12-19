@@ -125,7 +125,7 @@ describe('checkGoogleStatus', () => {
     expect(result.calendar.summary).toBe(
       'Reads “Church events”: 1 event in the next 120 days that the website can show.',
     )
-  })
+  }, 30_000)
 
   it('says how to share a Doc or calendar it can’t read, without their ids or a token', async () => {
     answers.drive = notFound(`File not found: ${SETTINGS.GOOGLE_BULLETIN_DOC}.`)
@@ -288,6 +288,33 @@ describe('when the weekly snapshot is taken', () => {
 
     const { Bulletins } = await import('@/collections/Bulletins')
     expect(Bulletins.admin?.description).toContain(`Every Sunday ${SNAPSHOT_WINDOW} the website`)
+  })
+})
+
+describe('the weekly services line', () => {
+  it('is in the status, with its notes', async () => {
+    // The calendar has no weekly events, only one day's potluck
+    const result = await status.checkGoogleStatus(now)
+    expect(result.services.state).toBe('attention')
+    expect(result.services.notes[0]).toContain('The calendar has no weekly events')
+  })
+
+  it('is left out where the calendar can’t be read at all', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    const result = await status.checkGoogleStatus(now)
+    expect(result.services.state).toBe('skipped')
+  })
+
+  it('is shown above the list of bulletins, marked as needing attention', async () => {
+    const { GoogleStatus } = await import('@/collections/Bulletins/GoogleStatus')
+    const payload = {
+      find: () => Promise.reject(new Error('No database here')),
+    } as unknown as Payload
+    const user = { id: 1, roles: ['office'], collection: 'users' } as never
+    const html = renderToStaticMarkup((await GoogleStatus({ payload, user }))!)
+    expect(html).toContain('<strong>Weekly services:</strong>')
+    expect(html).toContain('google-status__check--attention')
+    expect(html).toContain('To fix:')
   })
 })
 

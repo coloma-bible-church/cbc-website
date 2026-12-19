@@ -13,7 +13,6 @@ import { monthWeeks } from '@/events/month'
 import * as googleEvents from '@/google/events'
 import { describeSermon } from '@/sermons/duplicates'
 import * as services from '@/sermons/services'
-import { DAYS, dayName } from '@/SiteSettings/format'
 import {
   TIME_ZONE,
   WEEKDAYS,
@@ -115,22 +114,6 @@ describe('the church’s calendar', () => {
     expect(localTime('2026-11-01T23:00:00.000Z')).toBe('18:00')
     // The calendar's re-export is this one
     expect(googleEvents.localTime).toBe(localTime)
-  })
-
-  it('names the days a service can be on in Site settings as the week names them', () => {
-    expect(DAYS.map(({ label }) => label)).toEqual(WEEKDAYS)
-    expect(DAYS.map(({ value }) => value)).toEqual([
-      'sunday',
-      'monday',
-      'tuesday',
-      'wednesday',
-      'thursday',
-      'friday',
-      'saturday',
-    ])
-    expect(dayName('wednesday')).toBe('Wednesday')
-    expect(dayName('someday')).toBeUndefined()
-    expect(dayName(null)).toBeUndefined()
   })
 })
 

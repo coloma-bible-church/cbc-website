@@ -7,7 +7,8 @@ import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
 import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { ABOUT_DEFAULTS, ABOUT_DESCRIPTION } from './defaults'
-import { validateService } from './siteServices'
+import { SERVICE_PICKER_HELP, SERVICES_TAB_DESCRIPTION } from './servicePicker'
+import { followCalendarServices } from './servicePickerChecks'
 
 const ADDRESS_ERROR = 'Start with https://, like https://example.org/constitution.'
 
@@ -19,15 +20,17 @@ export const validateConstitutionUrl: TextFieldSingleValidation = (value, option
 
 /**
  * What the About page says, and its photos, in tabs in the order the page shows them. The design
- * is a fixed page, so editors fill in words and choose photos. The services' days and times, and
- * the church's address and phone number at the bottom of the page, come from Site settings.
+ * is a fixed page, so editors fill in words and choose photos. The services' names, days and times
+ * come from the church's Google Calendar; the church's address and phone number at the bottom of
+ * the page come from Site settings.
  */
 export const AboutPage: GlobalConfig = {
   ...pageGlobalBase(
     'about-page',
     '/about',
-    'What the About page says, with its photos. The services’ days and times, and the ' +
-      'church’s address and phone number at the bottom of the page, come from Site settings.',
+    'What the About page says, with its photos. The services’ names, days and times come from ' +
+      'the church’s Google Calendar. The church’s address and phone number at the bottom of the ' +
+      'page come from Site settings.',
   ),
   label: 'About page',
   fields: [
@@ -105,11 +108,7 @@ export const AboutPage: GlobalConfig = {
         },
         {
           label: 'Services',
-          description:
-            'One row for each regular service, with a photo. People see them in this order. Each ' +
-            'row picks one of the services in Site settings, and the page shows that service’s ' +
-            'name (unless the row gives one of its own), day and time, so a time is only ever ' +
-            'changed in Site settings.',
+          description: SERVICES_TAB_DESCRIPTION,
           fields: [
             {
               name: 'services',
@@ -120,39 +119,40 @@ export const AboutPage: GlobalConfig = {
               minRows: 1,
               maxRows: 6,
               defaultValue: ABOUT_DEFAULTS.services,
+              // Each row stores its service as the calendar has it now, on every save
+              hooks: { beforeChange: [followCalendarServices] },
               admin: {
                 description: 'Drag a row to move it.',
-                components: { RowLabel: '@/AboutPage/SiteServiceAdmin#SiteServiceRowLabel' },
+                components: {
+                  RowLabel: '@/AboutPage/CalendarServiceAdmin#CalendarServiceRowLabel',
+                },
               },
               fields: [
                 {
-                  // The id of a row of Site settings' services, which keeps it through a rename
-                  // (./siteServices)
-                  name: 'service',
+                  // The weekly service on the church's Google Calendar the row is about, as it was
+                  // when picked: its title, day of the week and time, as serviceKey
+                  // (src/events/weekly.ts) writes them. The page looks it up among the calendar's
+                  // services as they are now (./serviceRows), and shows its title, day and time
+                  // from there. The migration 20261219_204445_about_services_from_calendar filled
+                  // it in for rows saved before it, from their Site settings service.
+                  name: 'calendarService',
                   type: 'text',
-                  label: 'Service in Site settings',
-                  required: true,
-                  validate: validateService,
+                  label: 'Service',
+                  // Not required: a row with no service, or one the calendar no longer has, is
+                  // left out of the pages, and the picker warns of it (./servicePicker)
                   admin: {
+                    description: SERVICE_PICKER_HELP,
                     components: {
-                      Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',
-                      // Versions compare the services by name, not by id
-                      Diff: '@/AboutPage/SiteServiceAdmin#SiteServiceDiff',
+                      Field: '@/AboutPage/CalendarServiceAdmin#CalendarServiceField',
+                      // Versions name the service, not its key
+                      Diff: '@/AboutPage/CalendarServiceAdmin#CalendarServiceDiff',
                     },
                   },
                 },
-                {
-                  // Rows saved while it was required had names; the migration
-                  // 20261219_132856_about_service_names emptied those that matched their service's
-                  name: 'name',
-                  type: 'text',
-                  label: 'Name on the About page',
-                  maxLength: 80,
-                  admin: {
-                    description:
-                      'Optional. Leave empty to use the service’s name in Site settings.',
-                  },
-                },
+                // The rows' old `service` (their Site settings service's id) and `name` are gone
+                // from the config, but their columns stay in the database for the build before
+                // this one, which names them whenever it reads the page; a later release drops them
+                // (src/migrations/20261219_221957_retire_site_service_times.ts)
                 {
                   name: 'lines',
                   type: 'array',

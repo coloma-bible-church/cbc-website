@@ -116,7 +116,8 @@ describe('the five fixed pages in the admin', () => {
           'empty to use ' +
           (standard
             ? `“${standard}”`
-            : 'one made from the address and service times in Site settings.'),
+            : 'one made from the address in Site settings and the service times from the ' +
+              'church’s calendar.'),
       )
       expect(fieldNamed(meta.fields, 'image')).toMatchObject({
         type: 'upload',
