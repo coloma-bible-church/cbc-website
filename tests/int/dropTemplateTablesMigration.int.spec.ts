@@ -7,14 +7,14 @@ import { sql, type MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { down, up } from '@/migrations/20261217_072631_drop_template_tables'
+import { down, up } from '@/migrations/20261219_043229_drop_template_tables'
 import { startTestPayload } from '../helpers/testPayload'
 
 type Statement = Parameters<MigrateUpArgs['db']['execute']>[0]
 
 const root = fileURLToPath(new URL('../../', import.meta.url))
 const source = readFileSync(
-  path.join(root, 'src/migrations/20261217_072631_drop_template_tables.ts'),
+  path.join(root, 'src/migrations/20261219_043229_drop_template_tables.ts'),
   'utf8',
 )
 
@@ -29,7 +29,7 @@ const dropped = [
 
 // It runs only on PostgreSQL, as the Tests on PostgreSQL check does (TEST_DATABASE_URL). The test's
 // database starts with the tables as the code makes them; the down turns it back into the database
-// pages_blocks left, so the up runs on what production has.
+// the migrations before it left, so the up runs on what production has.
 describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on PostgreSQL', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -185,8 +185,8 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
         { label: 'Hello', url: null },
         { label: 'Contact', url: '/contact' },
       ])
-      // Every Header link has an address, so it's required; two Footer links have none, so the
-      // column stays optional, and the deploy's log says so
+      // Every Header link has an address, so it's required; two of the old Footer links have none,
+      // so that column stays optional, and the deploy's log says so
       expect(
         await rows(sql`
         SELECT table_name AS "table", is_nullable AS "nullable" FROM information_schema.columns
@@ -198,7 +198,9 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
         { table: 'header_nav_items', nullable: 'NO' },
       ])
       expect(warn).toHaveBeenCalledTimes(1)
-      expect(warn.mock.calls[0][0]).toMatch(/^Links with no address in Footer → Footer links: 2\. /)
+      expect(warn.mock.calls[0][0]).toBe(
+        'Links with no address in the old Footer links: 2. The site no longer reads those, so nothing needs doing.',
+      )
 
       // Every entry stays, with a kind and an action the site still has
       expect(

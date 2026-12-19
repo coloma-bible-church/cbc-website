@@ -224,14 +224,24 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
   DROP TYPE "public"."enum_footer_nav_items_link_type";`)
 
   // A Header or Footer link's address becomes required in the database, as it has been in the
-  // admin since pages_blocks, but only if every link has one. A link that doesn't (to a draft, a
-  // deleted page or a post when pages_blocks ran) isn't on the site, and the admin asks for its
-  // address the next time someone saves the Header or Footer; its column stays optional.
+  // admin since pages_blocks, but only if every link has one. A Header link that doesn't (to a
+  // draft, a deleted page or a post when pages_blocks ran) isn't on the site, and the admin asks for
+  // its address the next time someone saves the Header; its column stays optional. The old Footer
+  // links are hidden in the admin and no longer read by the site (docs/OPERATIONS.md, "The menu and
+  // the footer"), so one with no address needs nothing done.
   const links = [
-    ['header_nav_items', 'Header → Menu links'],
-    ['footer_nav_items', 'Footer → Footer links'],
+    [
+      'header_nav_items',
+      'Header → Menu links',
+      'The site leaves them out. Give each one an address, or remove it.',
+    ],
+    [
+      'footer_nav_items',
+      'the old Footer links',
+      'The site no longer reads those, so nothing needs doing.',
+    ],
   ] as const
-  for (const [table, where] of links) {
+  for (const [table, where, todo] of links) {
     const { rows } = await db.execute(
       sql`SELECT count(*)::int AS "missing" FROM ${sql.identifier(table)} WHERE "link_url" IS NULL`,
     )
@@ -241,19 +251,16 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
         sql`ALTER TABLE ${sql.identifier(table)} ALTER COLUMN "link_url" SET NOT NULL`,
       )
     } else {
-      payload.logger.warn(
-        `Links with no address in ${where}: ${missing}. The site leaves them out. Give each one ` +
-          'an address, or remove it.',
-      )
+      payload.logger.warn(`Links with no address in ${where}: ${missing}. ${todo}`)
     }
   }
 }
 
 /**
- * Puts back the tables, columns and enums the up removed, empty, as pages_blocks left them: their
- * rows stay gone, and so do the activity log's and links' changes. For undoing this on a copy of
- * the database; never run it against the site's (docs/OPERATIONS.md, "Changing the database's
- * tables").
+ * Puts back the tables, columns and enums the up removed, empty, as the migrations before it left
+ * them: their rows stay gone, and so do the activity log's and links' changes. For undoing this on
+ * a copy of the database; never run it against the site's (docs/OPERATIONS.md, "Changing the
+ * database's tables").
  */
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`

@@ -12040,7 +12040,7 @@
     "public.enum_users_roles": {
       "name": "enum_users_roles",
       "schema": "public",
-      "values": ["admin", "editor"]
+      "values": ["admin", "pages", "sermons", "office", "reviewer", "editor"]
     },
     "public.enum_sermons_passages_book": {
       "name": "enum_sermons_passages_book",
@@ -12281,7 +12281,13 @@
     "public.enum_payload_jobs_log_task_slug": {
       "name": "enum_payload_jobs_log_task_slug",
       "schema": "public",
-      "values": ["inline", "snapshotBulletin", "bulletinPreviews", "schedulePublish"]
+      "values": [
+        "inline",
+        "snapshotBulletin",
+        "bulletinPreviews",
+        "refreshCalendar",
+        "schedulePublish"
+      ]
     },
     "public.enum_payload_jobs_log_state": {
       "name": "enum_payload_jobs_log_state",
@@ -12291,7 +12297,13 @@
     "public.enum_payload_jobs_task_slug": {
       "name": "enum_payload_jobs_task_slug",
       "schema": "public",
-      "values": ["inline", "snapshotBulletin", "bulletinPreviews", "schedulePublish"]
+      "values": [
+        "inline",
+        "snapshotBulletin",
+        "bulletinPreviews",
+        "refreshCalendar",
+        "schedulePublish"
+      ]
     },
     "public.enum_payload_folders_folder_type": {
       "name": "enum_payload_folders_folder_type",
@@ -12364,6 +12376,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "d9eee715-2982-4b02-9f5c-144603f08b98",
+  "id": "ea2e011c-a19f-4a74-b847-b51b01699d59",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

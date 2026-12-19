@@ -13,8 +13,8 @@ import * as migration_20261217_053325_about_services_from_settings from './20261
 import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages_blocks'
 import * as migration_20261218_225820_calendar_refresh from './20261218_225820_calendar_refresh'
 import * as migration_20261219_033128_composable_roles from './20261219_033128_composable_roles'
-import * as migration_20261217_072631_drop_template_tables from './20261217_072631_drop_template_tables'
 import * as migration_20261219_033138_editors_keep_their_access from './20261219_033138_editors_keep_their_access'
+import * as migration_20261219_043229_drop_template_tables from './20261219_043229_drop_template_tables'
 
 export const migrations = [
   {
@@ -98,8 +98,8 @@ export const migrations = [
     name: '20261219_033138_editors_keep_their_access',
   },
   {
-    up: migration_20261217_072631_drop_template_tables.up,
-    down: migration_20261217_072631_drop_template_tables.down,
-    name: '20261217_072631_drop_template_tables',
+    up: migration_20261219_043229_drop_template_tables.up,
+    down: migration_20261219_043229_drop_template_tables.down,
+    name: '20261219_043229_drop_template_tables',
   },
 ]
