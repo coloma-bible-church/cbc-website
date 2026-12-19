@@ -231,7 +231,7 @@ export interface PageHeadingBlock {
    */
   intro?: string | null;
   /**
-   * Optional. A wide photo behind the heading, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty for plain navy. Its description for people who can’t see it is the photo’s Alt text in Media.
+   * Optional. A wide photo behind the heading, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty for plain navy. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
    */
   photo?: (number | null) | Media;
   /**
@@ -416,7 +416,7 @@ export interface BandBlock {
  */
 export interface PhotoAndTextBlock {
   /**
-   * Beside the words on a computer, and above them, cropped wide, on a phone. In Media, set the photo’s focal point so the important part stays in view. Its description for people who can’t see it is the photo’s Alt text in Media.
+   * Beside the words on a computer, and above them, cropped wide, on a phone. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
    */
   photo: number | Media;
   /**
@@ -473,7 +473,7 @@ export interface PhotoRowsBlock {
         }[]
       | null;
     /**
-     * About 2 wide by 1 tall looks best. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * About 2 wide by 1 tall looks best. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo: number | Media;
     id?: string | null;
@@ -1905,7 +1905,7 @@ export interface HomePage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
     /**
@@ -1947,7 +1947,7 @@ export interface HomePage {
       url: string;
     };
     /**
-     * Optional. Shown beside the words on a computer, and above them, cropped wide, on a phone. In Media, set the photo’s focal point so the important part stays in view. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown beside the words on a computer, and above them, cropped wide, on a phone. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
   };
@@ -1955,7 +1955,7 @@ export interface HomePage {
     heading: string;
     text: string;
     /**
-     * Optional. Up to four photos in a row under the band. Photos about 4 wide by 3 tall look best. Leave empty to use the built-in photos. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Up to four photos in a row under the band. Photos about 4 wide by 3 tall look best. Leave empty to use the built-in photos. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photos?: (number | Media)[] | null;
   };
@@ -1992,7 +1992,7 @@ export interface AboutPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
   };
@@ -2025,7 +2025,7 @@ export interface AboutPage {
       id?: string | null;
     }[];
     /**
-     * Optional. About 2 wide by 1 tall looks best. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. About 2 wide by 1 tall looks best. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
     id?: string | null;
@@ -2100,7 +2100,7 @@ export interface SermonsPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
   };
@@ -2146,7 +2146,7 @@ export interface ResourcesPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
   };
@@ -2184,7 +2184,7 @@ export interface ContactPage {
      */
     heading: string;
     /**
-     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 1600 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
      */
     photo?: (number | null) | Media;
   };

@@ -106,7 +106,9 @@ describe('a hero photo', () => {
     expect(lookups).toHaveBeenCalledOnce()
     const [url, init] = lookups.mock.calls[0]
     expect(url).toBe(
-      'https://example.test/api/media/11?depth=0&select[width]=true&select[height]=true',
+      'https://example.test/api/media/11?depth=0&select[width]=true&select[height]=true' +
+        '&select[focalX]=true&select[focalY]=true&select[url]=true&select[updatedAt]=true' +
+        '&select[sizes]=true',
     )
     expect(init).toMatchObject({ credentials: 'include' })
     expect(screen.getByRole('status').textContent).toBe(PORTRAIT)
@@ -157,5 +159,97 @@ describe('a hero photo', () => {
     cleanup()
     await choose(15)
     expect(screen.getByRole('status').textContent).toBe('')
+  })
+})
+
+describe('the crop preview under a hero photo', () => {
+  const FRAME_LABEL = 'Preview of how the top of the page crops this photo'
+  const photos: Record<string, object> = {
+    // Portrait, focal point toward the top left
+    '31': {
+      width: 1707,
+      height: 2560,
+      focalX: 20,
+      focalY: 15,
+      url: '/api/media/file/portrait.jpg',
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      sizes: {
+        small: { url: '/api/media/file/portrait-600x900.jpg', width: 600 },
+        medium: { url: '/api/media/file/portrait-900x1350.jpg', width: 900 },
+      },
+    },
+    // Landscape, focal point low and to the right, no smaller copies
+    '32': {
+      width: 2560,
+      height: 1440,
+      focalX: 80,
+      focalY: 70,
+      url: '/api/media/file/landscape.jpg',
+      updatedAt: '2026-12-02T00:00:00.000Z',
+      sizes: {},
+    },
+    // Landscape without a focal point
+    '33': { width: 2560, height: 1440, url: '/api/media/file/plain.jpg', sizes: {} },
+  }
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string) => ({
+        ok: true,
+        json: async () => photos[new URL(url).pathname.split('/').pop()!],
+      })),
+    )
+  })
+  afterEach(() => vi.unstubAllGlobals())
+
+  const show = async (id: number) => {
+    form.fields = { 'hero.photo': { value: id } }
+    render(createElement(WidePhotoWarning, { path: 'hero.photo' }))
+    await act(async () => {})
+    return screen.queryByRole('group', { name: FRAME_LABEL })
+  }
+
+  it('shows a portrait photo in a phone and a computer frame, at its focal point', async () => {
+    const preview = (await show(31))!
+    expect(preview).not.toBeNull()
+    expect(preview.textContent).toBe('On a phoneOn a computer')
+    const frames = [...preview.querySelectorAll<HTMLElement>('[data-frame]')]
+    expect(frames.map((frame) => frame.dataset.frame)).toEqual(['phone', 'computer'])
+    expect(frames.map((frame) => frame.style.aspectRatio)).toEqual(['390 / 351', '1425 / 656'])
+    for (const frame of frames) {
+      const img = frame.querySelector('img')!
+      // Decorative, the smaller copy (never the original), cropped to cover at the focal point
+      expect(img.getAttribute('alt')).toBe('')
+      expect(img.getAttribute('src')).toBe(
+        '/api/media/file/portrait-600x900.jpg?2026-12-01T00%3A00%3A00.000Z',
+      )
+      expect(img.style.objectFit).toBe('cover')
+      expect(img.style.objectPosition).toBe('20% 15%')
+    }
+  })
+
+  it('shows a landscape photo the same way, from the photo itself when it has no copies', async () => {
+    const preview = (await show(32))!
+    const imgs = [...preview.querySelectorAll('img')]
+    expect(imgs).toHaveLength(2)
+    for (const img of imgs) {
+      expect(img.getAttribute('alt')).toBe('')
+      expect(img.getAttribute('src')).toContain('/api/media/file/landscape.jpg')
+      expect(img.style.objectPosition).toBe('80% 70%')
+    }
+  })
+
+  it('leaves the position to the browser’s center when no focal point is set', async () => {
+    const preview = (await show(33))!
+    expect(preview.querySelector('img')!.style.objectPosition).toBe('')
+  })
+
+  it('isn’t shown with no photo chosen, and isn’t a live region of its own', async () => {
+    form.fields = { 'hero.photo': { value: null } }
+    render(createElement(WidePhotoWarning, { path: 'hero.photo' }))
+    await act(async () => {})
+    expect(screen.queryByRole('group', { name: FRAME_LABEL })).toBeNull()
+    expect(screen.getAllByRole('status')).toHaveLength(1)
   })
 })

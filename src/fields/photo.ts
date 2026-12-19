@@ -4,6 +4,10 @@ import type { UploadField, Where } from 'payload'
 export const PHOTO_ALT_NOTE =
   'Its description for people who can’t see it is the photo’s Alt text in Media.'
 
+/** Ends the help of every photo field the site shows cropped: where its focal point is set */
+export const PHOTO_FOCAL_NOTE =
+  'The site keeps the photo’s focal point in view; set it in Media under Edit Image.'
+
 /**
  * What a photo field offers: Media's images, never a PDF, nor a bulletin's preview, which the
  * website made for its bulletin (src/bulletins/preview/make.ts)
@@ -20,6 +24,7 @@ export function photo({
   name,
   label,
   description,
+  cropped,
   hasMany,
   maxRows,
   required,
@@ -27,11 +32,15 @@ export function photo({
   name: string
   label: string
   description: string
+  /** The site shows the photo cropped, so its help ends with PHOTO_FOCAL_NOTE */
+  cropped?: boolean
   hasMany?: boolean
   maxRows?: number
   required?: boolean
 }): UploadField {
-  const admin = { description: `${description} ${PHOTO_ALT_NOTE}` }
+  const admin = {
+    description: `${description} ${PHOTO_ALT_NOTE}${cropped ? ` ${PHOTO_FOCAL_NOTE}` : ''}`,
+  }
   const base = {
     name,
     label,
