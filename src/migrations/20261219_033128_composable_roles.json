@@ -12281,7 +12281,13 @@
     "public.enum_payload_jobs_log_task_slug": {
       "name": "enum_payload_jobs_log_task_slug",
       "schema": "public",
-      "values": ["inline", "snapshotBulletin", "bulletinPreviews", "schedulePublish"]
+      "values": [
+        "inline",
+        "snapshotBulletin",
+        "bulletinPreviews",
+        "refreshCalendar",
+        "schedulePublish"
+      ]
     },
     "public.enum_payload_jobs_log_state": {
       "name": "enum_payload_jobs_log_state",
@@ -12291,7 +12297,13 @@
     "public.enum_payload_jobs_task_slug": {
       "name": "enum_payload_jobs_task_slug",
       "schema": "public",
-      "values": ["inline", "snapshotBulletin", "bulletinPreviews", "schedulePublish"]
+      "values": [
+        "inline",
+        "snapshotBulletin",
+        "bulletinPreviews",
+        "refreshCalendar",
+        "schedulePublish"
+      ]
     },
     "public.enum_payload_folders_folder_type": {
       "name": "enum_payload_folders_folder_type",
@@ -12364,6 +12376,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "b2858fa6-4689-474f-b835-f93fbb3c5cb2",
+  "id": "d98d7e8c-9b32-42cc-831e-b4f481c80c9a",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }

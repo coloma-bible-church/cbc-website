@@ -215,6 +215,47 @@ describe('checkGoogleStatus', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('checks the calendar on a staging site with the calendar’s API key, and nothing else', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', 'AIzaTestOnly-calendar-key-0000')
+    const result = await status.checkGoogleStatus(now)
+    expect(result).toMatchObject({
+      configured: false,
+      signIn: { state: 'not-set-up' },
+      bulletinDoc: { state: 'not-set-up' },
+      calendar: { state: 'ok', name: 'Church events', upcomingEvents: 1 },
+    })
+    expect(result.signIn.summary).toBe(
+      'Google is switched off on the staging site, a test copy of the website, but for the ' +
+        'calendar: it never reads the church’s bulletin Doc, and reads the church’s public ' +
+        'calendar with an API key.',
+    )
+    expect(result.calendar.summary).toBe(
+      'Reads “Church events” with an API key: 1 event in the next 120 days that the website can show.',
+    )
+    // Only the calendar, with the key: no sign-in and no Doc
+    expect(fetchMock.mock.calls.map(([url]) => String(url).split('?')[0])).toEqual([
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(SETTINGS.GOOGLE_CALENDAR_ID)}/events`,
+    ])
+  })
+
+  it('says what to check when the key can’t read the calendar, without the key', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    const key = 'AIzaTestOnly-calendar-key-0000'
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', key)
+    answers.calendar = () =>
+      Response.json(
+        { error: { code: 400, message: `API key not valid: ${key}`, status: 'INVALID_ARGUMENT' } },
+        { status: 400 },
+      )
+    const result = await status.checkGoogleStatus(now)
+    expect(result.calendar.state).toBe('failed')
+    expect(result.calendar.summary).toContain('API key not valid: <API key>')
+    expect(result.calendar.fix).toContain('the STAGING_GOOGLE_CALENDAR_API_KEY secret')
+    expect(result.calendar.fix).toContain('may use the Google Calendar API')
+    expect(JSON.stringify(result)).not.toContain(key)
+  })
+
   it('is kept for a few minutes', async () => {
     await status.getGoogleStatus()
     const calls = fetchMock.mock.calls.length

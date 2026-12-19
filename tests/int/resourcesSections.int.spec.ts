@@ -158,6 +158,9 @@ describe('BulletinsBand', () => {
     // Named by the Sunday alone: the picture is decorative
     expect(withPreview.textContent).toBe('Sunday, December 13, 2026 bulletin (PDF)')
     expect(withPreview.querySelector('img')?.getAttribute('alt')).toBe('')
+    // As the site drew it, not resized on the server; loaded when scrolled to
+    expect(withPreview.querySelector('img')?.getAttribute('src')).toBe(PREVIEW.url)
+    expect(withPreview.querySelector('img')?.getAttribute('loading')).toBe('lazy')
     expect(withPreview.querySelector('svg')).toBeNull()
     expect(withIcon.querySelector('img')).toBeNull()
     expect(withIcon.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')

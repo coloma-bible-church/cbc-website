@@ -176,17 +176,32 @@ export function normalizeEvent(item: GoogleEvent): CalendarEvent | undefined {
   }
 }
 
+// When each day (YYYY-MM-DD) begins in Coloma, kept once worked out. Every events page picks its
+// span out of the whole calendar snapshot (itemsWithin, src/events/arrange.ts), asking when each
+// all-day date in three years begins and ends, twelve times over for a year's page: worked out
+// afresh each time, a weekly all-day event or two took a year's page half a second. Three years
+// hold about a thousand days; should it ever hold MIDNIGHTS_KEPT, it starts again.
+const MIDNIGHTS_KEPT = 10_000
+const midnights = new Map<string, number>()
+function midnight(day: string): number {
+  let at = midnights.get(day)
+  if (at === undefined) {
+    if (midnights.size >= MIDNIGHTS_KEPT) midnights.clear()
+    at = fromLocal(day, '00:00').getTime()
+    midnights.set(day, at)
+  }
+  return at
+}
+
 /** When an event starts, as a time in milliseconds: an all-day event, at midnight in Coloma */
 export function eventStartsAt(event: Pick<CalendarEvent, 'start' | 'allDay'>): number {
-  return event.allDay ? fromLocal(event.start, '00:00').getTime() : Date.parse(event.start)
+  return event.allDay ? midnight(event.start) : Date.parse(event.start)
 }
 
 /** When an event is over, as a time in milliseconds */
 export function eventEndsAt(event: CalendarEvent): number {
   // An all-day event lasts until its last day ends in Coloma
-  return event.allDay
-    ? fromLocal(addDays(event.end, 1), '00:00').getTime()
-    : new Date(event.end).getTime()
+  return event.allDay ? midnight(addDays(event.end, 1)) : Date.parse(event.end)
 }
 
 // Google Calendar descriptions are HTML when written in Google's own editor, plain text otherwise

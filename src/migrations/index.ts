@@ -11,8 +11,9 @@ import * as migration_20261215_014230_bulletin_previews from './20261215_014230_
 import * as migration_20261217_042433_sermons_page from './20261217_042433_sermons_page'
 import * as migration_20261217_053325_about_services_from_settings from './20261217_053325_about_services_from_settings'
 import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages_blocks'
-import * as migration_20261218_230131_composable_roles from './20261218_230131_composable_roles'
-import * as migration_20261218_230158_editors_keep_their_access from './20261218_230158_editors_keep_their_access'
+import * as migration_20261218_225820_calendar_refresh from './20261218_225820_calendar_refresh'
+import * as migration_20261219_033128_composable_roles from './20261219_033128_composable_roles'
+import * as migration_20261219_033138_editors_keep_their_access from './20261219_033138_editors_keep_their_access'
 
 export const migrations = [
   {
@@ -81,13 +82,18 @@ export const migrations = [
     name: '20261217_055430_pages_blocks',
   },
   {
-    up: migration_20261218_230131_composable_roles.up,
-    down: migration_20261218_230131_composable_roles.down,
-    name: '20261218_230131_composable_roles',
+    up: migration_20261218_225820_calendar_refresh.up,
+    down: migration_20261218_225820_calendar_refresh.down,
+    name: '20261218_225820_calendar_refresh',
   },
   {
-    up: migration_20261218_230158_editors_keep_their_access.up,
-    down: migration_20261218_230158_editors_keep_their_access.down,
-    name: '20261218_230158_editors_keep_their_access',
+    up: migration_20261219_033128_composable_roles.up,
+    down: migration_20261219_033128_composable_roles.down,
+    name: '20261219_033128_composable_roles',
+  },
+  {
+    up: migration_20261219_033138_editors_keep_their_access.up,
+    down: migration_20261219_033138_editors_keep_their_access.down,
+    name: '20261219_033138_editors_keep_their_access',
   },
 ]

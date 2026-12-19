@@ -87,6 +87,9 @@ const google = vi.fn<typeof fetch>(async (input) => {
   if (url.startsWith('https://www.googleapis.com/drive/v3/files/') && url.includes('/export?')) {
     return exported()
   }
+  if (url.startsWith('https://www.googleapis.com/calendar/')) {
+    return Response.json({ summary: 'Church events', items: [] })
+  }
   return new Response('Not found', { status: 404 })
 })
 const googleCalls = () => google.mock.calls.map(([url]) => String(url))
@@ -512,6 +515,25 @@ describe('above the list of bulletins', () => {
 
   it('shows nothing to an account without a role', async () => {
     expect(await panel(noRole)).toBeNull()
+  })
+
+  it('shows the calendar’s check on a staging site that reads it with an API key', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    vi.stubEnv('GOOGLE_CALENDAR_ID', 'calendar-id-test@group.calendar.google.com')
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', 'AIzaTestOnly-calendar-key-0000')
+    // Past the few minutes an earlier test's check is kept
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 10 * 60_000)
+    try {
+      const html = (await panel(editor))!
+      expect(html).toContain('<strong>Calendar:</strong> Reads “Church events” with an API key')
+      expect(html).toContain('Google is switched off on the staging site')
+      expect(html).not.toContain('Bulletin Doc:')
+      expect(html).not.toContain('AIzaTestOnly')
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
   })
 })
 

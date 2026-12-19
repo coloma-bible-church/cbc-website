@@ -99,6 +99,11 @@ jobs:
           PG_PASSWORD: ${{ secrets.STAGING_POSTGRES_ADMIN_PASSWORD }}
           # Empty until staging.colomabible.org points at it (docs/OPERATIONS.md, "Staging")
           SITE_URL: ${{ vars.STAGING_SITE_URL }}
+          # The staging site can't sign in to Google, so it reads the church's public calendar with a key that may use
+          # only the Calendar API (docs/OPERATIONS.md, "Staging"). Without the secret its calendar stays switched off.
+          # The calendar's id is public: the live site's variable
+          CALENDAR_API_KEY: ${{ secrets.STAGING_GOOGLE_CALENDAR_API_KEY }}
+          CALENDAR_ID: ${{ vars.GOOGLE_CALENDAR_ID }}
         run: |
           set -euo pipefail
           for name in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET PG_PASSWORD; do
@@ -119,18 +124,26 @@ jobs:
                 payloadSecret: {value: env.PAYLOAD_SECRET},
                 previewSecret: {value: env.PREVIEW_SECRET},
                 cronSecret: {value: env.CRON_SECRET},
-                postgresAdminPassword: {value: env.PG_PASSWORD}
+                postgresAdminPassword: {value: env.PG_PASSWORD},
+                googleCalendarApiKey: {value: (env.CALENDAR_API_KEY // "")}
               }
             }' >"$secrets"
           )
           # Keeps its jobs timer as it is, as the live site's deploy does
           timer=$(bash scripts/jobs-timer-state.sh "$STAGING_RG")
-          # No alerts, backups, log archive, GroupMe or Google: main.bicep's siteEnvironment=staging. Its identity
-          # only sends password resets, once scripts/setup-email.ps1 -Staging lets it.
+          # No alerts, backups, log archive, GroupMe or Google (but the calendar, with its key): main.bicep's
+          # siteEnvironment=staging. Its identity only sends password resets, once
+          # scripts/setup-email.ps1 -Staging lets it.
           out=$(az deployment group create -g "$STAGING_RG" -n "cbc-website-staging-$GITHUB_RUN_NUMBER" \
             --template-file main.bicep \
-            --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "jobsTimerState=$timer" "@$secrets" \
+            --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "jobsTimerState=$timer" \
+            "googleCalendarId=$CALENDAR_ID" "@$secrets" \
             --query properties.outputs -o json)
+          if [ -n "$CALENDAR_API_KEY" ]; then
+            echo "The staging site reads the church's public calendar with its API key"
+          else
+            echo "No STAGING_GOOGLE_CALENDAR_API_KEY secret, so the staging site's calendar stays switched off"
+          fi
           app=$(jq -r .webAppName.value <<<"$out")
           site=$(jq -r .siteUrl.value <<<"$out")
           case "$app" in
@@ -652,6 +665,12 @@ jobs:
             echo "Deployed \`$REF\` ($COMMIT) to the staging site: $SITE (admin: $SITE/admin)"
             if [ -n "$signed_in" ]; then echo "- Signing in as the test admin works"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+      # As the live site's deploy does: the main pages, visited once, so the first visit to each isn't slow
+      # (main's scripts/warm-site.sh). Never fails the deploy
+      - name: Warm up the main pages
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash scripts/warm-site.sh "$SITE"
       # Signed in again, since the deploy can outlast GitHub's token for Azure
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         if: always() && steps.open-db.outcome != 'skipped'

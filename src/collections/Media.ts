@@ -13,6 +13,7 @@ import { anyone } from '../access/anyone'
 import { addersOf, editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
+import { mediaFileEndpoint } from '../media/fileCache'
 import { MEDIA_TAG } from '../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
@@ -42,6 +43,8 @@ export const Media: CollectionConfig = {
   admin: {
     hidden: hiddenUnlessReader('media'),
   },
+  // Payload's file route, with how long browsers may keep each file
+  endpoints: [mediaFileEndpoint],
   fields: [
     {
       name: 'alt',

@@ -228,9 +228,11 @@ describe('BottomPanels', () => {
       const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
       const img = link.querySelector('img')!
       expect(img.getAttribute('alt')).toBe('')
-      expect(img.getAttribute('src')).toContain(encodeURIComponent('/api/media/file/page.webp'))
+      // As the site drew it, not resized on the server; below the hero, so loaded when scrolled to
+      expect(img.getAttribute('src')).toBe(PREVIEW.url)
       expect(img.getAttribute('width')).toBe('800')
       expect(img.getAttribute('height')).toBe('1035')
+      expect(img.getAttribute('loading')).toBe('lazy')
       expect(link.querySelector('svg')).toBeNull()
       // In the same landscape box as the icon, so the panel is as tall with either
       const box = link.querySelector('[data-bulletin-page]')!

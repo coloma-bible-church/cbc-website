@@ -133,7 +133,7 @@ describe('a month’s page', () => {
     // writes them, a no-break space keeping "pm" with its time
     expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`)
     expect(markup).toContain(
-      'Not meeting <time dateTime="2026-12-23">Wednesday, December 23</time>',
+      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
     )
     // In the list, canceled in words, not only struck out
     expect(markup).toMatch(
@@ -198,7 +198,7 @@ describe('a year’s page', () => {
     expect(markup).toContain('id="every-week"')
     expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`)
     expect(markup).toContain(
-      'Not meeting <time dateTime="2026-12-23">Wednesday, December 23</time>',
+      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
     )
     expect(markup).toContain('Follow the calendar')
 
@@ -258,8 +258,24 @@ describe('the coming events on /events', () => {
     expect(markup).toContain(
       `<time class="font-semibold" dateTime="2026-12-23">Wednesday, December 23</time>: ${WEDNESDAY}`,
     )
+    // The weekly services say the week they aren't meeting, as a month's and a year's page do
+    const notMeeting = markup.indexOf(
+      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
+    )
+    expect(notMeeting).toBeGreaterThan(weekly)
+    expect(notMeeting).toBeLessThan(list)
     // Each month's heading goes to its page
     expect(links(markup)).toContainEqual(['/events/2026/12', 'December 2026'])
+  })
+
+  it('says the weeks not meeting under the weekly services after the notice’s three weeks too', async () => {
+    vi.setSystemTime(new Date('2026-11-01T15:00:00Z'))
+    calendar.getUpcomingEvents.mockResolvedValue(december())
+    const markup = await html(createElement(UpcomingEvents))
+    expect(markup).not.toContain('canceled-soon')
+    expect(markup).toContain(
+      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
+    )
   })
 
   it('leaves the notice out when nothing is canceled soon', async () => {
@@ -274,5 +290,23 @@ describe('the coming events on /events', () => {
       ['/events/2026', 'All of 2026'],
       ['/events/2027', 'All of 2027'],
     ])
+  })
+})
+
+describe('the weeks not meeting', () => {
+  it('keep a date’s month with its day, and its year when it’s another year’s', async () => {
+    const { WeeklyServices } = await import('@/components/Events/WeeklyServices')
+    const { weekly, notMeeting } = december()
+    const nextYear = { ...notMeeting[0], id: 'wed_2027-01-06', start: '2027-01-06T23:30:00.000Z' }
+    const markup = await html(
+      createElement(WeeklyServices, {
+        notMeeting: [...notMeeting, nextYear],
+        now: new Date('2026-12-14T15:00:00Z'),
+        services: weekly,
+      }),
+    )
+    // A narrow screen may wrap after the weekday, never between the month and the day
+    expect(markup).toContain('<time dateTime="2026-12-23">Wednesday, December\u00a023</time>')
+    expect(markup).toContain('<time dateTime="2027-01-06">Wednesday, January\u00a06, 2027</time>')
   })
 })

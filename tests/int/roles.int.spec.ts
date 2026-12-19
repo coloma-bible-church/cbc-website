@@ -16,7 +16,7 @@ import { NoAccess } from '@/components/NoAccess'
 import {
   EDITOR_BECAME,
   giveEditorsTheirRoles,
-} from '@/migrations/20261218_230158_editors_keep_their_access'
+} from '@/migrations/20261219_033138_editors_keep_their_access'
 import type { User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 

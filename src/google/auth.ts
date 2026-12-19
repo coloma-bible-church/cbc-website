@@ -199,3 +199,18 @@ export async function googleGet(step: GoogleStep, url: string): Promise<Response
   if (!res.ok) await failed(step, res)
   return res
 }
+
+/**
+ * GET public data from a Google API with an API key, without signing in: the same answer as
+ * googleGet's. The key goes in Google's X-Goog-Api-Key header rather than the address, so it never
+ * lands anywhere addresses are logged, and redact (./config) blanks it out of any error.
+ */
+export async function googleGetWithKey(
+  step: GoogleStep,
+  url: string,
+  key: string,
+): Promise<Response> {
+  const res = await googleFetch(step, url, { headers: { 'X-Goog-Api-Key': key } })
+  if (!res.ok) await failed(step, res)
+  return res
+}

@@ -150,6 +150,7 @@ export interface Config {
     tasks: {
       snapshotBulletin: TaskSnapshotBulletin;
       bulletinPreviews: TaskBulletinPreviews;
+      refreshCalendar: TaskRefreshCalendar;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -1087,7 +1088,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish';
+        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'refreshCalendar' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1120,7 +1121,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'refreshCalendar' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2572,6 +2573,16 @@ export interface TaskBulletinPreviews {
   output: {
     made?: number | null;
     failed?: number | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskRefreshCalendar".
+ */
+export interface TaskRefreshCalendar {
+  input?: unknown;
+  output: {
+    result?: string | null;
   };
 }
 /**

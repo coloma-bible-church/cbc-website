@@ -39,6 +39,7 @@ import { SITE_NAME } from './utilities/siteName'
 import { emailAdapter } from './email/adapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
 import { bulletinPreviewsTask } from './bulletins/preview/backfill'
+import { refreshCalendarTask } from './google/refreshCalendar'
 import { googleStatusEndpoint } from './google/statusEndpoint'
 import { contactEndpoint } from './messages/endpoint'
 import { migrations } from './migrations'
@@ -290,10 +291,11 @@ export default buildConfig({
         return authHeader === `Bearer ${secret}`
       },
     },
-    // Scheduled publishing adds its own task. The snapshot's and the previews' schedules make each
-    // call to /api/payload-jobs/run (every 5 minutes, from the Logic App) queue them; see
-    // src/bulletins/snapshot.ts and src/bulletins/preview/backfill.ts.
-    tasks: [snapshotBulletinTask, bulletinPreviewsTask],
+    // Scheduled publishing adds its own task. The snapshot's, the previews' and the calendar
+    // refresh's schedules make each call to /api/payload-jobs/run (every 5 minutes, from the Logic
+    // App) queue them; see src/bulletins/snapshot.ts, src/bulletins/preview/backfill.ts and
+    // src/google/refreshCalendar.ts.
+    tasks: [snapshotBulletinTask, bulletinPreviewsTask, refreshCalendarTask],
   },
 })
   .then(onlyAdminsSeeJobStats)
