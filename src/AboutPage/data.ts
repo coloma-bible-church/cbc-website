@@ -2,15 +2,17 @@
 // settings, made into the sections' view model (./types).
 import type { Payload, TypedUser } from 'payload'
 
+import { toLink } from '@/components/ButtonLink/toLink'
 import type { AboutPage, Media, SiteSetting } from '@/payload-types'
 import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
 import { getCachedGlobal } from '@/utilities/getGlobals'
-import { mediaPhoto, paragraphsOf, type Photo } from '@/utilities/mediaPhoto'
+import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
+import { paragraphsOf } from '@/utilities/typography'
 import { ABOUT_DEFAULTS } from './defaults'
 import { findSiteService, siteServicesOf, type SiteService } from './siteServices'
-import type { AboutContent, HomeLink } from './types'
+import type { AboutContent } from './types'
 
 /** The About page global's own fields, as saved or as on a new site */
 export type AboutPageFields = Pick<
@@ -75,12 +77,6 @@ export function toConstitution(
   if (url && /^https:\/\//i.test(url)) return { label, href: url, isFile: false }
   return null
 }
-
-/** The invitation's button, if both its words and address are filled in */
-const toLink = (link: { label?: string | null; url?: string | null } | null | undefined) =>
-  link?.label?.trim() && link.url?.trim()
-    ? ({ label: link.label.trim(), href: link.url.trim() } satisfies HomeLink)
-    : null
 
 const sameName = (name: string | null | undefined) => name?.trim().toLowerCase() ?? ''
 

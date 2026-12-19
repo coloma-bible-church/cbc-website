@@ -1,6 +1,7 @@
-// Titles as the site shows them. The old site's sermons, and what editors type, mix straight
-// apostrophes and quotes with curly ones ("God's Love", "God’s Love"), so the same title could look
-// two ways. What's stored stays as it was typed; only what visitors see is changed.
+// Words as the site shows them: titles with typographic quotes, and what editors type in
+// paragraphs. The old site's sermons, and what editors type, mix straight apostrophes and quotes
+// with curly ones ("God's Love", "God’s Love"), so the same title could look two ways. What's stored
+// stays as it was typed; only what visitors see is changed.
 
 // A web address, which is left exactly as it is. It ends before a space or a double quote, and
 // before a single quote or punctuation that ends it, as in a sentence.
@@ -72,3 +73,13 @@ export function curlyQuotes(text: string): string {
   }
   return shown
 }
+
+/**
+ * Words an editor typed, as paragraphs: a blank line starts a new one, and a single line break is a
+ * space. The shared Paragraphs component (src/components/Paragraphs) draws them.
+ */
+export const paragraphsOf = (text: string | null | undefined): string[] =>
+  (text ?? '')
+    .split(/\n\s*\n/)
+    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
+    .filter(Boolean)

@@ -3,9 +3,10 @@
 import type { Payload, TypedUser } from 'payload'
 
 import type { SermonsPage } from '@/payload-types'
-import { mediaPhoto, paragraphsOf, type Photo } from '@/utilities/mediaPhoto'
+import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
+import { paragraphsOf } from '@/utilities/typography'
 import { SERMONS_DEFAULTS } from './defaults'
 import type { SermonsContent } from './types'
 

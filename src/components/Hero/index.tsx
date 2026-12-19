@@ -1,8 +1,6 @@
-import type { StaticImageData } from 'next/image'
 import React from 'react'
 
 import { Media } from '@/components/Media'
-import type { Media as MediaType } from '@/payload-types'
 import type { Photo } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
 
@@ -12,18 +10,12 @@ type HeroProps = {
   /** The heading's level: the page's h1 unless the page has another */
   headingLevel?: 'h1' | 'h2'
   /**
-   * A page's photo, as the fixed pages' globals give it (Home, About, Sermons, Resources, Contact)
-   * or a page's heading in Pages: from Media or built in, at its focal point. It stands in for
-   * media, image and imagePosition.
+   * The photo behind, as the fixed pages' globals give it (Home, About, Sermons, Resources,
+   * Contact) or a page's heading in Pages: from Media if it has one, else built in, at its focal
+   * point. It's decoration, with an empty alt (not Media's alt text), since the heading says what
+   * the page is. Without one, the navy is plain.
    */
   photo?: Photo
-  /**
-   * The photo behind, from the Media library… Whichever it is, it's decoration, with an empty
-   * alt (not Media's alt text), since the heading says what the page is.
-   */
-  media?: MediaType | number | null
-  /** …or a picture imported into the code */
-  image?: StaticImageData
   /** Under the heading: a sentence, buttons (Button, default or light variant) */
   children?: React.ReactNode
   /** Beside the heading on a wide hero, under it on a narrow one: e.g. the service times */
@@ -36,19 +28,6 @@ type HeroProps = {
   asidePlacement?: 'beside' | 'corner'
   /** A centered row of buttons, 20px under the heading */
   actions?: React.ReactNode
-  /**
-   * A built-in photo's quality, 1 to 100: 75 unless given, as a photo under the navy doesn't need
-   * 100. A photo from Media is shown as Payload stored it.
-   */
-  imageQuality?: number
-  /** The photo's focal point, as CSS object-position: "50% 30%" */
-  imagePosition?: string
-  /**
-   * How the navy meets the photo: multiplied into it (the default with a photo, which a plain
-   * overlay leaves hazy), or laid over it (the default without one, as navy multiplied into the
-   * navy behind turns near-black)
-   */
-  overlay?: 'multiply' | 'normal'
   /** Above the heading: a breadcrumb or a label */
   eyebrow?: React.ReactNode
   /** Centers the heading and what's under it, as on the Sermons page */
@@ -85,15 +64,10 @@ export const Hero: React.FC<HeroProps> = ({
   heading,
   headingLevel: Heading = 'h1',
   photo,
-  media: mediaProp,
-  image: imageProp,
   children,
   aside,
   asidePlacement = 'beside',
   actions,
-  imageQuality = 75,
-  imagePosition: imagePositionProp,
-  overlay: overlayProp,
   eyebrow,
   align = 'start',
   compact,
@@ -101,11 +75,9 @@ export const Hero: React.FC<HeroProps> = ({
   innerClassName,
   className,
 }) => {
-  // A page's photo: from Media if it has one, else the built-in picture (a src wins over Media)
-  const media = photo ? photo.media : mediaProp
-  const image = photo ? (photo.media ? undefined : photo.image) : imageProp
-  const imagePosition = photo ? photo.position : imagePositionProp
-  const overlay = overlayProp ?? (media || image ? 'multiply' : 'normal')
+  // From Media if it has one, else the built-in picture (a src would win over Media)
+  const media = photo?.media
+  const image = media ? undefined : photo?.image
   // A short hero has a compact hero's padding, and heights of its own
   const tight = compact || short
   const hasChildren = React.Children.toArray(children).length > 0
@@ -129,9 +101,11 @@ export const Hero: React.FC<HeroProps> = ({
           decorative
           fill
           imgClassName="object-cover"
-          position={imagePosition}
+          position={photo?.position}
           preload
-          quality={imageQuality}
+          // A built-in photo's: under the navy, 75 is plenty. One from Media is shown as Payload
+          // stored it.
+          quality={75}
           resource={media}
           size={tight ? '100vw' : FULL_HERO_SIZES}
           src={image}
@@ -141,7 +115,9 @@ export const Hero: React.FC<HeroProps> = ({
         aria-hidden
         className={cn(
           'absolute inset-0 -z-10 bg-navy/75',
-          overlay === 'multiply' && 'mix-blend-multiply',
+          // Multiplied into a photo, which a plain overlay leaves hazy; laid over the navy without
+          // one, as navy multiplied into the navy behind turns near-black
+          (media || image) && 'mix-blend-multiply',
         )}
       />
 

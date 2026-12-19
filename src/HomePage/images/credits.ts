@@ -1,18 +1,13 @@
+import type { PhotoCredit } from '@/utilities/mediaPhoto'
+
+const LICENSE = 'Pexels License'
+const DOWNLOADED = '2026-12-11'
+
 /**
  * Where each built-in Home page photo came from. All are free to use under the
  * Pexels License (no attribution required); credits are kept anyway.
  * Keyed by the file name in this folder.
  */
-export type PhotoCredit = {
-  photographer: string
-  pageUrl: string
-  license: string
-  downloaded: string
-}
-
-const LICENSE = 'Pexels License'
-const DOWNLOADED = '2026-12-11'
-
 export const PHOTO_CREDITS = {
   'hero.jpg': {
     photographer: 'Freek Wolsink',

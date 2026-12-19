@@ -105,7 +105,7 @@ describe('HomeHero', () => {
     )
     const link = screen.getByRole('link', { name: 'Give' })
     expect(link.getAttribute('href')).toBe('https://example.org/give')
-    expect(link.getAttribute('rel')).toBe('noopener')
+    expect(link.getAttribute('rel')).toBe('noopener noreferrer')
   })
 })
 

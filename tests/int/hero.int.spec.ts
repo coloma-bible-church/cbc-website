@@ -4,9 +4,9 @@ import { ImageConfigContext } from 'next/dist/shared/lib/image-config-context.sh
 import { createElement, type ComponentProps } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { ServiceRows } from '@/AboutPage/components/ServiceRows'
 import { ContactHero } from '@/ContactPage/components/ContactHero'
 import { Hero } from '@/components/Hero'
+import { PhotoRows } from '@/components/PhotoRows'
 import { buttonVariants } from '@/components/ui/button'
 import { HomeHero } from '@/HomePage/components/HomeHero'
 import { PhotoStrip } from '@/HomePage/components/PhotoStrip'
@@ -118,7 +118,7 @@ describe('the hero', () => {
 
   it('fills the hero with it as next/image did, and fetches it first', () => {
     const photo = savedAgain(2)
-    const { img } = renderHero({ media: photo })
+    const { img } = renderHero({ photo: { media: photo, alt: '' } })
     expect(img?.style.position).toBe('absolute')
     expect(img?.style.width).toBe('100%')
     expect(img?.style.height).toBe('100%')
@@ -137,7 +137,7 @@ describe('the hero', () => {
   it('loads it straight from storage when MEDIA_PUBLIC_URL is set', () => {
     const base = 'https://stexample.blob.core.windows.net/media'
     vi.stubEnv('MEDIA_PUBLIC_URL', base)
-    const { img } = renderHero({ media })
+    const { img } = renderHero({ photo: { media, alt: '' } })
     expect(img?.getAttribute('src')).toBe(`${base}/church.jpg${V}`)
     expect(img?.getAttribute('srcset')).toBe(SRCSET(base))
     expect(
@@ -149,32 +149,25 @@ describe('the hero', () => {
   })
 
   it('asks for a copy as wide as a full hero draws the photo, and the screen’s width for a low one', () => {
+    const photo = { media, alt: '' }
     // Home's and About's: on a 390-pixel phone the hero is about 351 pixels tall, so a 3:2 photo is
     // drawn about 527 wide (135vw), which 100vw would leave a copy too narrow for
-    expect(renderHero({ media }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
+    expect(renderHero({ photo }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
     cleanup()
     // Sermons', Resources' and Contact's, 280 pixels tall on a phone, and an inner page's
-    expect(renderHero({ media, short: true }).img?.getAttribute('sizes')).toBe('100vw')
+    expect(renderHero({ photo, short: true }).img?.getAttribute('sizes')).toBe('100vw')
     cleanup()
-    expect(renderHero({ media, compact: true }).img?.getAttribute('sizes')).toBe('100vw')
+    expect(renderHero({ photo, compact: true }).img?.getAttribute('sizes')).toBe('100vw')
     cleanup()
     // A built-in photo too, which next/image picks its size for by the same sizes
-    expect(renderHero({ image: picture }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
-  })
-
-  it('treats a picture given piece by piece the same way (the Sermons page’s)', () => {
-    const { img, overlay } = renderHero({ image: picture })
-    expect(overlay.classList.contains('mix-blend-multiply')).toBe(true)
-    expect(quality(img)).toBe('75')
-    expect(img?.getAttribute('alt')).toBe('')
+    expect(renderHero({ photo: { image: picture, alt: '' } }).img?.getAttribute('sizes')).toBe(
+      FULL_SIZES,
+    )
   })
 
   it('leaves out a photo’s alt text from Media too: the heading says what the page is', () => {
     // As a page's photo, from the fixed pages' globals or a page's heading in Pages…
     expect(renderHero({ photo: mediaPhoto(media) }).img?.getAttribute('alt')).toBe('')
-    cleanup()
-    // …given on its own…
-    expect(renderHero({ media }).img?.getAttribute('alt')).toBe('')
     cleanup()
     // …and on the home page
     const { container } = render(
@@ -192,14 +185,27 @@ describe('the hero', () => {
     expect(overlay.classList.contains('mix-blend-multiply')).toBe(false)
   })
 
-  it('keeps the overlay and quality it’s given', () => {
-    const { img, overlay } = renderHero({ image: picture, overlay: 'normal', imageQuality: 100 })
-    expect(overlay.classList.contains('mix-blend-multiply')).toBe(false)
-    expect(quality(img)).toBe('100')
+  it('always multiplies the navy into a photo, and asks for a built-in one at quality 75', () => {
+    // A built-in photo, a Media photo with a built-in one under it, and a Media photo alone
+    for (const photo of [
+      { image: picture, alt: '' },
+      { media, image: picture, alt: '' },
+      { media, alt: '' },
+    ]) {
+      const { img, overlay } = renderHero({ photo })
+      expect(overlay.classList.contains('mix-blend-multiply')).toBe(true)
+      // Payload's own copies of a Media photo are fetched as they are, never resized with a quality
+      expect(quality(img)).toBe(photo.media ? null : '75')
+      cleanup()
+    }
   })
 
   it('makes a heading alone short on a phone, and full height from lg up', () => {
-    const { section } = renderHero({ align: 'center', image: picture, short: true })
+    const { section } = renderHero({
+      align: 'center',
+      photo: { image: picture, alt: '' },
+      short: true,
+    })
     const classes = [...section.classList]
     expect(classes).toEqual(
       expect.arrayContaining(['min-h-[17.5rem]', 'lg:min-h-hero', 'pb-header']),
@@ -246,8 +252,10 @@ describe('photos from Media elsewhere', () => {
 
   it('keep their alt text: a service row, the community strip and What to Expect', () => {
     render(
-      createElement(ServiceRows, {
-        services: [{ name: 'Sunday School', when: 'Sundays 9:45 am', lines: [], photo }],
+      createElement(PhotoRows, {
+        heading: 'Services',
+        id: 'services',
+        rows: [{ name: 'Sunday School', when: 'Sundays 9:45 am', lines: [], photo }],
       }),
     )
     render(createElement(PhotoStrip, { photos: [photo] }))
@@ -352,8 +360,10 @@ describe('the About page’s service rows', () => {
 
   it('set what to say about a service at 20px on a desktop, and the smaller size on a phone', () => {
     const { container } = render(
-      createElement(ServiceRows, {
-        services: [
+      createElement(PhotoRows, {
+        heading: 'Services',
+        id: 'services',
+        rows: [
           {
             name: 'Sunday School',
             when: 'Sundays 9:45 am',

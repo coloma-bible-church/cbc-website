@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { paragraphsOf } from '@/utilities/mediaPhoto'
+import { paragraphsOf } from '@/utilities/typography'
 import { cn } from '@/utilities/ui'
 
 /**

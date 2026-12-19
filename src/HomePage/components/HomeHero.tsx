@@ -1,9 +1,9 @@
 import React from 'react'
 
+import { ButtonLink } from '@/components/ButtonLink'
 import { Hero } from '@/components/Hero'
 
 import type { HomeContent } from '../types'
-import { ButtonLink } from './ButtonLink'
 import { ServiceTimes } from './ServiceTimes'
 
 /** The big photo at the top: the heading, up to two buttons, and the service times */

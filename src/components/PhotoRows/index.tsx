@@ -1,44 +1,44 @@
 import React from 'react'
 
-import { PhotoImage } from '@/HomePage/components/PhotoImage'
-import { Section } from '@/components/Section'
 import { bigWordStyle, LABELED_COLUMN } from '@/components/LabeledBand'
+import { PhotoImage } from '@/components/PhotoImage'
+import { Section } from '@/components/Section'
+import type { Photo } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
 
-import type { AboutContent } from '../types'
+/**
+ * One row: a photo beside a name, the line under it (a service's day and time, "Sunday, 9:45 am",
+ * or a page's own detail; empty for none) and what to say about it
+ */
+export type PhotoRow = { name: string; when: string; lines: string[]; photo: Photo }
 
 /**
- * One service: its photo, then its name, day and time, and what to say about it. One line is a
+ * One row: its photo, then its name, day and time, and what to say about it. One line is a
  * paragraph; two or three are a list. A service without a day and time (its Site settings service
  * was deleted, or a page's own photo row with no detail) leaves that line out, and a page's own
  * photo row may have no photo until an editor chooses another (it was taken out of Media). Its
  * name is a heading under the big word, or, with no big word, a heading of its own.
  */
-const ServiceRow: React.FC<{
-  service: AboutContent['services'][number]
-  Heading: 'h2' | 'h3'
-}> = ({ service, Heading }) => (
+const Row: React.FC<{ row: PhotoRow; Heading: 'h2' | 'h3' }> = ({ row, Heading }) => (
   <li className="grid gap-6 lg:grid-cols-[32.8125rem_minmax(0,1fr)] lg:items-center lg:gap-[6.125rem]">
     <div className="relative aspect-[2/1] w-full max-w-[32.8125rem] overflow-hidden">
-      {(service.photo.media || service.photo.image) && (
-        <PhotoImage photo={service.photo} quality={75} sizes="(min-width: 48rem) 525px, 100vw" />
+      {(row.photo.media || row.photo.image) && (
+        <PhotoImage photo={row.photo} quality={75} sizes="(min-width: 48rem) 525px, 100vw" />
       )}
     </div>
     <div>
       <Heading className="font-sans text-lead leading-normal font-semibold text-band-heading">
-        {service.name}
+        {row.name}
       </Heading>
-      {service.when && (
-        <p className="text-lead leading-normal font-semibold text-band-heading">{service.when}</p>
+      {row.when && (
+        <p className="text-lead leading-normal font-semibold text-band-heading">{row.when}</p>
       )}
-      {service.lines.length === 1 && (
-        <p className="mt-4 text-body-sm leading-[1.5] font-medium lg:text-body">
-          {service.lines[0]}
-        </p>
+      {row.lines.length === 1 && (
+        <p className="mt-4 text-body-sm leading-[1.5] font-medium lg:text-body">{row.lines[0]}</p>
       )}
-      {service.lines.length > 1 && (
+      {row.lines.length > 1 && (
         <ul className="mt-4 list-disc space-y-[1.1875rem] pl-5 text-body-sm leading-[1.5] font-medium lg:text-body">
-          {service.lines.map((line, index) => (
+          {row.lines.map((line, index) => (
             <li key={`${line}-${index}`}>{line}</li>
           ))}
         </ul>
@@ -48,16 +48,17 @@ const ServiceRow: React.FC<{
 )
 
 /**
- * SERVICES: a row for each regular service, with its photo. /about#services comes here. A page in
- * Pages uses it for its own rows, with its own big word (or none) and id.
+ * Rows of a photo beside a heading and a few lines, under a big thin word: the About page's
+ * SERVICES (/about#services comes here), and a page in Pages' photo rows, with its own big word
+ * (or none) and id.
  */
-export const ServiceRows: React.FC<{
-  services: AboutContent['services']
-  /** The big thin word above the rows; none leaves it out */
-  heading?: string | null
+export const PhotoRows: React.FC<{
+  rows: PhotoRow[]
+  /** The big thin word above the rows; null leaves it out */
+  heading: string | null
   /** The section's id, an anchor; the heading's is `${id}-heading` */
-  id?: string
-}> = ({ services, heading = 'Services', id = 'services' }) => (
+  id: string
+}> = ({ rows, heading, id }) => (
   <Section
     aria-labelledby={heading ? `${id}-heading` : undefined}
     band="off-white"
@@ -77,12 +78,8 @@ export const ServiceRows: React.FC<{
         </h2>
       )}
       <ul className={cn('grid gap-16 lg:gap-20')}>
-        {services.map((service, index) => (
-          <ServiceRow
-            Heading={heading ? 'h3' : 'h2'}
-            key={`${service.name}-${index}`}
-            service={service}
-          />
+        {rows.map((row, index) => (
+          <Row Heading={heading ? 'h3' : 'h2'} key={`${row.name}-${index}`} row={row} />
         ))}
       </ul>
     </div>
