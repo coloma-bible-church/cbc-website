@@ -2,7 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
-import { buildConfig, PayloadRequest } from 'payload'
+import { buildConfig, PayloadRequest, type Access, type SanitizedConfig } from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Media } from './collections/Media'
@@ -19,6 +19,9 @@ import { Bulletins } from './collections/Bulletins'
 import { Hymns } from './collections/Hymns'
 import { Messages } from './collections/Messages'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
+import { editorsOf, readersOf } from './access/byRole'
+import { admins } from './access/admins'
+import { hasRole, isAdmin } from './access/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { HomePage } from './HomePage/config'
@@ -86,6 +89,43 @@ const appServiceOrigin = process.env.WEBSITE_HOSTNAME
   ? `https://${process.env.WEBSITE_HOSTNAME}`
   : ''
 
+/**
+ * When each scheduled job last ran, in the payload-jobs-stats global, which Payload adds as it
+ * builds the config (after the plugins) with access for any signed-in account. Only admins may read
+ * or change it through the API; the scheduler reads and writes it straight in the database.
+ */
+function onlyAdminsSeeJobStats(config: SanitizedConfig): SanitizedConfig {
+  const stats = config.globals.find(({ slug }) => slug === 'payload-jobs-stats')
+  if (stats) stats.access = { ...stats.access, read: admins, readVersions: admins, update: admins }
+  return config
+}
+
+/** Every lock for anyone with a role; an account with none, only its own */
+const theirLocks: Access = ({ req: { user } }) =>
+  hasRole(user) || (user ? { 'user.value': { equals: user.id } } : false)
+
+/**
+ * Who has an item open in the admin, in the payload-locked-documents collection, which Payload
+ * also adds as it builds the config with access for any signed-in account. The admin makes each
+ * lock straight in the database, in the name of whoever opened the item, and reads, takes over and
+ * removes them through the API. Anyone with a role may still do all of that. An account with no
+ * role may only read and remove its own (on its account page): it can't add a lock in someone
+ * else's name, or take over or remove anyone's.
+ */
+function onlyRolesLockDocuments(config: SanitizedConfig): SanitizedConfig {
+  const locks = config.collections.find(({ slug }) => slug === 'payload-locked-documents')
+  if (locks) {
+    locks.access = {
+      ...locks.access,
+      create: ({ req: { user } }) => hasRole(user),
+      delete: theirLocks,
+      read: theirLocks,
+      update: ({ req: { user } }) => hasRole(user),
+    }
+  }
+  return config
+}
+
 export default buildConfig({
   admin: {
     components: {
@@ -94,6 +134,8 @@ export default buildConfig({
       // Above every page once signed in: on the staging site only, a band saying so
       header: ['@/components/StagingBanner/Admin#AdminStagingBanner'],
       beforeDashboard: [
+        // For an account with no role, the only thing on it
+        '@/components/NoAccess#NoAccess',
         '@/components/VoiceCheck#VoiceCheck',
         '@/activity/RecentActivity#RecentActivity',
         '@/components/DashboardShortcuts#DashboardShortcuts',
@@ -152,6 +194,25 @@ export default buildConfig({
   },
   // This config helps us configure global or default features that the other editors can inherit
   editor: defaultLexical,
+  folders: {
+    // Media is the only collection with folders, and its list has its own Folders tab, so the
+    // menu's Browse by Folder link, which Payload shows to everyone, roles or none, is left out
+    browseByFolder: false,
+    // Media's folders, which Pages arranges and those who add photos pick from
+    // (src/access/roles.ts). Payload's own rules would let any signed-in account change them.
+    collectionOverrides: [
+      ({ collection }) => ({
+        ...collection,
+        access: {
+          create: editorsOf('payload-folders'),
+          delete: editorsOf('payload-folders'),
+          read: readersOf('payload-folders'),
+          readVersions: readersOf('payload-folders'),
+          update: editorsOf('payload-folders'),
+        },
+      }),
+    ],
+  },
   db: db,
   collections: [
     Pages,
@@ -218,16 +279,14 @@ export default buildConfig({
   },
   jobs: {
     access: {
+      // /api/payload-jobs/run and /handle-schedules: for the Logic App, with the cron secret, and
+      // for admins signed in. Scheduled publishing queues its jobs with each item's own access.
       run: ({ req }: { req: PayloadRequest }): boolean => {
-        // Allow logged in users to execute this endpoint (default)
-        if (req.user) return true
+        if (isAdmin(req.user)) return true
 
         const secret = process.env.CRON_SECRET
         if (!secret) return false
 
-        // If there is no logged in user, then check
-        // for the Vercel Cron secret to be present as an
-        // Authorization header:
         const authHeader = req.headers.get('authorization')
         return authHeader === `Bearer ${secret}`
       },
@@ -239,3 +298,5 @@ export default buildConfig({
     tasks: [snapshotBulletinTask, bulletinPreviewsTask, refreshCalendarTask],
   },
 })
+  .then(onlyAdminsSeeJobStats)
+  .then(onlyRolesLockDocuments)

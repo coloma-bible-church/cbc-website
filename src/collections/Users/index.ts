@@ -2,7 +2,7 @@ import type { CollectionConfig } from 'payload'
 
 import { admins, adminsFieldLevel } from '../../access/admins'
 import { adminsOrSelf } from '../../access/adminsOrSelf'
-import { authenticated } from '../../access/authenticated'
+import { currentRoles, hasRole, isAdmin, isCurrentRole, ROLE_OPTIONS } from '../../access/roles'
 import { PASSWORD_RESET_SUBJECT, passwordResetHTML } from '../../email/passwordReset'
 import { getServerSideURL } from '../../utilities/getURL'
 import {
@@ -15,15 +15,19 @@ import {
 export const Users: CollectionConfig = {
   slug: 'users',
   access: {
-    admin: authenticated,
+    // Everyone signed in, even with no role, to change their own name and password
+    admin: ({ req: { user } }) => Boolean(user),
     create: admins,
     delete: admins,
-    // Editors can see who else edits the site
-    read: authenticated,
+    // Anyone with a role sees who's who (names in the activity log and on GroupMe posts); an
+    // account with none, only itself
+    read: ({ req: { user } }) => hasRole(user) || (user ? { id: { equals: user.id } } : false),
     unlock: admins,
     update: adminsOrSelf,
   },
   admin: {
+    // Everyone reaches their own account from the button at the bottom of the menu
+    hidden: ({ user }) => !isAdmin(user),
     defaultColumns: ['name', 'email', 'roles'],
     useAsTitle: 'name',
   },
@@ -70,22 +74,31 @@ export const Users: CollectionConfig = {
       },
     },
     {
+      // What the account may do, in any combination (src/access/roles.ts)
       name: 'roles',
       type: 'select',
       hasMany: true,
-      options: [
-        { label: 'Admin', value: 'admin' },
-        { label: 'Editor', value: 'editor' },
-      ],
+      options: ROLE_OPTIONS,
+      // An old role isn't offered: accounts that had one show the roles it became
+      filterOptions: ({ options }) =>
+        options.filter((option) =>
+          isCurrentRole(typeof option === 'string' ? option : option.value),
+        ),
       saveToJWT: true,
-      // Only admins can give or take away roles; editors see theirs read-only
+      // Only admins can give or take away roles; everyone else sees theirs read-only
       access: {
         create: adminsFieldLevel,
         update: adminsFieldLevel,
       },
+      hooks: {
+        // An old role is saved, and shown, as the roles it became
+        beforeValidate: [({ value }) => (Array.isArray(value) ? currentRoles(value) : value)],
+        afterRead: [({ value }) => (Array.isArray(value) ? currentRoles(value) : value)],
+      },
       admin: {
-        description:
-          'Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, post to GroupMe and answer the Contact page’s messages. Admins can also manage accounts and choose where those messages are emailed.',
+        components: {
+          Description: '@/collections/Users/RolesDescription#RolesDescription',
+        },
       },
     },
   ],

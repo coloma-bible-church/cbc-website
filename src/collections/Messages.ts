@@ -1,6 +1,6 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
 
-import { editorsAndAdmins } from '../access/editors'
+import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
 import { MAX_LENGTH } from '../messages/form'
 
@@ -9,22 +9,23 @@ const sent: { access: { update: FieldAccess } } = { access: { update: () => fals
 
 /**
  * Messages visitors send with the Contact page's form (src/messages/endpoint.ts, the only way one
- * is added), each also emailed to the church. They hold visitors' personal details, so only
- * editors and admins can see them, and nobody else can read, list or add one through the API. Each
- * is kept until someone deletes it.
+ * is added), each also emailed to the church. They hold visitors' personal details, so only those
+ * whose roles look after them (Office, and admins) can see them, and nobody else can read, list or
+ * add one through the API. Each is kept until someone deletes it.
  */
 export const Messages: CollectionConfig<'messages'> = {
   slug: 'messages',
   labels: { singular: 'Message', plural: 'Messages' },
   access: {
     create: () => false,
-    delete: editorsAndAdmins,
-    read: editorsAndAdmins,
-    update: editorsAndAdmins,
+    delete: editorsOf('messages'),
+    read: editorsOf('messages'),
+    update: editorsOf('messages'),
   },
   defaultSort: '-createdAt',
   disableDuplicate: true,
   admin: {
+    hidden: hiddenUnlessReader('messages'),
     useAsTitle: 'name',
     defaultColumns: ['createdAt', 'name', 'email', 'replied', 'emailed'],
     listSearchableFields: ['name', 'email', 'message'],

@@ -1,6 +1,6 @@
 import { Forbidden, type Endpoint, type PayloadRequest } from 'payload'
 
-import { isEditorOrAdmin } from '@/access/editors'
+import { canEdit } from '@/access/roles'
 import { checkAnnouncement, summarize } from '@/groupme/announcement'
 import { groupMeBotId, sendToGroupMe } from '@/groupme/bot'
 import type { GroupMePost } from '@/payload-types'
@@ -71,7 +71,8 @@ export const postToGroupMeEndpoint: Endpoint = {
   method: 'post',
   handler: async (req) => {
     const { user } = req
-    if (!user || !isEditorOrAdmin(user)) throw new Forbidden(req.t)
+    // Office, and admins: whose roles look after the posts (src/access/roles.ts)
+    if (!user || !canEdit(user, 'groupme-posts')) throw new Forbidden(req.t)
     const botId = groupMeBotId()
     if (!botId) {
       return Response.json({ message: isStaging() ? OFF_ON_STAGING : NOT_SET_UP }, { status: 503 })

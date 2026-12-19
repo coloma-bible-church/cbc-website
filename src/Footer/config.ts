@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
+import { editorsOf } from '@/access/byRole'
 import { navLink } from '@/fields/siteLink'
 import { revalidateFooter } from './hooks/revalidateFooter'
 
@@ -19,6 +20,7 @@ export const Footer: GlobalConfig = {
   },
   access: {
     read: () => true,
+    update: editorsOf('footer'),
   },
   fields: [
     {

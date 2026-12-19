@@ -41,7 +41,7 @@ const sentTo = () =>
 beforeAll(async () => {
   ;({ payload, stop } = await startTestPayload('groupMePosts'))
   const password = 'groupme-test-password'
-  // The first account is an admin, later ones editors
+  // The first account is an admin; the others have the roles given
   const account = async (email: string, name: string, roles?: User['roles']) => {
     let user = await payload.create({ collection: 'users', data: { email, name, password } })
     if (roles) user = await payload.update({ collection: 'users', id: user.id, data: { roles } })
@@ -49,7 +49,10 @@ beforeAll(async () => {
     return { user, token: token! }
   }
   tokens.admin = (await account('admin@example.test', 'Ada Admin')).token
-  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', EDITOR_NAME))
+  // Posting is the Office role's
+  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', EDITOR_NAME, [
+    'office',
+  ]))
   // An account an admin took every role from
   tokens.noRole = (await account('former@example.test', 'Fred Former', [])).token
 })
@@ -192,7 +195,7 @@ describe('who can post and read', () => {
     expect(await records()).toEqual([])
   })
 
-  it('lets editors and admins post and read the record', async () => {
+  it('lets the Office role and admins post and read the record', async () => {
     expect((await post('From an editor')).status).toBe(200)
     expect((await post('From an admin', 'admin')).status).toBe(200)
     for (const as of ['editor', 'admin'] as const) {

@@ -539,10 +539,7 @@ export interface User {
    * Your name as the church knows you. GroupMe announcements you post end with it.
    */
   name: string;
-  /**
-   * Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, post to GroupMe and answer the Contact page’s messages. Admins can also manage accounts and choose where those messages are emailed.
-   */
-  roles?: ('admin' | 'editor')[] | null;
+  roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1987,7 +1984,7 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
- * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons (in the left menu). They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons-page".

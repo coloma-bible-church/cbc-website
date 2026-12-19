@@ -12,6 +12,7 @@ import {
 } from './format'
 import { revalidateSiteSettings } from './hooks/revalidateSiteSettings'
 import { adminsFieldLevel } from '../access/admins'
+import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
 
 /** Turns down a time the site couldn't read, saying how to write one */
@@ -52,11 +53,13 @@ export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
   label: 'Site settings',
   admin: {
+    hidden: hiddenUnlessReader('site-settings'),
     description:
       'The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.',
   },
   access: {
     read: () => true,
+    update: editorsOf('site-settings'),
   },
   fields: [
     {

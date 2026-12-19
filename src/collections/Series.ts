@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
-import { authenticated } from '../access/authenticated'
+import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { slugField } from 'payload'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { kebab } from '../sermons/services'
@@ -15,16 +15,17 @@ export const Series: CollectionConfig<'series'> = {
     plural: 'Series',
   },
   access: {
-    create: authenticated,
-    delete: authenticated,
+    create: editorsOf('series'),
+    delete: editorsOf('series'),
     read: anyone,
-    update: authenticated,
+    update: editorsOf('series'),
   },
   defaultPopulate: {
     title: true,
     slug: true,
   },
   admin: {
+    hidden: hiddenUnlessReader('series'),
     group: 'Sermons',
     useAsTitle: 'title',
   },

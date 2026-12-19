@@ -10,7 +10,7 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { anyone } from '../access/anyone'
-import { authenticated } from '../access/authenticated'
+import { addersOf, editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
 import { mediaFileEndpoint } from '../media/fileCache'
@@ -34,10 +34,14 @@ export const Media: CollectionConfig = {
   slug: 'media',
   folders: true,
   access: {
-    create: authenticated,
-    delete: authenticated,
+    // Sermons may add a speaker's or series' photo from its form (src/access/roles.ts)
+    create: addersOf('media'),
+    delete: editorsOf('media'),
     read: anyone,
-    update: authenticated,
+    update: editorsOf('media'),
+  },
+  admin: {
+    hidden: hiddenUnlessReader('media'),
   },
   // Payload's file route, with how long browsers may keep each file
   endpoints: [mediaFileEndpoint],

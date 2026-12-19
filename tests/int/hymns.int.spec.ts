@@ -71,14 +71,19 @@ describe('the Hymns collection', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('hymns'))
-    // The first account is an admin; the editor is the second
+    // The first account is an admin; the editor is the second, with the Office role
     await payload.create({
       collection: 'users',
       data: { email: 'admin@example.test', password: 'hymns-test-password', name: 'Ada Admin' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', password: 'hymns-test-password', name: 'Ed Editor' },
+      data: {
+        email: 'editor@example.test',
+        password: 'hymns-test-password',
+        name: 'Ed Editor',
+        roles: ['office'],
+      },
     })
   })
 
@@ -156,7 +161,7 @@ describe('the Hymns collection', () => {
     }
   })
 
-  it('can be read by anyone, and changed only by someone signed in', async () => {
+  it('can be read by anyone, and changed only by those with the Office role', async () => {
     const visitor = { overrideAccess: false } as const
     const { totalDocs } = await payload.find({ collection: 'hymns', ...visitor })
     expect(totalDocs).toBe(5)

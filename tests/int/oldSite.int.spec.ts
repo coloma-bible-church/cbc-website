@@ -242,16 +242,20 @@ describe('old-site records', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('oldSite'))
-    // The first account is the admin; the next gets the editor role
+    // The first account is the admin; the next has the Sermons role, which reads the records
     await payload.create({
       collection: 'users',
       data: { email: 'admin@example.test', name: 'Ada Admin', password: 'test-password-1' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', name: 'Ed Editor', password: 'test-password-1' },
+      data: {
+        email: 'editor@example.test',
+        name: 'Ed Editor',
+        password: 'test-password-1',
+        roles: ['sermons'],
+      },
     })
-    expect(editor.roles).toEqual(['editor'])
   })
 
   afterAll(async () => {
@@ -329,6 +333,19 @@ describe('old-site records', () => {
     ).rejects.toThrow()
     await expect(
       payload.find({ collection: 'old-site-records', overrideAccess: false }),
+    ).rejects.toThrow()
+    // Nor anyone whose roles don't read them
+    const office = await payload.create({
+      collection: 'users',
+      data: {
+        email: 'office@example.test',
+        name: 'Olive Office',
+        password: 'test-password-1',
+        roles: ['office'],
+      },
+    })
+    await expect(
+      payload.find({ collection: 'old-site-records', overrideAccess: false, user: office }),
     ).rejects.toThrow()
   })
 })

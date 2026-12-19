@@ -1,5 +1,7 @@
 import { Forbidden, type Endpoint } from 'payload'
 
+import { canRead } from '@/access/roles'
+
 import type { Passage } from '@/sermons/bible'
 import { findPossibleDuplicates } from '@/sermons/duplicates'
 
@@ -34,13 +36,13 @@ function passages(value: unknown): Passage[] {
 /**
  * POST /api/sermons/possible-duplicates with what the sermon editor has filled in so far (its id
  * once saved, title, date, passages and recording): the other sermons it may duplicate, for the
- * note in the editor's sidebar.
+ * note in the editor's sidebar. For accounts whose roles read sermons, drafts included.
  */
 export const possibleDuplicatesEndpoint: Endpoint = {
   path: '/possible-duplicates',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new Forbidden(req.t)
+    if (!canRead(req.user, 'sermons')) throw new Forbidden(req.t)
     const body: Record<string, unknown> = (await req.json?.().catch(() => undefined)) ?? {}
     const duplicates = await findPossibleDuplicates(req, {
       id: isId(body.id) ? body.id : undefined,

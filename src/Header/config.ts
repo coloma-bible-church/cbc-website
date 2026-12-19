@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
+import { editorsOf, hiddenUnlessReader } from '@/access/byRole'
 import { navLink } from '@/fields/siteLink'
 import { DEFAULT_HEADER_LINKS, defaultNavItems } from './navLinks'
 import { revalidateHeader } from './hooks/revalidateHeader'
@@ -8,11 +9,13 @@ export const Header: GlobalConfig = {
   slug: 'header',
   label: 'Header',
   admin: {
+    hidden: hiddenUnlessReader('header'),
     description:
       'The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.',
   },
   access: {
     read: () => true,
+    update: editorsOf('header'),
   },
   fields: [
     {

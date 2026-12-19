@@ -2,7 +2,7 @@ import type { Payload, TypedUser } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
-import { isEditorOrAdmin } from '@/access/editors'
+import { hasRole } from '@/access/roles'
 import { itemPath } from './actions'
 import { ACTIVITY_SLUG } from './record'
 
@@ -31,7 +31,7 @@ export async function RecentActivity({
   payload: Payload
   user?: TypedUser | null
 }) {
-  if (!isEditorOrAdmin(user)) return null
+  if (!hasRole(user)) return null
   let entries
   try {
     ;({ docs: entries } = await payload.find({

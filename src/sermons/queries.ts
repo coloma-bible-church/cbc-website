@@ -379,7 +379,7 @@ export async function findSermonBySlug(
   const found = await payload.find({
     collection: 'sermons',
     depth: 1,
-    ...draftOptions(user),
+    ...draftOptions(user, 'sermons'),
     limit: 1,
     pagination: false,
     where: { slug: { equals: slug } },

@@ -9,7 +9,8 @@ import {
 import path from 'path'
 import { fileURLToPath } from 'url'
 
-import { authenticated } from '../access/authenticated'
+import { editorsOf, hiddenUnlessReader } from '../access/byRole'
+import { canRead } from '../access/roles'
 import { capPublicReads } from '../hooks/capPublicReads'
 import type { SermonAudio as SermonAudioDoc } from '../payload-types'
 import { audioDurationFromUrl } from '../sermons/audioDuration'
@@ -119,19 +120,21 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     plural: 'Sermon audio',
   },
   access: {
-    create: authenticated,
-    delete: authenticated,
+    create: editorsOf('sermon-audio'),
+    delete: editorsOf('sermon-audio'),
     // The site's pages, feed and redirect use the Local API and show only published sermons'
-    // recordings. Anonymous REST and GraphQL get nothing, so they can't list unpublished ones.
-    // Without Azure, Payload's file route serves the files themselves to anyone, as the public
-    // container does. With Azure it isn't needed, so it can't serve a recording by its file name.
+    // recordings. Other REST and GraphQL requests get nothing, unless their account's roles read
+    // recordings, so they can't list unpublished ones. Without Azure, Payload's file route serves
+    // the files themselves to anyone, as the public container does. With Azure it isn't needed, so
+    // it can't serve a recording by its file name.
     read: ({ isReadingStaticFile, req }) =>
-      Boolean(req.user) ||
+      canRead(req.user, 'sermon-audio') ||
       req.payloadAPI === 'local' ||
       (Boolean(isReadingStaticFile) && !process.env.AZURE_AUDIO_CONNECTION_STRING),
-    update: authenticated,
+    update: editorsOf('sermon-audio'),
   },
   admin: {
+    hidden: hiddenUnlessReader('sermon-audio'),
     group: 'Sermons',
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'duration', 'filesize', 'updatedAt'],

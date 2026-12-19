@@ -103,7 +103,7 @@ beforeAll(async () => {
   upload.staticDir = tempDir
 
   const password = 'bulletins-test-password'
-  // The first account is an admin, later ones editors
+  // The first account is an admin; the others have the roles given
   const account = async (email: string, name: string, roles?: User['roles']) => {
     let user = await payload.create({ collection: 'users', data: { email, name, password } })
     if (roles) user = await payload.update({ collection: 'users', id: user.id, data: { roles } })
@@ -111,7 +111,10 @@ beforeAll(async () => {
     return { user, token: token! }
   }
   tokens.admin = (await account('admin@example.test', 'Ada Admin')).token
-  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', 'Ed Editor'))
+  // Bulletins are the Office role's
+  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', 'Ed Editor', [
+    'office',
+  ]))
   ;({ user: noRole, token: tokens.noRole } = await account(
     'former@example.test',
     'Fred Former',
@@ -233,7 +236,7 @@ describe('a bulletin', () => {
     ).rejects.toThrow()
   })
 
-  it('is an editor’s upload whatever the form says, and only editors and admins upload', async () => {
+  it('is an editor’s upload whatever the form says, and only the Office role and admins upload', async () => {
     const res = await api(
       '/bulletins',
       { method: 'POST', body: upload({ sunday: '2026-12-20T12:00:00.000Z', source: 'snapshot' }) },
@@ -474,7 +477,7 @@ describe('the Sunday snapshot', () => {
 })
 
 describe('GET /api/google-status', () => {
-  it('is only for signed-in editors and admins', async () => {
+  it('is only for accounts with the Office or Admin role', async () => {
     expect((await api('/google-status')).status).toBe(401)
     expect((await api('/google-status', {}, 'noRole')).status).toBe(403)
   })

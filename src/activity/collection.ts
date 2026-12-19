@@ -1,16 +1,30 @@
-import type { Access, CollectionConfig } from 'payload'
+import type { Access, CollectionConfig, Where } from 'payload'
 
-import { isAdmin } from '../access/admins'
-import { isEditorOrAdmin } from '../access/editors'
+import { hiddenUnlessReader } from '../access/byRole'
+import { canRead, hasRole, isAdmin, type Slug, type WithRoles } from '../access/roles'
 import { ACTIONS, AUDIENCES } from './actions'
 import { ACTIVITY_SLUG } from './record'
 
-/** Admins read every entry; editors only those about the site's content */
-export const activityReaders: Access = ({ req: { user } }) => {
-  if (isAdmin(user)) return true
-  if (isEditorOrAdmin(user)) return { audience: { equals: 'editors' } }
-  return false
-}
+/** The kinds of item whose entries the account may read: those its roles read in the admin */
+export const itemTypesFor = (user: WithRoles, itemTypes: string[]): string[] =>
+  itemTypes.filter((slug) => canRead(user, slug as Slug))
+
+/**
+ * Admins read every entry. Anyone else with a role reads the entries about the site's content
+ * that's theirs to read in the admin (a Sermons account, the sermons' entries), never those about
+ * accounts or visitors' details. An account with no role reads none.
+ */
+export const activityReaders =
+  (itemTypes: string[]): Access =>
+  ({ req: { user } }) => {
+    if (isAdmin(user)) return true
+    const readable = itemTypesFor(user, itemTypes)
+    if (!hasRole(user) || !readable.length) return false
+    const theirs: Where = {
+      and: [{ audience: { equals: 'editors' } }, { itemType: { in: readable } }],
+    }
+    return theirs
+  }
 
 // Only the log's hooks write entries, straight to the database
 const recorded = { readOnly: true } as const
@@ -29,7 +43,7 @@ export const activityCollection = (
   access: {
     create: () => false,
     delete: () => false,
-    read: activityReaders,
+    read: activityReaders(itemTypes.map(({ value }) => value)),
     update: () => false,
   },
   defaultSort: '-createdAt',
@@ -37,6 +51,7 @@ export const activityCollection = (
   // Nobody edits an entry, so opening one needn't mark it as being edited
   lockDocuments: false,
   admin: {
+    hidden: hiddenUnlessReader(ACTIVITY_SLUG),
     useAsTitle: 'summary',
     // The account beside the name: anyone can give their account another person's name
     defaultColumns: ['createdAt', 'who', 'user', 'action', 'title', 'itemType', 'changedFields'],
