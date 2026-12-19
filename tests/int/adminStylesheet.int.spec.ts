@@ -55,6 +55,10 @@ describe('admin stylesheet accessibility rules', () => {
     expect(css).toContain('@media (forced-colors: active)')
     expect(css).toContain('.paginator__page--is-current')
     expect(css).toContain('.doc-controls__meta')
+    expect(css).toMatch(
+      /\.payload-settings:before,\s*\.payload-settings:after\s*\{\s*width:\s*calc\(100% \+ 2 \* var\(--gutter-h\)\)/,
+    )
+    expect(css).toMatch(/\.rs__input\s*\{[^}]*min-width:\s*24px/)
     expect(css).toContain('@media (prefers-reduced-motion: reduce)')
     expect(css).toMatch(/\[data-match-type='create'\]\s*\{\s*text-decoration:\s*underline/)
     expect(css).toMatch(/\[data-match-type='delete'\]\s*\{\s*text-decoration:\s*line-through/)

@@ -95,6 +95,21 @@ html[data-theme='light'] {
   height: auto;
 }
 
+// Payload draws the account page's divider wider than its box (100% plus
+// five bases), which scrolls the page sideways at 320px.
+.payload-settings:before,
+.payload-settings:after {
+  width: calc(100% + 2 * var(--gutter-h));
+}
+
+// The hidden search input inside a select is a target-size failure when it
+// collapses to a few pixels.
+.rs__input-container,
+.rs__input {
+  min-height: 24px;
+  min-width: 24px;
+}
+
 @media (max-width: 480px) {
   .app-header__step-nav {
     min-width: 0;
