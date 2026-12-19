@@ -7,38 +7,43 @@ import type {
 import { revalidatePath, revalidateTag } from 'next/cache'
 
 import type { Sermon } from '../../../payload-types'
+import { sermonPath } from '../../../sermons/urls'
 import { SERMONS_TAG, VOICES_TAG } from '../../../utilities/cacheTags'
+import { savedOnlyADraft } from '../../../utilities/draftSaves'
 import { buildSearchText } from './deriveSermonFields'
 
 // The sermons and voices tags are expired at once rather than refreshed in the background, so a
 // sermon just saved, or a speaker just corrected, shows on the next look, not the one after
 export const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
 
-export const revalidateSermon: CollectionAfterChangeHook<Sermon> = ({
+export const revalidateSermon: CollectionAfterChangeHook<Sermon> = async ({
   doc,
   previousDoc,
-  req: { payload, context },
+  req,
 }) => {
-  if (!context.disableRevalidate) {
-    if (doc._status === 'published') {
-      const path = `/sermons/${doc.slug}`
+  const { payload, context } = req
+  if (context.disableRevalidate) return doc
+  // A draft of a published sermon: the site, and every cache of sermons, stay as they were
+  if (await savedOnlyADraft({ collection: 'sermons', doc, previousDoc, req })) return doc
 
-      payload.logger.info(`Revalidating sermon at path: ${path}`)
+  if (doc._status === 'published') {
+    const path = sermonPath(doc)
 
-      revalidatePath(path)
-      revalidateTag(SERMONS_TAG, { expire: 0 })
-    }
+    payload.logger.info(`Revalidating sermon at path: ${path}`)
 
-    // If the sermon was previously published, revalidate the old path too
-    if (
-      previousDoc?._status === 'published' &&
-      (doc._status !== 'published' || previousDoc.slug !== doc.slug)
-    ) {
-      revalidatePath(`/sermons/${previousDoc.slug}`)
-      revalidateTag(SERMONS_TAG, { expire: 0 })
-    }
-    if (doc._status === 'published' || previousDoc?._status === 'published') expireVoices()
+    revalidatePath(path)
+    revalidateTag(SERMONS_TAG, { expire: 0 })
   }
+
+  // If the sermon was previously published, revalidate the old path too
+  if (
+    previousDoc?._status === 'published' &&
+    (doc._status !== 'published' || previousDoc.slug !== doc.slug)
+  ) {
+    revalidatePath(sermonPath(previousDoc))
+    revalidateTag(SERMONS_TAG, { expire: 0 })
+  }
+  if (doc._status === 'published' || previousDoc?._status === 'published') expireVoices()
   return doc
 }
 
@@ -47,7 +52,7 @@ export const revalidateSermonDelete: CollectionAfterDeleteHook<Sermon> = ({
   req: { context },
 }) => {
   if (!context.disableRevalidate) {
-    revalidatePath(`/sermons/${doc?.slug}`)
+    revalidatePath(sermonPath(doc))
     revalidateTag(SERMONS_TAG, { expire: 0 })
     expireVoices()
   }
