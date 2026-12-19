@@ -2,6 +2,7 @@ import type { GlobalConfig } from 'payload'
 
 import { SNAPSHOT_WINDOW } from '@/bulletins/sunday'
 import { photo } from '@/fields/photo'
+import { rowLabel } from '@/components/RowLabel/config'
 import { siteLink, siteLinkFields } from '@/fields/siteLink'
 import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { HOME_DEFAULTS } from './defaults'
@@ -49,8 +50,10 @@ export const HomePage: GlobalConfig = {
               maxRows: 2,
               defaultValue: HOME_DEFAULTS.hero.buttons,
               admin: {
-                description: 'Up to two, under the heading. Drag a button to move it.',
-                components: { RowLabel: '@/HomePage/RowLabel#ButtonRowLabel' },
+                description: 'Optional. Up to two, under the heading. Drag a button to move it.',
+                components: {
+                  RowLabel: rowLabel({ from: 'label', noun: 'Button', numbered: true }),
+                },
               },
               fields: siteLinkFields(),
             },
@@ -111,7 +114,7 @@ export const HomePage: GlobalConfig = {
               defaultValue: HOME_DEFAULTS.whatToExpect.items,
               admin: {
                 description: 'Short points, one per row. Drag a row to move it.',
-                components: { RowLabel: '@/HomePage/RowLabel#ListItemRowLabel' },
+                components: { RowLabel: rowLabel({ from: 'text', noun: 'Point' }) },
               },
               fields: [
                 {

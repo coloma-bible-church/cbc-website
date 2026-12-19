@@ -1,5 +1,6 @@
 import type { Block } from 'payload'
 
+import { rowLabel } from '@/components/RowLabel/config'
 import { photo } from '@/fields/photo'
 import { siteLinkFields } from '@/fields/siteLink'
 
@@ -54,8 +55,8 @@ export const PhotoAndText: Block = {
       labels: { singular: 'Button', plural: 'Buttons' },
       maxRows: 1,
       admin: {
-        description: 'Optional: one button under the words.',
-        components: { RowLabel: '@/HomePage/RowLabel#ButtonRowLabel' },
+        description: 'Optional. One button under the words.',
+        components: { RowLabel: rowLabel({ from: 'label', noun: 'Button', numbered: true }) },
       },
       fields: siteLinkFields(),
     },

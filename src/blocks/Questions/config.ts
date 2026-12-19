@@ -1,5 +1,7 @@
 import type { Block } from 'payload'
 
+import { rowLabel } from '@/components/RowLabel/config'
+
 /**
  * Titles that each open to show their text when clicked, like What we believe on the About page:
  * questions and answers, or any list of short sections
@@ -27,7 +29,7 @@ export const Questions: Block = {
       admin: {
         description:
           'Each opens to show its answer when someone clicks it. Drag a question to move it.',
-        components: { RowLabel: '@/blocks/RowLabel#QuestionRowLabel' },
+        components: { RowLabel: rowLabel({ from: 'title', noun: 'Question' }) },
       },
       fields: [
         {

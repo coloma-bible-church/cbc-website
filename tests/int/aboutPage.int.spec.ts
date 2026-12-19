@@ -118,8 +118,8 @@ describe('the About page global’s shape and defaults', () => {
     const name = configField('services.name')
     expect(name).toMatchObject({
       type: 'text',
-      label: 'Name on the About page (optional)',
-      admin: { description: 'Leave empty to use the service’s name in Site settings.' },
+      label: 'Name on the About page',
+      admin: { description: 'Optional. Leave empty to use the service’s name in Site settings.' },
     })
     expect(name).not.toHaveProperty('required')
     // Under the service it overrides

@@ -65,8 +65,8 @@ export const SermonsPage: GlobalConfig = {
               defaultValue: SERMONS_DEFAULTS.latest.intro,
               admin: {
                 description:
-                  'A sentence under the heading. A blank line starts a new paragraph. Leave empty ' +
-                  'to show none.',
+                  'Optional. A sentence under the heading. A blank line starts a new paragraph. ' +
+                  'Leave empty to show none.',
               },
             },
           ],
@@ -89,12 +89,12 @@ export const SermonsPage: GlobalConfig = {
             {
               name: 'intro',
               type: 'textarea',
-              label: 'Introduction (optional)',
+              label: 'Introduction',
               maxLength: 300,
               admin: {
                 description:
-                  'A sentence or two under the heading, above the “Browse by” links. A blank line ' +
-                  'starts a new paragraph. Leave empty to show none.',
+                  'Optional. A sentence or two under the heading, above the “Browse by” links. A ' +
+                  'blank line starts a new paragraph. Leave empty to show none.',
               },
             },
           ],

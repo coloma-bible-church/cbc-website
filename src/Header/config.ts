@@ -1,6 +1,7 @@
 import type { GlobalConfig } from 'payload'
 
 import { editorsOf, hiddenUnlessReader } from '@/access/byRole'
+import { rowLabel } from '@/components/RowLabel/config'
 import { navLink } from '@/fields/siteLink'
 import { DEFAULT_HEADER_LINKS, defaultNavItems } from './navLinks'
 import { revalidateHeader } from './hooks/revalidateHeader'
@@ -31,7 +32,7 @@ export const Header: GlobalConfig = {
           'In the order they appear: left to right in the menu, and top to bottom in the footer. Drag a link to move it. Keep the words short, so the menu fits on one line; on phones it’s behind the ☰ button.',
         initCollapsed: true,
         components: {
-          RowLabel: '@/Header/RowLabel#RowLabel',
+          RowLabel: rowLabel({ from: 'link.label', noun: 'Link', numbered: true }),
         },
       },
     },
