@@ -563,7 +563,7 @@ The admin suggests who preached a sermon from its recording's voice, with Speech
 
   It checks the export against SpeechBrain itself on fixed test signals, refusing to store it if they differ. It builds in a job that can't sign in to Azure; a second job stores the result.
 - **Where it's kept.** The `voice-models` container in `staudheedy36tgrl2q` (private) holds `ecapa-<sha256>.onnx`, plus the files it was built from, in case they leave Hugging Face. The nightly backup copies that container like the recordings.
-- **Rebuilding.** Building again from the same pins on the same runner gives the same file; the workflow's summary says whether it matched the one the site uses. (A build on Windows differs in its bytes, though not in its results.)
+- **Rebuilding.** Building again from the same pins on the same runner gives the same file; the workflow's summary says whether it matched the one the site uses. (A build on Windows differs in its bytes, though not in its results.) The site's model was built before the pinned packages' security updates of December 2026 (see [`scripts/voice/requirements.in`](../scripts/voice/requirements.in)), so a build now gives a different file. Its voiceprints should be the same: on stand-in weights, exports with the old and the new packages agree to within rounding. The site can keep its model.
 - **Changing the model.** Change the pins (a new commit needs new hashes in `UPSTREAM`: Hugging Face's file listing of the commit gives the large files', and the small ones can be fetched at it and hashed), run the workflow, and point the site at the new file's SHA-256. Voiceprints made by the old model aren't compared with the new model's; see [Speaker suggestions](#speaker-suggestions).
 
 ### The podcast
