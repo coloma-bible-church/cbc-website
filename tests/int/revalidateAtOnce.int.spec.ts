@@ -111,11 +111,14 @@ describe('what a save expires at once', () => {
   })
 
   // Sermon lists and the voice references hold no photos, and a bulletin preview is saved in Media
-  it('photos, without the sermon lists or the voice references', () => {
-    for (const hook of [...Media.hooks!.afterChange!, ...Media.hooks!.afterDelete!]) run(hook, {})
-    expect(nextCache.revalidateTag).toHaveBeenCalledWith(MEDIA_TAG, { expire: 0 })
-    expect(expired()).not.toContain(SERMONS_TAG)
-    expect(expired()).not.toContain(VOICES_TAG)
+  it('photos, when one is saved or deleted, without the sermon lists or the voice references', () => {
+    for (const hooks of [Media.hooks!.afterChange!, Media.hooks!.afterDelete!]) {
+      nextCache.revalidateTag.mockClear()
+      for (const hook of hooks) run(hook, {})
+      expect(nextCache.revalidateTag).toHaveBeenCalledExactlyOnceWith(MEDIA_TAG, { expire: 0 })
+      expect(expired()).not.toContain(SERMONS_TAG)
+      expect(expired()).not.toContain(VOICES_TAG)
+    }
   })
 
   it('nothing, while revalidation is off', async () => {
@@ -157,6 +160,7 @@ describe('a hook that expires tags', () => {
       revalidateSermonLists,
       ...Hymns.hooks!.afterChange!,
       ...Bulletins.hooks!.afterChange!,
+      ...Media.hooks!.afterChange!,
     ]) {
       for (const saveReq of [req, quiet]) expect(run(hook, { doc, req: saveReq })).toBe(doc)
     }

@@ -8,9 +8,10 @@ import { ACTIVITY_ACTOR } from '@/activity/context'
 import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
 import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon } from '@/payload-types'
+import { addDays, fromLocal, weekdayIndex } from '@/utilities/churchTime'
 import { findBook, type Passage } from './bible'
 import { recordingDate } from './recordingDate'
-import { fromLocal, SERVICES, sermonSlug, type Service } from './services'
+import { serviceTime, sermonSlug, type Service } from './services'
 
 // Mapping from the old Church Plant Media sermon archive to the sermons collection. Kept free of
 // I/O so scripts/import-sermons.ts can be tested through it.
@@ -299,9 +300,6 @@ export const importContext = (): RequestContext => ({
   [ACTIVITY_ACTOR]: 'the sermon import',
 })
 
-export const serviceTime = (service: Service) =>
-  SERVICES.find((s) => s.value === service)?.time ?? '12:00'
-
 /**
  * When each sermon was preached: its day at its service's time. Sermons that share a
  * date and service are a minute apart, in legacy id order, so a date sort has no ties.
@@ -483,11 +481,6 @@ export type ImportOptions = {
   skipLegacyIds?: Iterable<number>
 }
 
-/** 0 for Sunday to 6 for Saturday */
-const weekday = (day: string) => new Date(`${day}T12:00:00Z`).getUTCDay()
-const nextDay = (day: string) =>
-  new Date(Date.parse(`${day}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-
 /** Maps the whole export. findAudio looks up an old audio record by its id. */
 export function planImport(
   data: CmsExport,
@@ -640,7 +633,7 @@ export function planImport(
   for (const row of unknown) {
     let service: Service = 'morning'
     // Weekday services (Wednesday teaching, Good Friday) are neither Sunday service
-    if (weekday(row.day) !== 0) service = 'other'
+    if (weekdayIndex(row.day) !== 0) service = 'other'
     else if (hasMorning.has(row.day)) service = 'evening'
     else hasMorning.add(row.day)
     services.set(row.legacyId, service)
@@ -655,15 +648,15 @@ export function planImport(
     const service = services.get(row.legacyId)!
     let day = row.day
     // The old site dated some Sunday School classes the Saturday before
-    if (service === 'sunday-school' && weekday(day) === 6) {
-      day = nextDay(day)
+    if (service === 'sunday-school' && weekdayIndex(day) === 6) {
+      day = addDays(day, 1)
       warn(
         row.legacyId,
         'moved-to-sunday',
         `the old site dates it ${row.day}, a Saturday; dated the Sunday after, ${day}`,
       )
     }
-    if (weekday(day) !== 0) {
+    if (weekdayIndex(day) !== 0) {
       warn(row.legacyId, 'not-sunday', `${day} isn't a Sunday: check the service`)
     }
     return { ...row, day, date: '', service }

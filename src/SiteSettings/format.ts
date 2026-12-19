@@ -2,18 +2,18 @@
  * Site settings' facts, as the site shows them: service times, the address and its map link, and
  * the phone number as a link to call. No Payload here, so the frontend and the tests can use it.
  */
+import { WEEKDAYS } from '@/utilities/churchTime'
 import { formatClock } from '@/utilities/clock'
 import { SITE_NAME } from '@/utilities/siteName'
 
-export const DAYS = [
-  { label: 'Sunday', value: 'sunday' },
-  { label: 'Monday', value: 'monday' },
-  { label: 'Tuesday', value: 'tuesday' },
-  { label: 'Wednesday', value: 'wednesday' },
-  { label: 'Thursday', value: 'thursday' },
-  { label: 'Friday', value: 'friday' },
-  { label: 'Saturday', value: 'saturday' },
-] as const
+/**
+ * The days a service can be on, Sunday first: each day's name (src/utilities/churchTime.ts), and
+ * the value Site settings stores for it, "sunday"
+ */
+export const DAYS = WEEKDAYS.map((label) => ({
+  label,
+  value: label.toLowerCase() as Lowercase<typeof label>,
+}))
 
 export type Day = (typeof DAYS)[number]['value']
 

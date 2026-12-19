@@ -1,7 +1,7 @@
 // The church's calendar events as the site shows them, and how to write their dates and times.
 // No server code, so pages and client components alike can import it.
 
-import { TIME_ZONE, addDays, fromLocal, localDate } from '@/sermons/services'
+import { TIME_ZONE, addDays, fromLocal, localDate, noonUTC } from '@/utilities/churchTime'
 import { clockFromParts, formatTimeOfDay } from '@/utilities/clock'
 
 /** One event from the church's Google Calendar */
@@ -303,9 +303,6 @@ function format(options: Intl.DateTimeFormatOptions, timeZone = TIME_ZONE) {
 const DAY: Intl.DateTimeFormatOptions = { weekday: 'long', month: 'long', day: 'numeric' }
 const TIME: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' }
 
-// An all-day event's YYYY-MM-DD, as an instant whose UTC date is that day
-const calendarDay = (day: string) => new Date(`${day}T12:00:00Z`)
-
 /** The day an event starts in Coloma, as YYYY-MM-DD: for grouping events by day */
 export function eventStartDay(event: CalendarEvent): string {
   return event.allDay ? event.start : localDate(event.start)
@@ -322,19 +319,18 @@ const yearOf = (day: string) => day.slice(0, 4)
 export function formatDay(day: string, now: Date = new Date()): string {
   const options: Intl.DateTimeFormatOptions =
     yearOf(day) === yearOf(localDate(now)) ? DAY : { ...DAY, year: 'numeric' }
-  return format(options, 'UTC').format(calendarDay(day))
+  return format(options, 'UTC').format(noonUTC(day))
 }
 
 /** "January 17": a day written YYYY-MM-DD, without its weekday, with its year when it isn't this year */
 export function formatShortDay(day: string, now: Date = new Date()): string {
   const options: Intl.DateTimeFormatOptions = { month: 'long', day: 'numeric' }
   if (yearOf(day) !== yearOf(localDate(now))) options.year = 'numeric'
-  return format(options, 'UTC').format(calendarDay(day))
+  return format(options, 'UTC').format(noonUTC(day))
 }
 
-/** The time of day in Coloma, 24-hour: "09:45" */
-export const localTime = (date: string | Date): string =>
-  format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(date))
+/** The time of day in Coloma, 24-hour: "09:45": the one in src/utilities/churchTime.ts */
+export { localTime } from '@/utilities/churchTime'
 
 /** "9:45 am", from a time of day written "09:45": the one in src/utilities/clock.ts */
 export { formatTimeOfDay }
@@ -353,8 +349,8 @@ function withYear(event: CalendarEvent, now: Date): Intl.DateTimeFormatOptions {
  */
 export function formatEventDate(event: CalendarEvent, now: Date = new Date()): string {
   return format(withYear(event, now), 'UTC').formatRange(
-    calendarDay(eventStartDay(event)),
-    calendarDay(eventEndDay(event)),
+    noonUTC(eventStartDay(event)),
+    noonUTC(eventEndDay(event)),
   )
 }
 
