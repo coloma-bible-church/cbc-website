@@ -262,7 +262,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
       maxLength: 2000,
       admin: {
         description:
-          'A few sentences, shown under the player, in search results and in the podcast.',
+          'Optional. A few sentences, shown under the player, in search results and in the ' +
+          'podcast.',
       },
     },
     {

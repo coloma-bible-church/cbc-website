@@ -2,9 +2,11 @@
 // One way to mark a field an editor may leave empty, everywhere in the admin: its help starts with
 // "Optional.", and its label says nothing about it (a collection's labels are its list's column
 // headings, and one convention beats two)
+import { isDeepStrictEqual } from 'node:util'
 import type { Block, Field } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
+import { PHOTO_CHOICES } from '@/fields/photo'
 import configPromise from '@/payload.config'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -52,6 +54,9 @@ const description = (field: Field) =>
   field.admin && 'description' in field.admin && typeof field.admin.description === 'string'
     ? field.admin.description
     : undefined
+
+/** The fixed pages' globals, each with a photo at its top and a "Search engines and sharing" tab */
+const FIXED_PAGES = ['home-page', 'about-page', 'sermons-page', 'resources-page', 'contact-page']
 
 describe('an optional field', () => {
   it('says so at the start of its help, never in its label', async () => {
@@ -105,8 +110,45 @@ describe('an optional field', () => {
       'pages.layout.photoRows.rows.detail',
       'pages.layout.photoRows.rows.lines',
       'pages.layout.questions.heading',
+      // Each falls back to a built-in photo, or to words or a picture of the site's own
+      ...FIXED_PAGES.flatMap((page) => [
+        `${page}.hero.photo`,
+        `${page}.meta.description`,
+        `${page}.meta.image`,
+      ]),
+      'pages.meta.description',
+      'pages.meta.image',
+      'home-page.whatToExpect.photo',
+      'home-page.community.photos',
+      'about-page.services.photo',
+      // The page leaves it out, and search results and the podcast describe the sermon instead
+      'sermons.description',
     ]) {
       expect(help.get(at), at).toMatch(/^Optional\.( |$)/)
+    }
+  })
+
+  it('is marked whenever its help says what leaving it empty does', async () => {
+    const leftEmpty = (await allFields()).filter(({ field }) =>
+      /\bLeave empty\b/.test(description(field) ?? ''),
+    )
+    expect(leftEmpty.length).toBeGreaterThan(20)
+    for (const { at, field } of leftEmpty) {
+      expect(description(field), at).toMatch(/^Optional\.( |$)/)
+    }
+  })
+
+  it('is marked when it’s a photo an editor may leave out', async () => {
+    const photos = (await allFields()).filter(
+      ({ field }) =>
+        field.type === 'upload' &&
+        isDeepStrictEqual(field.filterOptions, PHOTO_CHOICES) &&
+        !field.required &&
+        !field.admin?.readOnly,
+    )
+    expect(photos.length).toBeGreaterThan(15)
+    for (const { at, field } of photos) {
+      expect(description(field), at).toMatch(/^Optional\.( |$)/)
     }
   })
 })

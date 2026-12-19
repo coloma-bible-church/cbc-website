@@ -188,7 +188,8 @@ export const AboutPage: GlobalConfig = {
                   name: 'photo',
                   label: 'Photo',
                   description:
-                    'About 2 wide by 1 tall looks best. Leave empty to use the built-in photo.',
+                    'Optional. About 2 wide by 1 tall looks best. Leave empty to use the ' +
+                    'built-in photo.',
                 }),
               ],
             },

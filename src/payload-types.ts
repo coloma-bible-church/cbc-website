@@ -198,11 +198,11 @@ export interface Page {
   )[];
   meta?: {
     /**
-     * What search results show under the page title. Leave empty to use the introduction under the heading.
+     * Optional. What search results show under the page title. Leave empty to use the introduction under the heading.
      */
     description?: string | null;
     /**
-     * Shown when someone shares this page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown when someone shares this page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     image?: (number | null) | Media;
   };
@@ -691,7 +691,7 @@ export interface Sermon {
    */
   audio?: (number | null) | SermonAudio;
   /**
-   * A few sentences, shown under the player, in search results and in the podcast.
+   * Optional. A few sentences, shown under the player, in search results and in the podcast.
    */
   description?: string | null;
   /**
@@ -1892,7 +1892,7 @@ export interface HomePage {
      */
     heading: string;
     /**
-     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
     /**
@@ -1937,7 +1937,7 @@ export interface HomePage {
       url: string;
     };
     /**
-     * Shown beside the words on a computer, and above them, cropped wide, on a phone. In Media, set the photo’s focal point so the important part stays in view. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown beside the words on a computer, and above them, cropped wide, on a phone. In Media, set the photo’s focal point so the important part stays in view. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -1945,7 +1945,7 @@ export interface HomePage {
     heading: string;
     text: string;
     /**
-     * Up to four photos in a row under the band. Photos about 4 wide by 3 tall look best. Leave empty to use the built-in photos. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Up to four photos in a row under the band. Photos about 4 wide by 3 tall look best. Leave empty to use the built-in photos. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photos?: (number | Media)[] | null;
   };
@@ -1956,11 +1956,11 @@ export interface HomePage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the page’s title. Leave empty to use one made from the address and service times in Site settings.
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use one made from the address and service times in Site settings.
      */
     description?: string | null;
     /**
-     * Shown when someone shares the home page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown when someone shares the home page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     image?: (number | null) | Media;
   };
@@ -1982,7 +1982,7 @@ export interface AboutPage {
      */
     heading: string;
     /**
-     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2016,7 +2016,7 @@ export interface AboutPage {
       id?: string | null;
     }[];
     /**
-     * About 2 wide by 1 tall looks best. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. About 2 wide by 1 tall looks best. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
     id?: string | null;
@@ -2065,11 +2065,11 @@ export interface AboutPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the page’s title. Leave empty to use “About Coloma Bible Church: why we exist, who we are, when we meet, and what we believe.”
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use “About Coloma Bible Church: why we exist, who we are, when we meet, and what we believe.”
      */
     description?: string | null;
     /**
-     * Shown when someone shares the About page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown when someone shares the About page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     image?: (number | null) | Media;
   };
@@ -2091,7 +2091,7 @@ export interface SermonsPage {
      */
     heading: string;
     /**
-     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2111,11 +2111,11 @@ export interface SermonsPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the page’s title. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
      */
     description?: string | null;
     /**
-     * Shown when someone shares the Sermons page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown when someone shares the Sermons page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     image?: (number | null) | Media;
   };
@@ -2137,7 +2137,7 @@ export interface ResourcesPage {
      */
     heading: string;
     /**
-     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2149,11 +2149,11 @@ export interface ResourcesPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the page’s title. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
      */
     description?: string | null;
     /**
-     * Shown when someone shares the Resources page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown when someone shares the Resources page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     image?: (number | null) | Media;
   };
@@ -2175,7 +2175,7 @@ export interface ContactPage {
      */
     heading: string;
     /**
-     * A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand out. Leave empty to use the built-in photo. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     photo?: (number | null) | Media;
   };
@@ -2191,11 +2191,11 @@ export interface ContactPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the page’s title. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
      */
     description?: string | null;
     /**
-     * Shown when someone shares the Contact page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
+     * Optional. Shown when someone shares the Contact page. Leave empty to use the site’s usual picture. Its description for people who can’t see it is the photo’s Alt text in Media.
      */
     image?: (number | null) | Media;
   };

@@ -138,15 +138,16 @@ export const Pages: CollectionConfig<'pages'> = {
               maxLength: 160,
               admin: {
                 description:
-                  'What search results show under the page title. Leave empty to use the ' +
-                  'introduction under the heading.',
+                  'Optional. What search results show under the page title. Leave empty to use ' +
+                  'the introduction under the heading.',
               },
             },
             photo({
               name: 'image',
               label: 'Picture for shared links',
               description:
-                'Shown when someone shares this page. Leave empty to use the site’s usual picture.',
+                'Optional. Shown when someone shares this page. Leave empty to use the site’s ' +
+                'usual picture.',
             }),
           ],
         },
