@@ -53,6 +53,9 @@ const description = (field: Field) =>
     ? field.admin.description
     : undefined
 
+/** The fixed pages' globals, each with a photo at its top and a "Search engines and sharing" tab */
+const FIXED_PAGES = ['home-page', 'about-page', 'sermons-page', 'resources-page', 'contact-page']
+
 describe('an optional field', () => {
   it('says so at the start of its help, never in its label', async () => {
     const fields = await allFields()
@@ -105,8 +108,50 @@ describe('an optional field', () => {
       'pages.layout.photoRows.rows.detail',
       'pages.layout.photoRows.rows.lines',
       'pages.layout.questions.heading',
+      // Each falls back to a built-in photo, or to words or a picture of the site's own
+      ...FIXED_PAGES.flatMap((page) => [
+        `${page}.hero.photo`,
+        `${page}.meta.description`,
+        `${page}.meta.image`,
+      ]),
+      'pages.meta.description',
+      'pages.meta.image',
+      'home-page.whatToExpect.photo',
+      'home-page.community.photos',
+      'about-page.services.photo',
+      // With neither a PDF nor an address, the constitution's buttons disappear
+      'about-page.constitution.file',
+      'about-page.constitution.url',
+      // The page leaves it out, and search results and the podcast describe the sermon instead
+      'sermons.description',
+      // The page, its card and the podcast leave out a missing speaker or passage; without a
+      // recording, the page says there's none and the podcast leaves the sermon out
+      'sermons.speaker',
+      'sermons.passages',
+      'sermons.audio',
     ]) {
       expect(help.get(at), at).toMatch(/^Optional\.( |$)/)
+    }
+  })
+
+  it('is marked whenever its help says what leaving it empty does', async () => {
+    const leftEmpty = (await allFields()).filter(({ field }) =>
+      /\bLeave empty\b/.test(description(field) ?? ''),
+    )
+    expect(leftEmpty.length).toBeGreaterThan(20)
+    for (const { at, field } of leftEmpty) {
+      expect(description(field), at).toMatch(/^Optional\.( |$)/)
+    }
+  })
+
+  it('is marked when it’s a file an editor may leave out', async () => {
+    // A photo, a PDF or a recording: each has a fallback, or the page leaves it out
+    const files = (await allFields()).filter(
+      ({ field }) => field.type === 'upload' && !field.required && !field.admin?.readOnly,
+    )
+    expect(files.length).toBeGreaterThan(15)
+    for (const { at, field } of files) {
+      expect(description(field), at).toMatch(/^Optional\.( |$)/)
     }
   })
 })
