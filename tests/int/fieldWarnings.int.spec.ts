@@ -24,6 +24,20 @@ vi.mock('next/cache', () => ({
 // Building the whole config can take a while when other test files run beside this one
 vi.setConfig({ testTimeout: 60_000 })
 
+// One Payload for the whole file, started before anything reads the config: the config fixes its
+// database when it's first built, so building it any earlier would use .env's database, not the
+// scratch one startTestPayload sets up
+let payload: Payload
+let stop: () => Promise<void>
+
+beforeAll(async () => {
+  ;({ payload, stop } = await startTestPayload('field-warnings'))
+})
+
+afterAll(async () => {
+  await stop?.()
+})
+
 describe('a day after today', () => {
   // Late on Saturday, December 19, 2026 in Coloma: already Sunday in UTC
   const now = fromLocal('2026-12-19', '23:30')
@@ -124,7 +138,7 @@ describe('the warnings in the admin', () => {
   let fields: Found[]
 
   beforeAll(async () => {
-    const config = await (await import('@/payload.config')).default
+    const { config } = payload
     fields = [
       ...config.collections.flatMap((c) => [...everyField(c.fields, `${c.slug}: `)]),
       ...config.globals.flatMap((g) => [...everyField(g.fields, `${g.slug}: `)]),
@@ -174,17 +188,7 @@ describe('the warnings in the admin', () => {
 })
 
 describe('saving', () => {
-  let payload: Payload
-  let stop: () => Promise<void>
   const context = { disableRevalidate: true }
-
-  beforeAll(async () => {
-    ;({ payload, stop } = await startTestPayload('field-warnings'))
-  })
-
-  afterAll(async () => {
-    await stop?.()
-  })
 
   it('isn’t stopped by a date after today: editors stay in control', async () => {
     const ahead = `${new Date().getUTCFullYear() + 1}-03-07T12:00:00.000Z`
