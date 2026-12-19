@@ -9,6 +9,7 @@ import {
   nextSnapshotSunday,
   SNAPSHOT_WINDOW,
 } from '@/bulletins/sunday'
+import type { ServiceCheck } from '@/google/serviceCheck'
 import { getGoogleStatus, type GoogleCheck, type GoogleStatus as Status } from '@/google/status'
 
 import './GoogleStatus.scss'
@@ -25,6 +26,7 @@ const MARKS: Record<GoogleCheck['state'], string> = {
   failed: '✗',
   'not-set-up': '–',
   skipped: '–',
+  attention: '!',
 }
 
 function Check({ label, check }: { label: string; check: GoogleCheck }) {
@@ -35,6 +37,30 @@ function Check({ label, check }: { label: string; check: GoogleCheck }) {
       </span>{' '}
       <strong>{label}:</strong> {check.summary}
       {check.fix && <span className={`${baseClass}__fix`}>What to do: {check.fix}</span>}
+    </li>
+  )
+}
+
+// The weekly services line, with a note for each thing to fix and each thing worth knowing
+function ServicesCheck({ check }: { check: ServiceCheck }) {
+  return (
+    <li className={`${baseClass}__check ${baseClass}__check--${check.state}`}>
+      <span aria-hidden="true" className={`${baseClass}__mark`}>
+        {MARKS[check.state]}
+      </span>{' '}
+      <strong>Weekly services:</strong> {check.summary}
+      {check.notes.length + check.info.length > 0 && (
+        <ul className={`${baseClass}__notes`}>
+          {check.notes.map((note) => (
+            <li key={note}>
+              <strong>To fix:</strong> {note}
+            </li>
+          ))}
+          {check.info.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
     </li>
   )
 }
@@ -58,8 +84,9 @@ export async function GoogleStatus({
     Promise.race([getGoogleStatus(), waited()]),
     findBulletinFor(payload, last).catch(() => undefined),
   ])
-  const checks = status ? [status.signIn, status.bulletinDoc, status.calendar] : []
-  const problem = !lastBulletin || checks.some((check) => check.state === 'failed')
+  const checks = status ? [status.signIn, status.bulletinDoc, status.calendar, status.services] : []
+  const problem =
+    !lastBulletin || checks.some((check) => check.state === 'failed' || check.state === 'attention')
 
   return (
     <section
@@ -96,6 +123,7 @@ export async function GoogleStatus({
             {(status.configured || status.calendar.state !== 'not-set-up') && (
               <Check check={status.calendar} label="Calendar" />
             )}
+            {status.services.state !== 'skipped' && <ServicesCheck check={status.services} />}
           </ul>
         </>
       )}

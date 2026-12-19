@@ -14,6 +14,7 @@ import {
   serviceAccountAddress,
 } from './config'
 import { bulletinDocInfo, GOOGLE_DOC_TYPE } from './drive'
+import { getServiceCheck, type ServiceCheck } from './serviceCheck'
 
 const HELP = 'docs/OPERATIONS.md, “Google”'
 
@@ -25,8 +26,11 @@ const UPLOAD_MEANWHILE = 'Until it’s fixed, upload each Sunday’s bulletin he
 
 /** How one part of the connection to Google is doing */
 export type GoogleCheck = {
-  /** ok: works. failed: doesn't. not-set-up: its setting is empty. skipped: signing in failed first. */
-  state: 'ok' | 'failed' | 'not-set-up' | 'skipped'
+  /**
+   * ok: works. failed: doesn't. not-set-up: its setting is empty. skipped: signing in failed first.
+   * attention: works, but something it shows needs fixing (only the weekly services line).
+   */
+  state: 'ok' | 'failed' | 'not-set-up' | 'skipped' | 'attention'
   /** What was found, in plain words */
   summary: string
   /** What to do about it, when it isn't ok */
@@ -50,7 +54,12 @@ export type GoogleStatus = {
   signIn: GoogleCheck
   bulletinDoc: GoogleCheck & { name?: string; lastEdited?: string }
   calendar: GoogleCheck & { name?: string; upcomingEvents?: number }
+  /** Whether the pages show the church's weekly services as they should (./serviceCheck) */
+  services: ServiceCheck
 }
+
+// What the connection checks make; the weekly services are checked after them
+type ConnectionStatus = Omit<GoogleStatus, 'services'>
 
 const editedFormat = new Intl.DateTimeFormat('en-US', {
   weekday: 'long',
@@ -210,8 +219,7 @@ async function keyCalendarCheck(
   return calendarCheck(read, calendarKeyFix, ' with an API key')
 }
 
-/** Checks the connection to Google now. Never throws; see getGoogleStatus for a cached copy. */
-export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleStatus> {
+async function checkConnection(now: Date): Promise<ConnectionStatus> {
   const checkedAt = now.toISOString()
   // Without signing in to Google; only the calendar may be read, with its API key
   if (isStaging()) {
@@ -258,7 +266,7 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
   }
 
   const sa = serviceAccountAddress() ?? 'the service account'
-  const status: GoogleStatus = {
+  const status: ConnectionStatus = {
     configured: true,
     serviceAccount: serviceAccountAddress() ?? null,
     checkedAt,
@@ -326,6 +334,25 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
     )
   }
   return status
+}
+
+/**
+ * Checks the connection to Google now, and whether the pages show the weekly services as they
+ * should. Never throws; see getGoogleStatus for a cached copy.
+ */
+export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleStatus> {
+  const connection = await checkConnection(now)
+  const { calendar } = connection
+  const services: ServiceCheck =
+    calendar.state === 'ok' || calendar.state === 'failed'
+      ? await getServiceCheck(calendar.state === 'ok')
+      : {
+          state: 'skipped',
+          summary: 'Not checked, since the website can’t read the calendar here.',
+          notes: [],
+          info: [],
+        }
+  return { ...connection, services }
 }
 
 // A few minutes, so the list of bulletins doesn't ask Google each time it's shown
