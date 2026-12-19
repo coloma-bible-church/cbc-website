@@ -71,7 +71,7 @@ export const SermonCard: React.FC<{
           fallback={formatDuration(audio.duration)}
           key="duration"
           src={audioPath}
-          title={sermon.title}
+          title={title}
         />
       ) : (
         <span className="whitespace-nowrap" key="duration">
@@ -126,7 +126,7 @@ export const SermonCard: React.FC<{
           {/* A recording whose length the site doesn't know shows the time left once it's
               started, as the home page does */}
           {audioPath && !audio?.duration && (
-            <SermonTimeLeft dot src={audioPath} title={sermon.title} />
+            <SermonTimeLeft dot src={audioPath} title={title} />
           )}
         </p>
         {about.length > 0 && !featured && <p className="mt-0.5 text-sm text-navy/75">{about}</p>}
