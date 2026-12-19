@@ -17,7 +17,8 @@ export const HomeHero: React.FC<{
         <>
           {hero.buttons.map((link, index) => (
             <ButtonLink
-              className="max-sm:min-h-7 max-sm:px-4"
+              // The frame's two buttons are the same 135px wide; a longer label widens its own
+              className="max-sm:min-h-7 max-sm:px-4 md:min-w-[8.4375rem]"
               key={`${link.href}-${index}`}
               link={link}
             />

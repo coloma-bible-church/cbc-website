@@ -13,11 +13,11 @@ import { FilterPanel } from './FilterPanel'
 import { SearchForm } from './SearchForm'
 
 // The design's fields: a thin navy outline, square-ish, 44px tall on a phone and 28–30px on a desktop.
-// Native selects, so the form works without JavaScript. Their words are 16px until lg, text boxes'
-// too (md:text-base wins over Input's own md:text-sm), so the Chapter box and the Year dropdown
-// beside it match on a tablet, and an iPad doesn't zoom in on the box being typed in.
+// Native selects, so the form works without JavaScript. Their words are 16px until lg, as the text
+// boxes' are (Input's own), so the Chapter box and the Year dropdown beside it match on a tablet,
+// and an iPad doesn't zoom in on the box being typed in.
 const fieldClass =
-  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none md:text-base lg:h-7 lg:text-sm'
+  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none lg:h-7 lg:text-sm'
 const row2Class = 'lg:h-[1.875rem]'
 
 /**
@@ -201,8 +201,9 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
         {query.sort && <input name="sort" type="hidden" value={query.sort} />}
 
         <div className="flex items-end gap-4 md:col-span-2 lg:col-span-1">
+          {/* 30px tall from lg, as the fields beside them are (lg:min-h-0 lifts the button's own 32px minimum) */}
           <Button
-            className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
+            className="h-11 flex-1 lg:h-[1.875rem] lg:min-h-0 lg:w-[6.5rem] lg:flex-none"
             type="submit"
             variant="navy"
           >
@@ -210,8 +211,8 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
           </Button>
           <Button
             asChild
-            className="h-11 flex-1 lg:h-[1.875rem] lg:w-[6.5rem] lg:flex-none"
-            variant="light"
+            className="h-11 flex-1 lg:h-[1.875rem] lg:min-h-0 lg:w-[6.5rem] lg:flex-none"
+            variant="white"
           >
             {/* A plain link, as Next.js' Link would navigate too: SearchForm clears the form and updates the list itself */}
             {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}

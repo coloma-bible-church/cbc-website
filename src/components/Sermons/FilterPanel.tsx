@@ -31,7 +31,8 @@ export const FilterPanel: React.FC<{
         <button
           aria-controls="sermon-filter-panel"
           aria-expanded={open}
-          className="inline-flex h-11 items-center gap-2 rounded-[3px] border border-navy px-4 font-heading font-semibold text-navy hover:bg-navy/5"
+          // The buttons' type (Poppins SemiBold 14) and square corners, at a phone's 44px
+          className="inline-flex h-11 items-center gap-2 border border-navy px-4 font-heading text-button font-semibold text-navy hover:bg-navy/5"
           onClick={() => setOpen((value) => !value)}
           type="button"
         >
