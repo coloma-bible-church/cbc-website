@@ -52,4 +52,23 @@ describe('an event location', () => {
     expect(html).toContain('(directions, opens in a new tab)')
     expect(html).toContain('Pin Pals, 1 Main St')
   })
+  it('lets a long web address wrap instead of running off a narrow screen', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(EventList, {
+        address: DEFAULT_ADDRESS,
+        events: [
+          {
+            id: 'b',
+            title: 'Online study',
+            start: '2026-12-20T23:00:00Z',
+            end: '2026-12-21T01:00:00Z',
+            allDay: false,
+            location: 'https://zoom.us/j/12345678901?pwd=abcdefghijklmnopqrstuvwxyz',
+          },
+        ],
+        now: new Date('2026-12-11T15:00:00Z'),
+      }),
+    )
+    expect(html).toMatch(/<p class="[^"]*break-words[^"]*"><a[^>]*zoom\.us/)
+  })
 })

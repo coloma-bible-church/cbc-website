@@ -57,7 +57,7 @@ const Location: React.FC<{ address?: Address | null; location: string }> = ({
 }) => {
   const place = eventLocation(location, address)
   return (
-    <p className="mt-1 text-sm">
+    <p className="mt-1 break-words text-sm">
       <NewTabLink
         className="underline underline-offset-2 hover:no-underline"
         href={place.href}
