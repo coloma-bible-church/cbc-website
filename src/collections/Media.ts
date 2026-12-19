@@ -5,7 +5,6 @@ import {
   InlineToolbarFeature,
   lexicalEditor,
 } from '@payloadcms/richtext-lexical'
-import { revalidateTag } from 'next/cache'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
@@ -16,21 +15,12 @@ import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
 import { altIsNeeded } from '../media/altText'
 import { mediaFileEndpoint } from '../media/fileCache'
 import { keepWhatIsUsed } from '../media/usage'
-import { MEDIA_TAG } from '../utilities/cacheTags'
+import { expireTags, MEDIA_TAG } from '../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
 
-const revalidateMedia = ({
-  doc,
-  req: { context },
-}: {
-  doc: unknown
-  req: { context: Record<string, unknown> }
-}) => {
-  if (!context.disableRevalidate) revalidateTag(MEDIA_TAG, { expire: 0 })
-  return doc
-}
+const revalidateMedia = expireTags(MEDIA_TAG)
 
 /** A photo needs words for people who can't see it; a PDF or other file doesn't */
 export const validateAlt: TextFieldSingleValidation = (value, { siblingData }) =>
