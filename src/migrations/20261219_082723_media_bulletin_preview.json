@@ -9344,14 +9344,14 @@
           "primaryKey": true,
           "notNull": true
         },
-        "name": {
-          "name": "name",
+        "service": {
+          "name": "service",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "service": {
-          "name": "service",
+        "name": {
+          "name": "name",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -9877,14 +9877,14 @@
           "primaryKey": true,
           "notNull": true
         },
-        "name": {
-          "name": "name",
+        "service": {
+          "name": "service",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
         },
-        "service": {
-          "name": "service",
+        "name": {
+          "name": "name",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -11187,7 +11187,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false,
-          "default": "'Contact Us'"
+          "default": "'Contact'"
         },
         "hero_photo_id": {
           "name": "hero_photo_id",
@@ -11330,7 +11330,7 @@
           "type": "varchar",
           "primaryKey": false,
           "notNull": false,
-          "default": "'Contact Us'"
+          "default": "'Contact'"
         },
         "version_hero_photo_id": {
           "name": "version_hero_photo_id",
@@ -12382,6 +12382,6 @@
     "tables": {},
     "columns": {}
   },
-  "id": "573d29fc-972c-4b02-b9bb-3f762624844b",
+  "id": "22607617-e3a4-4d65-8e42-0af0483b5b2e",
   "prevId": "00000000-0000-0000-0000-000000000000"
 }
