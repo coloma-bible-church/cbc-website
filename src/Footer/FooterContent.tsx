@@ -7,6 +7,7 @@ import { addressLines, type Address, mapsUrl, telHref } from '@/SiteSettings/for
 import { SITE_NAME } from '@/utilities/siteName'
 
 export type FooterContentProps = {
+  /** Home and the Header's links (footerLinks) */
   links: NavLink[]
   address?: Address | null
   phone?: string | null
@@ -29,12 +30,12 @@ const linkClass =
   'inline-flex min-h-6 items-center underline-offset-4 decoration-accent decoration-2 hover:underline'
 
 /**
- * The footer, on Light Gray as the design draws it. On a phone: the navy logo with the Footer's
- * links beside it, the phone number and address (from Site settings) under them, the map, and
- * "All Rights Reserved". From a footer 56rem wide, the logo with the links under it on the left,
- * the map on the right and the address and phone number right-aligned at the map's bottom left,
- * with the rights line centered under it all. The map is Google's embed, with a "Get directions" link under it. Its
- * layout follows its own width, not the window's.
+ * The footer, on Light Gray as the design draws it. On a phone: the navy logo with the links
+ * (Home and the Header's) beside it, the phone number and address (from Site settings) under
+ * them, the map, and "All Rights Reserved". From a footer 56rem wide, the logo with the links
+ * under it on the left, the map on the right and the address and phone number right-aligned at
+ * the map's bottom left, with the rights line centered under it all. The map is Google's embed,
+ * with a "Get directions" link under it. Its layout follows its own width, not the window's.
  */
 export const FooterContent: React.FC<FooterContentProps> = ({ links, address, phone, year }) => {
   const lines = addressLines(address)
@@ -46,7 +47,9 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
     <footer className="band-light-gray @container mt-auto bg-band text-footer text-band-foreground">
       <div className="mx-auto max-w-[1440px] pt-11 pr-[max(1rem,13.2%)] pl-[max(1rem,15.27%)] @4xl:pr-[7.85%] @4xl:pl-[18.9%]">
         <div className="grid gap-y-9 @4xl:grid-cols-[minmax(0,1fr)_15.5rem] @4xl:gap-x-[23px] @4xl:gap-y-0">
-          <div className="grid grid-cols-[164px_minmax(0,1fr)] items-start @4xl:col-start-1 @4xl:row-start-1 @4xl:flex @4xl:h-59 @4xl:flex-col @4xl:items-start @4xl:gap-[22px]">
+          {/* On a computer at least as tall as the map, and taller when the links need it (seven:
+              Home and the Header's six), so the last never runs into the rights line under it */}
+          <div className="grid grid-cols-[164px_minmax(0,1fr)] items-start @4xl:col-start-1 @4xl:row-start-1 @4xl:flex @4xl:min-h-59 @4xl:flex-col @4xl:items-start @4xl:gap-[22px]">
             <Link aria-label={`${SITE_NAME} home`} className="inline-block" href="/">
               <Logo alt="" className="h-[76px] @4xl:h-[87px]" variant="navy" />
             </Link>
@@ -73,7 +76,9 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
           </div>
 
           {(lines.length > 0 || phoneText) && (
-            <address className="flex flex-col-reverse gap-[5px] @4xl:flex-col font-heading font-semibold not-italic @4xl:col-start-1 @4xl:row-start-1 @4xl:-mb-2 @4xl:items-end @4xl:self-end @4xl:text-right">
+            // On a computer it shares the links' cell, at its bottom right, only as wide as its
+            // words (justify-self-end), so it never lies over the last links and takes their clicks
+            <address className="flex flex-col-reverse gap-[5px] @4xl:flex-col font-heading font-semibold not-italic @4xl:col-start-1 @4xl:row-start-1 @4xl:-mb-2 @4xl:items-end @4xl:self-end @4xl:justify-self-end @4xl:text-right">
               {lines.length > 0 && (
                 <p>
                   {directions ? (

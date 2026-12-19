@@ -25,7 +25,7 @@ const filePage = (name: string, extra: Partial<OldSitePage> = {}): OldSitePage =
     links: [`https://cpmfiles1.com/colomabible.org/${name}`, '/admin/files/edit/1'],
   },
   form: [{ name: 'name', value: name.replace(/\.\w+$/, '') }],
-  info: [`Filename: ${name}`, 'Uploaded By: Stephen Miller', 'Upload Date: 2021-09-19'],
+  info: [`Filename: ${name}`, 'Uploaded By: Pat Example', 'Upload Date: 2021-09-19'],
   ...extra,
 })
 const sermonPage = (title: string, audio = '0'): OldSitePage => ({
@@ -277,7 +277,7 @@ describe('old-site records', () => {
       overrideAccess: true,
       context: importContext(),
     })
-    expect(doc.searchText).toContain('Uploaded By: Stephen Miller')
+    expect(doc.searchText).toContain('Uploaded By: Pat Example')
     expect(doc.searchText).toContain('Robert Pruitt')
     const { docs } = await payload.find({
       collection: 'old-site-records',
@@ -297,7 +297,7 @@ describe('old-site records', () => {
     })
     expect(updated.searchText).toContain('5_16_21 a.m.mp3')
     expect(updated.searchText).toContain('Robert Pruitt')
-    expect(updated.searchText).toContain('Stephen Miller')
+    expect(updated.searchText).toContain('Pat Example')
   })
 
   it('are read-only in the admin, and hidden from everyone else', async () => {

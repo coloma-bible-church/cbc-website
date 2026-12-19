@@ -11,7 +11,7 @@ export const Header: GlobalConfig = {
   admin: {
     hidden: hiddenUnlessReader('header'),
     description:
-      'The menu at the top of every page. The church’s logo is always there too, and goes to the home page.',
+      'The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.',
   },
   access: {
     read: () => true,
@@ -28,7 +28,7 @@ export const Header: GlobalConfig = {
       maxRows: 6,
       admin: {
         description:
-          'In the order they appear, left to right. Drag a link to move it. On phones they’re in the menu behind the ☰ button. Keep the labels short: they share one line.',
+          'In the order they appear: left to right in the menu, and top to bottom in the footer. Drag a link to move it. Keep the words short, so the menu fits on one line; on phones it’s behind the ☰ button.',
         initCollapsed: true,
         components: {
           RowLabel: '@/Header/RowLabel#RowLabel',

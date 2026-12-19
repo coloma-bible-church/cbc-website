@@ -45,6 +45,7 @@ const PAGES = [
   // Media's folders
   'payload-folders',
   'header',
+  // Hidden and no longer used (the footer's links are the Header's), until its tables are dropped
   'footer',
   'site-settings',
 ] as const satisfies Slug[]
@@ -62,7 +63,7 @@ export const ROLES = {
     label: 'Pages',
     description:
       'The home, About, Sermons, Resources and Contact pages, other pages, photos and files ' +
-      '(Media), the menu, the footer and Site settings.',
+      '(Media), the links at the top and bottom of the website, and Site settings.',
     edits: PAGES,
   },
   sermons: {

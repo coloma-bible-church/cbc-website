@@ -25,8 +25,7 @@ const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
     '/globals/site-settings',
     'site-settings',
   ],
-  ['Change the menu at the top of the website', '/globals/header', 'header'],
-  ['Change the links at the bottom of the website', '/globals/footer', 'footer'],
+  ['Change the links at the top and bottom of the website', '/globals/header', 'header'],
 ]
 
 /**

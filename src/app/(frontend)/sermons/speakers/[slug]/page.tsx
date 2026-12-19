@@ -11,6 +11,7 @@ import {
 } from '@/components/Sermons/SermonGroup'
 import { getSpeaker, type SearchParams } from '@/sermons/queries'
 import { SPEAKERS_LIST_PATH, speakerPath } from '@/sermons/urls'
+import { curlyQuotes } from '@/utilities/typography'
 
 const LABEL = 'Speaker'
 
@@ -51,7 +52,7 @@ export async function generateMetadata({ params, searchParams }: Args): Promise<
   return sermonGroupMetadata({
     description: speaker.bio
       ? summarize(speaker.bio)
-      : `Sermons by ${speaker.name} at Coloma Bible Church.`,
+      : `Sermons by ${curlyQuotes(speaker.name)} at Coloma Bible Church.`,
     filter: { speaker: speaker.slug },
     label: LABEL,
     name: speaker.name,

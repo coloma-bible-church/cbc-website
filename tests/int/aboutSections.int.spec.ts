@@ -233,10 +233,14 @@ describe('the accordion', () => {
     expect(container.querySelector('details')!.open).toBe(true)
   })
 
-  it('hides its plus-and-minus icon from screen readers', () => {
+  it('has a plus while closed and a minus while open, both hidden from screen readers', () => {
     const { container } = render(createElement(Accordion, { title: 'T' }, 'x'))
-    const icons = container.querySelectorAll('summary svg')
-    expect(icons).toHaveLength(1)
+    const icons = [...container.querySelectorAll('summary svg')]
+    expect(icons).toHaveLength(2)
+    const [plus, minus] = icons.map((icon) => icon.getAttribute('class')!.split(' '))
+    // Tailwind's group-open: swaps them as the details element opens
+    expect(plus).toContain('group-open:hidden')
+    expect(minus).toEqual(expect.arrayContaining(['hidden', 'group-open:block']))
     for (const icon of icons) expect(icon.getAttribute('aria-hidden')).toBe('true')
   })
 })

@@ -125,7 +125,8 @@ jobs:
           )
           # Keeps its jobs timer as it is, as the live site's deploy does
           timer=$(bash scripts/jobs-timer-state.sh "$STAGING_RG")
-          # No alerts, backups, log archive, identity, GroupMe or Google: main.bicep's siteEnvironment=staging
+          # No alerts, backups, log archive, GroupMe or Google: main.bicep's siteEnvironment=staging. Its identity
+          # only sends password resets, once scripts/setup-email.ps1 -Staging lets it.
           out=$(az deployment group create -g "$STAGING_RG" -n "cbc-website-staging-$GITHUB_RUN_NUMBER" \
             --template-file main.bicep \
             --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "jobsTimerState=$timer" "@$secrets" \
@@ -149,6 +150,9 @@ jobs:
     needs: infra
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read # to see where a pull request comes from (scripts/staging-ref-check.sh)
     outputs:
       commit: ${{ steps.commit.outputs.sha }}
     env:
@@ -171,6 +175,12 @@ jobs:
           sparse-checkout: scripts
           path: main
           persist-credentials: false
+      # Before anything of the ref's is checked out: no code from a fork, as the repository is public
+      - name: Refuse code from outside this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: bash main/scripts/staging-ref-check.sh "$REF"
       - name: Keep main's assembly script
         run: cp main/scripts/assemble-release.sh "$RUNNER_TEMP/assemble-release.sh" && rm -rf main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -296,13 +306,14 @@ jobs:
             exit 1
           fi
           counts=$(sql -c "select concat_ws(', ',
-            (select count(*) from users) || ' accounts',
+            (select count(*) from users_sessions) || ' sessions',
             (select count(*) from activity) || ' activity entries',
             (select count(*) from form_submissions) || ' form submissions',
             (select count(*) from messages) || ' messages',
             (select count(*) from voiceprints) || ' voiceprints',
             (select count(*) from groupme_posts) || ' GroupMe posts')")
           kept=$(sql -c "select concat_ws(', ',
+            (select count(*) from users) || ' accounts (no passwords)',
             (select count(*) from sermons) || ' sermons',
             (select count(*) from sermon_audio) || ' recordings',
             (select count(*) from media) || ' media',
@@ -557,10 +568,11 @@ jobs:
         id: open-db
         run: bash scripts/pg-firewall.sh open "$STAGING_RG" runner-deploy
       # The test accounts as the staging environment's secrets say (scripts/staging-accounts.sh), on every
-      # deploy: so a refresh, which leaves none, gets them even if its deploy failed, and new passwords
-      # (scripts/setup-staging.sh --new-passwords) work from the next deploy. Before the ref's build first starts,
-      # against the tables as the live site has them, which main's scripts know. If a branch has changed the
-      # accounts' table so they can't be set, the accounts are left as they are, and the deploy goes on.
+      # deploy: so a refresh, which leaves only the live site's accounts, without passwords, gets them even if its
+      # deploy failed, and new passwords (scripts/setup-staging.sh --new-passwords) work from the next deploy.
+      # Before the ref's build first starts, against the tables as the live site has them, which main's scripts
+      # know. If a branch has changed the accounts' table so they can't be set, the accounts are left as they are,
+      # and the deploy goes on.
       - name: Give the test accounts their passwords
         id: accounts
         env:

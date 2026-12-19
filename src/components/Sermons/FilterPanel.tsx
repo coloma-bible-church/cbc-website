@@ -1,7 +1,7 @@
 'use client'
-import { ChevronDown } from 'lucide-react'
 import React, { useState } from 'react'
 
+import { ChevronDownIcon } from '@/components/Icons'
 import { cn } from '@/utilities/ui'
 
 /**
@@ -36,10 +36,9 @@ export const FilterPanel: React.FC<{
           type="button"
         >
           Filter sermons
-          <ChevronDown
-            aria-hidden="true"
+          <ChevronDownIcon
             className={cn(
-              'size-4 transition-transform motion-reduce:transition-none',
+              'transition-transform motion-reduce:transition-none',
               open && 'rotate-180',
             )}
           />

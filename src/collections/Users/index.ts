@@ -3,6 +3,7 @@ import type { CollectionConfig } from 'payload'
 import { admins, adminsFieldLevel } from '../../access/admins'
 import { adminsOrSelf } from '../../access/adminsOrSelf'
 import { currentRoles, hasRole, isAdmin, isCurrentRole, ROLE_OPTIONS } from '../../access/roles'
+import { PASSWORD_RESET_SUBJECT, passwordResetHTML } from '../../email/passwordReset'
 import { getServerSideURL } from '../../utilities/getURL'
 import {
   defaultRoles,
@@ -50,11 +51,9 @@ export const Users: CollectionConfig = {
       // At most one reset email per account every 15 minutes, so nobody can flood an inbox.
       // Requests in between quietly send nothing, with the same answer as for an unknown email.
       minRequestInterval: 15 * 60 * 1000,
-      generateEmailSubject: () => 'Reset your Coloma Bible Church website password',
-      generateEmailHTML: (args) => {
-        const url = `${getServerSideURL()}/admin/reset/${args?.token}`
-        return `<p>A password reset was requested for your website account.</p><p><a href="${url}">${url}</a></p><p>If this wasn't you, you can ignore this email.</p>`
-      },
+      // The staging site sends this email and no other (src/email/passwordReset.ts)
+      generateEmailSubject: () => PASSWORD_RESET_SUBJECT,
+      generateEmailHTML: (args) => passwordResetHTML(args?.token),
     },
   },
   fields: [

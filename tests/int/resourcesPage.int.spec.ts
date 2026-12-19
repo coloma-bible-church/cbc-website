@@ -91,6 +91,21 @@ describe('what the page shows', () => {
     expect(result[2]).toEqual({ title: 'C' })
   })
 
+  it('shows hymn titles with curly apostrophes and quotes, as everywhere on the site', () => {
+    const result = toResourcesHymns([
+      {
+        id: 1,
+        title: "'Tis So Sweet to Trust in Jesus",
+        youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ',
+      },
+      { id: 2, title: `"It Is Well"`, youtubeUrl: null },
+    ])
+    expect(result.map(({ title }) => title)).toEqual([
+      '’Tis So Sweet to Trust in Jesus',
+      '“It Is Well”',
+    ])
+  })
+
   it('links bulletins to their PDFs, leaving out one without', () => {
     const base = { id: 1, sunday: '2026-12-13', filesize: null }
     const preview = { url: '/api/media/file/page.webp', width: 800, height: 1035 }

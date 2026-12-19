@@ -193,6 +193,8 @@ const AMERICAN_ISE_PREFIXES = [
   'sun',
   'fund',
   'mid',
+  'clock',
+  'counterclock',
 ]
 // Plural nouns and names that the -ise rule would otherwise flag.
 const AMERICAN_ISE = new Set(['crises', 'elise', 'denise', 'louise', 'eloise'])
