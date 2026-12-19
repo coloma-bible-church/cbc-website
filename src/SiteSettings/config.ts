@@ -55,8 +55,9 @@ const EVENTS_SERVICES_NOTE =
 
 /**
  * Facts about the church that appear in more than one place on the site, so they're changed once:
- * the service times, the address, the phone number and the email address. A new site starts with
- * today's (from https://www.colomabible.org); editors change them in the admin.
+ * the address, the phone number and the email address. A new site starts with today's (from
+ * https://www.colomabible.org); editors change them in the admin. The service times come from the
+ * church's Google Calendar instead (src/google/weeklyServices.ts).
  */
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
@@ -66,10 +67,9 @@ export const SiteSettings: GlobalConfig = {
     group: MENU_GROUPS.website,
     // Site settings has no drafts: a save is live at once
     description:
-      'The church’s service times, address, phone number and email address. Change them here and ' +
-      'the home page, the About page, the Contact page and the footer change too. ' +
-      EVENTS_SERVICES_NOTE +
-      ' Saving changes the website at once.',
+      'The church’s address, phone number and email address, which the footer on every page and ' +
+      'the Contact page show. Service times aren’t here: they come from the church’s Google ' +
+      'Calendar (see About page > Services). Saving changes the website at once.',
   },
   access: {
     read: () => true,

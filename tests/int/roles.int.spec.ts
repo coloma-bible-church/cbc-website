@@ -611,7 +611,7 @@ describe('what each role may do', () => {
       '<a href="/admin/collections/media/create">Add a photo or PDF to Media</a>',
     )
     expect(html('pages')).toContain(
-      'Change the service times, address, phone number or email in Site settings',
+      '<a href="/admin/globals/site-settings">Change the address, phone number or email in Site settings</a>',
     )
     expect(html('pages')).toContain('<a href="/admin/globals/home-page">Change the Home page</a>')
     expect(html('pages')).toContain(

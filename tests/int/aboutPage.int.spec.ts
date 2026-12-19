@@ -7,7 +7,6 @@ import { AboutPage as AboutPageConfig } from '@/AboutPage/config'
 import type { AboutBuiltInPhotos } from '@/AboutPage/data'
 import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
 import {
-  SERVICE_ERRORS,
   serviceChoice,
   serviceNote,
   serviceRowLabel,
@@ -105,10 +104,14 @@ describe('the About page global’s shape and defaults', () => {
     ])
   })
 
-  it('picks each service from Site settings, and no longer asks for a time of its own', () => {
-    expect(configField('services.service')).toMatchObject({
+  it('picks each service from the calendar, and no longer asks for a time of its own', () => {
+    expect(configField('services.calendarService')).toMatchObject({ type: 'text' })
+    // Its Site settings service is no longer needed, so a row can be saved without one
+    const service = configField('services.service')
+    expect(service).not.toHaveProperty('required')
+    expect(service).not.toHaveProperty('validate')
+    expect(service).toMatchObject({
       type: 'text',
-      required: true,
       admin: {
         components: {
           Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',
@@ -276,20 +279,8 @@ describe('the About page global on a database', () => {
     ])
   })
 
-  it('turns down a service with no service, or the wrong number of lines', async () => {
+  it('turns down a service with the wrong number of lines', async () => {
     const service = ABOUT_DEFAULTS.services[0]
-    for (const missing of ['', null]) {
-      expect(
-        await errorsOf(publish({ services: [{ ...service, service: missing as string }] })),
-      ).toEqual([
-        expect.objectContaining({ path: 'services.0.service', message: SERVICE_ERRORS.none }),
-      ])
-    }
-    expect(
-      await errorsOf(publish({ services: [{ ...service, service: 'no-such-service' }] })),
-    ).toEqual([
-      expect.objectContaining({ path: 'services.0.service', message: SERVICE_ERRORS.gone }),
-    ])
     expect(await errorsOf(publish({ services: [{ ...service, lines: [] }] }))).toEqual([
       expect.objectContaining({ path: 'services.0.lines' }),
     ])
@@ -503,7 +494,7 @@ describe('the About page global on a database', () => {
     ])
     expect(content.services[3].lines).toEqual(['Join us for Bible study and prayer.'])
 
-    // The admin says so, and publishing the page again asks for another service
+    // The admin says so
     const services = siteServicesOf(await payload.findGlobal({ slug: 'site-settings' }))
     const rows = (await read()).services!
     expect(rows.map((row) => serviceRowLabel(row, services))).toEqual([
@@ -516,9 +507,6 @@ describe('the About page global on a database', () => {
       'Time on the site: Sunday, 9:30\u00a0am, from Site settings. To change it, change the service there.',
     )
     expect(serviceNote(services, rows[3].service)).toMatch(/^This row’s service is no longer in/)
-    expect(await errorsOf(publish({ services: rows }))).toEqual([
-      expect.objectContaining({ path: 'services.3.service', message: SERVICE_ERRORS.gone }),
-    ])
     await publish({ services: [...rows.slice(0, 3), { ...rows[3], service: evening.id! }] })
     expect((await data.getAboutContent({ photos: BUILT_IN })).services[3].when).toBe(
       'Sunday, 6:00\u00a0pm',

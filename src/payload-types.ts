@@ -2012,7 +2012,8 @@ export interface AboutPage {
    * Drag a row to move it.
    */
   services: {
-    service: string;
+    calendarService?: string | null;
+    service?: string | null;
     /**
      * Optional. Leave empty to use the service’s name in Site settings.
      */
@@ -2240,7 +2241,7 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too. The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too. Saving changes the website at once.
+ * The church’s address, phone number and email address, which the footer on every page and the Contact page show. Service times aren’t here: they come from the church’s Google Calendar (see About page > Services). Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2394,6 +2395,7 @@ export interface AboutPageSelect<T extends boolean = true> {
   services?:
     | T
     | {
+        calendarService?: T;
         service?: T;
         name?: T;
         lines?:

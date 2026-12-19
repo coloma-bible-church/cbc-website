@@ -87,8 +87,16 @@ describe('Site settings in the admin', () => {
     'or name there too.'
 
   it('says the Events pages’ weekly services are changed in Google Calendar too', () => {
-    expect(String(SiteSettings.admin?.description)).toContain(EVENTS)
     expect(field('serviceTimes')).toContain(EVENTS)
+  })
+
+  // The service times come from the church's Google Calendar (src/google/weeklyServices.ts)
+  it('says what it holds, and that the service times aren’t here', () => {
+    expect(SiteSettings.admin?.description).toBe(
+      'The church’s address, phone number and email address, which the footer on every page and ' +
+        'the Contact page show. Service times aren’t here: they come from the church’s Google ' +
+        'Calendar (see About page > Services). Saving changes the website at once.',
+    )
   })
 
   // Site settings has no drafts

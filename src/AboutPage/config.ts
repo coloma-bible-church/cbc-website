@@ -7,7 +7,6 @@ import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
 import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { ABOUT_DEFAULTS, ABOUT_DESCRIPTION } from './defaults'
-import { validateService } from './siteServices'
 
 const ADDRESS_ERROR = 'Start with https://, like https://example.org/constitution.'
 
@@ -126,13 +125,23 @@ export const AboutPage: GlobalConfig = {
               },
               fields: [
                 {
+                  // The weekly service on the church's Google Calendar the row is about, as it was
+                  // when picked: its title, day of the week and time, as serviceKey
+                  // (src/events/weekly.ts) writes them. The page looks it up among the calendar's
+                  // services as they are now (./serviceRows), and shows its title, day and time
+                  // from there. The migration 20261219_204445_about_services_from_calendar filled
+                  // it in for rows saved before it, from their Site settings service.
+                  name: 'calendarService',
+                  type: 'text',
+                  label: 'Service',
+                },
+                {
                   // The id of a row of Site settings' services, which keeps it through a rename
-                  // (./siteServices)
+                  // (./siteServices). No longer needed: the row's service is calendarService now.
+                  // The build before this one reads the column, so it stays until a later release.
                   name: 'service',
                   type: 'text',
                   label: 'Service in Site settings',
-                  required: true,
-                  validate: validateService,
                   admin: {
                     components: {
                       Field: '@/AboutPage/SiteServiceAdmin#SiteServiceField',

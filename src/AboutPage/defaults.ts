@@ -5,6 +5,7 @@
  * uses the built-in photos (./images).
  */
 import type { SiteLinkValue } from '@/components/ButtonLink/toLink'
+import { serviceKey } from '@/events/weekly'
 
 import { BELIEFS_ARTICLES } from './beliefs'
 
@@ -21,15 +22,20 @@ export const ABOUT_DEFAULTS = {
       'We are a multigenerational community of believers from all walks of life who love to live ' +
       'in community.',
   },
-  // Names as on colomabible.org/service-times. Each picks Site settings' default service of that
-  // name by its id (DEFAULT_SERVICE_TIMES in src/SiteSettings/format.ts), for its day and time.
+  // Each picks its weekly service on the church's Google Calendar: the event's title there, its day
+  // (0 for Sunday) and its time, as ./serviceRows looks it up. Each also picks Site settings'
+  // default service of the same name by its id (DEFAULT_SERVICE_TIMES in
+  // src/SiteSettings/format.ts), which the site read before the calendar; names as on
+  // colomabible.org/service-times.
   services: [
     {
+      calendarService: serviceKey({ title: 'Sunday School', weekday: 0, time: '09:45' }),
       name: 'Sunday School',
       service: 'sunday-school',
       lines: [{ text: 'Join us for thought-provoking conversation on the week’s Scripture.' }],
     },
     {
+      calendarService: serviceKey({ title: 'Morning Worship', weekday: 0, time: '11:00' }),
       name: 'Sunday Morning Worship',
       service: 'sunday-morning-worship',
       lines: [
@@ -39,11 +45,17 @@ export const ABOUT_DEFAULTS = {
       ],
     },
     {
+      calendarService: serviceKey({ title: 'Evening Worship', weekday: 0, time: '18:00' }),
       name: 'Sunday Evening Worship',
       service: 'sunday-evening-worship',
       lines: [{ text: 'Join us for songs, fellowship and prayer.' }],
     },
     {
+      calendarService: serviceKey({
+        title: 'Bible Study and Prayer Meeting',
+        weekday: 3,
+        time: '18:30',
+      }),
       name: 'Wednesday Evening Bible Study and Prayer Meeting',
       service: 'wednesday-evening',
       lines: [{ text: 'Join us for Bible study and prayer.' }],
