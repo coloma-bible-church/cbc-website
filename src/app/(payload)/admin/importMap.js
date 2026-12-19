@@ -17,6 +17,7 @@ import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0
 import { LinkFeatureClient as LinkFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { SlugField as SlugField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { HistoryLink as HistoryLink_17a211b986abcefd024d3498382714dd } from '@/activity/HistoryLink'
+import { AltLabel as AltLabel_7524b8ce5a67667f388784bf93bbe471 } from '@/media/AltLabel'
 import { UsedIn as UsedIn_11612468f11b98a8cb620bf7fb8d3fd3 } from '@/media/UsedIn'
 import { InlineToolbarFeatureClient as InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { FolderTableCell as FolderTableCell_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -82,6 +83,7 @@ export const importMap = {
     LinkFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   '@payloadcms/next/client#SlugField': SlugField_2b8867833a34864a02ddf429b0728a40,
   '@/activity/HistoryLink#HistoryLink': HistoryLink_17a211b986abcefd024d3498382714dd,
+  '@/media/AltLabel#AltLabel': AltLabel_7524b8ce5a67667f388784bf93bbe471,
   '@/media/UsedIn#UsedIn': UsedIn_11612468f11b98a8cb620bf7fb8d3fd3,
   '@payloadcms/richtext-lexical/client#InlineToolbarFeatureClient':
     InlineToolbarFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,

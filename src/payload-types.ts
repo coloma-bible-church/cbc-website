@@ -252,7 +252,7 @@ export interface PageHeadingBlock {
 export interface Media {
   id: number;
   /**
-   * What the photo shows, for people who can’t see it: one plain sentence, like “Children coloring at a long table in the fellowship hall.” Don’t start with “Photo of”.
+   * Needed for a photo; a PDF can leave it empty. What the photo shows, for people who can’t see it: one plain sentence, like “Children coloring at a long table in the fellowship hall.” Don’t start with “Photo of”.
    */
   alt?: string | null;
   bulletinPreview?: boolean | null;

@@ -13,6 +13,7 @@ import { anyone } from '../access/anyone'
 import { addersOf, editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
+import { altIsNeeded } from '../media/altText'
 import { mediaFileEndpoint } from '../media/fileCache'
 import { keepWhatIsUsed } from '../media/usage'
 import { MEDIA_TAG } from '../utilities/cacheTags'
@@ -33,8 +34,7 @@ const revalidateMedia = ({
 
 /** A photo needs words for people who can't see it; a PDF or other file doesn't */
 export const validateAlt: TextFieldSingleValidation = (value, { siblingData }) =>
-  String((siblingData as { mimeType?: unknown })?.mimeType ?? '').startsWith('image/') &&
-  !value?.trim()
+  altIsNeeded((siblingData as { mimeType?: unknown })?.mimeType) && !value?.trim()
     ? 'Describe the photo for people who can’t see it.'
     : true
 
@@ -69,10 +69,12 @@ export const Media: CollectionConfig = {
       label: 'Alt text',
       validate: validateAlt,
       admin: {
+        // Marked with an asterisk, like a required field, while the file is a photo
+        components: { Label: '@/media/AltLabel#AltLabel' },
         description:
-          'What the photo shows, for people who can’t see it: one plain sentence, like ' +
-          '“Children coloring at a long table in the fellowship hall.” Don’t start with “Photo ' +
-          'of”.',
+          'Needed for a photo; a PDF can leave it empty. What the photo shows, for people who ' +
+          'can’t see it: one plain sentence, like “Children coloring at a long table in the ' +
+          'fellowship hall.” Don’t start with “Photo of”.',
       },
     },
     {

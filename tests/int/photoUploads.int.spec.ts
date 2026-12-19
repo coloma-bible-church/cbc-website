@@ -550,7 +550,13 @@ describe('Media in the admin', () => {
     const alt = fields.find((field) => 'name' in field && field.name === 'alt')
     expect(alt).toMatchObject({
       label: 'Alt text',
-      admin: { description: expect.stringContaining('for people who can’t see it') },
+      admin: {
+        // Said first, and marked as other required fields are, so nobody learns it from a failed save
+        description: expect.stringMatching(
+          /^Needed for a photo; a PDF can leave it empty\. What the photo shows, for people who can’t see it: /,
+        ),
+        components: { Label: '@/media/AltLabel#AltLabel' },
+      },
     })
     const caption = fields.find((field) => 'name' in field && field.name === 'caption')
     expect(caption?.admin).toMatchObject({ hidden: true, disableListColumn: true })
