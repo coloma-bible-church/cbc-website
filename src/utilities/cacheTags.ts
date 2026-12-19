@@ -1,6 +1,9 @@
 // The tags that Next.js' data cache keeps the site's cached reads under. A save expires a tag
 // (revalidateTag), and every cache under it is read afresh on the next look. Kept here, apart from
-// Payload, so queries and collection hooks share one spelling without importing each other.
+// Payload, so queries and collection hooks share one spelling without importing each other. The
+// hook that expires them after a save (expireTags) is here too.
+import { revalidateTag } from 'next/cache'
+
 import type { Config } from '@/payload-types'
 
 /**
@@ -38,3 +41,17 @@ export const MEDIA_TAG = 'media'
 
 /** A global's published copy is cached under this tag (getCachedGlobal, cachedPageGlobal) */
 export const globalTag = (slug: keyof Config['globals']) => `global_${slug}` as const
+
+/**
+ * A hook that expires these tags after a save, or a delete: it fits a collection's afterChange
+ * and afterDelete and a global's afterChange alike. Expired at once (expire: 0) rather than
+ * refreshed in the background, so a save shows on the first look, not the one after. Nothing is
+ * expired while revalidation is off (context.disableRevalidate): the sermon import and scripts run
+ * outside the site turn it off, having no Next.js to tell.
+ */
+export const expireTags =
+  (...tags: string[]) =>
+  ({ doc, req: { context } }: { doc: unknown; req: { context: Record<string, unknown> } }) => {
+    if (!context.disableRevalidate) for (const tag of tags) revalidateTag(tag, { expire: 0 })
+    return doc
+  }

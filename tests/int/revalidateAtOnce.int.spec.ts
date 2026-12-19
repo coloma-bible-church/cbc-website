@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Bulletins } from '@/collections/Bulletins'
+import { Hymns } from '@/collections/Hymns'
 import { Media } from '@/collections/Media'
 import { revalidatePage } from '@/collections/Pages/hooks/revalidatePage'
 import { revalidateFooter } from '@/Footer/hooks/revalidateFooter'
@@ -10,7 +12,14 @@ import {
   revalidateSermonLists,
 } from '@/collections/Sermons/hooks/revalidateSermon'
 import { revalidateSiteSettings } from '@/SiteSettings/hooks/revalidateSiteSettings'
-import { MEDIA_TAG, SERMONS_TAG, VOICES_TAG } from '@/utilities/cacheTags'
+import {
+  BULLETINS_TAG,
+  expireTags,
+  HYMNS_TAG,
+  MEDIA_TAG,
+  SERMONS_TAG,
+  VOICES_TAG,
+} from '@/utilities/cacheTags'
 import { getCachedGlobal } from '@/utilities/getGlobals'
 
 // Each cached function's options, by its key, so a test can see which tags it's kept under
@@ -35,6 +44,8 @@ vi.mock('@payload-config', () => ({ default: {} }))
 
 // What the hooks take from Payload's arguments
 const req = { payload: { logger: { info: vi.fn() } }, context: {} }
+// A save made with revalidation off, as the sermon import's are
+const quiet = { ...req, context: { disableRevalidate: true } }
 const run = (hook: unknown, args: Record<string, unknown>) =>
   (hook as (args: unknown) => unknown)({ doc: {}, req, ...args })
 const expired = () => nextCache.revalidateTag.mock.calls.map(([tag]) => tag)
@@ -78,6 +89,27 @@ describe('what a save expires at once', () => {
     for (const [, profile] of sermonCalls) expect(profile).toEqual({ expire: 0 })
   })
 
+  it('sermon lists and the voice references, when a speaker, series or recording changes', () => {
+    run(revalidateSermonLists, {})
+    expect(nextCache.revalidateTag.mock.calls).toEqual([
+      [SERMONS_TAG, { expire: 0 }],
+      [VOICES_TAG, { expire: 0 }],
+    ])
+  })
+
+  it('hymns and bulletins, when one is saved or deleted', () => {
+    for (const [collection, tag] of [
+      [Hymns, HYMNS_TAG],
+      [Bulletins, BULLETINS_TAG],
+    ] as const) {
+      for (const hooks of [collection.hooks!.afterChange!, collection.hooks!.afterDelete!]) {
+        nextCache.revalidateTag.mockClear()
+        for (const hook of hooks) run(hook, {})
+        expect(nextCache.revalidateTag).toHaveBeenCalledExactlyOnceWith(tag, { expire: 0 })
+      }
+    }
+  })
+
   // Sermon lists and the voice references hold no photos, and a bulletin preview is saved in Media
   it('photos, without the sermon lists or the voice references', () => {
     for (const hook of [...Media.hooks!.afterChange!, ...Media.hooks!.afterDelete!]) run(hook, {})
@@ -87,11 +119,20 @@ describe('what a save expires at once', () => {
   })
 
   it('nothing, while revalidation is off', async () => {
-    const quiet = { ...req, context: { disableRevalidate: true } }
-    for (const hook of [revalidateHeader, revalidateFooter, revalidateSiteSettings]) {
+    for (const hook of [
+      revalidateHeader,
+      revalidateFooter,
+      revalidateSiteSettings,
+      revalidateSermonLists,
+      expireTags(HYMNS_TAG, BULLETINS_TAG),
+    ]) {
       run(hook, { req: quiet })
     }
-    for (const hook of Media.hooks!.afterChange!) run(hook, { req: quiet })
+    for (const collection of [Media, Hymns, Bulletins]) {
+      for (const hook of [...collection.hooks!.afterChange!, ...collection.hooks!.afterDelete!]) {
+        run(hook, { req: quiet })
+      }
+    }
     // Not even looking up whether an unpublish was only a draft (this req can't)
     for (const hook of [revalidateSermon, revalidatePage]) {
       await run(hook, {
@@ -101,5 +142,24 @@ describe('what a save expires at once', () => {
       })
     }
     expect(nextCache.revalidateTag).not.toHaveBeenCalled()
+  })
+})
+
+// Payload saves what an afterChange hook gives back, so a hook that only expires tags must give back
+// the document it was given, whether or not revalidation is on
+describe('a hook that expires tags', () => {
+  it('hands back the document it was given, as it was', () => {
+    const doc = { id: 1, title: 'Amazing Grace' }
+    for (const hook of [
+      expireTags(HYMNS_TAG, BULLETINS_TAG),
+      revalidateHeader,
+      revalidateSiteSettings,
+      revalidateSermonLists,
+      ...Hymns.hooks!.afterChange!,
+      ...Bulletins.hooks!.afterChange!,
+    ]) {
+      for (const saveReq of [req, quiet]) expect(run(hook, { doc, req: saveReq })).toBe(doc)
+    }
+    expect(doc).toEqual({ id: 1, title: 'Amazing Grace' })
   })
 })
