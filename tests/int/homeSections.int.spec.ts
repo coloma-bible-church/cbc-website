@@ -151,6 +151,13 @@ describe('WhatToExpect', () => {
     expect(within(region).getByAltText('A congregation singing from hymnals')).toBeTruthy()
   })
 
+  // Centered on a phone, so its lines are balanced (text-balance), as the panels' lines are: at
+  // 390px "Hearing God’s Word read, preached and taught" left "taught" alone on its last line
+  it('balances the list’s lines', () => {
+    render(createElement(WhatToExpect, { content: expectation }))
+    expect(screen.getByRole('list').className.split(' ')).toContain('text-balance')
+  })
+
   it('leaves out the list and the button when the editors cleared them', () => {
     render(
       createElement(WhatToExpect, {

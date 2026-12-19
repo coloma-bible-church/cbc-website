@@ -123,13 +123,15 @@ describe('the fields’ words', () => {
 
   // A text box centers its words by the font's own height, whatever the line height. With the
   // fields' 20px line height, the Book and Year dropdowns' words drew a pixel above the Chapter
-  // box's in the 30px row on a computer.
+  // box's in the 30px row on a computer. And in the 28px row, py-1 left a dropdown less room than
+  // its line, so it stopped centering and drew its words a pixel below the search box's.
   it('sit at the same height in the dropdowns as in the text boxes', () => {
     show()
     for (const label of ['Series', 'Speaker', 'Service', 'Book of the Bible', 'Year']) {
       expect(classes(label)).toEqual(
-        expect.arrayContaining(['appearance-none', 'leading-[normal]']),
+        expect.arrayContaining(['appearance-none', 'leading-[normal]', 'py-0']),
       )
+      expect(classes(label)).not.toContain('py-1')
     }
   })
 

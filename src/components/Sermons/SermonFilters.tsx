@@ -27,7 +27,9 @@ const row2Class = 'lg:h-[1.875rem]'
  * Its words start 13px in, as in a text box (the border and px-3), and sit at the same height:
  * a text box centers its words by the font's own height whatever the line height, so the dropdown
  * gets that height too (leading-[normal]). With the field's 20px line height its words drew a
- * pixel higher than the Chapter box's in the 30px row.
+ * pixel higher than the Chapter box's in the 30px row. It has no top or bottom padding either
+ * (py-0; its height is set): the 28px row's py-1 left it less room than its line, so it stopped
+ * centering its words and drew them a pixel below the search box's at some page positions.
  */
 const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
   className,
@@ -35,7 +37,11 @@ const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
 }) => (
   <div className="relative">
     <select
-      className={cn(fieldClass, 'block appearance-none pr-8 leading-[normal] lg:h-7', className)}
+      className={cn(
+        fieldClass,
+        'block appearance-none py-0 pr-8 leading-[normal] lg:h-7',
+        className,
+      )}
       {...props}
     />
     <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 lg:right-2" />

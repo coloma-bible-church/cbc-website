@@ -19,7 +19,7 @@ export const WhatToExpect: React.FC<{ content: HomeContent['whatToExpect'] }> = 
     </h2>
     <p className="mt-2 text-body">{content.intro}</p>
     {content.items.length > 0 && (
-      <ul className="mt-5 list-inside list-disc space-y-[1.375rem] text-body-sm leading-[1.21] font-bold lg:list-outside lg:pl-5">
+      <ul className="mt-5 list-inside list-disc space-y-[1.375rem] text-body-sm leading-[1.21] font-bold text-balance lg:list-outside lg:pl-5">
         {content.items.map((item, index) => (
           <li key={`${item}-${index}`}>{item}</li>
         ))}
