@@ -1,10 +1,11 @@
 // Reading the church calendar for pages: kept fresh in the background, cached, and never failing a
 // page
-import { getPayload } from 'payload'
 import { cached } from '@/utilities/cache'
+import { payloadClient } from '@/utilities/payloadClient'
 
-/** The calendar's reads are cached under this tag; revalidateTag(CALENDAR_TAG) refreshes them */
-export const CALENDAR_TAG = 'google-calendar'
+// The tag on the calendar's cached reads. Nothing expires it with revalidateTag: a read refreshes
+// itself once it's `seconds` old (cachedCalendarRead), and the refresh job reads the snapshot sooner
+const CALENDAR_TAG = 'google-calendar'
 /** How long the site keeps showing what it read of the calendar before asking Google again */
 export const REFRESH_SECONDS = 15 * 60
 /**
@@ -14,10 +15,6 @@ export const REFRESH_SECONDS = 15 * 60
 export const RETRY_FAILED_SECONDS = 60
 // What was read last is shown while Google can't be reached, for up to a day
 const KEEP_LAST_READ_MS = 24 * 60 * 60 * 1000
-
-// Imported when first needed, so this module can load before the database is chosen
-const payloadLogger = async () =>
-  (await getPayload({ config: (await import('@payload-config')).default })).logger
 
 /** What this server read last for a key (null if it never could), when, and when it last tried */
 type LastRead = { value: unknown; readAt: number; triedAt: number }
@@ -61,8 +58,12 @@ export type CalendarReader<T> = {
   refresh: (key: string) => Promise<RefreshOutcome>
 }
 
+// Logged through Payload, whose config payloadClient imports only now, so this module can load
+// before the database is chosen
 async function logFailure(error: Error) {
-  const logger = await payloadLogger().catch(() => undefined)
+  const logger = await payloadClient()
+    .then((payload) => payload.logger)
+    .catch(() => undefined)
   const msg = `Couldn’t read the church calendar from Google: ${error.message}`
   if (logger) logger.error(msg)
   else console.error(msg)

@@ -58,7 +58,7 @@ describe('what a save expires at once', () => {
     ] as const) {
       nextCache.revalidateTag.mockClear()
       getCachedGlobal(slug)
-      const { tags } = nextCache.cached.get(slug) ?? {}
+      const { tags } = nextCache.cached.get(`${slug},depth-0`) ?? {}
       expect(tags).toHaveLength(1)
       run(hook, {})
       expect(nextCache.revalidateTag).toHaveBeenCalledExactlyOnceWith(tags![0], { expire: 0 })

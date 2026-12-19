@@ -1,15 +1,15 @@
 import type { Config } from 'src/payload-types'
 
-import configPromise from '@payload-config'
-import { type DataFromGlobalSlug, getPayload } from 'payload'
+import type { DataFromGlobalSlug } from 'payload'
 
 import { globalTag } from './cacheTags'
 import { cached } from '@/utilities/cache'
+import { payloadClient } from '@/utilities/payloadClient'
 
 type Global = keyof Config['globals']
 
 async function getGlobal<T extends Global>(slug: T, depth = 0): Promise<DataFromGlobalSlug<T>> {
-  const payload = await getPayload({ config: configPromise })
+  const payload = await payloadClient()
 
   const global = await payload.findGlobal({
     slug,
@@ -38,7 +38,10 @@ export function getCachedGlobal<T extends Global>(
   const key = `${slug}:${depth}`
   let read = cachedGlobals.get(key)
   if (!read) {
-    read = cached(async () => getGlobal<T>(slug, depth), [slug], {
+    // The depth is part of the data cache's key too: the cache keys an entry on its function's
+    // source, the key's parts and the arguments, and this function's source and arguments are the
+    // same for every depth, so without it each depth of a global would share one entry
+    read = cached(async () => getGlobal<T>(slug, depth), [slug, `depth-${depth}`], {
       tags: [globalTag(slug)],
     })
     cachedGlobals.set(key, read)

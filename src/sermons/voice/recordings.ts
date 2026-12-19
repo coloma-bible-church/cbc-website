@@ -1,5 +1,4 @@
 import type { Payload } from 'payload'
-import { getPayload } from 'payload'
 
 import type { SermonAudio } from '@/payload-types'
 import { storedFileURL } from '@/sermons/urls'
@@ -10,6 +9,7 @@ import { VOICE_MODEL } from './model'
 import { fromBase64, toBase64 } from './vectors'
 import { canListenTo, readRangeFrom, SLICING, voiceprintSlices } from './voiceprint'
 import { cached } from '@/utilities/cache'
+import { payloadClient } from '@/utilities/payloadClient'
 
 export type Recording = Pick<
   SermonAudio,
@@ -188,8 +188,7 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
 }
 
 const cachedReferences = cached(
-  async () =>
-    loadReferences(await getPayload({ config: (await import('@payload-config')).default })),
+  async () => loadReferences(await payloadClient()),
   // A new shape of what's kept needs a new key, so a copy kept in the old shape is never read
   ['voice-references', VOICE_MODEL.sha256, SLICING, 'with-confirmed'],
   // VOICES_TAG expires it at once on changes; SERMONS_TAG too, like every cache of sermon data

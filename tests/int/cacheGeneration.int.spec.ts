@@ -9,8 +9,11 @@ vi.mock('next/cache', () => ({
   },
 }))
 
-// The globals' reads never reach Payload here
-vi.mock('@payload-config', () => ({ default: {} }))
+// The globals' reads never reach Payload here, and src/utilities/getGlobals.ts imports Payload's
+// config only for a read (payloadClient), so a page's module can load before the database is chosen
+vi.mock('@payload-config', () => {
+  throw new Error('Payload’s config was imported before a read needed it')
+})
 
 // React's per-render cache, as each cached function is handed to it
 const react = vi.hoisted(() => ({ cache: vi.fn((fn: unknown) => fn) }))
@@ -68,6 +71,19 @@ describe('the data cache, kept apart for each build', () => {
     expect(getCachedGlobal('site-settings')).toBe(settings)
     expect(getCachedGlobal('footer', 0)).not.toBe(settings)
     expect(react.cache).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps each depth of a global apart in the data cache, whose key is otherwise the same', async () => {
+    const { getCachedGlobal } = await import('@/utilities/getGlobals')
+    getCachedGlobal('site-settings', 0)
+    getCachedGlobal('site-settings', 1)
+    getCachedGlobal('footer')
+    // After the build's id
+    expect(nextCache.keys.map((key) => key.slice(1))).toEqual([
+      ['site-settings', 'depth-0'],
+      ['site-settings', 'depth-1'],
+      ['footer', 'depth-0'],
+    ])
   })
 
   it('is "dev" outside a build', async () => {

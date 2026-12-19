@@ -3,8 +3,14 @@
 
 @config '../../../tailwind.config.mjs';
 
-/* A section of the page marked data-theme="dark" (an older hero over a photo) gets light text */
-@custom-variant dark (&:is([data-theme='dark'] *));
+/*
+ * Tailwind makes a rule for every class it finds in the repository's files, comments included.
+ * Neither of these folders is the site: tests name classes no page uses, and .claude (Claude
+ * Code's own, never committed) holds whole copies of the repository on other branches.
+ */
+@source not '../../../tests';
+@source not '../../../.claude';
+
 @custom-variant sm (@media (width >= theme(--breakpoint-sm)));
 @custom-variant md (@media (width >= theme(--breakpoint-md)));
 @custom-variant lg (@media (width >= theme(--breakpoint-lg)));
@@ -160,26 +166,6 @@
   :root {
     --header-height: 7rem;
   }
-}
-
-/* Inside an older hero over a photo: light text on navy */
-[data-theme='dark'] {
-  --background: #1a3049;
-  --foreground: #ffffff;
-  --card: #22395a;
-  --card-foreground: #ffffff;
-  --popover: #1a3049;
-  --popover-foreground: #ffffff;
-  --primary: #ffffff;
-  --primary-foreground: #1a3049;
-  --secondary: #2c4563;
-  --secondary-foreground: #ffffff;
-  --muted: #2c4563;
-  --muted-foreground: #c9d1db;
-  --border: #3a5373;
-  --input: #3a5373;
-  --ring: #ffffff;
-  --focus-ring: #ffffff;
 }
 
 /* The bands. Section (src/components/Section) puts one of these on each part of a page. */
