@@ -140,8 +140,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
     group: 'Sermons',
     description:
       'Each sermon’s page, and its place in the lists and the podcast. Fill in the date, ' +
-      'service, speaker and passages, upload the recording under Audio, then Publish, or ' +
-      'schedule it. Preview shows the page before it’s published.',
+      'service and speaker, add any passages, upload the recording under Audio if there is ' +
+      'one, then Publish, or schedule it. Preview shows the page before it’s published.',
     useAsTitle: 'title',
     defaultColumns: ['title', 'date', 'speaker', 'series', '_status'],
     listSearchableFields: ['title', 'searchText'],
@@ -191,7 +191,9 @@ export const Sermons: CollectionConfig<'sermons'> = {
           label: 'Speaker',
           relationTo: 'speakers',
           index: true,
-          admin: { description: 'Who preached. To add someone new, use the + beside it.' },
+          admin: {
+            description: 'Who preached. To add someone new, use the + beside it.',
+          },
         },
         {
           name: 'series',
@@ -221,7 +223,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
       labels: { singular: 'Passage', plural: 'Passages' },
       admin: {
         description:
-          'Leave the chapter empty for a whole book, or the verses empty for whole chapters.',
+          'Optional. Leave the chapter empty for a whole book, or the verses empty for whole ' +
+          'chapters.',
       },
       fields: [
         {
@@ -253,7 +256,11 @@ export const Sermons: CollectionConfig<'sermons'> = {
       index: true,
       // A recording belongs to one sermon, so a copy of a sermon starts without one
       hooks: { beforeDuplicate: [() => null] },
-      admin: { description: 'The recording, an MP3 or M4A. Each recording belongs to one sermon.' },
+      admin: {
+        description:
+          'Optional. The recording, an MP3 or M4A. Each recording belongs to one sermon. ' +
+          'Without one, its page says there’s no recording, and the podcast leaves it out.',
+      },
     },
     {
       name: 'description',
@@ -262,7 +269,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
       maxLength: 2000,
       admin: {
         description:
-          'A few sentences, shown under the player, in search results and in the podcast.',
+          'Optional. A few sentences, shown under the player, in search results and in the ' +
+          'podcast.',
       },
     },
     {

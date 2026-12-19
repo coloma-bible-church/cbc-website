@@ -228,6 +228,81 @@ describe('the other sections', () => {
   })
 })
 
+describe('every section’s words', () => {
+  it('have curly quotes, as the site shows words everywhere, and addresses stay as typed', () => {
+    const { container } = draw(
+      [
+        { ...heading, intro: `We're "sent."` },
+        { id: 'b1', blockType: 'band', color: 'navy', label: "God's", text: "It's his.\n\nAll." },
+        { id: 'b2', blockType: 'band', color: 'accent', heading: "Who We're Sending", text: 'x' },
+        {
+          id: 'p',
+          blockType: 'photoAndText',
+          photo: photo(2),
+          photoSide: 'right',
+          heading: "Kenya's Schools",
+          text: "Write to o'brien@example.com or see https://example.com/kenya's.",
+          buttons: [{ label: "Give to Kenya's Schools", url: '/give' }],
+        },
+        {
+          id: 'r',
+          blockType: 'photoRows',
+          heading: "Who's Sent",
+          rows: [
+            {
+              heading: "The Smiths' Family",
+              detail: "Kenya, '26",
+              lines: [{ text: '"Go."' }],
+              photo: photo(3),
+            },
+          ],
+        },
+        {
+          id: 'q',
+          blockType: 'questions',
+          heading: "What's Next?",
+          items: [{ title: "Who's going?", text: "We're going." }],
+        },
+        {
+          id: 'i',
+          blockType: 'invitation',
+          heading: "Let's Go",
+          button: { label: "Let's Go", url: '/about' },
+        },
+      ],
+      "Missions' Page",
+    )
+    const text = container.textContent ?? ''
+    expect(text.replace(/o'brien@example\.com|https:\/\/example\.com\/kenya's/g, '')).not.toMatch(
+      /['"]/,
+    )
+    expect(screen.getByRole('heading', { level: 1, name: 'Missions’ Page' })).toBeTruthy()
+    for (const name of [
+      'God’s',
+      'Who We’re Sending',
+      'Kenya’s Schools',
+      'Who’s Sent',
+      'What’s Next?',
+    ]) {
+      expect(screen.getByRole('heading', { level: 2, name })).toBeTruthy()
+    }
+    expect(screen.getByRole('heading', { level: 3, name: 'The Smiths’ Family' })).toBeTruthy()
+    expect(screen.getByRole('region', { name: 'Let’s Go' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'Give to Kenya’s Schools' })).toBeTruthy()
+    for (const words of [
+      'We’re “sent.”',
+      'It’s his.',
+      'Kenya, ’26',
+      '“Go.”',
+      'Who’s going?',
+      'We’re going.',
+      "Write to o'brien@example.com or see https://example.com/kenya's.",
+    ]) {
+      expect(screen.getByText(words)).toBeTruthy()
+    }
+  })
+})
+
 describe('a Text section’s links', () => {
   // Rich text as the editor saves it, cut down to what the check reads
   const words = (text: string) => ({ type: 'text', text })

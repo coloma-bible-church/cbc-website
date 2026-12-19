@@ -6,6 +6,7 @@ import { permanentRedirect } from 'next/navigation'
 import React from 'react'
 
 import { LivePreviewListener } from '@/components/LivePreviewListener'
+import { PastLastPage } from '@/components/PastLastPage'
 import { Section } from '@/components/Section'
 import { LiveResults, LiveSearchProvider } from '@/components/Sermons/LiveResults'
 import { SermonCard } from '@/components/Sermons/SermonCard'
@@ -32,6 +33,7 @@ import { getSermonsContent, getSermonsPage, withSermonsDefaults } from '@/Sermon
 import { SERMONS_DESCRIPTION } from '@/SermonsPage/defaults'
 import { SERMONS_PHOTOS } from '@/SermonsPage/images'
 import { getPreviewUser } from '@/utilities/drafts'
+import { EMPTY } from '@/utilities/emptyStates'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { payloadClient } from '@/utilities/payloadClient'
 
@@ -46,7 +48,7 @@ const hasFilters = (query: SermonQuery) => isFiltered({ ...query, q: undefined }
 // “zzqxv”."
 function summary(query: SermonQuery, { docs, page, totalDocs }: SermonResults): string {
   if (!totalDocs) {
-    if (!query.q) return isFiltered(query) ? 'No sermons match this search.' : 'No sermons yet.'
+    if (!query.q) return isFiltered(query) ? 'No sermons match this search.' : EMPTY.sermons
     // The words searched for don't match on their own, or not together with the filters
     return `No sermons match “${query.q}”${hasFilters(query) ? ' with these filters' : ''}.`
   }
@@ -162,12 +164,11 @@ export default async function SermonsPage({ searchParams }: Args) {
                 <SermonList headingLevel="h3" sermons={results.docs} />
               ) : (
                 results.totalDocs > 0 && (
-                  <p>
-                    There are no more sermons after page {results.totalPages}.{' '}
-                    <Link className="underline" href={sermonListPath(query)}>
-                      Back to the first page
-                    </Link>
-                  </p>
+                  <PastLastPage
+                    firstPage={sermonListPath(query)}
+                    lastPage={results.totalPages}
+                    noun="sermons"
+                  />
                 )
               )}
               {!results.totalDocs && isFiltered(query) && (

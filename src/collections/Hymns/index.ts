@@ -5,18 +5,14 @@ import { anyone } from '../../access/anyone'
 import { editorsOf, hiddenUnlessReader } from '../../access/byRole'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { YOUTUBE_URL_ERROR, isYouTubeUrl } from '../../hymns/youtube'
-import { fromLocal, localDate } from '../../sermons/services'
+import { dayOf, fromLocal } from '../../utilities/churchTime'
 import { revalidateDeletedHymn, revalidateHymns } from './hooks/revalidateHymns'
 
 /**
  * A day stored as noon in Coloma, so hymns introduced the same day sort by when they were added. A
  * bare YYYY-MM-DD is that day; the date picker sends noon UTC of the day picked, the same day here.
  */
-const noonOn = (value: Date | string) => {
-  const day =
-    typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : localDate(value)
-  return fromLocal(day, '12:00').toISOString()
-}
+const noonOn = (value: Date | string) => fromLocal(dayOf(value), '12:00').toISOString()
 
 const storeAsDay: FieldHook = ({ value }) =>
   (typeof value === 'string' || value instanceof Date) && !Number.isNaN(new Date(value).getTime())

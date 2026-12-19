@@ -1,4 +1,4 @@
-import Link from '@/components/Link'
+import Link, { isOnSite } from '@/components/Link'
 import React from 'react'
 
 import { Button, type ButtonProps } from '@/components/ui/button'
@@ -9,23 +9,21 @@ export type { ButtonLinkData }
 
 /**
  * A button that goes to a page on this site (/about#services) or another address (https://…,
- * mailto:, tel:), as the editors typed it in "Goes to". Another address opens in the same tab,
- * without telling it which page the visitor came from.
+ * mailto:, tel:), as the editors typed it in "Goes to". Another address opens in the same tab, as
+ * any link does, and learns only the site's address, not which page the visitor came from (the
+ * site's Referrer-Policy, next.config.ts).
  */
 export const ButtonLink: React.FC<{
   link: ButtonLinkData
   variant?: ButtonProps['variant']
   className?: string
 }> = ({ link, variant, className }) => {
-  const onSite = link.href.startsWith('/') || link.href.startsWith('#')
   return (
     <Button asChild className={className} variant={variant}>
-      {onSite ? (
+      {isOnSite(link.href) ? (
         <Link href={link.href}>{link.label}</Link>
       ) : (
-        <a href={link.href} rel="noopener noreferrer">
-          {link.label}
-        </a>
+        <a href={link.href}>{link.label}</a>
       )}
     </Button>
   )

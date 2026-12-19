@@ -1,5 +1,6 @@
 // What the Resources page shows: the Resources page global, the newest hymns and the newest
-// bulletins, made into the sections' view model (./types).
+// bulletins, made into the sections' view model (./types). Its words have curly quotes, as everywhere
+// on the site (curlyQuotes); a bulletin's title is its date, so it has none to curl.
 import type { Payload, TypedUser } from 'payload'
 
 import { getBulletins, type BulletinSummary } from '@/bulletins/queries'
@@ -86,12 +87,12 @@ export function toResourcesContent({
 }): ResourcesContent {
   return {
     hero: {
-      heading: page.hero?.heading ?? '',
+      heading: curlyQuotes(page.hero?.heading ?? ''),
       photo: mediaPhoto(page.hero?.photo) ?? photos.hero,
     },
-    hymns: { heading: page.hymns?.heading ?? '', hymns: toResourcesHymns(hymns) },
+    hymns: { heading: curlyQuotes(page.hymns?.heading ?? ''), hymns: toResourcesHymns(hymns) },
     bulletins: {
-      heading: page.bulletins?.heading ?? '',
+      heading: curlyQuotes(page.bulletins?.heading ?? ''),
       bulletins: toResourcesBulletins(bulletins),
     },
   }

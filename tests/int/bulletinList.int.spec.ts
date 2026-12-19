@@ -205,6 +205,11 @@ describe('FeaturedBulletin', () => {
     const picture = region.querySelector('a[aria-hidden="true"]')!
     expect(picture.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
     expect(picture.getAttribute('tabindex')).toBe('-1')
+    // Both open it in the same tab, so neither needs a rel
+    for (const link of [links[0], picture]) {
+      expect(link.hasAttribute('target')).toBe(false)
+      expect(link.hasAttribute('rel')).toBe(false)
+    }
     expect(picture.querySelector('img')?.getAttribute('alt')).toBe('')
     // At the top of the page, so not left until it's scrolled to
     expect(picture.querySelector('img')?.hasAttribute('loading')).toBe(false)
@@ -230,7 +235,8 @@ describe('FeaturedBulletin', () => {
     render(createElement(FeaturedBulletin, { bulletin: bulletin('2026-12-13', PREVIEW) }))
     const heading = screen.getByRole('heading', { level: 2, name: 'This week’s bulletin' })
     expect(heading.className).toContain('text-h3')
-    // Poppins comes in Thin and SemiBold only, so a lighter weight of it would be Thin
+    // Poppins comes in Thin and SemiBold only, so a lighter weight of it would be Thin. Only the
+    // size, as the button's own words say it's a PDF (fileDetails).
     const size = screen.getByText('(245 KB)')
     expect(size.className).toContain('font-sans')
   })
@@ -279,8 +285,20 @@ describe('BulletinList', () => {
     expect(links[1].querySelector('img')).toBeNull()
     const boxes = [...container.querySelectorAll('[data-bulletin-page]')]
     expect(boxes.map(shape)).toEqual(['aspect-[11/8.5] w-full', 'aspect-[11/8.5] w-full'])
-    // The size, beside the link
-    expect(screen.getAllByText('245 KB')).toHaveLength(2)
+    // What the file is, under the link, as a sermon's recording says it ("MP3, 45 min, 40 MB"),
+    // for screen readers too
+    const details = screen.getAllByText('PDF, 245 KB')
+    expect(details).toHaveLength(2)
+    expect(details[0].closest('[aria-hidden]')).toBeNull()
+    expect(container.textContent).not.toContain('·')
+  })
+
+  it('says nothing of a file whose size isn’t known', () => {
+    const { container } = render(
+      createElement(BulletinList, { bulletins: [{ ...bulletin('2026-12-06'), filesize: null }] }),
+    )
+    expect(container.querySelector('li p')).toBeNull()
+    expect(container.textContent).not.toContain('PDF,')
   })
 })
 

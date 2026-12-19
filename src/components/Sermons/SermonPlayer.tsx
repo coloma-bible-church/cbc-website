@@ -1,10 +1,10 @@
 import React from 'react'
 
 import type { SermonAudio } from '@/payload-types'
-import { formatDuration, sermonAudioPath, storedFileURL } from '@/sermons/urls'
+import { sermonAudioPath, storedFileURL } from '@/sermons/urls'
+import { fileDetails } from '@/utilities/fileDetails'
 import { cn } from '@/utilities/ui'
 import { DownloadAudioLink } from './DownloadAudioLink'
-import { formatFileSize } from './format'
 import { SermonListen } from './SermonListen'
 
 /**
@@ -36,10 +36,11 @@ export const SermonPlayer: React.FC<{
   const stored = storedFileURL(audio.url)
   const download = path && `${path}?download`
   // "Download Audio", as in the sermon lists, then what the file is: "(MP3, 45 min, 30 MB)"
-  const format = /\.m4a$/i.test(audio.filename ?? '') ? 'M4A' : 'MP3'
-  const details = [format, formatDuration(audio.duration), formatFileSize(audio.filesize)]
-    .filter(Boolean)
-    .join(', ')
+  const details = fileDetails({
+    type: /\.m4a$/i.test(audio.filename ?? '') ? 'M4A' : 'MP3',
+    seconds: audio.duration,
+    bytes: audio.filesize,
+  })
 
   // Played from the site's address, as the cards play it, so the two share its remembered place
   // and are one sermon to the player; a recording without one yet plays from where it's stored

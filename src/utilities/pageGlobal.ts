@@ -153,8 +153,8 @@ export const heroPhoto = (): UploadField =>
     name: 'photo',
     label: 'Photo',
     description:
-      'A wide photo, at least 2000 pixels across. It’s darkened with navy so the words stand ' +
-      'out. Leave empty to use the built-in photo.',
+      'Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the ' +
+      'words stand out. Leave empty to use the built-in photo.',
   })
 
 /**
@@ -182,14 +182,16 @@ export function metaTab({
         maxLength: 160,
         admin: {
           description:
-            'What search results and shared links show under the page’s title. Leave empty to ' +
-            `use ${leftEmpty}`,
+            'Optional. What search results and shared links show under the page’s title. ' +
+            `Leave empty to use ${leftEmpty}`,
         },
       },
       photo({
         name: 'image',
         label: 'Picture for shared links',
-        description: `Shown when someone shares the ${pageName}. Leave empty to use the site’s usual picture.`,
+        description:
+          `Optional. Shown when someone shares the ${pageName}. Leave empty to use the site’s ` +
+          'usual picture.',
       }),
     ],
   }

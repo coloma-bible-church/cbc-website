@@ -71,7 +71,8 @@ describe('HymnsBand', () => {
     for (const link of links) {
       expect(link.getAttribute('target')).toBe('_blank')
       expect(link.getAttribute('rel')).toContain('noopener')
-      expect(link.textContent).toContain('(opens in a new tab)')
+      // With a space before the note, as every new-tab link has (NewTabNote)
+      expect(link.textContent).toBe('Watch on YouTube (opens in a new tab)')
     }
   })
 

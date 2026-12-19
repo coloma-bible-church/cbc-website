@@ -136,9 +136,9 @@ export const HomePage: GlobalConfig = {
               name: 'photo',
               label: 'Photo',
               description:
-                'Shown beside the words on a computer, and above them, cropped wide, on a phone. ' +
-                'In Media, set the photo’s focal point so the important part stays in view. ' +
-                'Leave empty to use the built-in photo.',
+                'Optional. Shown beside the words on a computer, and above them, cropped wide, ' +
+                'on a phone. In Media, set the photo’s focal point so the important part stays ' +
+                'in view. Leave empty to use the built-in photo.',
             }),
           ],
         },
@@ -170,8 +170,8 @@ export const HomePage: GlobalConfig = {
               hasMany: true,
               maxRows: 4,
               description:
-                'Up to four photos in a row under the band. Photos about 4 wide by 3 tall look ' +
-                'best. Leave empty to use the built-in photos.',
+                'Optional. Up to four photos in a row under the band. Photos about 4 wide by 3 ' +
+                'tall look best. Leave empty to use the built-in photos.',
             }),
           ],
         },

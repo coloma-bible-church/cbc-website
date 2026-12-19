@@ -3,10 +3,10 @@ import type { DateField, Field, Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { Sermons } from '@/collections/Sermons'
-import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
+import { KEEP_SERMON_TIME, sermonTime } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon } from '@/payload-types'
-import { importContext } from '@/sermons/importMapping'
-import { localDate } from '@/sermons/services'
+import { importContext, sermonDates } from '@/sermons/importMapping'
+import { localDate, SERVICES, serviceTime, type Service } from '@/sermons/services'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -35,6 +35,36 @@ describe('a sermon’s date in the form', () => {
     const { admin } = dateField(Sermons.fields)
     expect(admin?.date).toEqual({ pickerAppearance: 'dayOnly', displayFormat: 'MMMM d, yyyy' })
     expect(admin?.description).toBe('The day it was preached. Its service sets the time.')
+  })
+})
+
+describe('a service’s time', () => {
+  it('is the time SERVICES gives it, and noon for one it doesn’t know, as for Other', () => {
+    expect(SERVICES.map(({ value }) => [value, serviceTime(value)])).toEqual([
+      ['sunday-school', '09:45'],
+      ['morning', '11:00'],
+      ['evening', '18:00'],
+      ['other', '12:00'],
+    ])
+    for (const unknown of [null, undefined, '', 'vespers']) {
+      expect(serviceTime(unknown)).toBe('12:00')
+    }
+  })
+
+  // One lookup for both: a sermon saved in the admin and one the import times are at the same
+  // time for the same day and service
+  it('is the same for a sermon an editor saves and one the import brings in', () => {
+    const saved = (service: Service | null) =>
+      (sermonTime as unknown as (args: object) => Partial<Sermon>)({
+        context: {},
+        data: { date: picked('2026-12-06'), service },
+        operation: 'create',
+      }).date
+    const imported = sermonDates(
+      SERVICES.map(({ value }, i) => ({ legacyId: i, day: '2026-12-06', service: value })),
+    )
+    SERVICES.forEach(({ value }, i) => expect(saved(value), value).toBe(imported.get(i)))
+    expect(saved(null)).toBe(imported.get(SERVICES.findIndex(({ value }) => value === 'other')))
   })
 })
 

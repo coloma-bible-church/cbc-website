@@ -1,7 +1,9 @@
 import React from 'react'
 
 import { LinkArrowIcon } from '@/components/Icons'
+import { NewTabLink } from '@/components/NewTabLink'
 import { Section } from '@/components/Section'
+import { EMPTY } from '@/utilities/emptyStates'
 
 import type { HomeContent } from '../types'
 import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
@@ -20,16 +22,14 @@ export const HymnsPanel: React.FC<{ content: HomeContent['panels']['hymns'] }> =
         {content.hymns.map((hymn, index) => (
           <li key={`${hymn.title}-${index}`}>
             {hymn.youtubeUrl?.startsWith('https://') ? (
-              <a
+              <NewTabLink
                 className="underline underline-offset-4"
                 href={hymn.youtubeUrl}
-                rel="noopener"
-                target="_blank"
+                what="YouTube"
               >
                 {hymn.title}
-                <LinkArrowIcon className="ml-2 inline" size={16} />{' '}
-                <span className="sr-only">(YouTube, opens in a new tab)</span>
-              </a>
+                <LinkArrowIcon className="ml-2 inline" size={16} />
+              </NewTabLink>
             ) : (
               hymn.title
             )}
@@ -37,9 +37,7 @@ export const HymnsPanel: React.FC<{ content: HomeContent['panels']['hymns'] }> =
         ))}
       </ul>
     ) : (
-      <p className="mt-6 text-[1.5rem] leading-[1.35] text-balance">
-        New hymns will be listed here.
-      </p>
+      <p className="mt-6 text-[1.5rem] leading-[1.35] text-balance">{EMPTY.hymns}</p>
     )}
   </Section>
 )

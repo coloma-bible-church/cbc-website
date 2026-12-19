@@ -75,13 +75,19 @@ describe('the About page hero', () => {
 })
 
 describe('the constitution button', () => {
-  it('says when it opens a PDF', () => {
+  it('says when it opens a PDF, and that it opens in a new tab, as every new-tab link does', () => {
     render(
       createElement(ConstitutionButton, {
         constitution: { ...constitution, href: '/api/media/file/c.pdf', isFile: true },
       }),
     )
-    expect(screen.getByRole('link').textContent).toContain('PDF')
+    const pdf = screen.getByRole('link', {
+      name: 'Read Our Constitution (PDF, opens in a new tab)',
+    })
+    expect(pdf.getAttribute('target')).toBe('_blank')
+    cleanup()
+    render(createElement(ConstitutionButton, { constitution }))
+    expect(screen.getByRole('link').textContent).toBe('Read Our Constitution (opens in a new tab)')
   })
 
   it('draws nothing with no constitution', () => {
@@ -206,9 +212,11 @@ describe('what we believe', () => {
         constitution,
       }),
     )
-    expect(screen.getByRole('link', { name: /Read the Full Statement/ }).getAttribute('href')).toBe(
-      '/api/media/file/s.pdf',
-    )
+    const statement = screen.getByRole('link', {
+      name: 'Read the Full Statement (PDF) (opens in a new tab)',
+    })
+    expect(statement.getAttribute('href')).toBe('/api/media/file/s.pdf')
+    expect(statement.getAttribute('target')).toBe('_blank')
     expect(constitutionLink()).toHaveLength(1)
   })
 })

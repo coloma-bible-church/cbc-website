@@ -4,7 +4,8 @@ import { localDate } from '@/utilities/churchTime'
 // src/utilities/churchTime.ts. These stay here too, for the files that still import them from here.
 export { TIME_ZONE, addDays, fromLocal, localDate } from '@/utilities/churchTime'
 
-// When each kind of recording happens; used to order same-day sermons and to time imported ones
+// When each kind of recording happens: a sermon's date is at its service's time (serviceTime),
+// which orders sermons on the same day
 export const SERVICES = [
   { value: 'sunday-school', label: 'Sunday School', time: '09:45' },
   { value: 'morning', label: 'Morning worship', time: '11:00' },
@@ -13,6 +14,14 @@ export const SERVICES = [
 ] as const
 
 export type Service = (typeof SERVICES)[number]['value']
+
+/**
+ * When a sermon at this service was preached, in Coloma: "18:00". Noon for a service it doesn't
+ * know, as for Other. The one lookup for both a saved sermon's time (the sermonTime hook) and the
+ * import's times (sermonDates in src/sermons/importMapping.ts).
+ */
+export const serviceTime = (service: string | null | undefined): string =>
+  SERVICES.find(({ value }) => value === service)?.time ?? '12:00'
 
 /** "the-lines-that-have-fallen-for-us" */
 export function kebab(text: string): string {

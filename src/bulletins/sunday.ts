@@ -2,13 +2,13 @@
 // The server runs in UTC, so nothing here uses the computer's own time zone.
 
 import {
-  TIME_ZONE,
   WEEKDAYS,
   addDays,
   dayOf,
   fromLocal,
   fullDate,
   localDate,
+  localTime,
   weekdayIndex,
 } from '@/utilities/churchTime'
 import { formatTimeOfDay } from '@/utilities/clock'
@@ -64,13 +64,6 @@ export const bulletinTitle = (day: string): string => fullDate(day)
  */
 export const bulletinFilename = (day: string): string => `${day}-bulletin.pdf`
 
-const clockFormat = new Intl.DateTimeFormat('en-US', {
-  timeZone: TIME_ZONE,
-  hourCycle: 'h23',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
 /**
  * The Sunday whose snapshot is due at `now`, as YYYY-MM-DD: on a Sunday in Coloma from 10:30 up to
  * (not including) noon. Null at any other time, when the snapshot task does nothing.
@@ -78,7 +71,7 @@ const clockFormat = new Intl.DateTimeFormat('en-US', {
 export function snapshotSunday(now: Date): string | null {
   const day = localDate(now)
   if (weekdayOf(day) !== 'Sunday') return null
-  const clock = clockFormat.format(now)
+  const clock = localTime(now)
   return clock >= SNAPSHOT_FROM && clock < SNAPSHOT_UNTIL ? day : null
 }
 
@@ -89,7 +82,7 @@ export function snapshotSunday(now: Date): string | null {
 export function lastSnapshotSunday(now: Date): string {
   const today = localDate(now)
   const daysSinceSunday = weekdayIndex(today)
-  if (daysSinceSunday === 0 && clockFormat.format(now) >= SNAPSHOT_UNTIL) return today
+  if (daysSinceSunday === 0 && localTime(now) >= SNAPSHOT_UNTIL) return today
   return addDays(today, -(daysSinceSunday || 7))
 }
 

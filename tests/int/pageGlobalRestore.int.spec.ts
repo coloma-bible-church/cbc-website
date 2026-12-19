@@ -112,7 +112,8 @@ describe('the five fixed pages in the admin', () => {
       const description = fieldNamed(meta.fields, 'description')
       expect(description).toMatchObject({ type: 'textarea', maxLength: 160 })
       expect((description as { admin: { description: string } }).admin.description).toBe(
-        'What search results and shared links show under the page’s title. Leave empty to use ' +
+        'Optional. What search results and shared links show under the page’s title. Leave ' +
+          'empty to use ' +
           (standard
             ? `“${standard}”`
             : 'one made from the address and service times in Site settings.'),
@@ -122,8 +123,8 @@ describe('the five fixed pages in the admin', () => {
         relationTo: 'media',
         admin: {
           description:
-            `Shown when someone shares the ${pageName}. Leave empty to use the site’s usual ` +
-            `picture. ${PHOTO_ALT_NOTE}`,
+            `Optional. Shown when someone shares the ${pageName}. Leave empty to use the ` +
+            `site’s usual picture. ${PHOTO_ALT_NOTE}`,
         },
       })
     }

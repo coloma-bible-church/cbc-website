@@ -188,7 +188,8 @@ export const AboutPage: GlobalConfig = {
                   name: 'photo',
                   label: 'Photo',
                   description:
-                    'About 2 wide by 1 tall looks best. Leave empty to use the built-in photo.',
+                    'Optional. About 2 wide by 1 tall looks best. Leave empty to use the ' +
+                    'built-in photo.',
                 }),
               ],
             },
@@ -271,7 +272,8 @@ export const AboutPage: GlobalConfig = {
               name: 'file',
               label: 'PDF',
               description:
-                'Upload the constitution as a PDF (or choose one already in Media). If there’s a PDF here, the buttons open it.',
+                'Optional. Upload the constitution as a PDF (or choose one already in Media). If ' +
+                'there’s a PDF here, the buttons open it.',
             }),
             {
               name: 'url',
@@ -284,8 +286,8 @@ export const AboutPage: GlobalConfig = {
               },
               admin: {
                 description:
-                  'Used only if there’s no PDF above. Another website starts with https://. ' +
-                  'With neither, the buttons disappear.',
+                  'Optional. Used only if there’s no PDF above. Another website starts with ' +
+                  'https://. With neither, the buttons disappear.',
               },
             },
           ],

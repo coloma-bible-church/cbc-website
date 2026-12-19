@@ -1,5 +1,6 @@
 // What the home page shows: the Home page global, with the service times from Site settings, the
-// newest bulletin, sermon and hymns, made into the sections' view model (./types).
+// newest bulletin, sermon and hymns, made into the sections' view model (./types). Its words have
+// curly quotes, as everywhere on the site (curlyQuotes); paragraphs get theirs where they're drawn.
 import type { Payload, TypedUser } from 'payload'
 
 import { getLatestBulletin, type BulletinSummary } from '@/bulletins/queries'
@@ -67,7 +68,7 @@ export function withHomeDefaults(doc: Partial<HomePage> | null | undefined): Hom
 /** Site settings' services, in their order: short names and times as the home page shows them */
 export function homeServiceTimes(settings: Partial<SiteSetting> | null | undefined) {
   return (settings?.serviceTimes ?? []).flatMap((service): HomeServiceTime[] => {
-    const name = serviceShortName(service)
+    const name = curlyQuotes(serviceShortName(service))
     return name && service.time ? [{ name, time: formatTime(service.time) }] : []
   })
 }
@@ -112,29 +113,34 @@ export function toHomeContent({
   const chosen = (community?.photos ?? []).flatMap((value) => mediaPhoto(value) ?? [])
   return {
     hero: {
-      heading: hero?.heading ?? '',
+      heading: curlyQuotes(hero?.heading ?? ''),
       photo: mediaPhoto(hero?.photo) ?? photos.hero,
       buttons: toLinks(hero?.buttons),
     },
     serviceTimes: homeServiceTimes(settings),
     mission: home.mission ?? '',
     whatToExpect: {
-      heading: whatToExpect?.heading ?? '',
+      heading: curlyQuotes(whatToExpect?.heading ?? ''),
       intro: whatToExpect?.intro ?? '',
-      items: (whatToExpect?.items ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
+      items: (whatToExpect?.items ?? []).flatMap(({ text }) =>
+        text?.trim() ? [curlyQuotes(text.trim())] : [],
+      ),
       ...(button ? { button } : {}),
       photo: mediaPhoto(whatToExpect?.photo) ?? photos.whatToExpect,
     },
     community: {
-      heading: community?.heading ?? '',
-      text: community?.text ?? '',
+      heading: curlyQuotes(community?.heading ?? ''),
+      text: curlyQuotes(community?.text ?? ''),
       photos: chosen.length ? chosen : photos.community,
     },
     panels: {
-      bulletin: { heading: panels?.bulletinHeading ?? '', bulletin: toHomeBulletin(bulletin) },
+      bulletin: {
+        heading: curlyQuotes(panels?.bulletinHeading ?? ''),
+        bulletin: toHomeBulletin(bulletin),
+      },
       // As the sermon lists have it, for the same card as the Sermons page's latest sermon
-      sermon: { heading: panels?.sermonHeading ?? '', sermon: sermon ?? null },
-      hymns: { heading: panels?.hymnsHeading ?? '', hymns: toHomeHymns(hymns) },
+      sermon: { heading: curlyQuotes(panels?.sermonHeading ?? ''), sermon: sermon ?? null },
+      hymns: { heading: curlyQuotes(panels?.hymnsHeading ?? ''), hymns: toHomeHymns(hymns) },
     },
   }
 }

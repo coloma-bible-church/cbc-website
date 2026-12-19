@@ -55,15 +55,18 @@ describe('ButtonLink', () => {
     return element
   }
 
-  it('goes to another address in the same tab, without passing it this page or the window', () => {
+  // The site's Referrer-Policy already tells another site only this one's address, not the page,
+  // and a link in the same tab leaves no window behind, so a rel would add nothing
+  it('goes to another address in the same tab, as any link does', () => {
     for (const href of [
       'https://example.org/give',
       'mailto:office@example.org',
       'tel:+12695550100',
+      '//example.org/give',
     ]) {
       const element = link(href)
       expect(element.getAttribute('href')).toBe(href)
-      expect(element.getAttribute('rel'), href).toBe('noopener noreferrer')
+      expect(element.hasAttribute('rel'), href).toBe(false)
       expect(element.hasAttribute('target')).toBe(false)
     }
   })

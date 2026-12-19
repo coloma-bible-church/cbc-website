@@ -4,6 +4,7 @@ import React from 'react'
 import { Section } from '@/components/Section'
 import { SermonCard } from '@/components/Sermons/SermonCard'
 import { Button } from '@/components/ui/button'
+import { EMPTY } from '@/utilities/emptyStates'
 
 import type { HomeContent } from '../types'
 import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
@@ -32,7 +33,7 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
           <SermonCard headingLevel="h3" look="home" sermon={sermon} />
         </div>
       ) : (
-        <p className="mt-6 text-balance">Sermons will be listed here once they’re published.</p>
+        <p className="mt-6 text-balance">{EMPTY.sermons}</p>
       )}
       <Button asChild className="mt-7">
         <Link href="/sermons">View All Sermons</Link>

@@ -1,6 +1,7 @@
 import React from 'react'
 
 import { Section } from '@/components/Section'
+import { EMPTY } from '@/utilities/emptyStates'
 
 import type { ResourcesContent } from '../types'
 import { HymnCard } from './HymnCard'
@@ -33,9 +34,7 @@ export const HymnsBand: React.FC<{ content: ResourcesContent['hymns'] }> = ({ co
         ))}
       </div>
     ) : (
-      <p className="mt-8 text-center text-body text-balance lg:mt-12">
-        New hymns will be listed here.
-      </p>
+      <p className="mt-8 text-center text-body text-balance lg:mt-12">{EMPTY.hymns}</p>
     )}
   </Section>
 )

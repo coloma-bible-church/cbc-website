@@ -432,7 +432,7 @@ describe('sermon navigation', () => {
       // Only a draft is from "other"
       const markup = await html(ServicePage(pageArgs({ service: 'other' })))
       expect(markup).toContain('Other</h1>')
-      expect(markup).toContain('No sermons yet</h2>')
+      expect(markup).toContain('No sermons yet.</h2>')
       expect(markup).not.toContain('Secret Draft')
       // The filter choices answer it, without a query
       expect(find).not.toHaveBeenCalled()
@@ -571,7 +571,7 @@ describe('sermon navigation', () => {
       for (const title of ['Coming Soon', 'Not Started']) {
         const markup = await html(series.default(pageArgs({ slug: slugs[title] })))
         expect(markup).toContain(`${title}</h1>`)
-        expect(markup).toContain('No sermons yet</h2>')
+        expect(markup).toContain('No sermons yet.</h2>')
         expect(markup).not.toContain('Secret Draft')
         expect(markup).not.toContain('Sort sermons')
         expect(await series.generateMetadata(pageArgs({ slug: slugs[title] }))).toMatchObject({
@@ -579,7 +579,7 @@ describe('sermon navigation', () => {
         })
       }
       const carl = await html(speaker.default(pageArgs({ slug: slugs['Carl Draft'] })))
-      expect(carl).toContain('No sermons yet</h2>')
+      expect(carl).toContain('No sermons yet.</h2>')
     })
 
     it('are not found for any other slug', async () => {

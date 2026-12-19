@@ -6,6 +6,7 @@ import React from 'react'
 import { indexOrder, SermonIndex, sortEntries } from '@/components/Sermons/SermonIndex'
 import { getSermonFacets, withoutEmptyParams, type SearchParams } from '@/sermons/queries'
 import { SPEAKERS_LIST_PATH, speakerPath } from '@/sermons/urls'
+import { EMPTY } from '@/utilities/emptyStates'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
 const TITLE = 'Sermons by speaker'
@@ -27,7 +28,7 @@ export default async function SpeakersListPage({ searchParams }: Args = {}) {
 
   return (
     <SermonIndex
-      empty="No speakers yet."
+      empty={EMPTY.speakers}
       entries={entries}
       sort={{ order, path: SPEAKERS_LIST_PATH }}
       title={TITLE}

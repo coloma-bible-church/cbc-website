@@ -32,12 +32,16 @@ export function localDate(date: Date | string): string {
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
+/** Whether a value is a bare day, YYYY-MM-DD, rather than an instant */
+export const isDay = (value: unknown): value is string =>
+  typeof value === 'string' && DAY_PATTERN.test(value)
+
 /**
  * The day a date is on in Coloma, as YYYY-MM-DD: a bare YYYY-MM-DD is that day, and an instant
  * (a Date, or an ISO time) is the day it is here
  */
 export function dayOf(date: Date | string): string {
-  return typeof date === 'string' && DAY_PATTERN.test(date) ? date : localDate(date)
+  return isDay(date) ? date : localDate(date)
 }
 
 /** The date some days before or after a YYYY-MM-DD date */
@@ -66,6 +70,20 @@ const wallClockFormat = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: 'numeric',
 })
+
+// Built once, since building a formatter is slow: the events pages write a time for each event
+const localTimeFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIME_ZONE,
+  hourCycle: 'h23',
+  hour: '2-digit',
+  minute: '2-digit',
+})
+
+/**
+ * The time of day an instant is in Coloma, 24-hour: "09:45". Written so as text it sorts and
+ * compares as the times do ("09:45" < "18:00"); src/utilities/clock.ts writes one for people.
+ */
+export const localTime = (date: Date | string): string => localTimeFormat.format(new Date(date))
 
 /** The instant at which a local date and time (in the church's time zone) happens */
 export function fromLocal(date: string, time: string): Date {
