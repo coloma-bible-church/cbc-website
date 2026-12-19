@@ -6,6 +6,7 @@ import { slugField } from 'payload'
 import { addressSlug } from '../fields/addressSlug'
 import { photo } from '../fields/photo'
 import { capPublicReads } from '../hooks/capPublicReads'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 import { kebab } from '../sermons/services'
 import { speakerPath } from '../sermons/urls'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
@@ -25,7 +26,7 @@ export const Speakers: CollectionConfig<'speakers'> = {
   },
   admin: {
     hidden: hiddenUnlessReader('speakers'),
-    group: 'Sermons',
+    group: MENU_GROUPS.sermons,
     useAsTitle: 'name',
     defaultColumns: ['name', 'role'],
   },

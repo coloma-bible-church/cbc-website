@@ -19,7 +19,9 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { canEdit } from '@/access/roles'
 import { photo } from '@/fields/photo'
+import { HERO_PHOTO_SIZE, withWidePhotoWarning } from '@/fields/warnings'
 import type { Config } from '@/payload-types'
+import { MENU_GROUPS } from './adminMenu'
 import { globalTag, MEDIA_TAG } from './cacheTags'
 import { draftOptions } from './drafts'
 import { previewPath } from './generatePreviewPath'
@@ -121,8 +123,9 @@ export const revalidatePageGlobal =
 
 /**
  * What every fixed page's global has besides its label and fields: who sees, reads and changes it
- * (src/access/byRole.ts), its live preview of `path`, drafts and versions, its hooks, and its
- * description in the admin, which ends with how to go back to an older version.
+ * (src/access/byRole.ts), its place in the admin menu's Website group, its live preview of `path`,
+ * drafts and versions, its hooks, and its description in the admin, which ends with how to go back
+ * to an older version.
  */
 export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: string) {
   const preview = () => previewPath(path)
@@ -130,6 +133,7 @@ export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: 
     slug,
     admin: {
       hidden: hiddenUnlessReader(slug),
+      group: MENU_GROUPS.website,
       description: `${description} ${RESTORE_HINT}`,
       livePreview: { url: preview },
       preview,
@@ -147,15 +151,20 @@ export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: 
   } satisfies Omit<GlobalConfig, 'fields'>
 }
 
-/** The photo at the top of each fixed page, under its heading in "Top of the page" */
+/**
+ * The photo at the top of each fixed page, under its heading in "Top of the page", which warns
+ * when the photo chosen doesn't suit the wide band there
+ */
 export const heroPhoto = (): UploadField =>
-  photo({
-    name: 'photo',
-    label: 'Photo',
-    description:
-      'Optional. A wide photo, at least 2000 pixels across. It’s darkened with navy so the ' +
-      'words stand out. Leave empty to use the built-in photo.',
-  })
+  withWidePhotoWarning(
+    photo({
+      name: 'photo',
+      label: 'Photo',
+      description:
+        `Optional. A wide photo, ${HERO_PHOTO_SIZE}. It’s darkened with navy so the words ` +
+        'stand out. Leave empty to use the built-in photo.',
+    }),
+  )
 
 /**
  * The "Search engines and sharing" tab, worded alike on every fixed page. `pageName` is the page

@@ -74,8 +74,8 @@ export const AboutPage: GlobalConfig = {
                   defaultValue: ABOUT_DEFAULTS.why.text,
                   admin: {
                     description:
-                      'The words in the navy band, beside the big WHY. A blank line starts a new ' +
-                      'paragraph.',
+                      'The words in the navy band, beside the big WHY. They also appear in the navy band on ' +
+                      'the home page. A blank line starts a new paragraph.',
                   },
                 },
               ],
@@ -152,13 +152,6 @@ export const AboutPage: GlobalConfig = {
                     description:
                       'Optional. Leave empty to use the service’s name in Site settings.',
                   },
-                },
-                {
-                  // No longer read or shown: the time comes from Site settings. A later release
-                  // drops its column, once no live build reads it.
-                  name: 'time',
-                  type: 'text',
-                  admin: { hidden: true },
                 },
                 {
                   name: 'lines',

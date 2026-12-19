@@ -1,0 +1,30 @@
+@import '@payloadcms/ui/scss';
+
+// The region itself has no box: empty, it takes no room, and it stays on the page for screen
+// readers to watch
+.field-warning {
+  // In the help's type (Payload's .field-description), colored like Payload's warning banners, with
+  // a bar down its side that high contrast mode keeps
+  &__note {
+    gap: base(0.25);
+    align-items: flex-start;
+    margin: base(0.25) 0 0;
+    padding: base(0.25) base(0.5);
+    border-left: 3px solid var(--theme-warning-500);
+    border-radius: var(--style-radius-s);
+    background: var(--theme-warning-100);
+    color: var(--theme-warning-800);
+  }
+
+  &__icon {
+    flex: none;
+    width: 1.15em;
+    height: 1.15em;
+    margin-top: 0.1em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+}

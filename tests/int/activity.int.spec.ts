@@ -574,7 +574,7 @@ describe('the activity log', () => {
     })
   })
 
-  it('records a change to the header, a global', async () => {
+  it('records a change to the header, a global, by its name in the admin', async () => {
     await payload.updateGlobal({
       slug: 'header',
       data: { navItems: [{ link: { url: '/sermons', label: 'Sermons' } }] },
@@ -585,7 +585,7 @@ describe('the activity log', () => {
       action: 'updated',
       itemType: 'header',
       docId: null,
-      title: 'Header',
+      title: 'Menu links',
       changedFields: ['navItems'],
       who: ED,
       audience: 'editors',
@@ -1046,6 +1046,6 @@ describe('the activity log', () => {
         'voiceprints',
       ].sort(),
     )
-    expect(logged).toEqual(expect.arrayContaining(['header', 'footer', 'payload-folders']))
+    expect(logged).toEqual(expect.arrayContaining(['header', 'site-settings', 'payload-folders']))
   })
 })

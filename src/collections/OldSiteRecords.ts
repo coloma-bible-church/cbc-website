@@ -3,6 +3,7 @@ import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 import { hiddenUnlessReader, readersOf } from '../access/byRole'
 import type { OldSiteRecord as OldSiteRecordDoc } from '../payload-types'
 import { searchTextOf } from '../sermons/oldSite'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 
 // On update, data holds only the fields being changed
 const setSearchText: CollectionBeforeChangeHook<OldSiteRecordDoc> = ({ data, originalDoc }) => {
@@ -26,8 +27,9 @@ export const OldSiteRecords: CollectionConfig<'old-site-records'> = {
   },
   admin: {
     hidden: hiddenUnlessReader('old-site-records'),
-    // Only of use for looking back at the old site, so kept apart from the sermons, at the bottom
-    group: 'Archive',
+    // Only of use for looking back at the old site, so kept apart from the sermons, at the end of
+    // the menu
+    group: MENU_GROUPS.admin,
     useAsTitle: 'title',
     defaultColumns: ['title', 'kind', 'oldId'],
     listSearchableFields: ['title', 'searchText'],

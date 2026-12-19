@@ -4,6 +4,7 @@ import React from 'react'
 import { BULLETINS_PATH } from '@/bulletins/paths'
 import { BulletinPage } from '@/components/BulletinPage'
 import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
+import { NewTabLink } from '@/components/NewTabLink'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 import { EMPTY } from '@/utilities/emptyStates'
@@ -35,7 +36,11 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
               className="sm:w-[calc((100%-3rem)/3)] sm:max-w-64 lg:w-64"
               key={`${bulletin.href}-${index}`}
             >
-              <a className="group flex min-h-11 flex-col items-center gap-3" href={bulletin.href}>
+              <NewTabLink
+                className="group flex min-h-11 flex-col items-center gap-3"
+                href={bulletin.href}
+                what="PDF"
+              >
                 <BulletinPage
                   // The same box for each, picture or icon, so the Sundays under them line up
                   className="w-36"
@@ -46,7 +51,7 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
                 <span className="text-[0.9375rem] text-balance group-hover:underline">
                   <BulletinLabel bulletin={bulletin} />
                 </span>
-              </a>
+              </NewTabLink>
             </li>
           ))}
         </ul>

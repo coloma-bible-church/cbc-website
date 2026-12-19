@@ -10,13 +10,9 @@ import {
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { currentRoles, OLD_ROLES, ROLE_OPTIONS } from '@/access/roles'
+import { ROLE_OPTIONS, rolesOf } from '@/access/roles'
 import { DashboardShortcuts } from '@/components/DashboardShortcuts'
 import { NoAccess } from '@/components/NoAccess'
-import {
-  EDITOR_BECAME,
-  giveEditorsTheirRoles,
-} from '@/migrations/20261219_033138_editors_keep_their_access'
 import type { User } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -217,15 +213,7 @@ describe('user roles', () => {
 // roles") says: e, add, change, delete and publish; a, add only; r, read in the admin, drafts and
 // earlier versions included. Admins may do everything. Anyone else may only do what visitors may.
 const PAGE_GLOBALS = ['home-page', 'about-page', 'sermons-page', 'resources-page', 'contact-page']
-const PAGES = [
-  ...PAGE_GLOBALS,
-  'pages',
-  'media',
-  'payload-folders',
-  'header',
-  'footer',
-  'site-settings',
-]
+const PAGES = [...PAGE_GLOBALS, 'pages', 'media', 'payload-folders', 'header', 'site-settings']
 const SERMONS = ['sermons', 'sermon-audio', 'speakers', 'series']
 const OFFICE = ['bulletins', 'hymns', 'messages', 'groupme-posts']
 const MAY: Record<Exclude<Who, 'admin'>, { e?: string[]; a?: string[]; r?: string[] }> = {
@@ -240,9 +228,10 @@ const MAY: Record<Exclude<Who, 'admin'>, { e?: string[]; a?: string[]; r?: strin
 const VISITORS_READ: Record<string, Answer> = {
   ...Object.fromEntries([...PAGE_GLOBALS, 'pages', 'sermons'].map((slug) => [slug, 'published'])),
   ...Object.fromEntries(
-    ['media', 'speakers', 'series', 'bulletins', 'hymns', 'header', 'footer', 'site-settings'].map(
-      (slug) => [slug, 'all'],
-    ),
+    ['media', 'speakers', 'series', 'bulletins', 'hymns', 'header', 'site-settings'].map((slug) => [
+      slug,
+      'all',
+    ]),
   ),
 }
 // What only the site adds, or nobody changes, admins included
@@ -399,7 +388,6 @@ describe('what each role may do', () => {
         ...payload.config.globals.filter(visible).map(({ slug }) => slug),
       ].sort()
     }
-    // Not the Footer: hidden from everyone, its links are the Header's
     const ALL_GLOBALS = [...PAGE_GLOBALS, 'header', 'site-settings']
     const PAGES_SHOWN = ['pages', 'media', 'activity', ...ALL_GLOBALS]
     const OFFICE_SHOWN = ['bulletins', 'hymns', 'messages', 'groupme-posts', 'activity']
@@ -416,7 +404,7 @@ describe('what each role may do', () => {
   })
 
   it('lets each role do what it may, and stops it doing anything else', async () => {
-    // Pages: pages, the fixed pages, the header, footer and settings
+    // Pages: pages, the fixed pages, the header and settings
     const page = await payload.create({
       collection: 'pages',
       data: { title: 'Missions', slug: 'missions', layout: [] },
@@ -425,7 +413,7 @@ describe('what each role may do', () => {
       ...asUser(users.pages),
     })
     await payload.updateGlobal({
-      slug: 'footer',
+      slug: 'header',
       data: { navItems: [] },
       ...quiet,
       ...asUser(users.pages),
@@ -608,16 +596,26 @@ describe('what each role may do', () => {
       '<a href="/admin/collections/groupme-posts">Post an announcement to GroupMe</a>',
     )
     expect(html('office')).not.toContain('Add a sermon')
-    expect(html('office')).not.toContain('Change the home page')
+    expect(html('office')).not.toContain('Change the Home page')
     expect(html('office')).not.toContain('Add a photo or PDF')
     expect(html('sermons')).toContain('Add a sermon')
     expect(html('sermons')).not.toContain('Check or fix a bulletin')
     expect(html('sermons')).not.toContain('GroupMe')
     // Sermons add a photo only from a speaker's or series' form
     expect(html('sermons')).not.toContain('Add a photo or PDF')
-    expect(html('pages')).toContain('Change the links at the top and bottom of the website')
+    // Named as the admin's menu names them
     expect(html('pages')).toContain(
-      '<a href="/admin/collections/media/create">Add a photo or PDF</a>',
+      '<a href="/admin/globals/header">Change the links at the top and bottom of the website in Menu links</a>',
+    )
+    expect(html('pages')).toContain(
+      '<a href="/admin/collections/media/create">Add a photo or PDF to Media</a>',
+    )
+    expect(html('pages')).toContain(
+      'Change the service times, address, phone number or email in Site settings',
+    )
+    expect(html('pages')).toContain('<a href="/admin/globals/home-page">Change the Home page</a>')
+    expect(html('pages')).toContain(
+      '<a href="/admin/collections/pages">Add or change another page in Pages, such as Missions</a>',
     )
     expect(html('pages')).not.toContain('GroupMe')
     expect(html('reviewer')).toContain('You can read everything in the menu, drafts included')
@@ -658,7 +656,7 @@ describe('an account with no role', () => {
       () => payload.find({ collection: 'messages', ...asUser(none) }),
       () => payload.find({ collection: 'groupme-posts', ...asUser(none) }),
       () =>
-        payload.updateGlobal({ slug: 'footer', data: { navItems: [] }, ...quiet, ...asUser(none) }),
+        payload.updateGlobal({ slug: 'header', data: { navItems: [] }, ...quiet, ...asUser(none) }),
       () =>
         payload.create({
           collection: 'speakers',
@@ -698,13 +696,13 @@ describe('an account with no role', () => {
       expect(await ask(access[operation], visitor), operation).toBe('none')
     }
 
-    // As the admin makes them: someone working on the footer, and the account on its own page
+    // As the admin makes them: someone working on the header, and the account on its own page
     const lock = (user: User, item: object) =>
       payload.create({
         collection: LOCKS,
         data: { ...item, user: { relationTo: 'users', value: user.id } },
       })
-    const others = await lock(users.pages, { globalSlug: 'footer' })
+    const others = await lock(users.pages, { globalSlug: 'header' })
     const its = await lock(users.none, { document: { relationTo: 'users', value: users.none.id } })
     const ids = async (as: Who) =>
       ((await (await api(`/${LOCKS}`, {}, as)).json()) as { docs: { id: number }[] }).docs.map(
@@ -736,153 +734,39 @@ describe('an account with no role', () => {
   })
 })
 
-describe('the old Editor role', () => {
-  it('becomes Pages, Sermons and Office when an account is saved with it', async () => {
-    const editor = await payload.create({
-      collection: 'users',
-      data: { email: 'old-editor@example.test', name: 'Ed Editor', password, roles: ['editor'] },
-    })
-    expect(editor.roles).toEqual(['pages', 'sermons', 'office'])
-    const stored = await payload.db.findOne<User>({
-      collection: 'users',
-      where: { id: { equals: editor.id } },
-    })
-    expect(stored?.roles).toEqual(['pages', 'sermons', 'office'])
-  })
-
-  it('still counts as them on an account that has it, and is shown as them', async () => {
-    const editor = (
-      await payload.find({
-        collection: 'users',
-        where: { email: { equals: 'old-editor@example.test' } },
-      })
-    ).docs[0]
-    // As the migration leaves an editor: Editor, then the roles it became
-    await payload.db.updateOne({
-      collection: 'users',
-      id: editor.id,
-      data: { roles: ['editor'] },
-    })
-    const shown = await payload.findByID({ collection: 'users', id: editor.id })
-    expect(shown.roles).toEqual(['pages', 'sermons', 'office'])
-    const raw = { ...editor, roles: ['editor'] } as User
-    await payload.create({
-      collection: 'hymns',
-      data: { title: 'Holy, Holy, Holy', introduced: '2026-11-29T12:00:00.000Z' },
-      ...quiet,
-      ...asUser(raw),
-    })
-  })
-
-  it('lets an editor the migration left with it change their own name, which drops it', async () => {
-    const editor = (
-      await payload.find({
-        collection: 'users',
-        where: { email: { equals: 'old-editor@example.test' } },
-      })
-    ).docs[0]
-    // As the migration leaves an editor: Editor, then the roles it became
-    const migrated = ['editor', 'pages', 'sermons', 'office'] as User['roles']
-    await payload.db.updateOne({ collection: 'users', id: editor.id, data: { roles: migrated } })
-    const saved = await payload.update({
-      collection: 'users',
-      id: editor.id,
-      data: { name: 'Edwina Editor', roles: ['admin'] },
-      ...asUser({ ...editor, roles: migrated }),
-    })
-    expect(saved).toMatchObject({ name: 'Edwina Editor', roles: ['pages', 'sermons', 'office'] })
-    const stored = await payload.db.findOne<User>({
-      collection: 'users',
-      where: { id: { equals: editor.id } },
-    })
-    expect(stored?.roles).toEqual(['pages', 'sermons', 'office'])
-  })
-
-  it('isn’t offered in the role picker, though the database keeps it', () => {
+describe('the roles', () => {
+  it('are the five the role picker offers, each stored as it is', () => {
     const field = payload.collections.users.config.fields.find(
       (f) => 'name' in f && f.name === 'roles',
-    ) as { options: { value: string }[]; filterOptions: (args: never) => { value: string }[] }
+    ) as { options: { value: string }[]; filterOptions?: unknown; hooks?: Record<string, unknown> }
     expect(field.options.map(({ value }) => value)).toEqual(ROLE_OPTIONS.map(({ value }) => value))
-    expect(field.options.map(({ value }) => value)).toContain('editor')
-    const offered = field.filterOptions({ options: field.options } as never)
-    expect(offered.map(({ value }) => value)).toEqual([
+    expect(field.options.map(({ value }) => value)).toEqual([
       'admin',
       'pages',
       'sermons',
       'office',
       'reviewer',
     ])
-  })
-})
-
-describe('the migration that keeps editors’ access', () => {
-  it('maps the old Editor role to the roles it became, as roles.ts says', () => {
-    expect([...EDITOR_BECAME]).toEqual([...OLD_ROLES.editor.became])
-    expect(currentRoles(['editor'])).toEqual(['pages', 'sermons', 'office'])
-    expect(currentRoles(['admin', 'editor', 'pages', 'nonsense'])).toEqual([
-      'admin',
-      'pages',
-      'sermons',
-      'office',
-    ])
+    // Nothing turns one role into others any more
+    expect(field.filterOptions).toBeUndefined()
+    expect(field.hooks?.beforeValidate ?? []).toEqual([])
+    expect(field.hooks?.afterRead ?? []).toEqual([])
   })
 
-  it('gives every editor Pages, Sermons and Office after their roles, once, and keeps Editor', async () => {
-    const run = async (text: string) => {
-      if (payload.db.name === 'postgres') {
-        const { sql } = await import('@payloadcms/db-postgres')
-        await (
-          payload.db.drizzle as unknown as { execute: (q: unknown) => Promise<unknown> }
-        ).execute(sql.raw(text))
-      } else {
-        const { sql } = await import('@payloadcms/db-sqlite')
-        await (payload.db.drizzle as unknown as { run: (q: unknown) => Promise<unknown> }).run(
-          sql.raw(text),
-        )
-      }
-    }
-    const roleType = payload.db.name === 'postgres' ? '"public"."enum_users_roles"' : undefined
-    // As accounts were before the migration: editors, an admin who's also an editor, an editor
-    // who somehow has Sermons already, and accounts with other roles or none
-    const before: Record<string, string[]> = {
-      'm-editor@example.test': ['editor'],
-      'm-admin-editor@example.test': ['admin', 'editor'],
-      'm-partly@example.test': ['editor', 'sermons'],
-      'm-admin@example.test': ['admin'],
-      'm-none@example.test': [],
-    }
-    const ids: Record<string, number> = {}
-    for (const [email, roles] of Object.entries(before)) {
-      const user = await payload.create({
+  it('count only roles the site has: the old Editor role, which a migration removed, is nothing', async () => {
+    expect(rolesOf({ roles: ['editor', 'pages', 'nonsense', 42] })).toEqual(['pages'])
+    expect(rolesOf({ roles: 'admin' })).toEqual([])
+    await expect(
+      payload.create({
         collection: 'users',
-        data: { email, name: 'Migrated', password },
-      })
-      await payload.db.updateOne({ collection: 'users', id: user.id, data: { roles } })
-      ids[email] = user.id
-    }
-    const stored = async () =>
-      Object.fromEntries(
-        await Promise.all(
-          Object.entries(ids).map(async ([email, id]) => [
-            email,
-            (await payload.db.findOne<User>({ collection: 'users', where: { id: { equals: id } } }))
-              ?.roles ?? [],
-          ]),
-        ),
-      )
-    const after = {
-      'm-editor@example.test': ['editor', 'pages', 'sermons', 'office'],
-      'm-admin-editor@example.test': ['admin', 'editor', 'pages', 'sermons', 'office'],
-      'm-partly@example.test': ['editor', 'sermons', 'pages', 'office'],
-      'm-admin@example.test': ['admin'],
-      'm-none@example.test': [],
-    }
-    await run(giveEditorsTheirRoles(roleType))
-    expect(await stored()).toEqual(after)
-    // Running it again changes nothing
-    await run(giveEditorsTheirRoles(roleType))
-    expect(await stored()).toEqual(after)
-    for (const id of Object.values(ids)) await payload.delete({ collection: 'users', id })
+        data: {
+          email: 'old-editor@example.test',
+          name: 'Ed Editor',
+          password,
+          roles: ['editor'] as unknown as User['roles'],
+        },
+      }),
+    ).rejects.toThrow(/roles/i)
   })
 })
 

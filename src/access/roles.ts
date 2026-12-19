@@ -45,8 +45,6 @@ const PAGES = [
   // Media's folders
   'payload-folders',
   'header',
-  // Hidden and no longer used (the footer's links are the Header's), until its tables are dropped
-  'footer',
   'site-settings',
 ] as const satisfies Slug[]
 
@@ -63,7 +61,7 @@ export const ROLES = {
     label: 'Pages',
     description:
       'The home, About, Sermons, Resources and Contact pages, other pages, photos and files ' +
-      '(Media), the links at the top and bottom of the website, and Site settings.',
+      '(Media), the links at the top and bottom of the website (Menu links), and Site settings.',
     edits: PAGES,
   },
   sermons: {
@@ -90,24 +88,11 @@ export const ROLES = {
 
 export type RoleName = keyof typeof ROLES
 
-/**
- * Roles that have become others. A migration gave every account with one the roles it became,
- * which is what the account shows and is saved with from then on; it still counts as them until
- * a later change removes it. Kept as an option (so the database keeps it for the build before)
- * but hidden from the role picker.
- */
-export const OLD_ROLES = {
-  // Before roles combined (December 2026), every editor could do all three
-  editor: { label: 'Editor (old)', became: ['pages', 'sermons', 'office'] },
-} as const satisfies Record<string, { label: string; became: readonly RoleName[] }>
+/** Every role, for the database and the role picker */
+export const ROLE_OPTIONS = Object.entries(ROLES).map(([value, { label }]) => ({ label, value }))
 
-/** Every role in this file, for the database: the current ones, then the old */
-export const ROLE_OPTIONS = [...Object.entries(ROLES), ...Object.entries(OLD_ROLES)].map(
-  ([value, { label }]) => ({ label, value }),
-)
-
-/** Those the role picker offers */
-export const isCurrentRole = (role: unknown): role is RoleName =>
+/** Whether `role` is one of the roles above */
+const isRole = (role: unknown): role is RoleName =>
   typeof role === 'string' && Object.hasOwn(ROLES, role)
 
 /**
@@ -116,21 +101,11 @@ export const isCurrentRole = (role: unknown): role is RoleName =>
  */
 export type WithRoles = object | null | undefined
 
-/** Roles as an account should keep them: each old role as the ones it became, without repeats */
-export function currentRoles(roles: unknown): RoleName[] {
-  const result = new Set<RoleName>()
-  for (const role of Array.isArray(roles) ? roles : []) {
-    if (isCurrentRole(role)) result.add(role)
-    else if (typeof role === 'string' && Object.hasOwn(OLD_ROLES, role)) {
-      for (const became of OLD_ROLES[role as keyof typeof OLD_ROLES].became) result.add(became)
-    }
-  }
-  return [...result]
+/** The account's roles, leaving out anything that isn't one */
+export function rolesOf(user: WithRoles): RoleName[] {
+  const roles = user && 'roles' in user ? user.roles : undefined
+  return Array.isArray(roles) ? roles.filter(isRole) : []
 }
-
-/** The account's roles, an old one counting as the ones it became */
-export const rolesOf = (user: WithRoles): RoleName[] =>
-  currentRoles(user && 'roles' in user ? user.roles : undefined)
 
 /** Whether the account has any role; without one it can do nothing but look after itself */
 export const hasRole = (user: WithRoles): boolean => rolesOf(user).length > 0

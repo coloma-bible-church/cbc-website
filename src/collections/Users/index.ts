@@ -2,8 +2,9 @@ import type { CollectionConfig } from 'payload'
 
 import { admins, adminsFieldLevel } from '../../access/admins'
 import { adminsOrSelf } from '../../access/adminsOrSelf'
-import { currentRoles, hasRole, isAdmin, isCurrentRole, ROLE_OPTIONS } from '../../access/roles'
+import { hasRole, isAdmin, ROLE_OPTIONS } from '../../access/roles'
 import { PASSWORD_RESET_SUBJECT, passwordResetHTML } from '../../email/passwordReset'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { getServerSideURL } from '../../utilities/getURL'
 import {
   defaultRoles,
@@ -28,6 +29,7 @@ export const Users: CollectionConfig = {
   admin: {
     // Everyone reaches their own account from the button at the bottom of the menu
     hidden: ({ user }) => !isAdmin(user),
+    group: MENU_GROUPS.admin,
     defaultColumns: ['name', 'email', 'roles'],
     useAsTitle: 'name',
   },
@@ -80,21 +82,11 @@ export const Users: CollectionConfig = {
       type: 'select',
       hasMany: true,
       options: ROLE_OPTIONS,
-      // An old role isn't offered: accounts that had one show the roles it became
-      filterOptions: ({ options }) =>
-        options.filter((option) =>
-          isCurrentRole(typeof option === 'string' ? option : option.value),
-        ),
       saveToJWT: true,
       // Only admins can give or take away roles; everyone else sees theirs read-only
       access: {
         create: adminsFieldLevel,
         update: adminsFieldLevel,
-      },
-      hooks: {
-        // An old role is saved, and shown, as the roles it became
-        beforeValidate: [({ value }) => (Array.isArray(value) ? currentRoles(value) : value)],
-        afterRead: [({ value }) => (Array.isArray(value) ? currentRoles(value) : value)],
       },
       admin: {
         components: {

@@ -69,7 +69,7 @@ describe('the data cache, kept apart for each build', () => {
     const settings = getCachedGlobal('site-settings', 0)
     expect(getCachedGlobal('site-settings', 0)).toBe(settings)
     expect(getCachedGlobal('site-settings')).toBe(settings)
-    expect(getCachedGlobal('footer', 0)).not.toBe(settings)
+    expect(getCachedGlobal('header', 0)).not.toBe(settings)
     expect(react.cache).toHaveBeenCalledTimes(2)
   })
 
@@ -77,12 +77,12 @@ describe('the data cache, kept apart for each build', () => {
     const { getCachedGlobal } = await import('@/utilities/getGlobals')
     getCachedGlobal('site-settings', 0)
     getCachedGlobal('site-settings', 1)
-    getCachedGlobal('footer')
+    getCachedGlobal('header')
     // After the build's id
     expect(nextCache.keys.map((key) => key.slice(1))).toEqual([
       ['site-settings', 'depth-0'],
       ['site-settings', 'depth-1'],
-      ['footer', 'depth-0'],
+      ['header', 'depth-0'],
     ])
   })
 

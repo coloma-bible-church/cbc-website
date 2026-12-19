@@ -11,12 +11,14 @@ import { number } from 'payload/shared'
 import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '../../access/byRole'
 import { runningJob, SCHEDULED_PUBLISHING } from '../../activity/record'
 import { addressSlug } from '../../fields/addressSlug'
+import { FUTURE_SERMON_WARNING, futureDateWarning } from '../../fields/warnings'
 import type { Sermon } from '../../payload-types'
 import { BOOKS, validatePassage, type Passage, type PassageNumber } from '../../sermons/bible'
 import { newEpisodeGuid } from '../../sermons/podcast'
 import { SERVICES, sermonSlug } from '../../sermons/services'
 import { sermonPath } from '../../sermons/urls'
 import { capPublicReads } from '../../hooks/capPublicReads'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { noteLiveState } from '../../utilities/draftSaves'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { possibleDuplicatesEndpoint } from './endpoints/possibleDuplicates'
@@ -137,7 +139,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
   ],
   admin: {
     hidden: hiddenUnlessReader('sermons'),
-    group: 'Sermons',
+    group: MENU_GROUPS.sermons,
     description:
       'Each sermon’s page, and its place in the lists and the podcast. Fill in the date, ' +
       'service and speaker, add any passages, upload the recording under Audio if there is ' +
@@ -172,6 +174,9 @@ export const Sermons: CollectionConfig<'sermons'> = {
           admin: {
             date: { pickerAppearance: 'dayOnly', displayFormat: 'MMMM d, yyyy' },
             description: 'The day it was preached. Its service sets the time.',
+            // A day after today is allowed (drafts and Schedule Publish say when it's on the
+            // site), but a mistyped year would put it first everywhere, so it's pointed out
+            components: { afterInput: [futureDateWarning(FUTURE_SERMON_WARNING)] },
           },
         },
         {

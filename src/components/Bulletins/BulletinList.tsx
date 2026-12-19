@@ -3,6 +3,7 @@ import React from 'react'
 
 import type { BulletinSummary } from '@/bulletins/queries'
 import { BulletinPage } from '@/components/BulletinPage'
+import { NEW_TAB, NewTabLink, NewTabNote } from '@/components/NewTabLink'
 import { Button } from '@/components/ui/button'
 import { fileDetails } from '@/utilities/fileDetails'
 import { cn } from '@/utilities/ui'
@@ -30,7 +31,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
   bulletin,
   className,
 }) => {
-  // "(338 KB)": the button's own words say it's a PDF
+  // "(338 KB)": the button's own words say it's a PDF, so its new-tab note doesn't repeat it
   const details = fileDetails({ bytes: bulletin.filesize })
   return (
     <section
@@ -45,6 +46,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
         className="group shrink-0 self-center"
         href={bulletin.url}
         tabIndex={-1}
+        {...NEW_TAB}
       >
         <BulletinPage
           className="w-48 md:w-52"
@@ -62,11 +64,12 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           <BulletinName bulletin={bulletin} />
         </p>
         <Button asChild className="mt-5">
-          <a href={bulletin.url}>
+          <a href={bulletin.url} {...NEW_TAB}>
             <FileText aria-hidden="true" />
             Open the PDF
             <span className="sr-only"> for {bulletin.title}</span>
             {details && <span className="font-sans font-normal"> ({details})</span>}
+            <NewTabNote />
           </a>
         </Button>
       </div>
@@ -91,7 +94,11 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
         : undefined
       return (
         <li className="text-center" key={bulletin.id}>
-          <a className="group flex flex-col items-center gap-3" href={bulletin.url}>
+          <NewTabLink
+            className="group flex flex-col items-center gap-3"
+            href={bulletin.url}
+            what="PDF"
+          >
             <BulletinPage
               className="w-full"
               iconClassName="h-[4.0625rem] w-[3.25rem]"
@@ -101,7 +108,7 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
             <span className="text-base font-semibold text-balance leading-snug group-hover:underline">
               <BulletinLabel bulletin={bulletin} />
             </span>
-          </a>
+          </NewTabLink>
           {details && <p className="mt-1 text-sm text-muted-foreground">{details}</p>}
         </li>
       )

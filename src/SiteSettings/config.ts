@@ -14,6 +14,7 @@ import { revalidateSiteSettings } from './hooks/revalidateSiteSettings'
 import { adminsFieldLevel } from '../access/admins'
 import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 
 /** Turns down a time the site couldn't read, saying how to write one */
 export const validateTime: TextFieldSingleValidation = (value, options) => {
@@ -62,6 +63,7 @@ export const SiteSettings: GlobalConfig = {
   label: 'Site settings',
   admin: {
     hidden: hiddenUnlessReader('site-settings'),
+    group: MENU_GROUPS.website,
     // Site settings has no drafts: a save is live at once
     description:
       'The church’s service times, address, phone number and email address. Change them here and ' +

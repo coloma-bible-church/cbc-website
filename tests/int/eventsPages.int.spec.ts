@@ -26,6 +26,11 @@ vi.mock('@/google/monthEvents', () => ({
   getMonthEvents: calendar.getMonthEvents,
 }))
 vi.mock('@/google/upcomingEvents', () => ({ getUpcomingEvents: calendar.getUpcomingEvents }))
+vi.mock('@/utilities/getGlobals', () => ({
+  getCachedGlobal: () => async () => ({
+    address: { street: '211 Wilson St', city: 'Coloma', state: 'MI', zip: '49038' },
+  }),
+}))
 
 /** A page's HTML, once its async components have finished, without React's text markers */
 async function html(page: ReactNode | Promise<ReactNode>): Promise<string> {

@@ -8,6 +8,8 @@ import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { down, up } from '@/migrations/20261219_043229_drop_template_tables'
+import { down as restoreUnusedData } from '@/migrations/20261219_165847_drop_unused_data'
+import { pgSchema as schemaOf, tablesOf as tables } from '../helpers/pgSchema'
 import { startTestPayload } from '../helpers/testPayload'
 
 type Statement = Parameters<MigrateUpArgs['db']['execute']>[0]
@@ -28,8 +30,9 @@ const dropped = [
   .sort()
 
 // It runs only on PostgreSQL, as the Tests on PostgreSQL check does (TEST_DATABASE_URL). The test's
-// database starts with the tables as the code makes them; the down turns it back into the database
-// the migrations before it left, so the up runs on what production has.
+// database starts with the tables as the code makes them. drop_unused_data's down puts back what
+// later migrations dropped (the old Footer's tables), then this one's down turns it back into the
+// database the migrations before it left, so the up runs on what production had.
 describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on PostgreSQL', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -45,35 +48,7 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
     req: {} as MigrateUpArgs['req'],
   })
 
-  /** Every column, index, constraint and enum in the database, each with its definition */
-  async function schema(): Promise<Record<string, string>> {
-    const found = await rows(sql`
-      SELECT 'column ' || table_name || '.' || column_name AS "name",
-        concat_ws(' ', udt_name, CASE WHEN is_nullable = 'NO' THEN 'NOT NULL' END,
-          'DEFAULT ' || column_default) AS "definition"
-      FROM information_schema.columns WHERE table_schema = 'public'
-      UNION ALL
-      SELECT 'index ' || indexname, indexdef FROM pg_indexes WHERE schemaname = 'public'
-      UNION ALL
-      SELECT 'constraint ' || conrelid::regclass::text || '.' || conname, pg_get_constraintdef(oid)
-      FROM pg_constraint WHERE connamespace = 'public'::regnamespace
-      UNION ALL
-      SELECT 'enum ' || typname,
-        (SELECT string_agg(enumlabel, ', ' ORDER BY enumsortorder) FROM pg_enum WHERE enumtypid = pg_type.oid)
-      FROM pg_type WHERE typnamespace = 'public'::regnamespace AND typtype = 'e'`)
-    return Object.fromEntries(
-      found.map(({ name, definition }) => [String(name), String(definition)]),
-    )
-  }
-
-  const tables = (of: Record<string, string>) =>
-    [
-      ...new Set(
-        Object.keys(of)
-          .filter((key) => key.startsWith('column '))
-          .map((key) => key.slice('column '.length).split('.')[0]),
-      ),
-    ].sort()
+  const schema = () => schemaOf(db())
 
   let before: Record<string, string>
   // Each step changes dozens of tables at once
@@ -81,6 +56,7 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('drop-template-tables'))
+    await restoreUnusedData(args())
     before = await schema()
   })
 
@@ -224,7 +200,7 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
     slow,
   )
 
-  it('leaves the tables exactly as the code makes them', async () => {
+  it('leaves the tables exactly as it found them', async () => {
     // But for the Footer's links, whose addresses stay optional while two have none
     expect(await schema()).toEqual({
       ...before,
@@ -235,8 +211,12 @@ describe.runIf(Boolean(process.env.TEST_DATABASE_URL))('drop_template_tables on 
   it('leaves the site able to read what it kept', async () => {
     const header = await payload.findGlobal({ slug: 'header', depth: 0 })
     expect(header.navItems?.map(({ link }) => link.url)).toEqual(['/sermons', '/visit', '/'])
-    const footer = await payload.findGlobal({ slug: 'footer', depth: 0 })
-    expect(footer.navItems?.map(({ link }) => link.url ?? null)).toEqual([null, null, '/contact'])
+    // The old Footer's, which no build reads now, as a later migration found them
+    expect(
+      (await rows(sql`SELECT "link_url" AS "url" FROM "footer_nav_items" ORDER BY "_order"`)).map(
+        ({ url }) => url,
+      ),
+    ).toEqual([null, null, '/contact'])
     const { docs } = await payload.find({ collection: 'activity', depth: 0, sort: 'id' })
     expect(docs.map(({ action, itemType }) => [action, itemType ?? null])).toEqual([
       ['created', null],

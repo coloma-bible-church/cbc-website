@@ -9,8 +9,8 @@ const yearFormat = new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone:
 
 /**
  * The footer's links are the Header's, after Home, read from the same cached copy as the header's
- * menu, so a save of the Header changes both at once (revalidateHeader). The Footer global's own
- * links are no longer read.
+ * menu, so a save of the Header changes both at once (revalidateHeader). The address and phone
+ * number are Site settings'.
  */
 export async function Footer() {
   const [header, settings] = await Promise.all([

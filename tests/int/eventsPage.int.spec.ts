@@ -88,7 +88,8 @@ describe('the events list', () => {
     expect(html).toContain('Fellowship hall')
     // A link in a description opens in the same tab, as links do, so with no rel
     expect(html).toContain('href="https://example.org/x">https://example.org/x</a>')
-    expect(html).not.toContain('rel=')
+    // The place's directions open in a new tab; the description's link doesn't
+    expect(html).not.toContain('https://example.org/x" rel=')
     expect(html).toContain('whitespace-pre-line')
     expect(html).toContain('All day')
   })

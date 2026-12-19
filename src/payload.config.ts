@@ -2,7 +2,13 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
-import { buildConfig, PayloadRequest, type Access, type SanitizedConfig } from 'payload'
+import {
+  buildConfig,
+  PayloadRequest,
+  type Access,
+  type DocumentTabCondition,
+  type SanitizedConfig,
+} from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Media } from './collections/Media'
@@ -22,7 +28,6 @@ import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { editorsOf, readersOf } from './access/byRole'
 import { admins } from './access/admins'
 import { hasRole, isAdmin } from './access/roles'
-import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { HomePage } from './HomePage/config'
 import { AboutPage } from './AboutPage/config'
@@ -41,6 +46,7 @@ import { emailAdapter } from './email/adapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
 import { bulletinPreviewsTask } from './bulletins/preview/backfill'
 import { refreshCalendarTask } from './google/refreshCalendar'
+import { tidyEmptyPageDraftsTask } from './collections/Pages/tidyEmptyDrafts'
 import { googleStatusEndpoint } from './google/statusEndpoint'
 import { contactEndpoint } from './messages/endpoint'
 import { migrations } from './migrations'
@@ -98,6 +104,49 @@ const appServiceOrigin = process.env.WEBSITE_HOSTNAME
 function onlyAdminsSeeJobStats(config: SanitizedConfig): SanitizedConfig {
   const stats = config.globals.find(({ slug }) => slug === 'payload-jobs-stats')
   if (stats) stats.access = { ...stats.access, read: admins, readVersions: admins, update: admins }
+  return config
+}
+
+/**
+ * An item's Edit tab only beside its Versions tab: alone, it would only look like a button that
+ * does nothing. The same test as Payload's own for showing Versions.
+ */
+export const editTabShown: DocumentTabCondition = ({
+  collectionConfig,
+  globalConfig,
+  permissions,
+}) =>
+  Boolean(
+    (collectionConfig?.versions &&
+      permissions?.collections?.[collectionConfig.slug]?.readVersions) ||
+    (globalConfig?.versions && permissions?.globals?.[globalConfig.slug]?.readVersions),
+  )
+
+/**
+ * No API tab on any item in the admin, Payload's own included: its raw data means nothing to an
+ * editor. Developers still read an item at /api/<collection>/<id> or /api/globals/<slug>. Without
+ * it, an item with no versions would have its Edit tab alone, so that goes too (editTabShown).
+ */
+function hideApiTabs(config: SanitizedConfig): SanitizedConfig {
+  for (const entity of [...config.collections, ...config.globals]) {
+    // What this changes, alike in a collection's and a global's
+    const admin: {
+      hideAPIURL?: boolean
+      components?: { views?: { edit?: { default?: { tab?: object } } } }
+    } = entity.admin
+    const edit = admin.components?.views?.edit
+    admin.hideAPIURL = true
+    admin.components = {
+      ...admin.components,
+      views: {
+        ...admin.components?.views,
+        edit: {
+          ...edit,
+          default: { ...edit?.default, tab: { ...edit?.default?.tab, condition: editTabShown } },
+        },
+      },
+    }
+  }
   return config
 }
 
@@ -217,20 +266,23 @@ export default buildConfig({
     ],
   },
   db: db,
+  // In the admin menu's order (src/utilities/adminMenu.ts): Website, Sermons, Office, then Admin,
+  // where the activity log goes after Users
   collections: [
     Pages,
     Media,
-    Users,
     Sermons,
     Speakers,
     Series,
     SermonAudio,
-    OldSiteRecords,
-    Voiceprints,
-    GroupMePosts,
     Bulletins,
     Hymns,
     Messages,
+    GroupMePosts,
+    Users,
+    OldSiteRecords,
+    // Not in the menu
+    Voiceprints,
   ],
   cors: [getServerSideURL()].filter(Boolean),
   // Cookie-authenticated requests are only accepted from these origins
@@ -246,19 +298,14 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
-  globals: [
-    HomePage,
-    AboutPage,
-    SermonsPage,
-    ResourcesPage,
-    ContactPage,
-    Header,
-    Footer,
-    SiteSettings,
-  ],
+  globals: [HomePage, AboutPage, SermonsPage, ResourcesPage, ContactPage, Header, SiteSettings],
   i18n: {
     translations: {
       en: {
+        fields: {
+          // Over the list of sections to add to a page, whose button says "Add Section"
+          searchForBlock: 'Search for a section',
+        },
         version: {
           // All the admin's Restore button says when a restore fails. A fixed page's draft can't
           // be restored over the published page (refuseDraftRestore in
@@ -303,9 +350,15 @@ export default buildConfig({
     // Scheduled publishing adds its own task. The snapshot's, the previews' and the calendar
     // refresh's schedules make each call to /api/payload-jobs/run (every 5 minutes, from the Logic
     // App) queue them; see src/bulletins/snapshot.ts, src/bulletins/preview/backfill.ts and
-    // src/google/refreshCalendar.ts.
-    tasks: [snapshotBulletinTask, bulletinPreviewsTask, refreshCalendarTask],
+    // src/google/refreshCalendar.ts. The Pages tidy runs daily (src/collections/Pages/tidyEmptyDrafts.ts).
+    tasks: [
+      snapshotBulletinTask,
+      bulletinPreviewsTask,
+      refreshCalendarTask,
+      tidyEmptyPageDraftsTask,
+    ],
   },
 })
   .then(onlyAdminsSeeJobStats)
   .then(onlyRolesLockDocuments)
+  .then(hideApiTabs)

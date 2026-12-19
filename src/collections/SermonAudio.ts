@@ -18,6 +18,7 @@ import { recordingPublicId } from '../sermons/audioPublicId'
 import { findDuplicateRecording } from '../sermons/duplicates'
 import { storedFileURL } from '../sermons/urls'
 import { forgetVoiceprints } from '../sermons/voice/recordings'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 import { getServerSideURL } from '../utilities/getURL'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
 import { revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
@@ -135,7 +136,7 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
   },
   admin: {
     hidden: hiddenUnlessReader('sermon-audio'),
-    group: 'Sermons',
+    group: MENU_GROUPS.sermons,
     useAsTitle: 'filename',
     defaultColumns: ['filename', 'duration', 'filesize', 'updatedAt'],
   },

@@ -61,26 +61,27 @@ export const HomePage: GlobalConfig = {
         },
         {
           label: 'Mission',
+          description:
+            'This comes from About page > Why and who > Why we exist. Change it there. ' +
+            'The navy band under the photo shows the About page’s published words.',
           fields: [
+            // No longer read: the band shows About page > Why and who > Why we exist. The column
+            // stays for now so the previous build, still running during a deploy, can read it; a
+            // later release drops it.
             {
               name: 'mission',
               type: 'textarea',
-              label: 'Mission statement',
-              required: true,
-              maxLength: 300,
-              defaultValue: HOME_DEFAULTS.mission,
-              admin: {
-                description:
-                  'The words in the navy band under the photo. A blank line starts a new ' +
-                  'paragraph.',
-              },
+              admin: { hidden: true },
             },
           ],
         },
         {
           name: 'whatToExpect',
           label: 'What to expect',
-          description: 'A photo beside a heading, a few words, a short list and a button.',
+          description:
+            'A photo beside a heading, a few words, a short list and a button. The list echoes ' +
+            'the About page’s Sunday Morning Worship lines (About page > Services), so when you ' +
+            'change one, look at the other.',
           fields: [
             {
               name: 'heading',

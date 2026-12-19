@@ -29,7 +29,7 @@
 --   - Where the Contact page's messages go (site_settings.contact_form_recipient): forms@staging.example.test.
 -- Kept as they are: everything the site shows (pages, sermons and their drafts and versions, speakers, series,
 -- recordings' details, media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages,
--- the header, footer and site settings), accounts' roles, who confirmed a recording's speaker, the old site's
+-- the header and site settings), accounts' roles, who confirmed a recording's speaker, the old site's
 -- records and the migrations that have run.
 --
 -- It lists every table the migrations make, as emptied or kept, and every column of accounts, as kept or changed,
@@ -37,8 +37,8 @@
 -- sorted here before the staging site can take a copy (tests/int/stagingSanitize.int.spec.ts checks the lists
 -- against src/migrations). A table or column that's newer than the dump (merged since the last nightly backup) is
 -- skipped: it has nothing in it yet. A table the migrations have dropped since the dump was made (the website
--- template's, which drop_template_tables dropped) stops it as one it doesn't know: run "Back up database" for a
--- newer dump. Last, it checks that what it took out is gone.
+-- template's, which drop_template_tables dropped, or the old Footer's, which drop_unused_data dropped) stops it
+-- as one it doesn't know: run "Back up database" for a newer dump. Last, it checks that what it took out is gone.
 \set ON_ERROR_STOP on
 begin;
 
@@ -94,8 +94,6 @@ declare
     'about_page_services_lines',
     'bulletins',
     'contact_page',
-    'footer',
-    'footer_nav_items',
     'header',
     'header_nav_items',
     'home_page',

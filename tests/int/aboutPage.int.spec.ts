@@ -59,6 +59,15 @@ const defaultOf = (path: string) => {
   return 'defaultValue' in field ? field.defaultValue : undefined
 }
 
+describe('the About page’s Why we exist', () => {
+  it('says the words also show on the home page', () => {
+    const field = configField('why.text')
+    expect((field as { admin?: { description?: string } }).admin?.description).toContain(
+      'home page',
+    )
+  })
+})
+
 const sentences = (text: string) => (text.match(/[.?!](\s|$)/g) ?? []).length
 
 describe('the About page global’s shape and defaults', () => {
@@ -107,11 +116,8 @@ describe('the About page global’s shape and defaults', () => {
         },
       },
     })
-    // Kept, unread, until a later release drops its column
-    const time = configField('services.time')
-    expect(time).toMatchObject({ type: 'text', admin: { hidden: true } })
-    expect(time).not.toHaveProperty('required')
-    expect(time).not.toHaveProperty('validate')
+    // Its own time is gone: the time is only ever Site settings'
+    expect(() => configField('services.time')).toThrow('No field services.time')
   })
 
   it('takes each service’s name from Site settings, unless the row gives its own', () => {

@@ -12,6 +12,7 @@ import { PAGE_BLOCKS } from '@/blocks'
 import { addressSlug } from '@/fields/addressSlug'
 import { photo } from '@/fields/photo'
 import { capPublicReads } from '@/hooks/capPublicReads'
+import { MENU_GROUPS } from '@/utilities/adminMenu'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
 import { noteLiveState } from '@/utilities/draftSaves'
 import { generatePreviewPath } from '@/utilities/generatePreviewPath'
@@ -62,8 +63,8 @@ export const validateLayout: BlocksFieldValidation = (value, options) => {
  * Extra pages, like About the Pastor or Missions, at their own address (/missions). Each is made
  * of the same sections the site's fixed pages are built from, in any order, after its heading.
  * The home, About, Sermons, Resources and Contact pages aren't here: each has its own place in the
- * admin. Nothing links to a new page until an editor adds it to the Header's menu links or points
- * a button at it.
+ * admin. Nothing links to a new page until an editor adds it to Menu links or points a button at
+ * it.
  */
 export const Pages: CollectionConfig<'pages'> = {
   slug: 'pages',
@@ -77,12 +78,13 @@ export const Pages: CollectionConfig<'pages'> = {
   },
   admin: {
     hidden: hiddenUnlessReader('pages'),
+    group: MENU_GROUPS.website,
     defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
     description:
       'Extra pages, like About the Pastor or Missions, built from sections in any order. The ' +
       'home, About, Sermons, Resources and Contact pages have their own places in the menu on ' +
-      'the left. Nothing links to a new page until you add it to Header > Menu links or point a ' +
-      'button at it.',
+      'the left. Nothing links to a new page until you add it to Menu links or point a button ' +
+      'at it.',
     livePreview: {
       url: ({ data, req }) => generatePreviewPath({ slug: data?.slug, collection: 'pages', req }),
     },

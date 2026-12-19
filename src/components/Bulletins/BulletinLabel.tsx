@@ -32,14 +32,15 @@ export const BulletinName: React.FC<{ bulletin: Pick<BulletinSummary, 'title' | 
 
 /**
  * What a link to a bulletin's PDF says, wherever one is (the home page, Resources, the Bulletins
- * page): its name (above), then "bulletin (PDF)" for screen readers, which the picture beside it
- * says to everyone else. The space between the two is outside the hidden words, so the link's
- * name keeps it however it's worked out. Style it with the element around it.
+ * page): its name (above), then "bulletin" for screen readers, which the picture beside it says
+ * to everyone else. The space between the two is outside the hidden words, so the link's name
+ * keeps it however it's worked out. Style it with the element around it. The link is a NewTabLink
+ * with what="PDF", whose note ends its name.
  */
 export const BulletinLabel: React.FC<{ bulletin: Pick<BulletinSummary, 'title' | 'sunday'> }> = ({
   bulletin,
 }) => (
   <>
-    <BulletinName bulletin={bulletin} /> <span className="sr-only">bulletin (PDF)</span>
+    <BulletinName bulletin={bulletin} /> <span className="sr-only">bulletin</span>
   </>
 )
