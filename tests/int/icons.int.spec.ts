@@ -98,6 +98,30 @@ describe('the icons', () => {
     }
   })
 
+  // Josh's were 28 x 28 with the bars' middles on whole pixels (14, 13): a 3px bar half-covered a
+  // pixel on each side and blurred at 1x, and the arms reached 13 to 14.5 from the middle
+  it.each([
+    ['PlusIcon', Icons.PlusIcon, 2],
+    ['MinusIcon', Icons.MinusIcon, 1],
+  ] as const)('%s has crisp 3px bars, crossing in the middle of its box', (_, Icon, bars) => {
+    const svg = svgOf(createElement(Icon))
+    const { width, height } = viewBox(svg)
+    expect(width).toBe(height)
+    const path = svg.querySelector('path')!
+    expect(path.getAttribute('stroke-width')).toBe('3')
+    // Each bar: a move and a straight line across the whole box, through its middle
+    const segments = [...path.getAttribute('d')!.matchAll(/M([\d.]+) ([\d.]+)([HV])([\d.]+)/g)]
+    expect(segments).toHaveLength(bars)
+    for (const [, x, y, direction, to] of segments) {
+      const across = direction === 'H' ? Number(x) : Number(y)
+      const middle = direction === 'H' ? Number(y) : Number(x)
+      expect([across, Number(to)].sort((a, b) => a - b)).toEqual([0, width])
+      expect(middle).toBe(width / 2)
+      // A 3px bar centered on a half pixel covers three whole pixels (and six at 2x)
+      expect(middle % 1).toBe(0.5)
+    }
+  })
+
   it('draws the bulletin’s arrow navy unless given a text color', () => {
     expect(svgOf(createElement(Icons.BulletinIcon)).getAttribute('class')).toContain('text-navy')
     cleanup()

@@ -124,17 +124,23 @@ export const ChevronRightIcon: React.FC<IconProps> = (props) => (
   </Svg>
 )
 
-/** The plus on a closed "We Believe" bar, two 3px strokes, 28 x 28 (plus.svg) */
+/**
+ * The plus on a closed "We Believe" bar: two 3px bars crossing in the middle, 27 x 27. Josh's
+ * (plus.svg) is 28 x 28 with its bars' middles on whole pixels (x 14, y 13), so each 3px bar
+ * half-covered a pixel on both sides, which blurs it, and its arms reached 13 to 14.5 from the
+ * middle. This one keeps his weight and length with each bar's middle at 13.5: a bar fills three
+ * whole pixels (six at 2x), and every arm reaches 13.5.
+ */
 export const PlusIcon: React.FC<IconProps> = (props) => (
-  <Svg height={28} width={28} {...props}>
-    <path d="M14 0V27.5M27.5 13H0" stroke="currentColor" strokeWidth={3} />
+  <Svg height={27} width={27} {...props}>
+    <path d="M13.5 0V27M27 13.5H0" stroke="currentColor" strokeWidth={3} />
   </Svg>
 )
 
-/** The plus without its upright, for an open bar: the same 28 x 28 box, so nothing moves */
+/** The plus without its upright, for an open bar: the same 27 x 27 box, so nothing moves */
 export const MinusIcon: React.FC<IconProps> = (props) => (
-  <Svg height={28} width={28} {...props}>
-    <path d="M27.5 13H0" stroke="currentColor" strokeWidth={3} />
+  <Svg height={27} width={27} {...props}>
+    <path d="M27 13.5H0" stroke="currentColor" strokeWidth={3} />
   </Svg>
 )
 

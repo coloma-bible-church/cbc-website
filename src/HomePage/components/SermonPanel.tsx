@@ -63,7 +63,7 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
           </div>
         </div>
       ) : (
-        <p className="mt-6">Sermons will be listed here once they’re published.</p>
+        <p className="mt-6 text-balance">Sermons will be listed here once they’re published.</p>
       )}
       <Button asChild className="mt-7">
         <Link href="/sermons">View All Sermons</Link>

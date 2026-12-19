@@ -33,7 +33,9 @@ export const HymnsBand: React.FC<{ content: ResourcesContent['hymns'] }> = ({ co
         ))}
       </div>
     ) : (
-      <p className="mt-8 text-center text-body lg:mt-12">New hymns will be listed here.</p>
+      <p className="mt-8 text-center text-body text-balance lg:mt-12">
+        New hymns will be listed here.
+      </p>
     )}
   </Section>
 )

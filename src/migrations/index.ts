@@ -14,6 +14,7 @@ import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages
 import * as migration_20261218_225820_calendar_refresh from './20261218_225820_calendar_refresh'
 import * as migration_20261219_033128_composable_roles from './20261219_033128_composable_roles'
 import * as migration_20261219_033138_editors_keep_their_access from './20261219_033138_editors_keep_their_access'
+import * as migration_20261219_043229_drop_template_tables from './20261219_043229_drop_template_tables'
 
 export const migrations = [
   {
@@ -95,5 +96,10 @@ export const migrations = [
     up: migration_20261219_033138_editors_keep_their_access.up,
     down: migration_20261219_033138_editors_keep_their_access.down,
     name: '20261219_033138_editors_keep_their_access',
+  },
+  {
+    up: migration_20261219_043229_drop_template_tables.up,
+    down: migration_20261219_043229_drop_template_tables.down,
+    name: '20261219_043229_drop_template_tables',
   },
 ]

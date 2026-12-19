@@ -38,7 +38,7 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
           </p>
         </>
       ) : (
-        <p className="mt-3">The newest bulletin will be here after Sunday morning.</p>
+        <p className="mt-3 text-balance">The newest bulletin will be here after Sunday morning.</p>
       )}
     </Section>
   )

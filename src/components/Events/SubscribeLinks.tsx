@@ -1,7 +1,7 @@
 import React from 'react'
 
 import { calendarId } from '@/google/config'
-import { cn } from '@/utilities/ui'
+import { LinkRow } from './LinkRow'
 
 /**
  * Where to follow the church's calendar in your own calendar app. Google's "add this calendar"
@@ -23,14 +23,13 @@ export const SubscribeLinks: React.FC<{ className?: string }> = ({ className }) 
   if (!id) return null
   const links = calendarSubscribeLinks(id)
   return (
-    <div className={cn('flex flex-wrap items-center gap-x-6 gap-y-3 text-sm', className)}>
-      <span className="font-semibold">Follow the calendar:</span>
-      <a className="underline underline-offset-2 hover:no-underline" href={links.google}>
-        Add to Google Calendar
-      </a>
-      <a className="underline underline-offset-2 hover:no-underline" href={links.ical}>
-        Subscribe in Apple Calendar or Outlook
-      </a>
-    </div>
+    <LinkRow
+      className={className}
+      label="Follow the calendar:"
+      links={[
+        { href: links.google, label: 'Add to Google Calendar' },
+        { href: links.ical, label: 'Subscribe in Apple Calendar or Outlook' },
+      ]}
+    />
   )
 }

@@ -37,7 +37,9 @@ export const HymnsPanel: React.FC<{ content: HomeContent['panels']['hymns'] }> =
         ))}
       </ul>
     ) : (
-      <p className="mt-6 text-[1.5rem] leading-[1.35]">New hymns will be listed here.</p>
+      <p className="mt-6 text-[1.5rem] leading-[1.35] text-balance">
+        New hymns will be listed here.
+      </p>
     )}
   </Section>
 )

@@ -357,9 +357,13 @@
 }
 
 /* A page with its own map (the Contact page's data-page-map) doesn't repeat it in the footer: the
-   footer's map and its "Get directions" go together, and the address stays where it always is */
+   footer's map and its "Get directions" go together, and the map's column closes up, so the
+   address and phone number end at the footer's right edge, where the map ends on other pages */
 :root:has([data-page-map]) .footer-map {
   display: none;
+}
+:root:has([data-page-map]) .footer-grid {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /*
