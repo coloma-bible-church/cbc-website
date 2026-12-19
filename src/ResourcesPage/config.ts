@@ -1,12 +1,7 @@
 import type { GlobalConfig } from 'payload'
 
-import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
-import { photo } from '@/fields/photo'
-import { previewPath } from '@/utilities/generatePreviewPath'
-import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
+import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { RESOURCES_DEFAULTS, RESOURCES_DESCRIPTION } from './defaults'
-
-const preview = () => previewPath('/resources')
 
 /**
  * What the Resources page says, and its photo, in tabs in the order the page shows them. The page
@@ -14,24 +9,13 @@ const preview = () => previewPath('/resources')
  * Hymns and Bulletins by themselves.
  */
 export const ResourcesPage: GlobalConfig = {
-  slug: 'resources-page',
+  ...pageGlobalBase(
+    'resources-page',
+    '/resources',
+    'What the Resources page says, and its photo. The new hymns come from Hymns, and the ' +
+      'latest bulletins come from Bulletins. They appear by themselves.',
+  ),
   label: 'Resources page',
-  admin: {
-    hidden: hiddenUnlessReader('resources-page'),
-    description:
-      'What the Resources page says, and its photo. The new hymns come from Hymns, and the ' +
-      'latest bulletins come from Bulletins. They appear by themselves. To go back to an older ' +
-      'version, restore one marked Previously Published. Restoring a Draft or Autosave takes the ' +
-      'page off the site until you publish again.',
-    livePreview: { url: preview },
-    preview,
-  },
-  access: {
-    read: publishedOrReadersOf('resources-page'),
-    readVersions: readersOf('resources-page'),
-    update: editorsOf('resources-page'),
-  },
-  versions: PAGE_VERSIONS,
   fields: [
     {
       type: 'tabs',
@@ -50,13 +34,7 @@ export const ResourcesPage: GlobalConfig = {
               defaultValue: RESOURCES_DEFAULTS.hero.heading,
               admin: { description: 'A word or two in large type over the photo.' },
             },
-            photo({
-              name: 'photo',
-              label: 'Photo',
-              description:
-                'A wide photo, at least 2000 pixels across. It’s darkened with navy so the words ' +
-                'stand out. Leave empty to use the built-in photo.',
-            }),
+            heroPhoto(),
           ],
         },
         {
@@ -93,36 +71,8 @@ export const ResourcesPage: GlobalConfig = {
             },
           ],
         },
-        {
-          name: 'meta',
-          label: 'Search engines and sharing',
-          description: 'What search results and shared links show for the Resources page.',
-          fields: [
-            {
-              name: 'description',
-              type: 'textarea',
-              label: 'Description',
-              maxLength: 160,
-              admin: {
-                description:
-                  'What search results and shared links show under the church’s name. Leave ' +
-                  `empty to use “${RESOURCES_DESCRIPTION}”`,
-              },
-            },
-            photo({
-              name: 'image',
-              label: 'Picture for shared links',
-              description:
-                'Shown when someone shares the Resources page. Leave empty to use the site’s ' +
-                'usual picture.',
-            }),
-          ],
-        },
+        metaTab({ pageName: 'Resources page', fallback: RESOURCES_DESCRIPTION }),
       ],
     },
   ],
-  hooks: {
-    beforeOperation: [noteDraftSave],
-    afterChange: [revalidatePageGlobal('/resources')],
-  },
 }

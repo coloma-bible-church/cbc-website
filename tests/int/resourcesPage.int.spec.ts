@@ -25,6 +25,7 @@ import {
   withResourcesDefaults,
 } from '@/ResourcesPage/data'
 import { RESOURCES_DEFAULTS } from '@/ResourcesPage/defaults'
+import { DRAFT_RESTORE_REFUSED } from '@/utilities/pageGlobal'
 import { PHOTO_CREDITS } from '@/ResourcesPage/images/credits'
 import { youtubeEmbedUrl, youtubeThumbnailUrl } from '@/hymns/youtube'
 
@@ -379,7 +380,7 @@ describe('the Resources page global on a database', () => {
     expect(data.withResourcesDefaults(await data.getResourcesPage())).toEqual(RESOURCES_DEFAULTS)
   })
 
-  it('records restoring an earlier version; restoring a draft takes the page off the site', async () => {
+  it('records restoring an earlier version; a draft can’t be restored over the published page', async () => {
     const versionOf = async (heading: string, status: 'draft' | 'published') =>
       (
         await payload.findGlobalVersions({
@@ -408,12 +409,15 @@ describe('the Resources page global on a database', () => {
       changedFields: expect.arrayContaining(['hero']),
     })
 
-    await payload.restoreGlobalVersion({
-      slug: 'resources-page',
-      id: await versionOf('Version B', 'draft'),
-      ...asEditor(),
-    })
-    expect(data.withResourcesDefaults(await read())).toEqual(RESOURCES_DEFAULTS)
-    expect(await newestEntry()).toMatchObject({ action: 'restoredUnpublished' })
+    // It would take the page off the site (tests/int/pageGlobalRestore.int.spec.ts)
+    await expect(
+      payload.restoreGlobalVersion({
+        slug: 'resources-page',
+        id: await versionOf('Version B', 'draft'),
+        ...asEditor(),
+      }),
+    ).rejects.toThrow(DRAFT_RESTORE_REFUSED)
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect(await newestEntry()).toMatchObject({ action: 'restored' })
   })
 })

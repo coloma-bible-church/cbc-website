@@ -1,8 +1,8 @@
 // Each of the About page's services describes one of Site settings' services, which it picks by the
 // service's row id, so renaming a service in Site settings keeps the link. The page shows that
-// service's day and time, so they're only ever changed in Site settings. Only Payload's types are
-// imported, so the admin's components in the browser use the words too; loadSiteServices and
-// validateService run on the server.
+// service's day and time, so they're only ever changed in Site settings, and its name, unless the
+// row gives one of its own. Only Payload's types are imported, so the admin's components in the
+// browser use the words too; loadSiteServices and validateService run on the server.
 import type { PayloadRequest, TextFieldSingleValidation } from 'payload'
 
 import type { SiteSetting } from '@/payload-types'
@@ -58,14 +58,17 @@ export function serviceNote(services: SiteService[], id: string | null | undefin
   return 'Pick the service this row is about. The page shows its day and time from Site settings.'
 }
 
-/** "Sunday School: Sunday, 9:45 am", the row's label in the admin; `number` counts from 1 */
+/**
+ * "Sunday School: Sunday, 9:45 am", the row's label in the admin: its own name, else its service's,
+ * as the page shows it; `number` counts from 1
+ */
 export function serviceRowLabel(
   row: { name?: string | null; service?: string | null } | undefined,
   services: SiteService[],
   number?: number,
 ): string {
-  const name = row?.name?.trim() || `Service${number ? ` ${number}` : ''}`
   const service = findSiteService(services, row?.service)
+  const name = row?.name?.trim() || service?.name || `Service${number ? ` ${number}` : ''}`
   return service ? `${name}: ${service.when}` : `${name}: no time, pick its service`
 }
 

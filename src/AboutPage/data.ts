@@ -82,13 +82,14 @@ const toLink = (link: { label?: string | null; url?: string | null } | null | un
     : null
 
 /**
- * Each service's built-in photo: the one made for the service of that name, so moving or deleting
- * rows keeps each photo with its service. Any other service takes the next built-in photo no
- * named service uses, in order. Photos repeat (by row place) only once all four are taken.
+ * Each service's built-in photo: the one made for the Site settings service the row picks (one of
+ * the four the site starts with, whose ids never change), so moving or deleting rows, or renaming
+ * them, keeps each photo with its service. Any other service takes the next built-in photo none of
+ * those uses, in order. Photos repeat (by row place) only once all four are taken.
  */
-function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null | undefined)[]) {
-  const made = names.map((name) =>
-    ABOUT_DEFAULTS.services.findIndex((service) => service.name === name?.trim()),
+function builtInServicePhotos(photos: AboutBuiltInPhotos, picked: (string | null | undefined)[]) {
+  const made = picked.map((id) =>
+    id ? ABOUT_DEFAULTS.services.findIndex((service) => service.service === id) : -1,
   )
   const free = photos.services.map((_, place) => place).filter((place) => !made.includes(place))
   return made.map((place, index) => {
@@ -100,7 +101,8 @@ function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null 
 
 /**
  * Everything the About page shows, from what was read. Each service's day and time are its Site
- * settings service's; one that Site settings no longer has gets none.
+ * settings service's; one that Site settings no longer has gets none. Its name is its own, if the
+ * row gives one, or else its Site settings service's.
  */
 export function toAboutContent({
   about,
@@ -117,7 +119,7 @@ export function toAboutContent({
   const siteServices = siteServicesOf(settings)
   const builtIn = builtInServicePhotos(
     photos,
-    services.map((service) => service.name),
+    services.map((service) => service.service),
   )
   return {
     hero: {
@@ -127,12 +129,15 @@ export function toAboutContent({
     constitution: toConstitution(about.constitution),
     why: about.why?.text ?? '',
     who: about.who?.text ?? '',
-    services: services.map((service, index) => ({
-      name: service.name ?? '',
-      when: findSiteService(siteServices, service.service)?.when ?? '',
-      lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
-      photo: mediaPhoto(service.photo) ?? builtIn[index],
-    })),
+    services: services.map((service, index) => {
+      const siteService = findSiteService(siteServices, service.service)
+      return {
+        name: service.name?.trim() || siteService?.name || '',
+        when: siteService?.when ?? '',
+        lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
+        photo: mediaPhoto(service.photo) ?? builtIn[index],
+      }
+    }),
     beliefs: {
       summary: beliefs?.summary ?? '',
       articles: (beliefs?.articles ?? []).flatMap(({ title, text }) =>
