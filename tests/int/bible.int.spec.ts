@@ -8,8 +8,10 @@ import {
   parseReference,
   passageChapters,
   passageRange,
+  validatePassage,
   type Passage,
 } from '@/sermons/bible'
+import { mapPassage } from '@/sermons/importMapping'
 
 const covers = (p: Passage, q: Passage) => {
   const a = passageRange(p)!
@@ -117,5 +119,96 @@ describe('passage keys', () => {
       }),
     ).toBe('Joshua 16:1–17:18')
     expect(formatPassage({ book: 'Phlm' })).toBe('Philemon')
+  })
+})
+
+describe('validatePassage', () => {
+  it('passes whole books, chapters, verse ranges and passages across chapters', () => {
+    for (const passage of [
+      { book: 'Phlm' },
+      { book: 'Rom', startChapter: 8 },
+      { book: 'Rom', startChapter: 8, endChapter: 9 },
+      { book: 'John', startChapter: 3, startVerse: 16 },
+      { book: 'John', startChapter: 3, startVerse: 16, endVerse: 21 },
+      { book: 'John', startChapter: 3, startVerse: 16, endChapter: 3, endVerse: 21 },
+      // "John 3:1–16": the verses to 16 of the chapter
+      { book: 'John', startChapter: 3, endVerse: 16 },
+      { book: '1Pet', startChapter: 4, startVerse: 12, endChapter: 5, endVerse: 11 },
+      // A later chapter may end at a lower verse
+      { book: 'Josh', startChapter: 16, startVerse: 10, endChapter: 17, endVerse: 2 },
+      { book: 'Jude', startChapter: 1, startVerse: 3 },
+      { book: 'Ps', startChapter: 150 },
+    ] satisfies Passage[]) {
+      expect(validatePassage(passage), formatPassage(passage)).toEqual({})
+    }
+    expect(validatePassage(null)).toEqual({})
+  })
+
+  it('turns away a chapter the book doesn’t have, at the number to fix', () => {
+    expect(validatePassage({ book: 'Jude', startChapter: 3 })).toEqual({
+      startChapter: 'Jude has only 1 chapter.',
+    })
+    expect(validatePassage({ book: 'Rom', startChapter: 16, endChapter: 17 })).toEqual({
+      endChapter: 'Romans has only 16 chapters.',
+    })
+    expect(validatePassage({ book: 'Ps', startChapter: 151 })).toEqual({
+      startChapter: 'Psalms has only 150 chapters.',
+    })
+  })
+
+  it('asks for the chapter a verse is in', () => {
+    expect(validatePassage({ book: 'Jude', startVerse: 16 })).toEqual({
+      startVerse: 'Give the chapter for verse 16.',
+    })
+    expect(validatePassage({ book: 'John', startVerse: 16, endVerse: 18 })).toEqual({
+      startVerse: 'Give the chapter for verse 16.',
+      endVerse: 'Give the chapter for verse 18.',
+    })
+    expect(validatePassage({ book: 'John', endChapter: 4, endVerse: 2 })).toEqual({
+      endChapter: 'Give the start chapter too.',
+    })
+  })
+
+  it('turns away a passage that ends before it starts', () => {
+    expect(validatePassage({ book: 'Rom', startChapter: 9, endChapter: 8 })).toEqual({
+      endChapter: 'The passage ends before it starts.',
+    })
+    expect(
+      validatePassage({ book: 'John', startChapter: 3, startVerse: 21, endVerse: 16 }),
+    ).toEqual({ endVerse: 'The passage ends before it starts.' })
+    expect(
+      validatePassage({
+        book: 'John',
+        startChapter: 3,
+        startVerse: 21,
+        endChapter: 3,
+        endVerse: 16,
+      }),
+    ).toEqual({ endVerse: 'The passage ends before it starts.' })
+  })
+
+  it('passes every passage the import makes from the old site', () => {
+    // mapPassage mends or drops what these turn away, so imported sermons publish as they are
+    const cms = (book: string, sc = '', sv = '', ec = '', ev = '') => ({
+      book,
+      start: { chapter: sc, verse: sv },
+      end: { chapter: ec, verse: ev },
+    })
+    for (const old of [
+      cms('Jude', '', '3'),
+      cms('Jude', '3'),
+      cms('John', '', '16'),
+      cms('John', '', '16', '', '18'),
+      cms('1 Peter', '', '4', '1', '4'),
+      cms('Romans', '9', '', '8'),
+      cms('Romans', '16', '', '17'),
+      cms('John', '3', '21', '', '16'),
+      cms('John', '3', '21', '3', '16'),
+      cms('Ephesians', '2', '1', '1', '22'),
+      cms('Psalms', '151'),
+    ]) {
+      const { passage } = mapPassage(old)
+      expect(validatePassage(passage), JSON.stringify(old)).toEqual({})
+    }
   })
 })

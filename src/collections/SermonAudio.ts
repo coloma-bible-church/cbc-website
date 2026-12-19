@@ -157,6 +157,8 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
       admin: {
         readOnly: true,
         description: 'Length in seconds, read from the file after it uploads',
+        // The list shows it as the site's player does: 45:10, 1:02:05
+        components: { Cell: '@/components/DurationCell#DurationCell' },
       },
     },
     {
@@ -228,13 +230,17 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     {
       name: 'legacyId',
       type: 'number',
+      label: 'Id on the old site',
       index: true,
       // A copy is a new recording, not the old site's
       hooks: { beforeDuplicate: [() => null] },
       admin: {
         readOnly: true,
         position: 'sidebar',
-        description: 'The file’s id in the old Church Plant Media site, if imported from it',
+        // Only imported recordings have one
+        condition: (data) => data?.legacyId != null,
+        description:
+          'The file’s id in the old Church Plant Media site, which it was imported from.',
       },
     },
     {

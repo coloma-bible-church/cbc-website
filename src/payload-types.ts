@@ -561,18 +561,29 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Each sermon’s page, and its place in the lists and the podcast. Fill in the date, service, speaker and passages, upload the recording under Audio, then Publish, or schedule it. Preview shows the page before it’s published.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons".
  */
 export interface Sermon {
   id: number;
+  /**
+   * Shown on its page, in the lists and in the podcast.
+   */
   title: string;
   /**
    * When it was preached. The time orders sermons on the same day.
    */
   date: string;
   service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
+  /**
+   * Who preached. To add someone new, use the + beside it.
+   */
   speaker?: (number | null) | Speaker;
+  /**
+   * Optional. The series it’s part of. To start one, use the + beside it.
+   */
   series?: (number | null) | Series;
   /**
    * Leave the chapter empty for a whole book, or the verses empty for whole chapters.
@@ -653,8 +664,17 @@ export interface Sermon {
         id?: string | null;
       }[]
     | null;
+  /**
+   * The recording, an MP3 or M4A. Each recording belongs to one sermon.
+   */
   audio?: (number | null) | SermonAudio;
+  /**
+   * A few sentences, shown under the player, in search results and in the podcast.
+   */
   description?: string | null;
+  /**
+   * Optional. Shown under the description.
+   */
   outline?: {
     root: {
       type: string;
@@ -671,14 +691,14 @@ export interface Sermon {
     [k: string]: unknown;
   } | null;
   /**
-   * Generated from the passages
+   * Made from the passages when it’s saved, as the lists show them.
    */
   passageLabel?: string | null;
   bookKeys?: number[] | null;
   chapterKeys?: number[] | null;
   searchText?: string | null;
   /**
-   * The sermon’s id in the old Church Plant Media site, if imported from it
+   * The sermon’s id in the old Church Plant Media site, which it was imported from.
    */
   legacyId?: number | null;
   podcastGuid?: string | null;
@@ -686,6 +706,9 @@ export interface Sermon {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The end of the sermon’s web address: “2026-12-06-grace-alone” puts it at /sermons/2026-12-06-grace-alone. Made from the date and title when it’s first saved, with the service added if another sermon has the same date and title.
+   */
   slug: string;
   updatedAt: string;
   createdAt: string;
@@ -697,17 +720,29 @@ export interface Sermon {
  */
 export interface Speaker {
   id: number;
+  /**
+   * Shown on their page and with each of their sermons.
+   */
   name: string;
   /**
-   * For example "Pastor" or "Guest speaker"
+   * Optional. Shown under their name on their page, for example “Pastor” or “Guest speaker”.
    */
   role?: string | null;
+  /**
+   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media.
+   */
   photo?: (number | null) | Media;
+  /**
+   * Optional. A few sentences about them, shown on their page and in search results.
+   */
   bio?: string | null;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The end of their page’s web address: “john-smith” puts it at /sermons/speakers/john-smith. Made from the name when they’re first saved.
+   */
   slug: string;
   updatedAt: string;
   createdAt: string;
@@ -718,13 +753,25 @@ export interface Speaker {
  */
 export interface Series {
   id: number;
+  /**
+   * Shown on its page and with each of its sermons.
+   */
   title: string;
+  /**
+   * Optional. A few sentences about the series, shown on its page and in search results.
+   */
   description?: string | null;
+  /**
+   * Optional. Shown beside the series’ title on its page (under it on phones), cropped to 16 wide by 9 tall. Its description for people who can’t see it is the photo’s Alt text in Media.
+   */
   image?: (number | null) | Media;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The end of the series’ web address: “romans” puts it at /sermons/series/romans. Made from the title when it’s first saved.
+   */
   slug: string;
   updatedAt: string;
   createdAt: string;
@@ -756,7 +803,7 @@ export interface SermonAudio {
     at?: string | null;
   };
   /**
-   * The file’s id in the old Church Plant Media site, if imported from it
+   * The file’s id in the old Church Plant Media site, which it was imported from.
    */
   legacyId?: number | null;
   publicId?: string | null;

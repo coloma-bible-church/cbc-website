@@ -132,6 +132,43 @@ export type Passage = {
   endVerse?: number | null
 }
 
+/** The numbers of a passage an editor fills in */
+export type PassageNumber = 'startChapter' | 'startVerse' | 'endChapter' | 'endVerse'
+
+/**
+ * What's wrong with a passage as an editor entered it, by the number to fix, or nothing: a chapter
+ * the book doesn't have, a verse or end chapter without the chapter it starts in, or an end before
+ * the start. Verse numbers are only checked against each other: the books' verse counts aren't
+ * here.
+ */
+export function validatePassage(
+  p: Partial<Passage> | null | undefined,
+): Partial<Record<PassageNumber, string>> {
+  const problems: Partial<Record<PassageNumber, string>> = {}
+  if (!p) return problems
+  const { startChapter, startVerse, endChapter, endVerse } = p
+  const book = p.book ? bookByCode(p.book) : undefined
+  const notInBook = (chapter?: number | null) => book && chapter != null && chapter > book.chapters
+  const only =
+    book && `${book.name} has only ${book.chapters} chapter${book.chapters === 1 ? '' : 's'}.`
+  const endsFirst = 'The passage ends before it starts.'
+
+  if (notInBook(startChapter)) problems.startChapter = only
+  if (notInBook(endChapter)) problems.endChapter = only
+  if (startChapter == null) {
+    if (startVerse != null) problems.startVerse = `Give the chapter for verse ${startVerse}.`
+    if (endChapter != null) problems.endChapter ??= 'Give the start chapter too.'
+    else if (endVerse != null) problems.endVerse = `Give the chapter for verse ${endVerse}.`
+    return problems
+  }
+  if (endChapter != null && endChapter < startChapter) problems.endChapter ??= endsFirst
+  const sameChapter = endChapter == null || endChapter === startChapter
+  if (sameChapter && startVerse != null && endVerse != null && endVerse < startVerse) {
+    problems.endVerse = endsFirst
+  }
+  return problems
+}
+
 /** One number per verse position: book * 1,000,000 + chapter * 1,000 + verse */
 const key = (book: number, chapter: number, verse: number) =>
   book * 1_000_000 + chapter * 1_000 + verse

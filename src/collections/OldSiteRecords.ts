@@ -48,7 +48,7 @@ export const OldSiteRecords: CollectionConfig<'old-site-records'> = {
     },
     {
       name: 'oldId',
-      label: 'Old id',
+      label: 'Id on the old site',
       type: 'number',
       required: true,
       index: true,
