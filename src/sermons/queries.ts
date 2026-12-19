@@ -5,6 +5,7 @@ import type { Sermon, Series, Speaker } from '@/payload-types'
 import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
 import { draftOptions } from '@/utilities/drafts'
 import { payloadClient } from '@/utilities/payloadClient'
+import { curlyQuotes } from '@/utilities/typography'
 import {
   BOOKS,
   bookByCode,
@@ -549,6 +550,22 @@ export async function loadSlugs(payload: Payload, collection: Published): Promis
   return found.docs.map((doc) => doc.slug)
 }
 
+/** A published sermon's id and title, as visitors see it (curly quotes: src/utilities/typography.ts) */
+export type SermonTitle = { id: Sermon['id']; title: string }
+
+/** Every published sermon's title, as visitors see it, for telling apart sermons that share one */
+export async function loadSermonTitles(payload: Payload): Promise<SermonTitle[]> {
+  const { docs } = await payload.find({
+    collection: 'sermons',
+    depth: 0,
+    draft: false,
+    overrideAccess: false,
+    pagination: false,
+    select: { title: true },
+  })
+  return docs.map(({ id, title }) => ({ id, title: curlyQuotes(title) }))
+}
+
 // Cached until a sermon, speaker or series changes (see revalidateSermon). The hourly refresh
 // catches changes that don't revalidate, such as the importer's.
 const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
@@ -564,6 +581,16 @@ const cacheOptions = { tags: [SERMONS_TAG], revalidate: 3600 }
 export const getSermonFacets = cached(
   async () => loadSermonFacets(await payloadClient()),
   ['sermon-facets'],
+  cacheOptions,
+)
+
+/**
+ * Every published sermon's title (loadSermonTitles): a sermon's page adds the date to its title
+ * when another has the same one. One list for every page, instead of a lookup for each.
+ */
+export const getSermonTitles = cached(
+  async () => loadSermonTitles(await payloadClient()),
+  ['sermon-titles'],
   cacheOptions,
 )
 

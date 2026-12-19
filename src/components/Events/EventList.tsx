@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/Link'
 import React from 'react'
 
 import { type EventDay, groupEventsByMonth, monthLabel } from '@/events/group'

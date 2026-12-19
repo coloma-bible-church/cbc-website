@@ -5,8 +5,9 @@ import { getResourcesPage, withResourcesDefaults } from '@/ResourcesPage/data'
 import { RESOURCES_DESCRIPTION } from '@/ResourcesPage/defaults'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
-// Each part of the page is cached and refreshed when it changes (src/ResourcesPage/data.ts); this
-// is only the safety net
+// Only a full build (pnpm build) uses this, to make the page again hourly. The deploy's build
+// (build:ci) is compile-only and prerenders nothing, so each visit makes the page; what's cached is
+// what it reads (src/ResourcesPage/data.ts), refreshed when that changes.
 export const revalidate = 3600
 
 export default Resources

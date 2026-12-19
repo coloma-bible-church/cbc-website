@@ -615,6 +615,7 @@ describe('cached queries', () => {
       'sermon-slugs',
       'sermon-speaker',
       'sermon-speaker-slugs',
+      'sermon-titles',
     ])
     for (const { name, options } of caches) {
       // A series' image and a speaker's photo come from Media, so a change there shows on their pages

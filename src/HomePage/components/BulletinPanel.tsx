@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from '@/components/Link'
 import React from 'react'
 
 import { BULLETINS_PATH } from '@/bulletins/paths'

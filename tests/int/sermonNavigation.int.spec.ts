@@ -20,18 +20,24 @@ import {
 
 import { kebab, sermonSlug, SERVICES, type Service } from '@/sermons/services'
 import { getSermons, SERMONS_PER_PAGE } from '@/sermons/queries'
+import { SERMONS_TAG } from '@/utilities/cacheTags'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Next.js' data cache, as in sermonQueries.int.spec.ts: one entry per function and arguments, and
-// a cached function called inside another fails, as Next.js would run it every time
+// a cached function called inside another fails, as Next.js would run it every time. Expiring a
+// tag drops what's cached under it.
 const dataCache = vi.hoisted(() => ({
-  entries: new Map<string, { name: string; args: unknown[]; value: string }>(),
+  entries: new Map<string, { name: string; args: unknown[]; tags: string[]; value: string }>(),
 }))
 vi.mock('next/cache', async () => {
   const { AsyncLocalStorage } = await import('node:async_hooks')
   const running = new AsyncLocalStorage<string>()
   return {
-    unstable_cache: (fn: (...args: unknown[]) => Promise<unknown>, keyParts: string[]) => {
+    unstable_cache: (
+      fn: (...args: unknown[]) => Promise<unknown>,
+      keyParts: string[],
+      { tags = [] }: { tags?: string[] } = {},
+    ) => {
       const name = keyParts.slice(1).join(',') /* after the build's id (src/utilities/cache.ts) */
       return async (...args: unknown[]) => {
         const outer = running.getStore()
@@ -39,13 +45,17 @@ vi.mock('next/cache', async () => {
         const key = `${name}:${JSON.stringify(args)}`
         if (!dataCache.entries.has(key)) {
           const value = await running.run(name, () => fn(...args))
-          dataCache.entries.set(key, { name, args, value: JSON.stringify(value) })
+          dataCache.entries.set(key, { name, args, tags, value: JSON.stringify(value) })
         }
         return JSON.parse(dataCache.entries.get(key)!.value)
       }
     },
     revalidatePath: vi.fn(),
-    revalidateTag: vi.fn(),
+    revalidateTag: vi.fn((tag: string) => {
+      for (const [key, entry] of dataCache.entries) {
+        if (entry.tags.includes(tag)) dataCache.entries.delete(key)
+      }
+    }),
   }
 })
 
@@ -656,11 +666,11 @@ describe('sermon navigation', () => {
       try {
         expect(await title(slugs['Born Again'])).toBe('Born Again | Coloma Bible Church')
 
+        // Published as in the admin, which expires what's cached of the sermons (revalidateSermon)
         await payload.update({
           collection: 'sermons',
           id: again.id,
           data: { _status: 'published' },
-          context,
         })
         expect(await title(slugs['Born Again'])).toBe(
           'Born Again, March 10, 2024 | Coloma Bible Church',
@@ -668,6 +678,41 @@ describe('sermon navigation', () => {
         expect(await title(again.slug)).toBe('Born Again, April 9, 2023 | Coloma Bible Church')
         // The others keep their titles alone
         expect(await title(slugs['Living Water'])).toBe('Living Water | Coloma Bible Church')
+      } finally {
+        await payload.delete({ collection: 'sermons', id: again.id, context })
+      }
+    })
+
+    it('looks for the same title in one cached list of them, which publishing a sermon expires', async () => {
+      const { generateMetadata } = await sermonPage()
+      const title = async (slug: string) => (await generateMetadata(params({ slug }))).title
+      expect(await title(slugs['Born Again'])).toBe('Born Again | Coloma Bible Church')
+      expect(await title(slugs['Living Water'])).toBe('Living Water | Coloma Bible Church')
+      // One list for every sermon's page, kept under the sermons' tag
+      const titles = [...dataCache.entries.values()].filter(({ name }) => name === 'sermon-titles')
+      expect(titles).toMatchObject([{ args: [], tags: [SERMONS_TAG] }])
+      // ...so a page made again reads nothing from the database
+      find.mockClear()
+      expect(await title(slugs['Living Water'])).toBe('Living Water | Coloma Bible Church')
+      expect(find).not.toHaveBeenCalled()
+
+      // A sermon newly published with the same title shows on the next look
+      const date = '2023-05-07T23:00:00.000Z'
+      const again = await payload.create({
+        collection: 'sermons',
+        data: {
+          title: 'Living Water',
+          slug: sermonSlug(date, 'Living Water'),
+          date,
+          service: 'evening',
+          _status: 'published',
+        },
+      })
+      try {
+        expect(cachedNames()).not.toContain('sermon-titles')
+        expect(await title(slugs['Living Water'])).toBe(
+          'Living Water, February 2, 2025 | Coloma Bible Church',
+        )
       } finally {
         await payload.delete({ collection: 'sermons', id: again.id, context })
       }

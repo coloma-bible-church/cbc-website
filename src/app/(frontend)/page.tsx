@@ -6,8 +6,9 @@ import { homeDescription } from '@/HomePage/structuredData'
 import { getCachedGlobal } from '@/utilities/getGlobals'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
-// Each part of the page is cached and refreshed when it changes (src/HomePage/data.ts); this is
-// only the safety net
+// Only a full build (pnpm build) uses this, to make the page again hourly. The deploy's build
+// (build:ci) is compile-only and prerenders nothing, so each visit makes the page; what's cached is
+// what it reads (src/HomePage/data.ts), refreshed when that changes.
 export const revalidate = 3600
 
 export default Home

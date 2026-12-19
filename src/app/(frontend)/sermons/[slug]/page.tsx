@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 
 import configPromise from '@payload-config'
 import { draftMode } from 'next/headers'
-import Link from 'next/link'
+import Link from '@/components/Link'
 import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import React, { cache } from 'react'
@@ -20,13 +20,15 @@ import {
 import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
-import { getSermon, getSermonDraft, sermonListPath } from '@/sermons/queries'
+import { getSermon, getSermonDraft, getSermonTitles, sermonListPath } from '@/sermons/queries'
 import { seriesPath, sermonPath, servicePath, speakerPath } from '@/sermons/urls'
 import { getPreviewUser } from '@/utilities/drafts'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { curlyQuotes } from '@/utilities/typography'
 
-// The newest sermons are built ahead of time; older ones are built when first visited
+// A full build (pnpm build) makes the newest sermons' pages ahead of time, and older ones when
+// first visited. The deploy's build (build:ci) is compile-only and makes none: each visit makes the
+// page, from the data cache (getSermon).
 const PREBUILT = 100
 
 export async function generateStaticParams() {
@@ -222,27 +224,12 @@ export async function generateMetadata({ params: paramsPromise }: Args): Promise
 /**
  * Whether another published sermon has this one's title, as many of the old site's do ("Sermon on
  * the Mount Cont."), as visitors see it: "God's Love" and "God’s Love" are both “God’s Love”.
- * Looked up as the page is built. The page reads the sermon through the cache that saving any
- * sermon expires (revalidateSermon), so each page is built again after a save.
+ * Compared with the cached list of published sermons' titles, which saving any sermon expires
+ * (revalidateSermon), so a sermon published with the same title shows on the next look.
  */
 async function sharesTitle({ id, title }: Pick<Sermon, 'id' | 'title'>): Promise<boolean> {
-  const payload = await getPayload({ config: configPromise })
-  const { docs } = await payload.find({
-    collection: 'sermons',
-    depth: 0,
-    // As a visitor sees them: published sermons only
-    overrideAccess: false,
-    pagination: false,
-    select: { title: true },
-    where: {
-      // With quotes, each one matches any one character (as in the site search), which finds the
-      // titles with the other kind too; they're compared as shown below
-      title: /['"‘’“”]/.test(title) ? { like: title.replace(/['"‘’“”]/g, '_') } : { equals: title },
-      id: { not_equals: id },
-    },
-  })
   const shown = curlyQuotes(title)
-  return docs.some((doc) => curlyQuotes(doc.title) === shown)
+  return (await getSermonTitles()).some((other) => other.id !== id && other.title === shown)
 }
 
 // Published sermons come from the cache; a signed-in user previewing reads the latest draft

@@ -23,7 +23,25 @@ const eslintConfig = [
           caughtErrorsIgnorePattern: '^(_|ignore)',
         },
       ],
+      // Links don't prefetch: each prefetch is a render on the server, and made no click faster
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'next/link',
+              message:
+                "Import Link from '@/components/Link', which doesn't prefetch (see why there).",
+            },
+          ],
+        },
+      ],
     },
+  },
+  {
+    // The one place that uses next/link itself
+    files: ['src/components/Link/index.tsx'],
+    rules: { 'no-restricted-imports': 'off' },
   },
   {
     ignores: ['.next/', 'src/payload-types.ts', 'src/payload-generated-schema.ts'],
