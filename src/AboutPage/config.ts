@@ -272,7 +272,8 @@ export const AboutPage: GlobalConfig = {
               name: 'file',
               label: 'PDF',
               description:
-                'Upload the constitution as a PDF (or choose one already in Media). If there’s a PDF here, the buttons open it.',
+                'Optional. Upload the constitution as a PDF (or choose one already in Media). If ' +
+                'there’s a PDF here, the buttons open it.',
             }),
             {
               name: 'url',
@@ -285,8 +286,8 @@ export const AboutPage: GlobalConfig = {
               },
               admin: {
                 description:
-                  'Used only if there’s no PDF above. Another website starts with https://. ' +
-                  'With neither, the buttons disappear.',
+                  'Optional. Used only if there’s no PDF above. Another website starts with ' +
+                  'https://. With neither, the buttons disappear.',
               },
             },
           ],

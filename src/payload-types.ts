@@ -600,7 +600,7 @@ export interface Sermon {
   date: string;
   service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
   /**
-   * Who preached. To add someone new, use the + beside it.
+   * Optional. Who preached. To add someone new, use the + beside it.
    */
   speaker?: (number | null) | Speaker;
   /**
@@ -608,7 +608,7 @@ export interface Sermon {
    */
   series?: (number | null) | Series;
   /**
-   * Leave the chapter empty for a whole book, or the verses empty for whole chapters.
+   * Optional. Leave the chapter empty for a whole book, or the verses empty for whole chapters.
    */
   passages?:
     | {
@@ -687,7 +687,7 @@ export interface Sermon {
       }[]
     | null;
   /**
-   * The recording, an MP3 or M4A. Each recording belongs to one sermon.
+   * Optional. The recording, an MP3 or M4A. Each recording belongs to one sermon. Without one, its page says there’s no recording, and the podcast leaves it out.
    */
   audio?: (number | null) | SermonAudio;
   /**
@@ -2045,11 +2045,11 @@ export interface AboutPage {
   constitution: {
     label: string;
     /**
-     * Upload the constitution as a PDF (or choose one already in Media). If there’s a PDF here, the buttons open it.
+     * Optional. Upload the constitution as a PDF (or choose one already in Media). If there’s a PDF here, the buttons open it.
      */
     file?: (number | null) | Media;
     /**
-     * Used only if there’s no PDF above. Another website starts with https://. With neither, the buttons disappear.
+     * Optional. Used only if there’s no PDF above. Another website starts with https://. With neither, the buttons disappear.
      */
     url?: string | null;
   };

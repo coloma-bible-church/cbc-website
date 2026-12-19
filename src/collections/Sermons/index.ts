@@ -191,7 +191,9 @@ export const Sermons: CollectionConfig<'sermons'> = {
           label: 'Speaker',
           relationTo: 'speakers',
           index: true,
-          admin: { description: 'Who preached. To add someone new, use the + beside it.' },
+          admin: {
+            description: 'Optional. Who preached. To add someone new, use the + beside it.',
+          },
         },
         {
           name: 'series',
@@ -221,7 +223,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
       labels: { singular: 'Passage', plural: 'Passages' },
       admin: {
         description:
-          'Leave the chapter empty for a whole book, or the verses empty for whole chapters.',
+          'Optional. Leave the chapter empty for a whole book, or the verses empty for whole ' +
+          'chapters.',
       },
       fields: [
         {
@@ -253,7 +256,11 @@ export const Sermons: CollectionConfig<'sermons'> = {
       index: true,
       // A recording belongs to one sermon, so a copy of a sermon starts without one
       hooks: { beforeDuplicate: [() => null] },
-      admin: { description: 'The recording, an MP3 or M4A. Each recording belongs to one sermon.' },
+      admin: {
+        description:
+          'Optional. The recording, an MP3 or M4A. Each recording belongs to one sermon. ' +
+          'Without one, its page says there’s no recording, and the podcast leaves it out.',
+      },
     },
     {
       name: 'description',

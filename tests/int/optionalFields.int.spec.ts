@@ -2,11 +2,9 @@
 // One way to mark a field an editor may leave empty, everywhere in the admin: its help starts with
 // "Optional.", and its label says nothing about it (a collection's labels are its list's column
 // headings, and one convention beats two)
-import { isDeepStrictEqual } from 'node:util'
 import type { Block, Field } from 'payload'
 import { describe, expect, it, vi } from 'vitest'
 
-import { PHOTO_CHOICES } from '@/fields/photo'
 import configPromise from '@/payload.config'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -121,8 +119,16 @@ describe('an optional field', () => {
       'home-page.whatToExpect.photo',
       'home-page.community.photos',
       'about-page.services.photo',
+      // With neither a PDF nor an address, the constitution's buttons disappear
+      'about-page.constitution.file',
+      'about-page.constitution.url',
       // The page leaves it out, and search results and the podcast describe the sermon instead
       'sermons.description',
+      // The page, its card and the podcast leave out a missing speaker or passage; without a
+      // recording, the page says there's none and the podcast leaves the sermon out
+      'sermons.speaker',
+      'sermons.passages',
+      'sermons.audio',
     ]) {
       expect(help.get(at), at).toMatch(/^Optional\.( |$)/)
     }
@@ -138,16 +144,13 @@ describe('an optional field', () => {
     }
   })
 
-  it('is marked when it’s a photo an editor may leave out', async () => {
-    const photos = (await allFields()).filter(
-      ({ field }) =>
-        field.type === 'upload' &&
-        isDeepStrictEqual(field.filterOptions, PHOTO_CHOICES) &&
-        !field.required &&
-        !field.admin?.readOnly,
+  it('is marked when it’s a file an editor may leave out', async () => {
+    // A photo, a PDF or a recording: each has a fallback, or the page leaves it out
+    const files = (await allFields()).filter(
+      ({ field }) => field.type === 'upload' && !field.required && !field.admin?.readOnly,
     )
-    expect(photos.length).toBeGreaterThan(15)
-    for (const { at, field } of photos) {
+    expect(files.length).toBeGreaterThan(15)
+    for (const { at, field } of files) {
       expect(description(field), at).toMatch(/^Optional\.( |$)/)
     }
   })
