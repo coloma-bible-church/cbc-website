@@ -34,6 +34,7 @@ import { DurationCell as DurationCell_d531778806b5e2255af44e9006d0067e } from '@
 import { PostToGroupMe as PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe } from '@/collections/GroupMePosts/PostToGroupMe'
 import { GoogleStatus as GoogleStatus_c65be34a7be23c3177266aada1512b19 } from '@/collections/Bulletins/GoogleStatus'
 import { ItemLink as ItemLink_1003a155e7aa49053edc1f71dbd1ebc8 } from '@/activity/ItemLink'
+import { ChangedFieldsCell as ChangedFieldsCell_482a29b6cdc854108560daaeb4f73b17 } from '@/activity/ChangedFieldsCell'
 import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
 import { ListItemRowLabel as ListItemRowLabel_bf804aaa5ed48b08182ce9ec1841442d } from '@/HomePage/RowLabel'
 import { SiteServiceField as SiteServiceField_66995e52c75dd2475a40ad07d26a5854 } from '@/AboutPage/SiteServiceAdmin'
@@ -111,6 +112,8 @@ export const importMap = {
   '@/collections/Bulletins/GoogleStatus#GoogleStatus':
     GoogleStatus_c65be34a7be23c3177266aada1512b19,
   '@/activity/ItemLink#ItemLink': ItemLink_1003a155e7aa49053edc1f71dbd1ebc8,
+  '@/activity/ChangedFieldsCell#ChangedFieldsCell':
+    ChangedFieldsCell_482a29b6cdc854108560daaeb4f73b17,
   '@payloadcms/next/client#FolderTypeField': FolderTypeField_2b8867833a34864a02ddf429b0728a40,
   '@/HomePage/RowLabel#ListItemRowLabel': ListItemRowLabel_bf804aaa5ed48b08182ce9ec1841442d,
   '@/AboutPage/SiteServiceAdmin#SiteServiceField':

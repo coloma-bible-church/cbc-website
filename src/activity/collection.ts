@@ -148,6 +148,7 @@ export const activityCollection = (
       admin: {
         ...recorded,
         description: 'The names of the fields that changed. What was in them isn’t kept.',
+        components: { Cell: '@/activity/ChangedFieldsCell#ChangedFieldsCell' },
       },
     },
     {

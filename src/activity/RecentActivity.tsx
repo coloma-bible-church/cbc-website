@@ -6,6 +6,7 @@ import { hasRole } from '@/access/roles'
 import { TIME_ZONE } from '@/sermons/services'
 import { clockFromParts } from '@/utilities/clock'
 import { itemPath } from './actions'
+import { fieldList } from './fieldList'
 import { ACTIVITY_SLUG } from './record'
 
 import './RecentActivity.scss'
@@ -61,7 +62,7 @@ export async function RecentActivity({
         <ol className={`${baseClass}__list`}>
           {entries.map((entry) => {
             const path = itemPath(entry.itemType, entry.docId, globals)
-            const changed = entry.changedFields?.length ? entry.changedFields.join(', ') : ''
+            const changed = fieldList(entry.changedFields)
             return (
               <li key={entry.id}>
                 <time className={`${baseClass}__when`} dateTime={entry.createdAt}>
