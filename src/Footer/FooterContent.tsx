@@ -1,6 +1,7 @@
 import Link from '@/components/Link'
 import React from 'react'
 
+import { ChurchMap, DirectionsLink, NEW_TAB } from '@/components/ChurchMap'
 import { Logo } from '@/components/Logo/Logo'
 import type { NavLink } from '@/Header/navLinks'
 import { addressLines, type Address, mapsUrl, telHref } from '@/SiteSettings/format'
@@ -15,17 +16,6 @@ export type FooterContentProps = {
   year: number
 }
 
-/**
- * Google Maps' own keyless embed of the church. To make it again (say, if the church moves): in
- * Google Maps open the church, then Share > Embed a map > Copy HTML, and paste the iframe's src
- * here. The site's Content-Security-Policy (next.config.ts) lets pages frame www.google.com.
- */
-export const MAP_EMBED_URL =
-  'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d2955.9736407669598!2d-86.3085377!3d42.1936311!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x8810b5970ac611ad%3A0xe2a81d78c197b19a!2sColoma%20Bible%20Church!5e0!3m2!1sen!2sus!4v1797035603557!5m2!1sen!2sus'
-export const MAP_TITLE = 'Map of Coloma Bible Church, 211 Wilson St, Coloma'
-
-const NEW_TAB = { rel: 'noopener noreferrer', target: '_blank' } as const
-
 const linkClass =
   'inline-flex min-h-6 items-center underline-offset-4 decoration-accent decoration-2 hover:underline'
 
@@ -34,9 +24,9 @@ const linkClass =
  * (Home and the Header's) beside it, the phone number and address (from Site settings) under
  * them, the map, and "All Rights Reserved". From a footer 56rem wide, the logo with the links
  * under it on the left, the map on the right and the address and phone number right-aligned at
- * the map's bottom left, with the rights line centered under it all. The map is Google's embed,
- * with a "Get directions" link under it, on the phone number's line. Its layout follows its own
- * width, not the window's.
+ * the map's bottom left, with the rights line centered under it all. The map is Google's embed
+ * (ChurchMap, which loads it only as it nears the screen), with a "Get directions" link under it,
+ * on the phone number's line. Its layout follows its own width, not the window's.
  */
 export const FooterContent: React.FC<FooterContentProps> = ({ links, address, phone, year }) => {
   const lines = addressLines(address)
@@ -113,21 +103,14 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
           {directions && (
             // The map and its link, which a page with its own map hides together (globals.css)
             <div className="footer-map -mt-5 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0">
-              <iframe
-                allowFullScreen
-                className="block aspect-[281/268] w-full border-0 @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
-                loading="lazy"
-                referrerPolicy="strict-origin-when-cross-origin"
-                src={MAP_EMBED_URL}
-                title={MAP_TITLE}
+              <ChurchMap
+                addressLines={lines}
+                className="aspect-[281/268] w-full @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
               />
-              <a
+              <DirectionsLink
                 className={`${linkClass} mt-2 font-heading font-semibold`}
                 href={directions}
-                {...NEW_TAB}
-              >
-                Get directions <span className="sr-only">to {SITE_NAME} (opens in a new tab)</span>
-              </a>
+              />
             </div>
           )}
         </div>

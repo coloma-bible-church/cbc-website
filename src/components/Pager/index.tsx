@@ -9,14 +9,12 @@ import { cn } from '@/utilities/ui'
 export type PagerLink = { href: string; label: string }
 
 /**
- * The pager's buttons, the same on every list: white on the off-white band, as designed, with a
- * hairline for an edge that darkens on hover (the light button's own hover is the band's color).
- * 104px wide, or wider for a longer label ("December 2026"), with 12px inside each end (has-[>svg]:,
- * as the button's own padding for one with an icon is wider); 30px tall on a wide screen and 44px
- * on a phone.
+ * The pager's buttons, the same on every list: the white button for a light band (its hairline
+ * edge darkens on hover), as the sermon search's Clear is. 104px wide, or wider for a longer label
+ * ("December 2026"), with 12px inside each end (has-[>svg]:, as the button's own padding for one
+ * with an icon is wider); 30px tall on a wide screen and 44px on a phone.
  */
-export const PAGER_BUTTON_CLASS =
-  'min-h-11 min-w-[6.5rem] border border-navy/15 has-[>svg]:px-3 hover:border-navy/40 lg:min-h-[1.875rem]'
+export const PAGER_BUTTON_CLASS = 'min-h-11 min-w-[6.5rem] has-[>svg]:px-3 lg:min-h-[1.875rem]'
 
 /**
  * Links to the page before and after, either left out at an end, and between them where the
@@ -45,7 +43,7 @@ export const Pager: React.FC<{
       )}
     >
       {previous ? (
-        <Button asChild className={cn(PAGER_BUTTON_CLASS, 'justify-self-start')} variant="light">
+        <Button asChild className={cn(PAGER_BUTTON_CLASS, 'justify-self-start')} variant="white">
           <Link href={previous.href} rel="prev">
             <ChevronLeftIcon />
             {previous.label}
@@ -59,7 +57,7 @@ export const Pager: React.FC<{
         <Button
           asChild
           className={cn(PAGER_BUTTON_CLASS, 'col-start-3 ml-auto justify-self-end')}
-          variant="light"
+          variant="white"
         >
           <Link href={next.href} rel="next">
             {next.label}

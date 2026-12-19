@@ -24,6 +24,7 @@ vi.mock('next/cache', () => ({
 import { ContactPage } from '@/ContactPage/config'
 import { toContactContent, toContactFacts, withContactDefaults } from '@/ContactPage/data'
 import { CONTACT_DEFAULTS } from '@/ContactPage/defaults'
+import { DRAFT_RESTORE_REFUSED } from '@/utilities/pageGlobal'
 
 const image = { src: '/hero.jpg', width: 2400, height: 1600 }
 
@@ -53,7 +54,8 @@ describe('the Contact page global', () => {
 
   it('gives the defaults whole until it was ever saved, and what was saved as it is', () => {
     expect(withContactDefaults({})).toBe(withContactDefaults(null))
-    expect(withContactDefaults({}).hero).toEqual({ heading: 'Contact Us' })
+    // As the menu's link and the page's title say
+    expect(withContactDefaults({}).hero).toEqual({ heading: 'Contact' })
     const saved = withContactDefaults({
       updatedAt: '2026-12-12T00:00:00.000Z',
       hero: { heading: 'Reach Us' },
@@ -82,7 +84,7 @@ describe('what the page shows', () => {
       phone: '269-468-3411',
       telHref: 'tel:+12694683411',
       email: 'info@example.org',
-      services: [{ name: 'Sunday Worship', day: 'Sunday', time: '11:00\u00a0am' }],
+      services: [{ name: 'Sunday Worship', when: 'Sunday, 11:00\u00a0am' }],
     })
     expect(facts.directionsUrl).toContain('https://www.google.com/maps/search/?api=1&query=')
     expect(toContactFacts(null)).toEqual({
@@ -112,7 +114,7 @@ describe('the route', () => {
     const file = path.resolve(process.cwd(), 'src/app/(frontend)/contact/page.tsx')
     expect(existsSync(file)).toBe(true)
     // pageMetadata adds "| Coloma Bible Church" (tests/int/pageMetadata.int.spec.ts)
-    expect(readFileSync(file, 'utf8')).toContain("title: 'Contact Us'")
+    expect(readFileSync(file, 'utf8')).toContain("title: 'Contact',")
   })
 })
 
@@ -200,7 +202,7 @@ describe('the Contact page global on a database', () => {
     expect(visitor.hero).toBeUndefined()
     expect(data.withContactDefaults(visitor)).toEqual(CONTACT_DEFAULTS)
     const content = await data.getContactContent({ photos })
-    expect(content.hero.heading).toBe('Contact Us')
+    expect(content.hero.heading).toBe('Contact')
     expect(content.intro).toEqual([CONTACT_DEFAULTS.body.intro])
     expect(content.note).toEqual([CONTACT_DEFAULTS.body.note])
     // The facts are Site settings' own, which a new site starts with
@@ -209,8 +211,7 @@ describe('the Contact page global on a database', () => {
     expect(content.facts.email).toBe('info@colomabible.org')
     expect(content.facts.services[3]).toEqual({
       name: 'Wednesday Evening Bible Study and Prayer Meeting',
-      day: 'Wednesday',
-      time: '6:30\u00a0pm',
+      when: 'Wednesday, 6:30\u00a0pm',
     })
   })
 
@@ -292,7 +293,7 @@ describe('the Contact page global on a database', () => {
     expect(data.withContactDefaults(await data.getContactPage())).toEqual(CONTACT_DEFAULTS)
   })
 
-  it('records restoring an earlier version; restoring a draft takes the page off the site', async () => {
+  it('records restoring an earlier version; a draft can’t be restored over the published page', async () => {
     const versionOf = async (heading: string, status: 'draft' | 'published') =>
       (
         await payload.findGlobalVersions({
@@ -321,12 +322,15 @@ describe('the Contact page global on a database', () => {
       changedFields: expect.arrayContaining(['hero']),
     })
 
-    await payload.restoreGlobalVersion({
-      slug: 'contact-page',
-      id: await versionOf('Version B', 'draft'),
-      ...asEditor(),
-    })
-    expect(data.withContactDefaults(await read())).toEqual(CONTACT_DEFAULTS)
-    expect(await newestEntry()).toMatchObject({ action: 'restoredUnpublished' })
+    // It would take the page off the site (tests/int/pageGlobalRestore.int.spec.ts)
+    await expect(
+      payload.restoreGlobalVersion({
+        slug: 'contact-page',
+        id: await versionOf('Version B', 'draft'),
+        ...asEditor(),
+      }),
+    ).rejects.toThrow(DRAFT_RESTORE_REFUSED)
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect(await newestEntry()).toMatchObject({ action: 'restored' })
   })
 })

@@ -1,12 +1,7 @@
 import type { GlobalConfig } from 'payload'
 
-import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
-import { photo } from '@/fields/photo'
-import { previewPath } from '@/utilities/generatePreviewPath'
-import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
+import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { CONTACT_DEFAULTS, CONTACT_DESCRIPTION } from './defaults'
-
-const preview = () => previewPath('/contact')
 
 /**
  * What the Contact page says, and its photo, in tabs in the order the page shows them. The page
@@ -14,24 +9,14 @@ const preview = () => previewPath('/contact')
  * service times come from Site settings.
  */
 export const ContactPage: GlobalConfig = {
-  slug: 'contact-page',
-  label: 'Contact page',
-  admin: {
-    hidden: hiddenUnlessReader('contact-page'),
-    description:
-      'What the Contact page says, and its photo. The address, phone number, email address and ' +
+  ...pageGlobalBase(
+    'contact-page',
+    '/contact',
+    'What the Contact page says, and its photo. The address, phone number, email address and ' +
       'service times come from Site settings (in the left menu), so they’re the same as on the ' +
-      'home page. To go back to an older version, restore one marked Previously Published. ' +
-      'Restoring a Draft or Autosave takes the page off the site until you publish again.',
-    livePreview: { url: preview },
-    preview,
-  },
-  access: {
-    read: publishedOrReadersOf('contact-page'),
-    readVersions: readersOf('contact-page'),
-    update: editorsOf('contact-page'),
-  },
-  versions: PAGE_VERSIONS,
+      'home page.',
+  ),
+  label: 'Contact page',
   fields: [
     {
       type: 'tabs',
@@ -50,13 +35,7 @@ export const ContactPage: GlobalConfig = {
               defaultValue: CONTACT_DEFAULTS.hero.heading,
               admin: { description: 'A word or two in large type over the photo.' },
             },
-            photo({
-              name: 'photo',
-              label: 'Photo',
-              description:
-                'A wide photo, at least 2000 pixels across. It’s darkened with navy so the words ' +
-                'stand out. Leave empty to use the built-in photo.',
-            }),
+            heroPhoto(),
           ],
         },
         {
@@ -91,36 +70,8 @@ export const ContactPage: GlobalConfig = {
             },
           ],
         },
-        {
-          name: 'meta',
-          label: 'Search engines and sharing',
-          description: 'What search results and shared links show for the Contact page.',
-          fields: [
-            {
-              name: 'description',
-              type: 'textarea',
-              label: 'Description',
-              maxLength: 160,
-              admin: {
-                description:
-                  'What search results and shared links show under the church’s name. Leave ' +
-                  `empty to use “${CONTACT_DESCRIPTION}”`,
-              },
-            },
-            photo({
-              name: 'image',
-              label: 'Picture for shared links',
-              description:
-                'Shown when someone shares the Contact page. Leave empty to use the site’s ' +
-                'usual picture.',
-            }),
-          ],
-        },
+        metaTab({ pageName: 'Contact page', fallback: CONTACT_DESCRIPTION }),
       ],
     },
   ],
-  hooks: {
-    beforeOperation: [noteDraftSave],
-    afterChange: [revalidatePageGlobal('/contact')],
-  },
 }

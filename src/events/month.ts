@@ -1,8 +1,12 @@
 // The events pages' months and years: their addresses, their days, and when they begin and end in
 // Coloma. A month is written YYYY-MM ("2027-01"), a day YYYY-MM-DD. No server code.
+import type { Breadcrumb } from '@/components/Breadcrumbs'
 import { addDays, fromLocal, localDate } from '@/sermons/services'
 
 export const EVENTS_PATH = '/events'
+
+/** The first step of a year's or a month's breadcrumb trail */
+export const EVENTS_CRUMB: Breadcrumb = { href: EVENTS_PATH, label: 'Events' }
 
 /** "2027-01" */
 export const monthKey = (year: number, month: number) => `${year}-${String(month).padStart(2, '0')}`

@@ -10,8 +10,10 @@ import { SearchForm } from '@/components/Sermons/SearchForm'
  * The site search box. A plain GET form that searches when sent rather than as each word is typed:
  * every search also looks through the sermons' text, which is too costly to repeat per keystroke.
  * An empty box isn't sent, and one of only spaces goes to plain /search, so there's no bare "?q=".
- * It looks like the sermon search's box and Search button: 44px tall, and 30px on a desktop. On a
- * phone the button goes under the box, which leaves the box room for its hint.
+ * It looks like the sermon search's box and Search button: 44px tall on a phone, with 16px words
+ * until lg (Input's own) so a phone doesn't zoom in on it. On a desktop the box is 30px, to match
+ * its button beside it (the sermon search's box is 28px). On a phone the button goes under the
+ * box, which leaves the box room for its hint.
  */
 export const SiteSearchForm: React.FC<{ q?: string }> = ({ q }) => (
   <SearchForm

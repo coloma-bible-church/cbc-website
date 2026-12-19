@@ -347,6 +347,28 @@ describe('a sermon’s play button', () => {
     expect(status()).toBe(`${TITLE} has finished.`)
   })
 
+  // The Sermons page's Latest Sermon is the same card, in its featured look
+  it('says the same on the Sermons page', async () => {
+    remember({ v: 1, s: [[ID, 432, 1500]] })
+    const element = createElement(ui.SermonCard, {
+      look: 'featured',
+      sermon: {
+        id: 1,
+        title: TITLE,
+        slug: 'babylon',
+        date: '2026-12-06T16:00:00.000Z',
+        service: 'morning',
+        audio: { id: 1, publicId: ID, filename: 'babylon.mp3', duration: 1500 },
+      } as SermonListItem,
+    })
+    const html = renderToString(element)
+    // Was: its service and length too, as in the lists
+    expect(html).not.toMatch(/min left|Resume|Played|25 min|Morning/)
+    expect(await hydrate(element, html)).toEqual([])
+    expect(visible(document.body)).toContain('Sunday, December 6, 2026 · 17 min left · Resume')
+    expect(playButton().getAttribute('aria-label')).toBe(`Resume ${TITLE} at 7:12`)
+  })
+
   it('sends every visitor the same HTML, and shows what’s remembered once interactive', async () => {
     const element = listed({ id: 1, publicId: ID, filename: 'babylon.mp3', duration: 1500 })
     const fresh = renderToString(element)
@@ -366,18 +388,18 @@ describe('a sermon’s play button', () => {
       content: {
         heading: 'Most Recent Sermon',
         sermon: {
+          id: 1,
           title: TITLE,
-          href: '/sermons/babylon',
-          day: 'Sunday, December 6, 2026',
-          date: '2026-12-06',
-          audioSrc: SRC,
-          duration: 1500,
-        },
+          slug: 'babylon',
+          date: '2026-12-06T16:00:00.000Z',
+          service: 'morning',
+          audio: { id: 1, publicId: ID, filename: 'babylon.mp3', duration: 1500 },
+        } as SermonListItem,
       },
     })
     const html = renderToString(element)
-    // Nothing about the time left in the HTML: the design shows no length
-    expect(html).not.toMatch(/min left|Resume|Played/)
+    // Nothing about the time left in the HTML: the design shows no length, nor the service
+    expect(html).not.toMatch(/min left|Resume|Played|25 min|Morning/)
     expect(await hydrate(element, html)).toEqual([])
     expect(visible(document.body)).toContain('Sunday, December 6, 2026 · 17 min left · Resume')
     expect(playButton().getAttribute('aria-label')).toBe(`Resume ${TITLE} at 7:12`)

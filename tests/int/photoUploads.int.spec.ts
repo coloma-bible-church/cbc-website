@@ -10,6 +10,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { samplePdf } from '@/bulletins/preview/samplePdf'
+import { Media as MediaCollection } from '@/collections/Media'
 import { looksLikePhoto, MAX_SIDE } from '@/hooks/cleanUploadedPhoto'
 import type { Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
@@ -349,6 +350,45 @@ describe('a photo uploaded to Media', () => {
     expect((await payload.find({ collection: 'media' })).totalDocs).toBe(0)
   })
 
+  it('needs alt text if it’s a photo, but not if it’s a PDF', async () => {
+    const reasonOf = async (saving: Promise<unknown>) => {
+      const error = (await saving.then(
+        () => null,
+        (err: unknown) => err,
+      )) as { message?: string; data?: { errors?: { message: string; path: string }[] } } | null
+      expect(error, 'the save should have been turned down').not.toBeNull()
+      return { message: error?.message, errors: error?.data?.errors }
+    }
+    const turnedDown = {
+      message: 'The following field is invalid: Alt text',
+      errors: [
+        {
+          path: 'alt',
+          label: 'Alt text',
+          message: 'Describe the photo for people who can’t see it.',
+        },
+      ],
+    }
+    const photo = await phonePhoto(400, 300)
+    expect(await reasonOf(add(fileOf(photo, 'image/jpeg', 'IMG_0420.JPG'), {}))).toEqual(turnedDown)
+    expect(await reasonOf(add(fileOf(photo, 'image/jpeg', 'IMG_0420.JPG'), { alt: '  ' }))).toEqual(
+      turnedDown,
+    )
+    expect((await payload.find({ collection: 'media' })).totalDocs).toBe(0)
+
+    const pdf = Buffer.from(samplePdf({ heading: 'Church directory' }))
+    expect(await add(fileOf(pdf, 'application/pdf', 'directory.pdf'), {})).toMatchObject({
+      mimeType: 'application/pdf',
+    })
+
+    // Nor can a photo's be taken away later
+    const doc = await add(fileOf(photo, 'image/jpeg', 'IMG_0421.JPG'))
+    expect(
+      await reasonOf(payload.update({ collection: 'media', id: doc.id, data: { alt: '' } })),
+    ).toEqual(turnedDown)
+    expect((await payload.findByID({ collection: 'media', id: doc.id })).alt).toBe('A photo')
+  })
+
   it('cleans a photo that replaces another', async () => {
     const doc = await add(fileOf(await phonePhoto(400, 300), 'image/jpeg', 'first.jpg'))
     const replaced = await payload.update({
@@ -371,10 +411,15 @@ describe('a photo uploaded to Media', () => {
 describe('a photo uploaded from the admin', () => {
   // As the admin's form sends it: the file, with the other fields as JSON beside it, and the
   // focal point and crop chosen in Edit Image in the address
-  const upload = (photo: Buffer, edits?: Record<string, number>, as: string | null = token) => {
+  const upload = (
+    photo: Buffer,
+    edits?: Record<string, number>,
+    as: string | null = token,
+    fields: Record<string, unknown> = { alt: 'The choir' },
+  ) => {
     const form = new FormData()
     form.append('file', new Blob([new Uint8Array(photo)], { type: 'image/jpeg' }), 'IMG_0413.JPG')
-    form.append('_payload', JSON.stringify({ alt: 'The choir' }))
+    form.append('_payload', JSON.stringify(fields))
     const query = new URLSearchParams(
       Object.entries(edits ?? {}).map(([key, value]) => [`uploadEdits${key}`, String(value)]),
     )
@@ -460,9 +505,60 @@ describe('a photo uploaded from the admin', () => {
     expect(await metadataOf(storedFile(copied.filename))).toEqual(NONE)
   })
 
+  it('is turned away without alt text, from Media or a photo field’s upload drawer alike', async () => {
+    // Both send the form as above; the file's type is known only once the server has it, before
+    // the fields are checked
+    const res = await upload(await phonePhoto(400, 300), undefined, token, {})
+    expect(res.status).toBe(400)
+    const { errors } = (await res.json()) as {
+      errors: { data?: { errors?: { path: string; message: string }[] } }[]
+    }
+    expect(errors[0].data?.errors).toEqual([
+      expect.objectContaining({
+        path: 'alt',
+        message: 'Describe the photo for people who can’t see it.',
+      }),
+    ])
+    expect((await payload.find({ collection: 'media' })).totalDocs).toBe(0)
+  })
+
+  it('can’t be marked as a bulletin’s preview, which only the website does', async () => {
+    const res = await upload(await phonePhoto(400, 300), undefined, token, {
+      alt: 'The choir',
+      bulletinPreview: true,
+    })
+    expect(res.status).toBe(201)
+    expect((await docOf(res)).bulletinPreview ?? null).toBeNull()
+  })
+
   it('is still turned away from someone not signed in', async () => {
     const res = await upload(await phonePhoto(400, 300), undefined, null)
     expect(res.status).toBe(403)
     expect((await payload.find({ collection: 'media' })).totalDocs).toBe(0)
+  })
+})
+
+describe('Media in the admin', () => {
+  const { admin = {}, fields } = MediaCollection
+
+  it('says everything in it is public, and lists files by name, alt text and folder', () => {
+    expect(admin.description).toContain('Everything here is public')
+    expect(admin.defaultColumns).toEqual(['filename', 'alt', 'folder', 'updatedAt'])
+  })
+
+  it('labels and explains Alt text, and hides the caption nothing shows', () => {
+    const alt = fields.find((field) => 'name' in field && field.name === 'alt')
+    expect(alt).toMatchObject({
+      label: 'Alt text',
+      admin: {
+        // Said first, and marked as other required fields are, so nobody learns it from a failed save
+        description: expect.stringMatching(
+          /^Needed for a photo; a PDF can leave it empty\. What the photo shows, for people who can’t see it: /,
+        ),
+        components: { Label: '@/media/AltLabel#AltLabel' },
+      },
+    })
+    const caption = fields.find((field) => 'name' in field && field.name === 'caption')
+    expect(caption?.admin).toMatchObject({ hidden: true, disableListColumn: true })
   })
 })

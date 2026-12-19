@@ -244,12 +244,18 @@ export interface PageHeadingBlock {
   blockType: 'pageHeading';
 }
 /**
+ * Photos and PDFs for the website. Everything here is public: anyone can find and download it, linked or not, so never upload anything private (directories, giving records, names and addresses).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
+  /**
+   * Needed for a photo; a PDF can leave it empty. What the photo shows, for people who can’t see it: one plain sentence, like “Children coloring at a long table in the fellowship hall.” Don’t start with “Photo of”.
+   */
   alt?: string | null;
+  bulletinPreview?: boolean | null;
   caption?: {
     root: {
       type: string;
@@ -439,7 +445,7 @@ export interface PhotoRowsBlock {
   rows: {
     heading: string;
     /**
-     * Optional. A short line under the heading, in the same type: a time, like 9:45 am, or a role.
+     * Optional. A short line under the heading, like a role or when it meets. For a regular service, use its time from Site settings: the About page’s Services show it.
      */
     detail?: string | null;
     /**
@@ -561,18 +567,29 @@ export interface User {
   collection: 'users';
 }
 /**
+ * Each sermon’s page, and its place in the lists and the podcast. Fill in the date, service, speaker and passages, upload the recording under Audio, then Publish, or schedule it. Preview shows the page before it’s published.
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons".
  */
 export interface Sermon {
   id: number;
+  /**
+   * Shown on its page, in the lists and in the podcast.
+   */
   title: string;
   /**
    * When it was preached. The time orders sermons on the same day.
    */
   date: string;
   service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
+  /**
+   * Who preached. To add someone new, use the + beside it.
+   */
   speaker?: (number | null) | Speaker;
+  /**
+   * Optional. The series it’s part of. To start one, use the + beside it.
+   */
   series?: (number | null) | Series;
   /**
    * Leave the chapter empty for a whole book, or the verses empty for whole chapters.
@@ -653,8 +670,17 @@ export interface Sermon {
         id?: string | null;
       }[]
     | null;
+  /**
+   * The recording, an MP3 or M4A. Each recording belongs to one sermon.
+   */
   audio?: (number | null) | SermonAudio;
+  /**
+   * A few sentences, shown under the player, in search results and in the podcast.
+   */
   description?: string | null;
+  /**
+   * Optional. Shown under the description.
+   */
   outline?: {
     root: {
       type: string;
@@ -671,14 +697,14 @@ export interface Sermon {
     [k: string]: unknown;
   } | null;
   /**
-   * Generated from the passages
+   * Made from the passages when it’s saved, as the lists show them.
    */
   passageLabel?: string | null;
   bookKeys?: number[] | null;
   chapterKeys?: number[] | null;
   searchText?: string | null;
   /**
-   * The sermon’s id in the old Church Plant Media site, if imported from it
+   * The sermon’s id in the old Church Plant Media site, which it was imported from.
    */
   legacyId?: number | null;
   podcastGuid?: string | null;
@@ -686,6 +712,9 @@ export interface Sermon {
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The end of the sermon’s web address: “2026-12-06-grace-alone” puts it at /sermons/2026-12-06-grace-alone. Made from the date and title when it’s first saved, with the service added if another sermon has the same date and title.
+   */
   slug: string;
   updatedAt: string;
   createdAt: string;
@@ -697,17 +726,29 @@ export interface Sermon {
  */
 export interface Speaker {
   id: number;
+  /**
+   * Shown on their page and with each of their sermons.
+   */
   name: string;
   /**
-   * For example "Pastor" or "Guest speaker"
+   * Optional. Shown under their name on their page, for example “Pastor” or “Guest speaker”.
    */
   role?: string | null;
+  /**
+   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media.
+   */
   photo?: (number | null) | Media;
+  /**
+   * Optional. A few sentences about them, shown on their page and in search results.
+   */
   bio?: string | null;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The end of their page’s web address: “john-smith” puts it at /sermons/speakers/john-smith. Made from the name when they’re first saved.
+   */
   slug: string;
   updatedAt: string;
   createdAt: string;
@@ -718,13 +759,25 @@ export interface Speaker {
  */
 export interface Series {
   id: number;
+  /**
+   * Shown on its page and with each of its sermons.
+   */
   title: string;
+  /**
+   * Optional. A few sentences about the series, shown on its page and in search results.
+   */
   description?: string | null;
+  /**
+   * Optional. Shown beside the series’ title on its page (under it on phones), cropped to 16 wide by 9 tall. Its description for people who can’t see it is the photo’s Alt text in Media.
+   */
   image?: (number | null) | Media;
   /**
    * When enabled, the slug will auto-generate from the title field on save and autosave.
    */
   generateSlug?: boolean | null;
+  /**
+   * The end of the series’ web address: “romans” puts it at /sermons/series/romans. Made from the title when it’s first saved.
+   */
   slug: string;
   updatedAt: string;
   createdAt: string;
@@ -756,7 +809,7 @@ export interface SermonAudio {
     at?: string | null;
   };
   /**
-   * The file’s id in the old Church Plant Media site, if imported from it
+   * The file’s id in the old Church Plant Media site, which it was imported from.
    */
   legacyId?: number | null;
   publicId?: string | null;
@@ -1383,6 +1436,7 @@ export interface TextBlockSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  bulletinPreview?: T;
   caption?: T;
   prefix?: T;
   _objectKey?: T;
@@ -1789,7 +1843,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves.
+ * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home-page".
@@ -1820,11 +1874,14 @@ export interface HomePage {
       | null;
   };
   /**
-   * The words in the navy band under the photo.
+   * The words in the navy band under the photo. A blank line starts a new paragraph.
    */
   mission: string;
   whatToExpect: {
     heading: string;
+    /**
+     * Under the heading, above the list. A blank line starts a new paragraph.
+     */
     intro: string;
     /**
      * Short points, one per row. Drag a row to move it.
@@ -1863,7 +1920,7 @@ export interface HomePage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use one made from the address and service times in Site settings.
+     * What search results and shared links show under the page’s title. Leave empty to use one made from the address and service times in Site settings.
      */
     description?: string | null;
     /**
@@ -1876,7 +1933,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -1895,13 +1952,13 @@ export interface AboutPage {
   };
   why: {
     /**
-     * The words in the navy band, beside the big WHY.
+     * The words in the navy band, beside the big WHY. A blank line starts a new paragraph.
      */
     text: string;
   };
   who: {
     /**
-     * The words in the orange band, beside the big WHO.
+     * The words in the orange band, beside the big WHO. A blank line starts a new paragraph.
      */
     text: string;
   };
@@ -1909,8 +1966,11 @@ export interface AboutPage {
    * Drag a row to move it.
    */
   services: {
-    name: string;
     service: string;
+    /**
+     * Leave empty to use the service’s name in Site settings.
+     */
+    name?: string | null;
     time?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
@@ -1933,16 +1993,14 @@ export interface AboutPage {
     /**
      * Each opens when someone clicks its title. Drag a section to move it.
      */
-    articles?:
-      | {
-          title: string;
-          /**
-           * A blank line starts a new paragraph.
-           */
-          text: string;
-          id?: string | null;
-        }[]
-      | null;
+    articles: {
+      title: string;
+      /**
+       * A blank line starts a new paragraph.
+       */
+      text: string;
+      id?: string | null;
+    }[];
     /**
      * Optional. If you add one, a link to it appears under the sections.
      */
@@ -1971,7 +2029,7 @@ export interface AboutPage {
   };
   meta?: {
     /**
-     * What search results show under the page title. Leave empty to use a standard sentence.
+     * What search results and shared links show under the page’s title. Leave empty to use “About Coloma Bible Church: why we exist, who we are, when we meet, and what we believe.”
      */
     description?: string | null;
     /**
@@ -1984,7 +2042,7 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
- * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons-page".
@@ -2017,7 +2075,7 @@ export interface SermonsPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
+     * What search results and shared links show under the page’s title. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
      */
     description?: string | null;
     /**
@@ -2030,7 +2088,7 @@ export interface SermonsPage {
   createdAt?: string | null;
 }
 /**
- * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "resources-page".
@@ -2055,7 +2113,7 @@ export interface ResourcesPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
+     * What search results and shared links show under the page’s title. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
      */
     description?: string | null;
     /**
@@ -2068,7 +2126,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".
@@ -2097,7 +2155,7 @@ export interface ContactPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
+     * What search results and shared links show under the page’s title. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
      */
     description?: string | null;
     /**
@@ -2161,7 +2219,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.
+ * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too. The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too. Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2169,7 +2227,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here renames it on the About page too, unless the About page gives it its own name. Deleting one takes its time off the About page, and the service too unless the About page gives it its own name, until you pick another there (About page > Services). The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too.
    */
   serviceTimes?:
     | {
@@ -2187,7 +2245,7 @@ export interface SiteSetting {
       }[]
     | null;
   /**
-   * Where the church meets. It’s at the bottom of every page, with a link to directions.
+   * Where the church meets. It’s at the bottom of every page, with a link to directions. The maps don’t move with it: if the church moves, ask the webmaster to remake them.
    */
   address: {
     street: string;
@@ -2315,8 +2373,8 @@ export interface AboutPageSelect<T extends boolean = true> {
   services?:
     | T
     | {
-        name?: T;
         service?: T;
+        name?: T;
         time?: T;
         lines?:
           | T

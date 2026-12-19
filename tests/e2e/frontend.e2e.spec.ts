@@ -96,8 +96,10 @@ test.describe('Frontend', () => {
 
   test('can load the Contact page, with its map, phone and email', async ({ page }) => {
     await page.goto('http://localhost:3000/contact')
-    await expect(page).toHaveTitle('Contact Us | Coloma Bible Church')
+    await expect(page).toHaveTitle('Contact | Coloma Bible Church')
     await expectHero(page)
+    // The map loads as it nears the screen (src/components/ChurchMap)
+    await page.locator('main [data-page-map]').scrollIntoViewIfNeeded()
     await expect(page.locator('main iframe[title*="Map of Coloma Bible Church"]')).toHaveCount(1)
     await expect(page.locator('main iframe[title*="Map of Coloma Bible Church"]')).toHaveAttribute(
       'loading',
@@ -105,6 +107,21 @@ test.describe('Frontend', () => {
     )
     await expect(page.locator('main a[href^="tel:"]')).toHaveCount(1)
     await expect(page.locator('main a[href^="mailto:"]')).toHaveCount(1)
+    // The footer's map is left out, and never loads, beside the page's own
+    await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+    await expect(page.locator('footer .footer-map')).toBeHidden()
+    await expect(page.locator('footer iframe')).toHaveCount(0)
+  })
+
+  test("loads the footer's map only as it nears the screen", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 })
+    // Once the page has settled, so a map that loaded at once would be there
+    await page.goto('http://localhost:3000/about', { waitUntil: 'networkidle' })
+    const map = page.locator('footer iframe[title^="Map of Coloma Bible Church"]')
+    await expect(page.locator('footer .footer-map')).toBeAttached()
+    await expect(map).toHaveCount(0)
+    await page.getByRole('contentinfo').scrollIntoViewIfNeeded()
+    await expect(map).toHaveCount(1)
   })
 
   // The site's 404: its header, a SemiBold heading (not Poppins Thin), the way home and the search

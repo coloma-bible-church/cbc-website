@@ -29,9 +29,9 @@ type HeroProps = {
   /** Beside the heading on a wide hero, under it on a narrow one: e.g. the service times */
   aside?: React.ReactNode
   /**
-   * Where the aside goes on a wide hero: beside the heading (the default), or in the top right
-   * corner, level with the header's logo (the Home page's service times, from xl up). Below that
-   * it sits under the buttons either way.
+   * Where the aside goes on a wide hero: beside the heading (the default), or up in the top right,
+   * level with the header's logo and to the right of its menu (the Home page's service times, from
+   * xl up). Below that it sits under the buttons either way.
    */
   asidePlacement?: 'beside' | 'corner'
   /** A centered row of buttons, 20px under the heading */
@@ -170,8 +170,15 @@ export const Hero: React.FC<HeroProps> = ({
         </div>
       </div>
       {corner && (
-        <div className="absolute top-[2.0625rem] right-28 z-10 hidden w-max max-w-[13rem] xl:block">
-          {aside}
+        // In a box as wide as the header's 1440px frame, centered as the header's menu is, so it
+        // starts where the frame draws it (x 1145 of 1440) and stays beside the menu on a wider
+        // screen rather than drifting to the window's edge. The box is 90rem, not 1440px, so it
+        // grows with a larger default text size as the xl breakpoint and the menu do; at a fixed
+        // 1440px the menu would run into the service times at 200% text
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto hidden max-w-[90rem] xl:block">
+          <div className="pointer-events-auto absolute top-[2.0625rem] left-[79.5%] w-max max-w-[13rem]">
+            {aside}
+          </div>
         </div>
       )}
     </section>

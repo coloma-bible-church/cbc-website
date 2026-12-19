@@ -7,13 +7,21 @@ import { handleEndpoints, type Payload } from 'payload'
 import sharp from 'sharp'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { backfillPreviews, PREVIEWS_CRON, PREVIEWS_PER_RUN } from '@/bulletins/preview/backfill'
+import {
+  backfillPreviews,
+  markPreviews,
+  PREVIEWS_CRON,
+  PREVIEWS_PER_RUN,
+} from '@/bulletins/preview/backfill'
 import { makeBulletinPreview, PREVIEW_FOLDER, retryDelay } from '@/bulletins/preview/make'
 import { DRAW_LIMITS, PREVIEW_WIDTH, renderFirstPage } from '@/bulletins/preview/render'
 import { samplePdf } from '@/bulletins/preview/samplePdf'
 import { checkPreviews } from '@/bulletins/preview/selfTest'
 import { previewOf } from '@/bulletins/queries'
 import { sundayValue } from '@/bulletins/sunday'
+import { PHOTO_CHOICES } from '@/fields/photo'
+import { HOME_DEFAULTS } from '@/HomePage/defaults'
+import { MARK_BULLETIN_PREVIEWS } from '@/migrations/20261219_082723_media_bulletin_preview'
 import type { Bulletin, Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -329,6 +337,8 @@ describe('a bulletin’s preview', () => {
       height: 1035,
       filename: '2026-12-13-bulletin-preview.webp',
       alt: 'The first page of the bulletin for Sunday, December 13, 2026',
+      // Which keeps it out of the photo fields' choices
+      bulletinPreview: true,
     })
     // In a Media folder of their own
     const folder = await payload.findByID({
@@ -453,6 +463,7 @@ describe('a bulletin’s preview', () => {
     // The same Media item, with the new picture (under a new name, so no cache keeps the old)
     expect(mediaOf(saved).id).toBe(first.id)
     expect(mediaOf(saved).filename).not.toBe(first.filename)
+    expect(mediaOf(saved).bulletinPreview).toBe(true)
     expect(await payload.count({ collection: 'media' })).toEqual({ totalDocs: 1 })
   })
 
@@ -482,6 +493,85 @@ describe('a bulletin’s preview', () => {
     expect(saved).toMatchObject({ previewDue: false, previewTries: 0 })
     expect(mediaOf(saved).id).toBe(media.id)
     await payload.db.deleteMany({ collection: 'users', where: {} })
+  })
+
+  it('is never among a photo field’s choices', async () => {
+    const doc = await addBulletin('2026-12-13')
+    await runAfterResponse()
+    const preview = mediaOf(await read(doc.id))
+    const png = await sharp({
+      create: { width: 40, height: 30, channels: 3, background: '#1a3049' },
+    })
+      .png()
+      .toBuffer()
+    const photo = await payload.create({
+      collection: 'media',
+      data: { alt: 'The church' },
+      file: { data: png, mimetype: 'image/png', name: 'church.png', size: png.length },
+    })
+
+    // What a photo field's picker lists
+    const { docs } = await payload.find({ collection: 'media', where: PHOTO_CHOICES, depth: 0 })
+    expect(docs.map(({ id }) => id)).toEqual([photo.id])
+
+    // And what a save accepts
+    const publish = (id: number) =>
+      payload.updateGlobal({
+        slug: 'home-page',
+        data: { _status: 'published', hero: { ...HOME_DEFAULTS.hero, photo: id } },
+        context: { disableRevalidate: true },
+        depth: 0,
+      })
+    await expect(publish(preview.id)).rejects.toThrow(
+      'The following field is invalid: Top of the page > Photo',
+    )
+    expect((await publish(photo.id)).hero?.photo).toBe(photo.id)
+    await publish(null as unknown as number)
+  })
+
+  it('is marked by the migration if it was made before previews were', async () => {
+    const run = async (text: string) => {
+      if (payload.db.name === 'postgres') {
+        const { sql } = await import('@payloadcms/db-postgres')
+        await (
+          payload.db.drizzle as unknown as { execute: (q: unknown) => Promise<unknown> }
+        ).execute(sql.raw(text))
+      } else {
+        const { sql } = await import('@payloadcms/db-sqlite')
+        await (payload.db.drizzle as unknown as { run: (q: unknown) => Promise<unknown> }).run(
+          sql.raw(text),
+        )
+      }
+    }
+    const doc = await addBulletin('2026-12-13')
+    await runAfterResponse()
+    const preview = mediaOf(await read(doc.id))
+    // As the column is when the migration adds it
+    await payload.db.updateOne({
+      collection: 'media',
+      id: preview.id,
+      data: { bulletinPreview: null },
+    })
+    const now = new Date().toISOString()
+    const photo = await payload.db.create({
+      collection: 'media',
+      data: {
+        alt: 'The church',
+        filename: 'church.webp',
+        mimeType: 'image/webp',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    const marked = async () =>
+      Object.fromEntries(
+        (await payload.find({ collection: 'media', depth: 0 })).docs.map(
+          ({ id, bulletinPreview }) => [id, bulletinPreview ?? null],
+        ),
+      )
+    expect(await marked()).toEqual({ [preview.id]: null, [photo.id]: null })
+    await run(MARK_BULLETIN_PREVIEWS)
+    expect(await marked()).toEqual({ [preview.id]: true, [photo.id]: null })
   })
 
   it('goes from Media when its bulletin is deleted', async () => {
@@ -526,10 +616,78 @@ describe('the previews job', () => {
     expect(done).toEqual([true, true, true, true, true, false, false])
 
     expect(await backfillPreviews(payload)).toEqual({ made: 2, failed: 0 })
-    // With every preview made, a run is one query and draws nothing
+    // With every preview made (and marked), a run is two queries and draws nothing
     const find = vi.spyOn(payload, 'find')
+    const update = vi.spyOn(payload, 'update')
     expect(await backfillPreviews(payload)).toEqual({ made: 0, failed: 0 })
-    expect(find).toHaveBeenCalledTimes(1)
+    expect(find).toHaveBeenCalledTimes(2)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('marks a preview the build before made during a deploy, after the migration', async () => {
+    const [id, other] = await addSundays(2)
+    await backfillPreviews(payload)
+    await payload.db.deleteMany({ collection: 'activity', where: {} })
+    const preview = mediaOf(await read(id))
+    // As the build before saves one: without the mark, which it doesn't know
+    await payload.db.updateOne({
+      collection: 'media',
+      id: preview.id,
+      data: { bulletinPreview: null },
+    })
+    const now = new Date().toISOString()
+    const photo = await payload.db.create({
+      collection: 'media',
+      data: {
+        alt: 'The church',
+        filename: 'church.webp',
+        mimeType: 'image/webp',
+        createdAt: now,
+        updatedAt: now,
+      },
+    })
+    const choices = async () =>
+      (await payload.find({ collection: 'media', where: PHOTO_CHOICES, depth: 0 })).docs
+        .map(({ id }) => id)
+        .sort((a, b) => a - b)
+    expect(await choices()).toEqual([preview.id, photo.id].sort((a, b) => a - b))
+
+    // The next run marks it, and nothing else
+    vi.spyOn(payload.logger, 'info').mockImplementation(() => undefined)
+    expect(await backfillPreviews(payload)).toEqual({ made: 0, failed: 0 })
+    expect(await choices()).toEqual([photo.id])
+    expect(mediaOf(await read(id))).toMatchObject({
+      id: preview.id,
+      bulletinPreview: true,
+      alt: preview.alt,
+      filename: preview.filename,
+    })
+    expect(mediaOf(await read(other)).bulletinPreview).toBe(true)
+    // The site's own work, not a change anyone made
+    expect(await payload.count({ collection: 'activity' })).toEqual({ totalDocs: 0 })
+
+    // Then a run has nothing to mark
+    const update = vi.spyOn(payload, 'update')
+    await backfillPreviews(payload)
+    expect(update).not.toHaveBeenCalled()
+  })
+
+  it('makes the missing previews even when marking them fails', async () => {
+    const [id] = await addSundays(1)
+    const error = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
+    const find = payload.find.bind(payload)
+    vi.spyOn(payload, 'find').mockImplementation((async (args: Parameters<typeof find>[0]) => {
+      if (JSON.stringify(args.where).includes('preview.bulletinPreview')) {
+        throw new Error('The database is busy')
+      }
+      return find(args)
+    }) as typeof payload.find)
+    expect(await markPreviews(payload)).toBe(0)
+    expect(await backfillPreviews(payload)).toEqual({ made: 1, failed: 0 })
+    expect(mediaOf(await read(id)).bulletinPreview).toBe(true)
+    expect(error).toHaveBeenCalledWith(
+      expect.objectContaining({ msg: 'Couldn’t check that bulletins’ previews are marked' }),
+    )
   })
 
   it('leaves a PDF that failed until its time to try again', async () => {

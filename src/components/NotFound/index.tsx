@@ -1,8 +1,7 @@
 import Link from '@/components/Link'
 import React from 'react'
 
-import { Hero } from '@/components/Hero'
-import { Section } from '@/components/Section'
+import { InnerPage } from '@/components/InnerPage'
 import { SiteSearchForm } from '@/components/SiteSearch/SiteSearchForm'
 import { Button } from '@/components/ui/button'
 
@@ -13,26 +12,26 @@ import { Button } from '@/components/ui/button'
  * and for an address no route matches (src/app/global-not-found.tsx).
  */
 export const NotFoundContent: React.FC = () => (
-  <>
-    <Hero compact heading="Page not found" innerClassName="mx-auto w-full max-w-[48rem]">
+  <InnerPage
+    intro={
       <p>The page you asked for isn’t here. It may have moved, or the address may be mistyped.</p>
-    </Hero>
-
-    <Section band="off-white" className="pt-12 pb-14" spaced={false}>
-      <div className="mx-auto grid max-w-[48rem] gap-12">
-        <div>
-          <Button asChild>
-            <Link href="/">Go home</Link>
-          </Button>
-        </div>
-
-        <section aria-labelledby="not-found-search">
-          <h2 className="mb-4 text-h3 font-semibold" id="not-found-search">
-            Looking for a sermon?
-          </h2>
-          <SiteSearchForm />
-        </section>
+    }
+    title="Page not found"
+    width="narrow"
+  >
+    <div className="grid gap-12">
+      <div>
+        <Button asChild>
+          <Link href="/">Go home</Link>
+        </Button>
       </div>
-    </Section>
-  </>
+
+      <section aria-labelledby="not-found-search">
+        <h2 className="mb-4 text-h3 font-semibold" id="not-found-search">
+          Looking for a sermon?
+        </h2>
+        <SiteSearchForm />
+      </section>
+    </div>
+  </InnerPage>
 )

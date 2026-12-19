@@ -4,12 +4,12 @@ import configPromise from '@payload-config'
 import Link from '@/components/Link'
 import { getPayload } from 'payload'
 import React from 'react'
-import { Hero } from '@/components/Hero'
-import { Section } from '@/components/Section'
-import { sermonMetadata } from '@/components/Sermons/format'
+import { InnerPage } from '@/components/InnerPage'
 import { SiteSearchForm } from '@/components/SiteSearch/SiteSearchForm'
 import { SermonMatches } from '@/components/SiteSearch/SermonMatches'
 import { parseSermonQuery } from '@/sermons/queries'
+import { SERMONS_PATH } from '@/sermons/urls'
+import { pageMetadata } from '@/utilities/pageMetadata'
 import { searchSermons } from './searchSermons'
 
 type Args = {
@@ -29,39 +29,35 @@ export default async function Page({ searchParams: searchParamsPromise }: Args) 
     : null
 
   return (
-    <>
-      <Hero compact heading="Search" innerClassName="mx-auto w-full max-w-[58rem]">
-        <p>Find sermons by topic, speaker, series or Bible passage.</p>
-      </Hero>
+    <InnerPage
+      intro={<p>Find sermons by topic, speaker, series or Bible passage.</p>}
+      title="Search"
+      width="wide"
+    >
+      <SiteSearchForm q={query} />
 
-      <Section band="off-white" className="pt-12 pb-14" spaced={false}>
-        <div className="mx-auto max-w-[58rem]">
-          <SiteSearchForm q={query} />
-
-          {sermonSearch && (
-            <div className="mt-12">
-              <SermonMatches {...sermonSearch} />
-            </div>
-          )}
-
-          {query && !sermonSearch && (
-            // A long word or a pasted address wraps rather than widening the page on a phone
-            <p className="mt-8 [overflow-wrap:anywhere]">
-              No sermons, speakers or series match “{query}”. Try other words, or{' '}
-              <Link className="underline" href="/sermons">
-                see all sermons
-              </Link>
-              .
-            </p>
-          )}
+      {sermonSearch && (
+        <div className="mt-12">
+          <SermonMatches {...sermonSearch} />
         </div>
-      </Section>
-    </>
+      )}
+
+      {query && !sermonSearch && (
+        // A long word or a pasted address wraps rather than widening the page on a phone
+        <p className="mt-8 [overflow-wrap:anywhere]">
+          No sermons, speakers or series match “{query}”. Try other words, or{' '}
+          <Link className="underline" href={SERMONS_PATH}>
+            see all sermons
+          </Link>
+          .
+        </p>
+      )}
+    </InnerPage>
   )
 }
 
 export async function generateMetadata({ searchParams }: Args): Promise<Metadata> {
-  return sermonMetadata({
+  return pageMetadata({
     title: 'Search',
     description:
       'Search the sermons preached at Coloma Bible Church by topic, speaker, series or Bible passage.',

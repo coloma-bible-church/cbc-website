@@ -8,7 +8,10 @@ import * as React from 'react'
 /**
  * The design's button: square corners, Poppins SemiBold 14, about 135 x 31. `default` is the
  * orange (accent) button with white text, on any band; `light` is white with navy text, for a
- * navy band; `navy` is navy with white text, for the search buttons on a light band. The focus outline is the site's own (globals.css), in the band's focus color.
+ * navy or orange band; `white` is the same white button for a light band, with a hairline for an
+ * edge that darkens on hover (the sermon search's Clear and the pager's buttons), as white on
+ * off-white has no edge of its own; `navy` is navy with white text, for the search buttons on a
+ * light band. The focus outline is the site's own (globals.css), in the band's focus color.
  * An icon in it is 16px unless it has a size- class or is one of the site's own (components/Icons),
  * which come in the size the design draws them.
  */
@@ -20,6 +23,7 @@ const buttonVariants = cva(
         default: 'bg-accent text-accent-foreground hover:bg-accent-hover',
         navy: 'bg-navy text-white hover:bg-navy/90',
         light: 'bg-white text-navy hover:bg-off-white',
+        white: 'border border-navy/15 bg-white text-navy hover:border-navy/40',
         destructive: 'bg-destructive text-white hover:bg-destructive/90',
         outline: 'border-2 border-current bg-transparent hover:bg-navy/5',
         secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',

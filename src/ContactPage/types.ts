@@ -16,6 +16,7 @@ export type ContactContent = {
     phone: string
     telHref: string | null
     email: string
-    services: { name: string; day: string; time: string }[]
+    /** Each service's name, and its day and time as the site writes them (serviceWhen) */
+    services: { name: string; when: string }[]
   }
 }

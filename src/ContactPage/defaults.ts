@@ -5,7 +5,8 @@
  * times aren't here: they come from Site settings.
  */
 export const CONTACT_DEFAULTS = {
-  hero: { heading: 'Contact Us' },
+  // As the menu's link and the page's title say
+  hero: { heading: 'Contact' },
   body: {
     intro:
       'We’d love to hear from you. Call or email the church office, or come see us on a Sunday.',

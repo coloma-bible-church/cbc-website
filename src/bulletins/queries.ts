@@ -6,7 +6,7 @@ import { BULLETINS_TAG, MEDIA_TAG } from '@/utilities/cacheTags'
 import { payloadClient } from '@/utilities/payloadClient'
 
 import { bulletinPdfPath } from './paths'
-import { sundayDay, sundayValue } from './sunday'
+import { bulletinTitle, sundayDay, sundayValue } from './sunday'
 import { cached } from '@/utilities/cache'
 
 /**
@@ -65,12 +65,16 @@ export function previewOf(doc: Pick<Bulletin, 'preview' | 'previewDue'>): Bullet
   }
 }
 
-const summarize = (doc: Bulletin): BulletinSummary => {
+/**
+ * A bulletin as pages show it. Its title is made from its Sunday when it's saved; should one have
+ * none, it's named the same way here, so no page needs a fallback of its own.
+ */
+export const toBulletinSummary = (doc: Bulletin): BulletinSummary => {
   const sunday = sundayDay(doc.sunday)
   return {
     id: doc.id,
     sunday,
-    title: doc.title ?? '',
+    title: doc.title || bulletinTitle(sunday),
     url: doc.filename ? bulletinPdfPath(sunday) : '',
     filesize: doc.filesize ?? null,
     preview: previewOf(doc),
@@ -95,7 +99,7 @@ async function loadBulletins(page: number): Promise<BulletinPage> {
     page,
   })
   return {
-    docs: result.docs.map(summarize),
+    docs: result.docs.map(toBulletinSummary),
     page: result.page ?? page,
     totalDocs: result.totalDocs,
     totalPages: result.totalPages,
@@ -132,7 +136,7 @@ async function loadEarlierBulletins(before: string, page: number): Promise<Bulle
     page,
   })
   return {
-    docs: result.docs.map(summarize),
+    docs: result.docs.map(toBulletinSummary),
     page: result.page ?? page,
     totalDocs: result.totalDocs,
     totalPages: result.totalPages,

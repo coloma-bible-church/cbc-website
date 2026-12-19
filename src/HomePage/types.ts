@@ -1,7 +1,9 @@
 // What the home page shows, as its sections take it. getHomeContent (./data) makes it from the
 // Home page global, Site settings, Bulletins, Sermons and Hymns; the sections in ./components only
-// ever see this, never Payload.
+// ever see this, never Payload, except the newest sermon, which is passed as the sermon lists have
+// it (SermonListItem) so SermonCard draws it the same way as the Sermons page's Latest Sermon.
 import type { BulletinPreview } from '@/bulletins/queries'
+import type { SermonListItem } from '@/sermons/queries'
 import type { Photo } from '@/utilities/mediaPhoto'
 
 export type HomeLink = { label: string; href: string }
@@ -23,21 +25,11 @@ export type HomeBulletin = {
   preview: BulletinPreview | null
 } | null
 
-/** The newest published sermon with a recording, or null if there are none yet */
-export type HomeSermon = {
-  title: string
-  /** /sermons/<slug> */
-  href: string
-  speaker?: string
-  /** "Sunday, December 6, 2026" */
-  day: string
-  /** When it was preached, as an ISO date (for <time dateTime>) */
-  date: string
-  /** The recording's address on the site, for SermonPlayButton's src */
-  audioSrc?: string
-  /** The recording's length in seconds, if known */
-  duration?: number
-} | null
+/**
+ * The newest published sermon with a recording, as the sermon lists have it (getLatestSermon), or
+ * null if there are none yet. SermonCard draws it, as on the Sermons page.
+ */
+export type HomeSermon = SermonListItem | null
 
 export type HomeHymn = { title: string; youtubeUrl?: string }
 

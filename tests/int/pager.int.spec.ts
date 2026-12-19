@@ -4,8 +4,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { BulletinPagination } from '@/components/Bulletins/BulletinPagination'
 import { PeriodNav } from '@/components/Events/PeriodNav'
-import { numberedPages, Pager } from '@/components/Pager'
+import { numberedPages, Pager, PAGER_BUTTON_CLASS } from '@/components/Pager'
 import { SermonPagination } from '@/components/Sermons/SermonPagination'
+import { buttonVariants } from '@/components/ui/button'
 
 afterEach(cleanup)
 
@@ -100,14 +101,28 @@ describe('Pager', () => {
     for (const rel of ['prev', 'next']) {
       const classes = navs.map((nav) => nav.querySelector(`a[rel="${rel}"]`)!.className)
       expect(new Set(classes).size, rel).toBe(1)
-      // White with a hairline that darkens on hover, and 44px tall on a phone
+      // The white button for a light band, with a hairline that darkens on hover, and 44px tall
+      // on a phone
       for (const name of ['border-navy/15', 'hover:border-navy/40', 'min-h-11', 'bg-white']) {
-        expect(classes[0], name).toContain(name)
+        expect(classes[0].split(' '), name).toContain(name)
       }
+      expect(classes[0].split(' ')).toEqual(
+        expect.arrayContaining(buttonVariants({ variant: 'white', size: 'clear' }).split(' ')),
+      )
       // 12px each side, in place of the wider padding the button gives one with an icon
       expect(classes[0].split(' ')).toContain('has-[>svg]:px-3')
       expect(classes[0]).not.toContain('has-[>svg]:px-4')
     }
+  })
+
+  it('takes its edge from the white button, which the light button for dark bands doesn’t have', () => {
+    // The hairline and its hover are the white variant's, not the pager's own
+    expect(PAGER_BUTTON_CLASS).not.toContain('border')
+    expect(buttonVariants({ variant: 'white' }).split(' ')).toEqual(
+      expect.arrayContaining(['border', 'border-navy/15', 'bg-white', 'hover:border-navy/40']),
+    )
+    // The light button sits on navy and orange bands, where a navy hairline would be a dark rim
+    expect(buttonVariants({ variant: 'light' })).not.toContain('border')
   })
 })
 

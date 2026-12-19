@@ -1,12 +1,9 @@
 import React from 'react'
 
-import { MAP_EMBED_URL, MAP_TITLE } from '@/Footer/FooterContent'
+import { ChurchMap, DirectionsLink } from '@/components/ChurchMap'
 import { Section } from '@/components/Section'
-import { SITE_NAME } from '@/utilities/siteName'
 
 import type { ContactContent } from '../types'
-
-const NEW_TAB = { rel: 'noopener noreferrer', target: '_blank' } as const
 
 const linkClass =
   'inline-flex min-h-6 items-center font-semibold underline decoration-accent decoration-2 underline-offset-4 hover:decoration-4'
@@ -69,10 +66,7 @@ export const ContactDetails: React.FC<{
                 ))}
               </address>
               {directionsUrl && (
-                <a className={`${linkClass} mt-2`} href={directionsUrl} {...NEW_TAB}>
-                  Get directions{' '}
-                  <span className="sr-only">to {SITE_NAME} (opens in a new tab)</span>
-                </a>
+                <DirectionsLink className={`${linkClass} mt-2`} href={directionsUrl} />
               )}
             </Fact>
           )}
@@ -97,12 +91,10 @@ export const ContactDetails: React.FC<{
           {services.length > 0 && (
             <Fact label="Join us">
               <ul className="grid gap-3">
-                {services.map(({ name, day, time }, index) => (
+                {services.map(({ name, when }, index) => (
                   <li key={`${name}-${index}`}>
                     <span className="block font-semibold">{name}</span>
-                    <span className="block text-body-sm">
-                      {[day, time].filter(Boolean).join(', ')}
-                    </span>
+                    <span className="block text-body-sm">{when}</span>
                   </li>
                 ))}
               </ul>
@@ -111,15 +103,11 @@ export const ContactDetails: React.FC<{
         </dl>
 
         {directionsUrl && (
-          <iframe
-            allowFullScreen
-            className="block aspect-[4/3] w-full border-0 bg-white lg:aspect-auto lg:min-h-[28rem] lg:h-full"
+          <ChurchMap
+            addressLines={addressLines}
+            className="aspect-[4/3] w-full lg:aspect-auto lg:min-h-[28rem] lg:h-full"
             // The footer leaves out its own map on a page with this one (globals.css)
             data-page-map
-            loading="lazy"
-            referrerPolicy="strict-origin-when-cross-origin"
-            src={MAP_EMBED_URL}
-            title={MAP_TITLE}
           />
         )}
       </div>

@@ -3,16 +3,18 @@ import path from 'node:path'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import type { ArrayField } from 'payload'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Footer } from '@/Footer/Component'
 import { Footer as FooterConfig } from '@/Footer/config'
-import { FooterContent, MAP_EMBED_URL, type FooterContentProps } from '@/Footer/FooterContent'
+import { MAP_EMBED_URL } from '@/components/ChurchMap'
+import { FooterContent, type FooterContentProps } from '@/Footer/FooterContent'
 import { Header as HeaderConfig } from '@/Header/config'
 import { revalidateHeader } from '@/Header/hooks/revalidateHeader'
 import { footerLinks, HOME_LINK, navLinks, type NavLink } from '@/Header/navLinks'
 import type { Header } from '@/payload-types'
 import { DEFAULT_ADDRESS, DEFAULT_PHONE } from '@/SiteSettings/format'
+import { FakeIntersectionObserver } from '../helpers/fakeIntersectionObserver'
 
 // Each cached read's tags, by its key, and what it gives back, so a test can render the footer as
 // the site does and see which saves expire what it read
@@ -40,8 +42,9 @@ const defaultLinks = () => {
   return footerLinks(navLinks(defaults as Header['navItems']))
 }
 
-const renderFooter = (props: Partial<FooterContentProps> = {}) =>
-  render(
+/** The footer, scrolled to, so its map has loaded (tests/int/churchMap.int.spec.ts) */
+const renderFooter = (props: Partial<FooterContentProps> = {}) => {
+  const rendered = render(
     createElement(FooterContent, {
       links: defaultLinks(),
       address: DEFAULT_ADDRESS,
@@ -50,6 +53,9 @@ const renderFooter = (props: Partial<FooterContentProps> = {}) =>
       ...props,
     }),
   )
+  FakeIntersectionObserver.scrollThrough()
+  return rendered
+}
 
 const linksIn = (nav: HTMLElement) =>
   within(nav)
@@ -59,7 +65,15 @@ const linksIn = (nav: HTMLElement) =>
 const DIRECTIONS =
   'https://www.google.com/maps/search/?api=1&query=Coloma%20Bible%20Church%2C%20211%20Wilson%20St%2C%20Coloma%2C%20MI%2049038'
 
-afterEach(cleanup)
+beforeEach(() => {
+  FakeIntersectionObserver.made = []
+  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 describe('the footer', () => {
   // The design's links, but Events as in the header's menu (the design's footer says Events Calendar)
@@ -107,13 +121,33 @@ describe('the footer', () => {
     )
   })
 
-  it("shows Google's map of the church, loaded lazily", () => {
+  it("shows Google's map of the church, named with Site settings' address", () => {
     renderFooter()
     const map = screen.getByRole('contentinfo').querySelector('iframe')
     expect(map?.getAttribute('src')).toBe(MAP_EMBED_URL)
     expect(map?.getAttribute('src')).toMatch(/^https:\/\/www\.google\.com\/maps\/embed\?pb=/)
-    expect(map?.getAttribute('title')).toBe('Map of Coloma Bible Church, 211 Wilson St, Coloma')
+    expect(map?.getAttribute('title')).toBe(
+      'Map of Coloma Bible Church, 211 Wilson St, Coloma, MI 49038',
+    )
     expect(map?.getAttribute('loading')).toBe('lazy')
+
+    cleanup()
+    renderFooter({
+      address: { street: '1 Main St', city: 'Watervliet', state: 'MI', zip: '49098' },
+    })
+    expect(screen.getByRole('contentinfo').querySelector('iframe')?.getAttribute('title')).toBe(
+      'Map of Coloma Bible Church, 1 Main St, Watervliet, MI 49098',
+    )
+  })
+
+  // The map keeps its place at its size until it loads, so nothing under it moves
+  it('sizes the map’s box as the map was', () => {
+    renderFooter()
+    const box = screen.getByRole('contentinfo').querySelector('iframe')?.parentElement
+    expect(box?.classList).toContain('aspect-[281/268]')
+    expect(box?.classList).toContain('@4xl:h-59')
+    expect(box?.classList).toContain('@4xl:w-62')
+    expect(box?.parentElement?.classList).toContain('footer-map')
   })
 
   // On the Contact page, which has its own map, the link isn't left alone at the top right

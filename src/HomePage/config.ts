@@ -1,13 +1,9 @@
 import type { GlobalConfig } from 'payload'
 
-import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { photo } from '@/fields/photo'
 import { siteLink, siteLinkFields } from '@/fields/siteLink'
-import { previewPath } from '@/utilities/generatePreviewPath'
-import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
+import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { HOME_DEFAULTS } from './defaults'
-
-const preview = () => previewPath('/')
 
 /**
  * What the home page says, and its photos, in tabs in the order the page shows them. The design
@@ -16,22 +12,13 @@ const preview = () => previewPath('/')
  * collections, and the service times from Site settings.
  */
 export const HomePage: GlobalConfig = {
-  slug: 'home-page',
-  label: 'Home page',
-  admin: {
-    hidden: hiddenUnlessReader('home-page'),
-    description:
-      'What the home page says, and its photos. The service times come from Site settings. The ' +
+  ...pageGlobalBase(
+    'home-page',
+    '/',
+    'What the home page says, and its photos. The service times come from Site settings. The ' +
       'bulletin, the newest sermon and the newest hymns appear by themselves.',
-    livePreview: { url: preview },
-    preview,
-  },
-  access: {
-    read: publishedOrReadersOf('home-page'),
-    readVersions: readersOf('home-page'),
-    update: editorsOf('home-page'),
-  },
-  versions: PAGE_VERSIONS,
+  ),
+  label: 'Home page',
   fields: [
     {
       type: 'tabs',
@@ -52,13 +39,7 @@ export const HomePage: GlobalConfig = {
               defaultValue: HOME_DEFAULTS.hero.heading,
               admin: { description: 'A few words in large type over the photo.' },
             },
-            photo({
-              name: 'photo',
-              label: 'Photo',
-              description:
-                'A wide photo, at least 2000 pixels across. It’s darkened with navy so the words ' +
-                'stand out. Leave empty to use the built-in photo.',
-            }),
+            heroPhoto(),
             {
               name: 'buttons',
               type: 'array',
@@ -84,7 +65,11 @@ export const HomePage: GlobalConfig = {
               required: true,
               maxLength: 300,
               defaultValue: HOME_DEFAULTS.mission,
-              admin: { description: 'The words in the navy band under the photo.' },
+              admin: {
+                description:
+                  'The words in the navy band under the photo. A blank line starts a new ' +
+                  'paragraph.',
+              },
             },
           ],
         },
@@ -108,6 +93,10 @@ export const HomePage: GlobalConfig = {
               required: true,
               maxLength: 200,
               defaultValue: HOME_DEFAULTS.whatToExpect.intro,
+              admin: {
+                description:
+                  'Under the heading, above the list. A blank line starts a new paragraph.',
+              },
             },
             {
               name: 'items',
@@ -216,36 +205,11 @@ export const HomePage: GlobalConfig = {
             },
           ],
         },
-        {
-          name: 'meta',
-          label: 'Search engines and sharing',
-          description: 'What search results and shared links show for the home page.',
-          fields: [
-            {
-              name: 'description',
-              type: 'textarea',
-              label: 'Description',
-              maxLength: 160,
-              admin: {
-                description:
-                  'What search results and shared links show under the church’s name. Leave ' +
-                  'empty to use one made from the address and service times in Site settings.',
-              },
-            },
-            photo({
-              name: 'image',
-              label: 'Picture for shared links',
-              description:
-                'Shown when someone shares the home page. Leave empty to use the site’s usual ' +
-                'picture.',
-            }),
-          ],
-        },
+        metaTab({
+          pageName: 'home page',
+          fallback: { made: 'one made from the address and service times in Site settings' },
+        }),
       ],
     },
   ],
-  hooks: {
-    beforeOperation: [noteDraftSave],
-    afterChange: [revalidatePageGlobal('/')],
-  },
 }

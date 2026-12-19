@@ -1,9 +1,9 @@
 import Link from '@/components/Link'
 import React from 'react'
 
-import { Hero } from '@/components/Hero'
-import { Section } from '@/components/Section'
+import { InnerPage } from '@/components/InnerPage'
 import type { SearchParams } from '@/sermons/queries'
+import { SERMONS_CRUMB } from '@/sermons/urls'
 import { curlyQuotes } from '@/utilities/typography'
 import { formatSermonDate } from './format'
 import { dotted } from './SermonList'
@@ -82,45 +82,28 @@ export const SermonIndex: React.FC<{
   sort?: { order: IndexOrder; path: string }
   title: string
 }> = ({ empty, entries, sort, title }) => (
-  <>
-    <Hero
-      compact
-      innerClassName="mx-auto w-full max-w-[58rem]"
-      eyebrow={
-        <nav aria-label="Breadcrumb">
-          <Link className="hover:underline" href="/sermons">
-            Sermons
-          </Link>
-        </nav>
-      }
-      heading={title}
-    />
-
-    <Section band="off-white" className="pt-12 pb-14" spaced={false}>
-      <div className="mx-auto max-w-[58rem]">
-        {sort && entries.length > 1 && (
-          <nav aria-label="Sort" className="mb-8 flex gap-3 text-sm">
-            <span>Sort by</span>
-            {ORDERS.map(({ order, label, search }) =>
-              order === sort.order ? (
-                <span aria-current="true" className="font-semibold" key={order}>
-                  {label}
-                </span>
-              ) : (
-                <Link
-                  className="underline hover:no-underline"
-                  href={`${sort.path}${search}`}
-                  key={order}
-                >
-                  {label}
-                </Link>
-              ),
-            )}
-          </nav>
+  <InnerPage breadcrumbs={[SERMONS_CRUMB]} title={title} width="wide">
+    {sort && entries.length > 1 && (
+      <nav aria-label="Sort" className="mb-8 flex gap-3 text-sm">
+        <span>Sort by</span>
+        {ORDERS.map(({ order, label, search }) =>
+          order === sort.order ? (
+            <span aria-current="true" className="font-semibold" key={order}>
+              {label}
+            </span>
+          ) : (
+            <Link
+              className="underline hover:no-underline"
+              href={`${sort.path}${search}`}
+              key={order}
+            >
+              {label}
+            </Link>
+          ),
         )}
+      </nav>
+    )}
 
-        {entries.length > 0 ? <SermonIndexList entries={entries} /> : <p>{empty}</p>}
-      </div>
-    </Section>
-  </>
+    {entries.length > 0 ? <SermonIndexList entries={entries} /> : <p>{empty}</p>}
+  </InnerPage>
 )

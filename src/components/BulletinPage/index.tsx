@@ -68,6 +68,15 @@ export const BulletinPage: React.FC<{
 /** The narrowest copy a preview offers: Media's 600-pixel one, never its 300 (see above) */
 const PREVIEW_MIN_WIDTH = 600
 
+/**
+ * How the picture fills the box, from its shape, so the browser knows its size from its width and
+ * height before it loads: as wide as the box if it's at least as wide for its height as a Letter
+ * page on its side (11 by 8.5), so it stands at the box's foot; otherwise as tall as the box, in
+ * the middle. (Both "auto" gave it no size until it loaded.)
+ */
+const previewFit = ({ width, height }: Pick<BulletinPreview, 'width' | 'height'>): string =>
+  width * 8.5 >= height * 11 ? 'h-auto w-full' : 'h-full w-auto'
+
 const PreviewImage: React.FC<{ preview: BulletinPreview; sizes: string; preload?: boolean }> = ({
   preview,
   sizes,
@@ -80,7 +89,10 @@ const PreviewImage: React.FC<{ preview: BulletinPreview; sizes: string; preload?
     /* eslint-disable-next-line @next/next/no-img-element -- Media's own copies, not resized on the server */
     <img
       alt=""
-      className="block h-auto max-h-full w-auto max-w-full bg-white shadow-[0_2px_8px_rgb(0_0_0/0.2)] ring-1 ring-black/10 transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_6px_16px_rgb(0_0_0/0.25)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
+      className={cn(
+        'block max-h-full max-w-full bg-white shadow-[0_2px_8px_rgb(0_0_0/0.2)] ring-1 ring-black/10 transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_6px_16px_rgb(0_0_0/0.25)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0',
+        previewFit(preview),
+      )}
       decoding="async"
       fetchPriority={preload ? 'high' : undefined}
       height={preview.height}

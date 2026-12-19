@@ -25,6 +25,7 @@ import {
   withResourcesDefaults,
 } from '@/ResourcesPage/data'
 import { RESOURCES_DEFAULTS } from '@/ResourcesPage/defaults'
+import { DRAFT_RESTORE_REFUSED } from '@/utilities/pageGlobal'
 import { PHOTO_CREDITS } from '@/ResourcesPage/images/credits'
 import { youtubeEmbedUrl, youtubeThumbnailUrl } from '@/hymns/youtube'
 
@@ -115,7 +116,14 @@ describe('what the page shows', () => {
         { ...base, title: 'Sunday, December 13, 2026', url: '/bulletins/2026-12-13.pdf', preview },
         { ...base, id: 2, title: 'Sunday, December 6, 2026', url: '' },
       ]),
-    ).toEqual([{ title: 'Sunday, December 13, 2026', href: '/bulletins/2026-12-13.pdf', preview }])
+    ).toEqual([
+      {
+        title: 'Sunday, December 13, 2026',
+        sunday: '2026-12-13',
+        href: '/bulletins/2026-12-13.pdf',
+        preview,
+      },
+    ])
   })
 
   it('uses the built-in photo unless one was chosen', () => {
@@ -295,9 +303,24 @@ describe('the Resources page global on a database', () => {
     expect(content.hymns.hymns.map(({ title }) => title)).toEqual(['Hymn 4', 'Hymn 3', 'Hymn 2'])
     expect(content.hymns.hymns.map(({ video }) => Boolean(video))).toEqual([true, false, true])
     expect(content.bulletins.bulletins).toEqual([
-      { title: 'Bulletin 2026-12-13', href: '/bulletins/2026-12-13.pdf', preview: null },
-      { title: 'Bulletin 2026-12-06', href: '/bulletins/2026-12-06.pdf', preview: null },
-      { title: 'Bulletin 2026-11-29', href: '/bulletins/2026-11-29.pdf', preview: null },
+      {
+        title: 'Bulletin 2026-12-13',
+        sunday: '2026-12-13',
+        href: '/bulletins/2026-12-13.pdf',
+        preview: null,
+      },
+      {
+        title: 'Bulletin 2026-12-06',
+        sunday: '2026-12-06',
+        href: '/bulletins/2026-12-06.pdf',
+        preview: null,
+      },
+      {
+        title: 'Bulletin 2026-11-29',
+        sunday: '2026-11-29',
+        href: '/bulletins/2026-11-29.pdf',
+        preview: null,
+      },
     ])
   })
 
@@ -379,7 +402,7 @@ describe('the Resources page global on a database', () => {
     expect(data.withResourcesDefaults(await data.getResourcesPage())).toEqual(RESOURCES_DEFAULTS)
   })
 
-  it('records restoring an earlier version; restoring a draft takes the page off the site', async () => {
+  it('records restoring an earlier version; a draft can’t be restored over the published page', async () => {
     const versionOf = async (heading: string, status: 'draft' | 'published') =>
       (
         await payload.findGlobalVersions({
@@ -408,12 +431,15 @@ describe('the Resources page global on a database', () => {
       changedFields: expect.arrayContaining(['hero']),
     })
 
-    await payload.restoreGlobalVersion({
-      slug: 'resources-page',
-      id: await versionOf('Version B', 'draft'),
-      ...asEditor(),
-    })
-    expect(data.withResourcesDefaults(await read())).toEqual(RESOURCES_DEFAULTS)
-    expect(await newestEntry()).toMatchObject({ action: 'restoredUnpublished' })
+    // It would take the page off the site (tests/int/pageGlobalRestore.int.spec.ts)
+    await expect(
+      payload.restoreGlobalVersion({
+        slug: 'resources-page',
+        id: await versionOf('Version B', 'draft'),
+        ...asEditor(),
+      }),
+    ).rejects.toThrow(DRAFT_RESTORE_REFUSED)
+    expect((await read()).hero?.heading).toBe('Version A')
+    expect(await newestEntry()).toMatchObject({ action: 'restored' })
   })
 })

@@ -1,16 +1,12 @@
 import type { GlobalConfig, TextFieldSingleValidation } from 'payload'
 import { text } from 'payload/shared'
 
-import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { isSiteLink, siteLink } from '@/fields/siteLink'
 import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
-import { previewPath } from '@/utilities/generatePreviewPath'
-import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
-import { ABOUT_DEFAULTS } from './defaults'
+import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
+import { ABOUT_DEFAULTS, ABOUT_DESCRIPTION } from './defaults'
 import { validateService } from './siteServices'
-
-const preview = () => previewPath('/about')
 
 const ADDRESS_ERROR = 'Start with https://, like https://example.org/constitution.'
 
@@ -26,24 +22,13 @@ export const validateConstitutionUrl: TextFieldSingleValidation = (value, option
  * the church's address and phone number at the bottom of the page, come from Site settings.
  */
 export const AboutPage: GlobalConfig = {
-  slug: 'about-page',
+  ...pageGlobalBase(
+    'about-page',
+    '/about',
+    'What the About page says, with its photos. The services’ days and times, and the ' +
+      'church’s address and phone number at the bottom of the page, come from Site settings.',
+  ),
   label: 'About page',
-  admin: {
-    hidden: hiddenUnlessReader('about-page'),
-    description:
-      'What the About page says, with its photos. The services’ days and times, and the ' +
-      'church’s address and phone number at the bottom of the page, come from Site settings. ' +
-      'To go back to an older version, restore one marked Previously Published. Restoring a ' +
-      'Draft or Autosave takes the page off the site until you publish again.',
-    livePreview: { url: preview },
-    preview,
-  },
-  access: {
-    read: publishedOrReadersOf('about-page'),
-    readVersions: readersOf('about-page'),
-    update: editorsOf('about-page'),
-  },
-  versions: PAGE_VERSIONS,
   fields: [
     {
       type: 'tabs',
@@ -64,13 +49,7 @@ export const AboutPage: GlobalConfig = {
               defaultValue: ABOUT_DEFAULTS.hero.heading,
               admin: { description: 'A few words in large type over the photo.' },
             },
-            photo({
-              name: 'photo',
-              label: 'Photo',
-              description:
-                'A wide photo, at least 2000 pixels across. It’s darkened with navy so the words ' +
-                'stand out. Leave empty to use the built-in photo.',
-            }),
+            heroPhoto(),
           ],
         },
         {
@@ -92,7 +71,11 @@ export const AboutPage: GlobalConfig = {
                   required: true,
                   maxLength: 300,
                   defaultValue: ABOUT_DEFAULTS.why.text,
-                  admin: { description: 'The words in the navy band, beside the big WHY.' },
+                  admin: {
+                    description:
+                      'The words in the navy band, beside the big WHY. A blank line starts a new ' +
+                      'paragraph.',
+                  },
                 },
               ],
             },
@@ -109,7 +92,11 @@ export const AboutPage: GlobalConfig = {
                   required: true,
                   maxLength: 200,
                   defaultValue: ABOUT_DEFAULTS.who.text,
-                  admin: { description: 'The words in the orange band, beside the big WHO.' },
+                  admin: {
+                    description:
+                      'The words in the orange band, beside the big WHO. A blank line starts a ' +
+                      'new paragraph.',
+                  },
                 },
               ],
             },
@@ -120,7 +107,8 @@ export const AboutPage: GlobalConfig = {
           description:
             'One row for each regular service, with a photo. People see them in this order. Each ' +
             'row picks one of the services in Site settings, and the page shows that service’s ' +
-            'day and time, so a time is only ever changed in Site settings.',
+            'name (unless the row gives one of its own), day and time, so a time is only ever ' +
+            'changed in Site settings.',
           fields: [
             {
               name: 'services',
@@ -137,13 +125,6 @@ export const AboutPage: GlobalConfig = {
               },
               fields: [
                 {
-                  name: 'name',
-                  type: 'text',
-                  label: 'Name',
-                  required: true,
-                  maxLength: 80,
-                },
-                {
                   // The id of a row of Site settings' services, which keeps it through a rename
                   // (./siteServices)
                   name: 'service',
@@ -157,6 +138,17 @@ export const AboutPage: GlobalConfig = {
                       // Versions compare the services by name, not by id
                       Diff: '@/AboutPage/SiteServiceAdmin#SiteServiceDiff',
                     },
+                  },
+                },
+                {
+                  // Rows saved while it was required keep their names. A later release empties
+                  // those that match their service's, once no build that needs them is live.
+                  name: 'name',
+                  type: 'text',
+                  label: 'Name on the About page (optional)',
+                  maxLength: 80,
+                  admin: {
+                    description: 'Leave empty to use the service’s name in Site settings.',
                   },
                 },
                 {
@@ -224,6 +216,8 @@ export const AboutPage: GlobalConfig = {
               type: 'array',
               label: 'Sections',
               labels: { singular: 'Section', plural: 'Sections' },
+              // At least one: required, as minRows alone lets an empty list through
+              required: true,
               minRows: 1,
               maxRows: 12,
               defaultValue: ABOUT_DEFAULTS.beliefs.articles,
@@ -314,36 +308,8 @@ export const AboutPage: GlobalConfig = {
             }),
           ],
         },
-        {
-          name: 'meta',
-          label: 'Search engines and sharing',
-          description: 'What search results and shared links show for the About page.',
-          fields: [
-            {
-              name: 'description',
-              type: 'textarea',
-              label: 'Description',
-              maxLength: 160,
-              admin: {
-                description:
-                  'What search results show under the page title. Leave empty to use a standard ' +
-                  'sentence.',
-              },
-            },
-            photo({
-              name: 'image',
-              label: 'Picture for shared links',
-              description:
-                'Shown when someone shares the About page. Leave empty to use the site’s usual ' +
-                'picture.',
-            }),
-          ],
-        },
+        metaTab({ pageName: 'About page', fallback: ABOUT_DESCRIPTION }),
       ],
     },
   ],
-  hooks: {
-    beforeOperation: [noteDraftSave],
-    afterChange: [revalidatePageGlobal('/about')],
-  },
 }

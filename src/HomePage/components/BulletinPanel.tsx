@@ -3,6 +3,7 @@ import React from 'react'
 
 import { BULLETINS_PATH } from '@/bulletins/paths'
 import { BulletinPage } from '@/components/BulletinPage'
+import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
 import { Section } from '@/components/Section'
 
 import type { HomeContent } from '../types'
@@ -24,14 +25,15 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
       {bulletin ? (
         <>
           <a className="group mt-3 inline-flex flex-col items-center gap-3" href={bulletin.href}>
-            <span className="text-[0.9375rem] group-hover:underline">{bulletin.title}</span>
+            <span className="text-[0.9375rem] group-hover:underline">
+              <BulletinLabel bulletin={bulletin} />
+            </span>
             <BulletinPage
               className="w-32 lg:w-36"
               preview={bulletin.preview}
               // As className: 8rem, 9rem from lg up
               sizes="(min-width: 64rem) 9rem, 8rem"
-            />{' '}
-            <span className="sr-only">bulletin (PDF)</span>
+            />
           </a>
           <p className="text-sm">
             <Link

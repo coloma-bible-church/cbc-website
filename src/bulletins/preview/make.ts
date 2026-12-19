@@ -122,7 +122,9 @@ async function previewFolder(payload: Payload, save: SaveContext): Promise<numbe
 
 /**
  * Keeps the picture in Media: in place of the bulletin's last preview when there was one (so a
- * replaced PDF doesn't leave its old picture behind), else as a new item. Returns its id.
+ * replaced PDF doesn't leave its old picture behind), else as a new item. Returns its id. It's
+ * marked as a bulletin's preview, which keeps it out of the photo fields' choices
+ * (src/fields/photo.ts).
  */
 async function storePreview(
   payload: Payload,
@@ -138,11 +140,11 @@ async function storePreview(
     name: `${day}-bulletin-preview.webp`,
     size: page.data.length,
   }
-  const alt = `The first page of the bulletin for ${title}`
+  const data = { alt: `The first page of the bulletin for ${title}`, bulletinPreview: true }
   const existing = idOf(doc.preview)
   if (existing) {
     const updated = await payload
-      .update({ collection: 'media', id: existing, data: { alt }, file, context: save(), depth: 0 })
+      .update({ collection: 'media', id: existing, data, file, context: save(), depth: 0 })
       // Deleted from Media meanwhile: a new one, below
       .catch(() => undefined)
     if (updated) return updated.id
@@ -150,7 +152,7 @@ async function storePreview(
   const folder = await previewFolder(payload, save)
   const created = await payload.create({
     collection: 'media',
-    data: { alt, ...(folder ? { folder } : {}) },
+    data: { ...data, ...(folder ? { folder } : {}) },
     file,
     context: save(),
     depth: 0,

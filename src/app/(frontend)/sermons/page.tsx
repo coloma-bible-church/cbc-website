@@ -15,6 +15,7 @@ import { SermonPagination } from '@/components/Sermons/SermonPagination'
 import { SermonSort } from '@/components/Sermons/SermonSort'
 import { formatPassage } from '@/sermons/bible'
 import {
+  getLatestSermon,
   getSermonFacets,
   getSermons,
   isFiltered,
@@ -38,9 +39,17 @@ type Args = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-// "12 sermons on John 3:16", "40 sermons matching “grace” (showing 1–20)"
+// Whether a search has any of the filters, as opposed to (or as well as) words in the search box
+const hasFilters = (query: SermonQuery) => isFiltered({ ...query, q: undefined })
+
+// "12 sermons on John 3:16", "40 sermons matching “grace” (showing 1–20)", "No sermons match
+// “zzqxv”."
 function summary(query: SermonQuery, { docs, page, totalDocs }: SermonResults): string {
-  if (!totalDocs) return isFiltered(query) ? 'No sermons match this search.' : 'No sermons yet.'
+  if (!totalDocs) {
+    if (!query.q) return isFiltered(query) ? 'No sermons match this search.' : 'No sermons yet.'
+    // The words searched for don't match on their own, or not together with the filters
+    return `No sermons match “${query.q}”${hasFilters(query) ? ' with these filters' : ''}.`
+  }
   let text = `${totalDocs} ${totalDocs === 1 ? 'sermon' : 'sermons'}`
   if (query.reference) {
     text += ` on ${formatPassage(query.reference)}`
@@ -65,17 +74,15 @@ export default async function SermonsPage({ searchParams }: Args) {
   // The page's words and photo, from the Sermons page global: an editor previewing sees the draft
   const { isEnabled: draft } = await draftMode()
   const previewUser = await getPreviewUser(await payloadClient())
-  const [content, facets, results] = await Promise.all([
+  // The newest sermon with a recording, the same one as the home page's, on the first page in the
+  // default order. Searches and later pages go straight to results.
+  const showLatest = !isFiltered(query) && query.page === 1 && query.sort !== 'oldest'
+  const [content, facets, results, latest] = await Promise.all([
     getSermonsContent({ previewUser, photos: SERMONS_PHOTOS }),
     getSermonFacets(),
     getSermons(query),
+    showLatest ? getLatestSermon() : null,
   ])
-
-  // The newest sermon, on the first page in the default order. Searches and later pages go straight to results.
-  const latest =
-    isFiltered(query) || query.page > 1 || query.sort === 'oldest'
-      ? undefined
-      : (await getSermons({ page: 1 })).docs[0]
 
   return (
     <>
@@ -98,7 +105,7 @@ export default async function SermonsPage({ searchParams }: Args) {
             </p>
           ))}
           <div className="mt-6">
-            <SermonCard featured headingLevel="h3" sermon={latest} />
+            <SermonCard headingLevel="h3" look="featured" sermon={latest} />
           </div>
         </Section>
       )}
@@ -122,7 +129,8 @@ export default async function SermonsPage({ searchParams }: Args) {
                 {paragraph}
               </p>
             ))}
-            <nav aria-label="Browse sermons" className="mt-3">
+            {/* At the Watch frame's 15px, under the archive's heading */}
+            <nav aria-label="Browse sermons" className="mt-3 text-[0.9375rem]">
               Browse by{' '}
               <Link className="underline hover:no-underline" href={SERIES_LIST_PATH}>
                 series
@@ -142,7 +150,8 @@ export default async function SermonsPage({ searchParams }: Args) {
             <SermonFilters facets={facets} query={query} />
             {/* The count is announced, so it stays outside the busy part */}
             <div className="mt-8 mb-8 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-              <p className="text-sm" role="status">
+              {/* A long word typed in the search box wraps rather than widening a phone's page */}
+              <p className="text-sm [overflow-wrap:anywhere]" role="status">
                 {summary(query, results)}
               </p>
               {results.totalDocs > 1 && <SermonSort query={query} />}
@@ -163,7 +172,12 @@ export default async function SermonsPage({ searchParams }: Args) {
               )}
               {!results.totalDocs && isFiltered(query) && (
                 <p>
-                  Try fewer filters, or{' '}
+                  {/* What could find something: other words, fewer filters, or both */}
+                  {query.q
+                    ? hasFilters(query)
+                      ? 'Try other words or fewer filters, or'
+                      : 'Try other words, or'
+                    : 'Try fewer filters, or'}{' '}
                   <Link className="underline" href="/sermons">
                     see all sermons
                   </Link>

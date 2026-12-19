@@ -113,17 +113,12 @@ export const DEFAULT_SERVICE_TIMES: {
 ]
 
 /**
- * A service's name for small spaces: its short name; for one of the default services saved before
- * short names existed, the default's ("Sun. Morning"); otherwise its name
+ * A service's name for small spaces: its short name ("Sun. Morning") or, left empty, its name, as
+ * the Short name field's help says. The services saved before short names existed got the
+ * defaults' from the migration that added them (20261212_053826_home_page_and_hymns).
  */
-export const serviceShortName = (service: Pick<ServiceTime, 'name' | 'shortName'>): string => {
-  const name = (service.name ?? '').trim()
-  return (
-    service.shortName?.trim() ||
-    DEFAULT_SERVICE_TIMES.find((defaults) => defaults.name === name)?.shortName ||
-    name
-  )
-}
+export const serviceShortName = (service: Pick<ServiceTime, 'name' | 'shortName'>): string =>
+  service.shortName?.trim() || (service.name ?? '').trim()
 
 export type Address = {
   street?: string | null

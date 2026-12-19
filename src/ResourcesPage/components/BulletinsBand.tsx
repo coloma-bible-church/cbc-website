@@ -3,6 +3,7 @@ import React from 'react'
 
 import { BULLETINS_PATH } from '@/bulletins/paths'
 import { BulletinPage } from '@/components/BulletinPage'
+import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
 
@@ -42,8 +43,7 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
                   sizes="9rem"
                 />
                 <span className="text-[0.9375rem] text-balance group-hover:underline">
-                  {bulletin.title}
-                  <span className="sr-only"> bulletin (PDF)</span>
+                  <BulletinLabel bulletin={bulletin} />
                 </span>
               </a>
             </li>
@@ -56,7 +56,7 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
       )}
       <div className="mt-10">
         <Button asChild className="max-sm:min-h-7 max-sm:px-4" variant="light">
-          <Link href={BULLETINS_PATH}>See All Bulletins</Link>
+          <Link href={BULLETINS_PATH}>View All Bulletins</Link>
         </Button>
       </div>
     </Section>

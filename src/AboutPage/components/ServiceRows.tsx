@@ -32,10 +32,12 @@ const ServiceRow: React.FC<{
         <p className="text-lead leading-normal font-semibold text-band-heading">{service.when}</p>
       )}
       {service.lines.length === 1 && (
-        <p className="mt-4 text-body-sm leading-[1.5] font-medium">{service.lines[0]}</p>
+        <p className="mt-4 text-body-sm leading-[1.5] font-medium lg:text-body">
+          {service.lines[0]}
+        </p>
       )}
       {service.lines.length > 1 && (
-        <ul className="mt-4 list-disc space-y-[1.1875rem] pl-5 text-body-sm leading-[1.5] font-medium">
+        <ul className="mt-4 list-disc space-y-[1.1875rem] pl-5 text-body-sm leading-[1.5] font-medium lg:text-body">
           {service.lines.map((line, index) => (
             <li key={`${line}-${index}`}>{line}</li>
           ))}

@@ -2,16 +2,16 @@ import Link from '@/components/Link'
 import React from 'react'
 
 import { Section } from '@/components/Section'
-import { SermonPlayButton } from '@/components/Sermons/SermonPlayButton'
-import { SermonTimeLeft } from '@/components/Sermons/SermonTimeLeft'
+import { SermonCard } from '@/components/Sermons/SermonCard'
 import { Button } from '@/components/ui/button'
 
 import type { HomeContent } from '../types'
 import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
 
 /**
- * The newest sermon: a play button, its title, speaker and day (and once started, the time left, as
- * on the sermon cards), and a button to all of them
+ * The newest sermon with a recording, the same one as the Sermons page's Latest Sermon and drawn by
+ * the same card (its home look): a play button, its title, speaker and day, and once started, the
+ * time left. Then a button to all of them.
  */
 export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }> = ({
   content,
@@ -28,39 +28,8 @@ export const SermonPanel: React.FC<{ content: HomeContent['panels']['sermon'] }>
         {heading}
       </h2>
       {sermon ? (
-        <div className="mt-6 flex items-center justify-center gap-[1.375rem]" data-sermon-card>
-          {sermon.audioSrc && (
-            <SermonPlayButton
-              className="md:size-[3.25rem]"
-              drawing="home"
-              duration={sermon.duration}
-              href={sermon.href}
-              speaker={sermon.speaker}
-              src={sermon.audioSrc}
-              title={sermon.title}
-            />
-          )}
-          <div className="min-w-0 max-w-[22rem] text-left">
-            <h3 className="font-heading text-xl leading-[1.5] font-semibold text-navy">
-              <Link className="hover:underline" href={sermon.href}>
-                {sermon.title}
-              </Link>
-            </h3>
-            {sermon.speaker && <p className="text-[0.9375rem]">{sermon.speaker}</p>}
-            <p className="text-sm">
-              <time dateTime={sermon.date}>{sermon.day}</time>
-              {/* Once started, the time left, as on the sermon cards; the design shows no length */}
-              {sermon.audioSrc && (
-                <SermonTimeLeft
-                  dot
-                  href={sermon.href}
-                  speaker={sermon.speaker}
-                  src={sermon.audioSrc}
-                  title={sermon.title}
-                />
-              )}
-            </p>
-          </div>
+        <div className="mt-6">
+          <SermonCard headingLevel="h3" look="home" sermon={sermon} />
         </div>
       ) : (
         <p className="mt-6 text-balance">Sermons will be listed here once they’re published.</p>

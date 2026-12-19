@@ -51,13 +51,17 @@ const panels: HomeContent['panels'] = {
   },
   sermon: {
     heading: 'Most Recent Sermon',
+    // As the sermon lists have it (getLatestSermon)
     sermon: {
+      id: 1,
       title: 'The Good Shepherd',
-      href: '/sermons/the-good-shepherd',
-      speaker: 'Pastor Will',
-      day: 'Sunday, December 6, 2026',
-      date: '2026-12-06',
-      audioSrc: '/audio/shepherd.mp3',
+      slug: '2026-12-06-the-good-shepherd',
+      date: '2026-12-06T16:00:00.000Z',
+      service: 'morning',
+      passageLabel: 'John 10:1–18',
+      speaker: { id: 2, name: 'Pastor Will', slug: 'pastor-will' } as never,
+      series: { id: 3, title: 'The Gospel of John', slug: 'john' } as never,
+      audio: { id: 4, publicId: 'shepherd', filename: 'shepherd.mp3', duration: 1500 } as never,
     },
   },
   hymns: {
@@ -274,33 +278,81 @@ describe('BottomPanels', () => {
   })
 
   describe('sermon', () => {
+    const sermonPanel = () => screen.getByRole('region', { name: 'Most Recent Sermon' })
+
     it('has a play button, the title linked to the sermon, speaker, day and the list button', () => {
       renderPanels()
-      const region = screen.getByRole('region', { name: 'Most Recent Sermon' })
+      const region = sermonPanel()
       expect(within(region).getByRole('button', { name: 'Play The Good Shepherd' })).toBeTruthy()
       expect(
         within(region).getByRole('link', { name: 'The Good Shepherd' }).getAttribute('href'),
-      ).toBe('/sermons/the-good-shepherd')
+      ).toBe('/sermons/2026-12-06-the-good-shepherd')
       expect(within(region).getByRole('heading', { level: 3 }).textContent).toBe(
         'The Good Shepherd',
       )
-      expect(within(region).getByText('Pastor Will')).toBeTruthy()
+      // Was: the name alone; linked, as on the Sermons page
+      expect(within(region).getByRole('link', { name: 'Pastor Will' }).getAttribute('href')).toBe(
+        '/sermons/speakers/pastor-will',
+      )
       expect(within(region).getByText('Sunday, December 6, 2026').getAttribute('datetime')).toBe(
-        '2026-12-06',
+        '2026-12-06T16:00:00.000Z',
       )
       expect(
         within(region).getByRole('link', { name: 'View All Sermons' }).getAttribute('href'),
       ).toBe('/sermons')
     })
 
-    it('leaves out the play button when there is no recording, and the speaker when unnamed', () => {
+    // One card, SermonCard, for the latest sermon here and on the Sermons page
+    it('is the Sermons page’s card, in the home page’s look', () => {
+      renderPanels()
+      const card = sermonPanel().querySelector<HTMLElement>('[data-sermon-card]')!
+      // Centered, 22px from the home page's play button to the words
+      expect(card.className.split(' ')).toEqual(
+        expect.arrayContaining(['items-center', 'justify-center', 'gap-[1.375rem]']),
+      )
+      const play = within(card).getByRole('button', { name: 'Play The Good Shepherd' })
+      expect(play.className).toContain('md:size-[3.25rem]')
+      // The speaker at 15px, as on the Sermons page
+      expect(within(card).getByText('Pastor Will').parentElement?.className).toContain(
+        'text-[0.9375rem]',
+      )
+      // Neither frame draws the service, the length, the passage, the series or the download
+      expect(card.textContent).toBe('The Good ShepherdPastor WillSunday, December 6, 2026')
+    })
+
+    it('shows the title and speaker with curly quotes, and the day in Coloma', () => {
       renderPanels({
         sermon: {
           heading: 'Most Recent Sermon',
-          sermon: { ...panels.sermon.sermon!, audioSrc: undefined, speaker: undefined },
+          sermon: {
+            ...panels.sermon.sermon!,
+            title: `God's "Good" News`,
+            // 10:30 pm on Sunday in Coloma, Monday in UTC
+            date: '2026-12-07T03:30:00.000Z',
+            speaker: { id: 2, name: "Dan O'Brien", slug: 'dan-obrien' } as never,
+          },
         },
       })
-      const region = screen.getByRole('region', { name: 'Most Recent Sermon' })
+      const region = sermonPanel()
+      expect(within(region).getByRole('heading', { level: 3 }).textContent).toBe(
+        'God’s “Good” News',
+      )
+      expect(within(region).getByRole('link', { name: 'Dan O’Brien' })).toBeTruthy()
+      expect(within(region).getByText('Sunday, December 6, 2026')).toBeTruthy()
+    })
+
+    it('has no play button when the recording has no address yet, and no speaker unnamed', () => {
+      renderPanels({
+        sermon: {
+          heading: 'Most Recent Sermon',
+          sermon: {
+            ...panels.sermon.sermon!,
+            audio: { id: 4, publicId: null, filename: 'x.mp3' } as never,
+            speaker: null,
+          },
+        },
+      })
+      const region = sermonPanel()
       expect(within(region).queryByRole('button')).toBeNull()
       expect(within(region).getByRole('link', { name: 'The Good Shepherd' })).toBeTruthy()
       expect(within(region).queryByText('Pastor Will')).toBeNull()
