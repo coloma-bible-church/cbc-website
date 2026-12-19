@@ -126,7 +126,6 @@ export interface Config {
     'resources-page': ResourcesPage;
     'contact-page': ContactPage;
     header: Header;
-    footer: Footer;
     'site-settings': SiteSetting;
     'payload-jobs-stats': PayloadJobsStat;
   };
@@ -137,7 +136,6 @@ export interface Config {
     'resources-page': ResourcesPageSelect<false> | ResourcesPageSelect<true>;
     'contact-page': ContactPageSelect<false> | ContactPageSelect<true>;
     header: HeaderSelect<false> | HeaderSelect<true>;
-    footer: FooterSelect<false> | FooterSelect<true>;
     'site-settings': SiteSettingsSelect<false> | SiteSettingsSelect<true>;
     'payload-jobs-stats': PayloadJobsStatsSelect<false> | PayloadJobsStatsSelect<true>;
   };
@@ -823,7 +821,7 @@ export interface User {
    * The person’s name as the church knows them. GroupMe announcements they post end with it.
    */
   name: string;
-  roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
+  roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer')[] | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1013,7 +1011,6 @@ export interface ActivityEntry {
         | 'resources-page'
         | 'contact-page'
         | 'header'
-        | 'footer'
         | 'site-settings'
       )
     | null;
@@ -1925,10 +1922,7 @@ export interface HomePage {
         }[]
       | null;
   };
-  /**
-   * The words in the navy band under the photo. A blank line starts a new paragraph.
-   */
-  mission: string;
+  mission?: string | null;
   whatToExpect: {
     heading: string;
     /**
@@ -2004,7 +1998,7 @@ export interface AboutPage {
   };
   why: {
     /**
-     * The words in the navy band, beside the big WHY. A blank line starts a new paragraph.
+     * The words in the navy band, beside the big WHY. They also appear in the navy band on the home page. A blank line starts a new paragraph.
      */
     text: string;
   };
@@ -2023,7 +2017,6 @@ export interface AboutPage {
      * Optional. Leave empty to use the service’s name in Site settings.
      */
     name?: string | null;
-    time?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
@@ -2247,30 +2240,6 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
- * No longer used: the links at the bottom of every page are the Header’s, after Home. Change them in Header.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "footer".
- */
-export interface Footer {
-  id: number;
-  navItems?:
-    | {
-        link: {
-          label: string;
-          /**
-           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
-           */
-          url: string;
-          newTab?: boolean | null;
-        };
-        id?: string | null;
-      }[]
-    | null;
-  updatedAt?: string | null;
-  createdAt?: string | null;
-}
-/**
  * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too. The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too. Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -2427,7 +2396,6 @@ export interface AboutPageSelect<T extends boolean = true> {
     | {
         service?: T;
         name?: T;
-        time?: T;
         lines?:
           | T
           | {
@@ -2578,27 +2546,6 @@ export interface ContactPageSelect<T extends boolean = true> {
  * via the `definition` "header_select".
  */
 export interface HeaderSelect<T extends boolean = true> {
-  navItems?:
-    | T
-    | {
-        link?:
-          | T
-          | {
-              label?: T;
-              url?: T;
-              newTab?: T;
-            };
-        id?: T;
-      };
-  updatedAt?: T;
-  createdAt?: T;
-  globalType?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "footer_select".
- */
-export interface FooterSelect<T extends boolean = true> {
   navItems?:
     | T
     | {
