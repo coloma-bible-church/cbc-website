@@ -3,8 +3,11 @@ import type { CollectionConfig } from 'payload'
 import { anyone } from '../access/anyone'
 import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { slugField } from 'payload'
+import { addressSlug } from '../fields/addressSlug'
+import { photo } from '../fields/photo'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { kebab } from '../sermons/services'
+import { speakerPath } from '../sermons/urls'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
 import { refreshSermonsOnRename, revalidateSermonLists } from './Sermons/hooks/revalidateSermon'
 
@@ -30,25 +33,47 @@ export const Speakers: CollectionConfig<'speakers'> = {
     {
       name: 'name',
       type: 'text',
+      label: 'Name',
       required: true,
+      maxLength: 80,
+      admin: { description: 'Shown on their page and with each of their sermons.' },
     },
     {
       name: 'role',
       type: 'text',
+      label: 'Role',
+      maxLength: 60,
       admin: {
-        description: 'For example "Pastor" or "Guest speaker"',
+        description:
+          'Optional. Shown under their name on their page, for example “Pastor” or ' +
+          '“Guest speaker”.',
       },
     },
-    {
+    photo({
       name: 'photo',
-      type: 'upload',
-      relationTo: 'media',
-    },
+      label: 'Photo',
+      description:
+        'Optional. Shown round beside their name on their page. A square photo of their face ' +
+        'works best.',
+    }),
     {
       name: 'bio',
       type: 'textarea',
+      label: 'Bio',
+      maxLength: 2000,
+      admin: {
+        description:
+          'Optional. A few sentences about them, shown on their page and in search results.',
+      },
     },
-    slugField({ useAsSlug: 'name' }),
+    slugField({
+      useAsSlug: 'name',
+      overrides: addressSlug({
+        whose: 'their page’s',
+        example: { slug: 'john-smith', path: speakerPath({ slug: 'john-smith' }) },
+        madeFrom: 'Made from the name when they’re first saved.',
+      }),
+    }),
   ],
   hooks: {
     beforeOperation: [capPublicReads()],
