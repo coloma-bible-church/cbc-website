@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Media } from '@/collections/Media'
+import { revalidatePage } from '@/collections/Pages/hooks/revalidatePage'
 import { revalidateFooter } from '@/Footer/hooks/revalidateFooter'
 import { revalidateHeader } from '@/Header/hooks/revalidateHeader'
 import {
@@ -64,9 +65,9 @@ describe('what a save expires at once', () => {
     }
   })
 
-  it('sermons, when published, renamed or removed, and their speakers and series', () => {
-    run(revalidateSermon, { doc: { _status: 'published', slug: 'a' } })
-    run(revalidateSermon, {
+  it('sermons, when published, renamed or removed, and their speakers and series', async () => {
+    await run(revalidateSermon, { doc: { _status: 'published', slug: 'a' } })
+    await run(revalidateSermon, {
       doc: { _status: 'published', slug: 'b' },
       previousDoc: { _status: 'published', slug: 'a' },
     })
@@ -85,12 +86,20 @@ describe('what a save expires at once', () => {
     expect(expired()).not.toContain(VOICES_TAG)
   })
 
-  it('nothing, while revalidation is off', () => {
+  it('nothing, while revalidation is off', async () => {
     const quiet = { ...req, context: { disableRevalidate: true } }
     for (const hook of [revalidateHeader, revalidateFooter, revalidateSiteSettings]) {
       run(hook, { req: quiet })
     }
     for (const hook of Media.hooks!.afterChange!) run(hook, { req: quiet })
+    // Not even looking up whether an unpublish was only a draft (this req can't)
+    for (const hook of [revalidateSermon, revalidatePage]) {
+      await run(hook, {
+        req: quiet,
+        doc: { id: 1, _status: 'draft', slug: 'a' },
+        previousDoc: { _status: 'published', slug: 'a' },
+      })
+    }
     expect(nextCache.revalidateTag).not.toHaveBeenCalled()
   })
 })
