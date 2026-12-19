@@ -120,6 +120,13 @@ export function parseSermonQuery(params: SearchParams): SermonQuery {
 }
 
 /**
+ * Whether something was typed in the search box with neither words nor a Bible passage in it ("%",
+ * "?!", an emoji). No sermon matches it: without this, the search would list every sermon.
+ */
+export const searchesForNothing = (query: Pick<SermonQuery, 'q' | 'text' | 'reference'>) =>
+  Boolean(query.q && !query.text && !query.reference)
+
+/**
  * Reads a series', speaker's or service's own list of sermons: just its page and order. The page
  * says which sermons it lists, so any other search in its address is ignored.
  */
@@ -310,8 +317,12 @@ export async function findSermons(
     totalPages: Math.ceil(totalDocs / limit),
   })
 
-  // An unknown speaker or series has no sermons
-  if ((query.speaker && ids.speaker == null) || (query.series && ids.series == null)) {
+  // An unknown speaker or series has no sermons, and nothing matches a search for punctuation
+  if (
+    (query.speaker && ids.speaker == null) ||
+    (query.series && ids.series == null) ||
+    searchesForNothing(query)
+  ) {
     return results([], 0)
   }
   const where = sermonWhere(query, ids)
@@ -354,8 +365,9 @@ export async function findSermons(
 
 /**
  * The newest published sermon that has a recording, as a list shows it: the home page's "Most
- * Recent Sermon", which is about listening. Until the newest one's recording is uploaded, the one
- * before it.
+ * Recent Sermon" and the Sermons page's "Latest Sermon", which are both about listening, so the two
+ * always show the same one. Until the newest one's recording is uploaded, the one before it (the
+ * Sermons page's list already has the new one).
  */
 export async function findLatestSermon(payload: Payload): Promise<SermonListItem | null> {
   const found = await payload.find({
@@ -524,11 +536,11 @@ export function matchesFacets(query: SermonQuery, facets: SermonFacets): boolean
 /**
  * Whether a list is kept in the data cache: all sermons, or those picked with one filter (a book
  * and chapter count as one), in either order. Run matchesFacets first: it answers any filter that
- * isn't a choice with sermons, so a cached first page is never empty. Typed words and passages
- * aren't cached.
+ * isn't a choice with sermons, so a cached first page is never empty. Nothing typed in the search
+ * box is cached: words, passages, or a search for punctuation, which finds nothing.
  */
 export function isCachedList(query: SermonQuery, facets: SermonFacets): boolean {
-  if (query.text || query.reference) return false
+  if (query.q || query.text || query.reference) return false
   const filters = [query.book, query.speaker, query.series, query.service, query.year]
   const count = filters.filter((filter) => filter != null).length
   // Every published sermon has a date, so without years there are none to list yet
@@ -594,7 +606,10 @@ export const getSermonTitles = cached(
   cacheOptions,
 )
 
-/** The home page's newest sermon with a recording (findLatestSermon) */
+/**
+ * The newest sermon with a recording (findLatestSermon): the home page's and the Sermons page's,
+ * one cached read, so the two never disagree
+ */
 export const getLatestSermon = cached(
   async () => findLatestSermon(await payloadClient()),
   ['latest-sermon'],

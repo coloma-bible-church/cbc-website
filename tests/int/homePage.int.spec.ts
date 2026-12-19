@@ -496,42 +496,27 @@ describe('the Home page global on a database', () => {
       data.toHomeBulletin({ id: 1, sunday: '2026-12-13', title: '', url: '', filesize: null }),
     ).toBeNull()
 
-    expect(
-      data.toHomeSermon({
-        id: 1,
-        title: 'Born Again',
-        slug: '2026-12-06-born-again',
-        // 10:30 pm on Sunday in Coloma, Monday in UTC
-        date: '2026-12-07T03:30:00.000Z',
-        speaker: { id: 1, name: 'Andrew Adams', slug: 'andrew-adams' } as never,
-        audio: { id: 1, publicId: 'abc123', filename: 'sermon.m4a', duration: 1500 } as never,
-      }),
-    ).toEqual({
+    // The sermon as the sermon lists have it, for the card the Sermons page draws it with
+    // (SermonCard, tests/int/homeSections.int.spec.ts)
+    const sermon = {
+      id: 1,
       title: 'Born Again',
-      href: '/sermons/2026-12-06-born-again',
-      speaker: 'Andrew Adams',
-      day: 'Sunday, December 6, 2026',
+      slug: '2026-12-06-born-again',
       date: '2026-12-07T03:30:00.000Z',
-      audioSrc: '/sermons/audio/abc123.m4a',
-      // For the play button's ring and the time left
-      duration: 1500,
-    })
-    // A recording without its public id yet has no address to play
-    expect(
-      data.toHomeSermon({
-        id: 2,
-        title: 'Living Water',
-        slug: 'living-water',
-        date: '2026-12-06T16:00:00.000Z',
-        speaker: 3,
-        audio: { id: 2, publicId: null, filename: 'x.mp3' } as never,
-      }),
-    ).toEqual({
-      title: 'Living Water',
-      href: '/sermons/living-water',
-      day: 'Sunday, December 6, 2026',
-      date: '2026-12-06T16:00:00.000Z',
-    })
+      speaker: { id: 1, name: 'Andrew Adams', slug: 'andrew-adams' } as never,
+      audio: { id: 1, publicId: 'abc123', filename: 'sermon.m4a', duration: 1500 } as never,
+    }
+    const content = (latest: typeof sermon | null) =>
+      data.toHomeContent({
+        home: HOME_DEFAULTS,
+        settings: null,
+        bulletin: null,
+        sermon: latest,
+        hymns: null,
+        photos: BUILT_IN,
+      }).panels.sermon
+    expect(content(sermon)).toEqual({ heading: 'Most Recent Sermon', sermon })
+    expect(content(null)).toEqual({ heading: 'Most Recent Sermon', sermon: null })
 
     expect(
       data.toHomeHymns([
@@ -546,16 +531,8 @@ describe('the Home page global on a database', () => {
     ])
   })
 
-  it('shows titles and names with curly apostrophes and quotes, as everywhere on the site', () => {
-    expect(
-      data.toHomeSermon({
-        id: 1,
-        title: `God's "Good" News`,
-        slug: '2026-12-06-gods-good-news',
-        date: '2026-12-06T16:00:00.000Z',
-        speaker: { id: 1, name: "Dan O'Brien", slug: 'dan-obrien' } as never,
-      }),
-    ).toMatchObject({ title: 'God’s “Good” News', speaker: 'Dan O’Brien' })
+  // The sermon's are SermonCard's (tests/int/homeSections.int.spec.ts)
+  it('shows titles with curly apostrophes and quotes, as everywhere on the site', () => {
     expect(
       data.toHomeHymns([
         { id: 1, title: "'Tis So Sweet to Trust in Jesus", youtubeUrl: null },

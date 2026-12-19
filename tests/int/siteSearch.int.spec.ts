@@ -64,6 +64,15 @@ describe('nameMatches', () => {
   })
 })
 
+describe('the site search’s sermons', () => {
+  // Was: 5, which left a gap at the end of the second column
+  it('fill both columns of the sermon list on a desktop', () => {
+    expect(SEARCH_SERMON_LIMIT % 2).toBe(0)
+    // No fewer than before
+    expect(SEARCH_SERMON_LIMIT).toBeGreaterThanOrEqual(5)
+  })
+})
+
 describe('the site search', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -168,6 +177,11 @@ describe('the site search', () => {
 
   const titles = (found: Awaited<ReturnType<typeof searchSermons>>) =>
     found?.sermons.docs.map((doc) => doc.title)
+  // The newest parts, as many as the search shows: "Part 7" to "Part 2"
+  const newestParts = Array.from(
+    { length: SEARCH_SERMON_LIMIT },
+    (_, i) => `Part ${SEARCH_SERMON_LIMIT + 1 - i}`,
+  )
   const names = (found: Awaited<ReturnType<typeof searchSermons>>) => ({
     speakers: found?.speakers.map((speaker) => speaker.name),
     series: found?.series.map((series) => series.title),
@@ -177,7 +191,7 @@ describe('the site search', () => {
     it('finds the newest matching sermons, and how many there are', async () => {
       const found = await searchSermons(payload, 'grace')
       expect(found?.sermons.totalDocs).toBe(SEARCH_SERMON_LIMIT + 1)
-      expect(titles(found)).toEqual(['Part 6', 'Part 5', 'Part 4', 'Part 3', 'Part 2'])
+      expect(titles(found)).toEqual(newestParts)
       expect(names(found)).toEqual({ speakers: [], series: ['Amazing Grace'] })
     })
 
@@ -209,10 +223,11 @@ describe('the site search', () => {
       }
     })
 
-    it('looks for nothing without words or a passage', async () => {
+    it('looks for nothing without words or a passage, as the sermon list finds nothing', async () => {
       const find = vi.spyOn(payload, 'find')
       try {
-        expect(await searchSermons(payload, '?!')).toBeNull()
+        for (const q of ['?!', '%', '🙏', '', '   '])
+          expect(await searchSermons(payload, q)).toBeNull()
         expect(find).not.toHaveBeenCalled()
       } finally {
         find.mockRestore()
@@ -281,11 +296,19 @@ describe('the site search', () => {
 
     it('lists the speakers and series it finds as their own pages do, with their sermons', async () => {
       const html = await searchPage('grace')
-      // Six sermons in the series, the latest in June 2023
+      // Every part is in the series, the latest on the 5th of its month in 2023 (July, for 7 parts)
       expect(headings(html, 3)).toContain(
         `<a class="hover:underline" href="/sermons/series/${slugs.grace}">Amazing Grace</a>`,
       )
-      expect(html).toMatch(/Amazing Grace<\/a><\/h3><p[^>]*>6 sermons.*most recent.*June 5, 2023/)
+      const month = new Date(Date.UTC(2023, SEARCH_SERMON_LIMIT, 5)).toLocaleDateString('en-US', {
+        month: 'long',
+        timeZone: 'UTC',
+      })
+      expect(html).toMatch(
+        new RegExp(
+          `Amazing Grace</a></h3><p[^>]*>${SEARCH_SERMON_LIMIT + 1} sermons.*most recent.*${month} 5, 2023`,
+        ),
+      )
 
       const speakers = await searchPage('álvarez')
       expect(speakers).toMatch(/José Álvarez<\/a><\/h3><p[^>]*>2 sermons.*February 2, 2025/)

@@ -5,13 +5,15 @@ import {
   findSermons,
   getSermonFacets,
   parseSermonQuery,
+  searchesForNothing,
   type SermonFacets,
   type SermonQuery,
   type SermonResults,
 } from '@/sermons/queries'
 
-// The site search shows the best few of each; the sermon list has the rest, newest first
-export const SEARCH_SERMON_LIMIT = 5
+// The site search shows the best few of each; the sermon list has the rest, newest first. The
+// sermons fill two columns on a desktop (SermonList), so an even number of them.
+export const SEARCH_SERMON_LIMIT = 6
 export const SEARCH_NAME_LIMIT = 10
 
 export type SermonSearch = {
@@ -87,8 +89,9 @@ async function titlesFirst(
  */
 export async function searchSermons(payload: Payload, q: string): Promise<SermonSearch | null> {
   const query = parseSermonQuery({ q })
-  // Without words or a passage (punctuation, say) the sermon search would list every sermon
-  if (!query.text && !query.reference) return null
+  // Nothing typed, or no words or passage in it (punctuation, say): it matches nothing, as on the
+  // sermon list
+  if (!query.q || searchesForNothing(query)) return null
 
   // A passage such as "John 3:16" has no words to look for in names
   const words = query.text ? wordsOf(query.text) : []
