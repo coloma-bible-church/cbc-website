@@ -185,7 +185,7 @@ describe('the sermon player', () => {
       'Back 15 seconds',
       'Forward 30 seconds',
       'Start over',
-      'Playback speed, 1 times',
+      'Playback speed, 1×',
     ]) {
       expect(onPage().getByRole('button', { name })).toBeTruthy()
     }
@@ -443,7 +443,7 @@ describe('the sermon player', () => {
       'Back 15 seconds',
       'Forward 30 seconds',
       'Start over',
-      'Playback speed, 1 times',
+      'Playback speed, 1×',
     ])
     for (const control of [...onPage().getAllByRole('button'), slider()]) {
       expect(control.tagName).toMatch(/^(BUTTON|INPUT)$/)

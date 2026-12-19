@@ -401,7 +401,7 @@ describe('the now-playing bar', () => {
       'Back 15 seconds',
       'Forward 30 seconds',
       'Start over',
-      'Playback speed, 1 times',
+      'Playback speed, 1×',
       'Close player',
     ])
     expect(slider().tagName).toBe('INPUT')
