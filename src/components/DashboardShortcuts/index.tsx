@@ -1,33 +1,57 @@
-import type { Payload } from 'payload'
+import type { Payload, TypedUser } from 'payload'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
+
+import { canEdit, hasRole, type Slug } from '@/access/roles'
 
 import './index.scss'
 
 const baseClass = 'dashboard-shortcuts'
 
-/** On the dashboard, in place of the template's welcome: the things editors come here to do */
-export function DashboardShortcuts({ payload }: { payload: Payload }) {
+// Each with what it changes, so a person sees only those their roles allow
+const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
+  ['Add a sermon', '/collections/sermons/create', 'sermons'],
+  ['Upload a bulletin', '/collections/bulletins', 'bulletins'],
+  ['Change the home page', '/globals/home-page', 'home-page'],
+  ['Change the About page', '/globals/about-page', 'about-page'],
+  ['Change the Sermons page', '/globals/sermons-page', 'sermons-page'],
+  ['Change the Resources page', '/globals/resources-page', 'resources-page'],
+  ['Change the Contact page', '/globals/contact-page', 'contact-page'],
+  ['Add or change another page, such as Missions', '/collections/pages', 'pages'],
+  ['Read the messages sent from the Contact page', '/collections/messages', 'messages'],
+  ['Add a hymn', '/collections/hymns/create', 'hymns'],
+  [
+    'Change the service times, address, phone number or email',
+    '/globals/site-settings',
+    'site-settings',
+  ],
+  ['Change the links at the top and bottom of the website', '/globals/header', 'header'],
+]
+
+/**
+ * On the dashboard, in place of the template's welcome: the things this person comes here to do,
+ * as their roles allow. Someone who can only read (a Reviewer) is told so instead.
+ */
+export function DashboardShortcuts({
+  payload,
+  user,
+}: {
+  payload: Payload
+  user?: TypedUser | null
+}) {
+  if (!hasRole(user)) return null
   const adminRoute = payload.config.routes.admin
-  const shortcuts: [label: string, path: `/${string}`][] = [
-    ['Add a sermon', '/collections/sermons/create'],
-    ['Upload a bulletin', '/collections/bulletins'],
-    ['Change the home page', '/globals/home-page'],
-    ['Change the About page', '/globals/about-page'],
-    ['Change the Sermons page', '/globals/sermons-page'],
-    ['Change the Resources page', '/globals/resources-page'],
-    ['Change the Contact page', '/globals/contact-page'],
-    ['Add or change another page, such as Missions', '/collections/pages'],
-    ['Read the messages sent from the Contact page', '/collections/messages'],
-    ['Add a hymn', '/collections/hymns/create'],
-    ['Change the service times, address, phone number or email', '/globals/site-settings'],
-    ['Change the menu at the top of the website', '/globals/header'],
-    ['Change the links at the bottom of the website', '/globals/footer'],
-  ]
+  const shortcuts = SHORTCUTS.filter(([, , changes]) => canEdit(user, changes))
 
   return (
     <section className={baseClass}>
       <h3 className={`${baseClass}__heading`}>Common tasks</h3>
+      {!shortcuts.length && (
+        <p className={`${baseClass}__read-only`}>
+          You can read everything in the menu, drafts included, but not change it. To see a draft as
+          the website would show it, open it and choose Live Preview.
+        </p>
+      )}
       <ul className={`${baseClass}__list`}>
         {shortcuts.map(([label, path]) => (
           <li key={path}>

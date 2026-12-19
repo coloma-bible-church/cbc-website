@@ -250,6 +250,27 @@ describe('podcast feed', () => {
     })
   })
 
+  it('gives titles and names curly apostrophes and quotes, as the site shows them', () => {
+    const [item] = items(
+      feedOf([
+        episode(1, {
+          title: `'Tis "Finished"`,
+          speaker: "Dan O'Brien",
+          series: "God's Promises",
+          passageLabel: 'John 19',
+        }),
+      ]),
+    )
+    expect(text(item, 'title')).toBe('’Tis “Finished”')
+    expect(text(item, 'podcast:person')).toBe('Dan O’Brien')
+    expect(text(item, 'description')).toBe(
+      'A sermon on John 19 by Dan O’Brien, part of the series God’s Promises.',
+    )
+    // A description of the sermon's own is its text, not a title
+    const [own] = items(feedOf([episode(1, { description: `It's "finished."` })]))
+    expect(text(own, 'description')).toBe(`It's "finished."`)
+  })
+
   it('escapes text, drops characters XML forbids and keeps descriptions as safe HTML', () => {
     const title = 'Faith & "Works" <Part 1>\u0001 it’s James\u000B 2' + String.fromCharCode(0xfffe)
     const description = 'Grace & peace.\r\n<script>alert(1)</script> ]]> done\n\nSecond paragraph'
@@ -262,7 +283,7 @@ describe('podcast feed', () => {
     expect(feed).not.toContain('<script>')
 
     const [item] = items(parse(feed))
-    expect(text(item, 'title')).toBe('Faith & "Works" <Part 1> it’s James 2')
+    expect(text(item, 'title')).toBe('Faith & “Works” <Part 1> it’s James 2')
     expect(text(item, 'podcast:person')).toBe('Smith & Sons')
     // After XML parsing, the description is HTML in which the text's own markup is escaped
     expect(text(item, 'description')).toBe(
@@ -959,7 +980,12 @@ describe('with the database', () => {
     expect(cacheCalls.map((o) => o.keys?.[0])).toEqual(
       expect.arrayContaining(['podcast-episodes', expect.stringMatching(/sitemap/)]),
     )
-    for (const { opts } of cacheCalls) {
+    // The feed's and the sitemap's, not those of modules the config loads (the calendar refresh's)
+    const routes = cacheCalls.filter(({ keys }) =>
+      /^podcast-episodes$|sitemap/.test(keys?.[0] ?? ''),
+    )
+    expect(routes.length).toBeGreaterThanOrEqual(2)
+    for (const { opts } of routes) {
       expect(opts).toMatchObject({ tags: expect.arrayContaining(['sermons']), revalidate: 3600 })
     }
   })

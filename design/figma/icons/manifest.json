@@ -1,0 +1,794 @@
+{
+  "source": "Coloma Bible Church Figma page export (SVG); icons extracted exactly as drawn, translated to 0,0",
+  "icons": [
+    {
+      "file": "bulletin-download.svg",
+      "description": "bulletin download icon (document with download arrow), desktop size",
+      "figmaLayerId": "document-download 1",
+      "instanceCount": 4,
+      "size": {
+        "width": 52,
+        "height": 65
+      },
+      "drawnSize": {
+        "width": 52,
+        "height": 65
+      },
+      "colors": {
+        "fill": ["white", "#C1C1C1", "#1A3049"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "document-download 1",
+          "frame": "Homepage",
+          "parent": "Homepage",
+          "at": [47323, 12601.5],
+          "near": ["Month of October 2026"]
+        },
+        {
+          "layer": "document-download 1_2",
+          "frame": "Resources",
+          "parent": "Frame 1",
+          "at": [55583, 11752.5],
+          "near": ["Month of September 2026"]
+        },
+        {
+          "layer": "document-download 2",
+          "frame": "Resources",
+          "parent": "Group 22",
+          "at": [55839, 11752.5],
+          "near": ["Month of October 2026", "Latest Bulletins"]
+        },
+        {
+          "layer": "document-download 3",
+          "frame": "Resources",
+          "parent": "Group 23",
+          "at": [56095, 11752.5],
+          "near": ["Month of November 2026"]
+        }
+      ],
+      "replaces": "src/components/BulletinIcon/index.tsx (desktop 52x65 art; the site draws it in an 80x80 box)"
+    },
+    {
+      "file": "bulletin-download-small.svg",
+      "description": "bulletin download icon, mobile size",
+      "figmaLayerId": "document-download 1_3",
+      "instanceCount": 1,
+      "size": {
+        "width": 43,
+        "height": 54
+      },
+      "drawnSize": {
+        "width": 42.8,
+        "height": 53.6
+      },
+      "colors": {
+        "fill": ["white", "#C1C1C1", "#1A3049"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "document-download 1_3",
+          "frame": "Home Mobile",
+          "parent": "Home Mobile",
+          "at": [48853.6, 12004.2],
+          "near": ["Month of October 2026", "This Months Bulletin"]
+        }
+      ],
+      "replaces": "src/components/BulletinIcon/index.tsx (mobile size)"
+    },
+    {
+      "file": "play-button.svg",
+      "description": "play button: orange circle with navy triangle (circle, 52px)",
+      "figmaLayerId": "Group 9",
+      "instanceCount": 2,
+      "size": {
+        "width": 52,
+        "height": 52
+      },
+      "drawnSize": {
+        "width": 52,
+        "height": 52
+      },
+      "colors": {
+        "fill": ["#CA7015", "#1A3049"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "Group 9",
+          "frame": "Homepage",
+          "parent": "Homepage",
+          "at": [47704, 12576.5],
+          "near": [
+            "Sunday, January 15th 2026",
+            "Speaker Name",
+            "Message Title",
+            "Most Recent Sermon",
+            "View All Sermons"
+          ]
+        },
+        {
+          "layer": "Group 9_3",
+          "frame": "Home Mobile",
+          "parent": "Group 24",
+          "at": [48767, 12195.5],
+          "near": [
+            "Sunday, January 15th 2026",
+            "Speaker Name",
+            "Message Title",
+            "View All Sermons",
+            "Most Recent Sermon"
+          ]
+        }
+      ],
+      "replaces": "circle + lucide Play in SermonPlayButton.tsx (home hero / Most Recent Sermon)"
+    },
+    {
+      "file": "play-button-watch.svg",
+      "description": "play button on the Watch page: orange ellipse (60.4 x 58.8, as drawn) with navy triangle",
+      "figmaLayerId": "Group 9_2",
+      "instanceCount": 10,
+      "size": {
+        "width": 61,
+        "height": 59
+      },
+      "drawnSize": {
+        "width": 60.38,
+        "height": 58.75
+      },
+      "colors": {
+        "fill": ["#CA7015", "#1A3049"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "Group 9_2",
+          "frame": "Watch",
+          "parent": "Group 19",
+          "at": [52115.01, 11304.03],
+          "near": [
+            "Sunday, January 15th 2026",
+            "Speaker Name",
+            "Message Title",
+            "Listen to our latest sermon here. Our messages consist of..."
+          ]
+        },
+        {
+          "layer": "Group 10_2",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51755.01, 11855.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 12_2",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52467.01, 11855.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 11_2",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52111.01, 11855.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 13_2",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51755.01, 12000.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 14",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52467.01, 12000.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 15",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52111.01, 12000.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 16",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51755.01, 12145.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 17",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52467.01, 12145.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        },
+        {
+          "layer": "Group 18",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52111.01, 12145.03],
+          "near": ["Sunday, January 15th 2026", "Speaker Name", "Message Title", "Download Audio"]
+        }
+      ],
+      "replaces": "SermonPlayButton.tsx on /sermons cards"
+    },
+    {
+      "file": "play-triangle.svg",
+      "description": "play triangle alone (home size)",
+      "figmaLayerId": "Polygon 1",
+      "instanceCount": 2,
+      "size": {
+        "width": 16,
+        "height": 19
+      },
+      "drawnSize": {
+        "width": 15.6,
+        "height": 18.5
+      },
+      "colors": {
+        "fill": ["#1A3049"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "Polygon 1",
+          "frame": "Homepage",
+          "parent": "Group 9",
+          "at": [47725.1, 12592.7],
+          "near": [
+            "Speaker Name",
+            "Message Title",
+            "Sunday, January 15th 2026",
+            "Most Recent Sermon",
+            "View All Sermons"
+          ]
+        },
+        {
+          "layer": "Polygon 1_12",
+          "frame": "Home Mobile",
+          "parent": "Group 9_3",
+          "at": [48788.1, 12211.7],
+          "near": [
+            "Speaker Name",
+            "Message Title",
+            "Sunday, January 15th 2026",
+            "Most Recent Sermon",
+            "View All Sermons"
+          ]
+        }
+      ],
+      "replaces": "lucide Play (fill-current) inside SermonPlayButton.tsx"
+    },
+    {
+      "file": "play-triangle-watch.svg",
+      "description": "play triangle alone (Watch size)",
+      "figmaLayerId": "Polygon 1_2",
+      "instanceCount": 10,
+      "size": {
+        "width": 19,
+        "height": 21
+      },
+      "drawnSize": {
+        "width": 18.1,
+        "height": 20.9
+      },
+      "colors": {
+        "fill": ["#1A3049"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "Polygon 1_2",
+          "frame": "Watch",
+          "parent": "Group 9_2",
+          "at": [52139.5, 11322.3],
+          "near": [
+            "Speaker Name",
+            "Message Title",
+            "Sunday, January 15th 2026",
+            "Listen to our latest sermon here. Our messages consist of..."
+          ]
+        },
+        {
+          "layer": "Polygon 1_3",
+          "frame": "Watch",
+          "parent": "Group 10_2",
+          "at": [51779.5, 11873.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_4",
+          "frame": "Watch",
+          "parent": "Group 12_2",
+          "at": [52491.5, 11873.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_5",
+          "frame": "Watch",
+          "parent": "Group 11_2",
+          "at": [52135.5, 11873.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_6",
+          "frame": "Watch",
+          "parent": "Group 13_2",
+          "at": [51779.5, 12018.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_7",
+          "frame": "Watch",
+          "parent": "Group 14",
+          "at": [52491.5, 12018.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_8",
+          "frame": "Watch",
+          "parent": "Group 15",
+          "at": [52135.5, 12018.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_9",
+          "frame": "Watch",
+          "parent": "Group 16",
+          "at": [51779.5, 12163.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_10",
+          "frame": "Watch",
+          "parent": "Group 17",
+          "at": [52491.5, 12163.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        },
+        {
+          "layer": "Polygon 1_11",
+          "frame": "Watch",
+          "parent": "Group 18",
+          "at": [52135.5, 12163.3],
+          "near": ["Speaker Name", "Message Title", "Sunday, January 15th 2026", "Download Audio"]
+        }
+      ],
+      "replaces": "lucide Play inside SermonPlayButton.tsx on /sermons"
+    },
+    {
+      "file": "search.svg",
+      "description": "search magnifier (clipped to its 15x15 frame, as drawn)",
+      "figmaLayerId": "search 1",
+      "instanceCount": 1,
+      "size": {
+        "width": 15,
+        "height": 15
+      },
+      "drawnSize": {
+        "width": 15,
+        "height": 15
+      },
+      "colors": {
+        "fill": ["#333333"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "search 1",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51763, 11612],
+          "near": ["Title, Topic or Keyword (e.g. John 3:16)", "Search", "Series", "All Series"]
+        }
+      ],
+      "replaces": "lucide Search in src/components/Sermons/SermonFilters.tsx"
+    },
+    {
+      "file": "link-arrow.svg",
+      "description": "up-right arrow (Arrow 2/3/4 identical)",
+      "figmaLayerId": "Arrow 2",
+      "instanceCount": 5,
+      "size": {
+        "width": 14,
+        "height": 14
+      },
+      "drawnSize": {
+        "width": 13.9,
+        "height": 13.9
+      },
+      "colors": {
+        "fill": ["white"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "Arrow 2",
+          "frame": "Homepage",
+          "parent": "Homepage",
+          "at": [48396.6, 12619.5],
+          "near": []
+        },
+        {
+          "layer": "Arrow 3",
+          "frame": "Homepage",
+          "parent": "Homepage",
+          "at": [48383.6, 12651.5],
+          "near": []
+        },
+        {
+          "layer": "Arrow 2_2",
+          "frame": "Home Mobile",
+          "parent": "Group 26",
+          "at": [48941.6, 12476.5],
+          "near": ["New Hymns"]
+        },
+        {
+          "layer": "Arrow 3_2",
+          "frame": "Home Mobile",
+          "parent": "Group 26",
+          "at": [48930.6, 12508.5],
+          "near": []
+        },
+        {
+          "layer": "Arrow 4",
+          "frame": "Home Mobile",
+          "parent": "Group 26",
+          "at": [48954.6, 12444.5],
+          "near": ["New Hymns"]
+        }
+      ],
+      "replaces": "lucide ArrowUpRight in HymnsPanel.tsx and ResourcesPage/components/HymnCard.tsx"
+    },
+    {
+      "file": "link-arrow-first.svg",
+      "description": "up-right arrow, slightly different drawing (Arrow 1)",
+      "figmaLayerId": "Arrow 1",
+      "instanceCount": 1,
+      "size": {
+        "width": 15,
+        "height": 14
+      },
+      "drawnSize": {
+        "width": 14.8,
+        "height": 13.23
+      },
+      "colors": {
+        "fill": ["white"],
+        "stroke": []
+      },
+      "instances": [
+        {
+          "layer": "Arrow 1",
+          "frame": "Homepage",
+          "parent": "Homepage",
+          "at": [48414.7, 12589.17],
+          "near": ["New Hymns"]
+        }
+      ],
+      "replaces": "same as link-arrow (a slightly different drawing of the first hymn arrow)"
+    },
+    {
+      "file": "download-arrow.svg",
+      "description": "down arrow with arrowhead beside \"Download Audio\"",
+      "figmaLayerId": "Vector 4",
+      "instanceCount": 10,
+      "size": {
+        "width": 8,
+        "height": 13
+      },
+      "drawnSize": {
+        "width": 7.2,
+        "height": 12.7
+      },
+      "colors": {
+        "fill": ["#1A3049"],
+        "stroke": ["#1A3049"]
+      },
+      "instances": [
+        {
+          "layer": "Vector 4",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51835.9, 11922.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 6",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51835.9, 11922.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 5",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51835.9, 12067.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 7",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [51835.9, 12212.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 8",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52191.9, 12067.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 9",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52191.9, 12212.9],
+          "near": [
+            "Sunday, January 15th 2026",
+            "Download Audio",
+            "Speaker Name",
+            "Message Title",
+            "Page 1 of 48"
+          ]
+        },
+        {
+          "layer": "Vector 10",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52191.9, 11922.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 11",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52547.9, 11922.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 12",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52547.9, 12067.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        },
+        {
+          "layer": "Vector 13",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52547.9, 12212.9],
+          "near": ["Sunday, January 15th 2026", "Download Audio", "Speaker Name", "Message Title"]
+        }
+      ],
+      "replaces": "lucide ArrowDown in Sermons/SermonCard.tsx (Download Audio); lucide Download in SermonPlayer.tsx is a different icon"
+    },
+    {
+      "file": "plus.svg",
+      "description": "plus sign on \"We Believe\" accordion bars (2 strokes, 3px, white)",
+      "figmaLayerId": "Group 11",
+      "instanceCount": 6,
+      "size": {
+        "width": 28,
+        "height": 28
+      },
+      "drawnSize": {
+        "width": 27.5,
+        "height": 27.5
+      },
+      "colors": {
+        "fill": [],
+        "stroke": ["white"]
+      },
+      "instances": [
+        {
+          "layer": "Group 11",
+          "frame": "About",
+          "parent": "About",
+          "at": [49808, 13518],
+          "near": ["The Word of God"]
+        },
+        {
+          "layer": "Group 12",
+          "frame": "About",
+          "parent": "About",
+          "at": [49808, 13603],
+          "near": ["The Trinity"]
+        },
+        {
+          "layer": "Group 13",
+          "frame": "About",
+          "parent": "About",
+          "at": [49808, 13688],
+          "near": ["God the Father", "Read Our Constitution", "The Trinity"]
+        },
+        {
+          "layer": "Group 14_2",
+          "frame": "About Mobile",
+          "parent": "About Mobile",
+          "at": [50943, 13183],
+          "near": ["The Word of God", "We Believe:", "The Trinity"]
+        },
+        {
+          "layer": "Group 27",
+          "frame": "About Mobile",
+          "parent": "About Mobile",
+          "at": [50943, 13260],
+          "near": ["The Trinity", "The Word of God", "God the Father"]
+        },
+        {
+          "layer": "Group 28",
+          "frame": "About Mobile",
+          "parent": "About Mobile",
+          "at": [50943, 13337],
+          "near": ["God the Father", "The Trinity", "Read Our Constitution"]
+        }
+      ],
+      "replaces": "inline svg in src/components/Accordion/index.tsx"
+    },
+    {
+      "file": "chevron-down.svg",
+      "description": "select chevron, 8x5 (Vector 16, 17)",
+      "figmaLayerId": "Vector 16",
+      "instanceCount": 2,
+      "size": {
+        "width": 10,
+        "height": 7
+      },
+      "drawnSize": {
+        "width": 10,
+        "height": 7
+      },
+      "colors": {
+        "fill": [],
+        "stroke": ["black"]
+      },
+      "instances": [
+        {
+          "layer": "Vector 16",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52352, 11686],
+          "near": ["Service", "All Services"]
+        },
+        {
+          "layer": "Vector 17",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52670, 11686],
+          "near": []
+        }
+      ],
+      "replaces": "lucide ChevronDown in Sermons/FilterPanel.tsx and ui/select.tsx"
+    },
+    {
+      "file": "chevron-down-7x5.svg",
+      "description": "select chevron 7x5",
+      "figmaLayerId": "Vector 15",
+      "instanceCount": 1,
+      "size": {
+        "width": 9,
+        "height": 7
+      },
+      "drawnSize": {
+        "width": 9,
+        "height": 7
+      },
+      "colors": {
+        "fill": [],
+        "stroke": ["black"]
+      },
+      "instances": [
+        {
+          "layer": "Vector 15",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52034, 11686],
+          "near": ["Speaker", "Chapter", "All Speakers", "Title, Topic or Keyword (e.g. John 3:16)"]
+        }
+      ],
+      "replaces": "lucide ChevronDown in Sermons/FilterPanel.tsx and ui/select.tsx"
+    },
+    {
+      "file": "chevron-down-7x4.svg",
+      "description": "select chevron 7x4",
+      "figmaLayerId": "Vector 14",
+      "instanceCount": 1,
+      "size": {
+        "width": 9,
+        "height": 6
+      },
+      "drawnSize": {
+        "width": 9,
+        "height": 6
+      },
+      "colors": {
+        "fill": [],
+        "stroke": ["black"]
+      },
+      "instances": [
+        {
+          "layer": "Vector 14",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52034, 11753],
+          "near": ["Chapter", "All Speakers"]
+        }
+      ],
+      "replaces": "lucide ChevronDown in Sermons/FilterPanel.tsx and ui/select.tsx"
+    },
+    {
+      "file": "chevron-down-10x4.svg",
+      "description": "select chevron 10x4",
+      "figmaLayerId": "Vector 19",
+      "instanceCount": 1,
+      "size": {
+        "width": 12,
+        "height": 6
+      },
+      "drawnSize": {
+        "width": 12,
+        "height": 6
+      },
+      "colors": {
+        "fill": [],
+        "stroke": ["black"]
+      },
+      "instances": [
+        {
+          "layer": "Vector 19",
+          "frame": "Watch",
+          "parent": "Watch",
+          "at": [52349, 11755],
+          "near": ["All years", "Search"]
+        }
+      ],
+      "replaces": "lucide ChevronDown in Sermons/FilterPanel.tsx and ui/select.tsx"
+    },
+    {
+      "file": "hamburger.svg",
+      "description": "phone menu: three 3px white lines",
+      "figmaLayerId": "Line 1 + Line 2 + Line 3",
+      "instanceCount": 2,
+      "size": {
+        "width": 33,
+        "height": 23
+      },
+      "drawnSize": {
+        "width": 33,
+        "height": 23
+      },
+      "colors": {
+        "fill": [],
+        "stroke": ["white"]
+      },
+      "instances": [
+        {
+          "layer": "Line 1 + Line 2 + Line 3",
+          "frame": "Home Mobile",
+          "parent": "Home Mobile",
+          "at": [49004, 10499],
+          "near": []
+        },
+        {
+          "layer": "Line 1_2 + Line 2_2 + Line 3_2",
+          "frame": "About Mobile",
+          "parent": "About Mobile",
+          "at": [51199, 10499],
+          "near": []
+        }
+      ],
+      "replaces": "lucide MenuIcon in src/Header/MobileMenu.tsx"
+    }
+  ]
+}

@@ -28,6 +28,10 @@ const serviceText = (service: WeeklyService, now: Date | undefined, shared: bool
 
 type NotMeeting = { day: string; titles: string[] }
 
+// "Wednesday, December 23", with a no-break space keeping the month with its day: a narrow screen
+// may wrap after the weekday, but never leaves "December" at the end of a line and "23" on the next
+const dayUnbroken = (day: string, now?: Date) => formatDay(day, now).replace(/ (\d)/, '\u00a0$1')
+
 // A canceled date's place in its day, to tell it from a service of the same title at another time
 const timeOf = (event: CalendarEvent) => (event.allDay ? null : localTime(event.start))
 
@@ -96,7 +100,7 @@ export const WeeklyServices: React.FC<{
                 >
                   <CalendarX2 aria-hidden="true" className="mt-[0.3em] size-4 shrink-0" />
                   <span>
-                    Not meeting <time dateTime={date}>{formatDay(date, now)}</time>
+                    Not meeting <time dateTime={date}>{dayUnbroken(date, now)}</time>
                     {titles.length > 0 && `: ${titles.join(', ')}`}
                   </span>
                 </p>

@@ -1,15 +1,19 @@
-import { cleanup, render } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { imageConfigDefault } from 'next/dist/shared/lib/image-config'
 import { ImageConfigContext } from 'next/dist/shared/lib/image-config-context.shared-runtime'
 import { createElement, type ComponentProps } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { ServiceRows } from '@/AboutPage/components/ServiceRows'
 import { ContactHero } from '@/ContactPage/components/ContactHero'
 import { Hero } from '@/components/Hero'
+import { HomeHero } from '@/HomePage/components/HomeHero'
+import { PhotoStrip } from '@/HomePage/components/PhotoStrip'
+import { WhatToExpect } from '@/HomePage/components/WhatToExpect'
 import type { Media } from '@/payload-types'
 import { ResourcesHero } from '@/ResourcesPage/components/ResourcesHero'
 import { SermonsHero } from '@/SermonsPage/components/SermonsHero'
-import type { Photo } from '@/utilities/mediaPhoto'
+import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 
 afterEach(cleanup)
 
@@ -72,9 +76,27 @@ describe('the hero', () => {
   })
 
   it('treats a picture given piece by piece the same way (the Sermons page’s)', () => {
-    const { img, overlay } = renderHero({ image: picture, imageAlt: '' })
+    const { img, overlay } = renderHero({ image: picture })
     expect(overlay.classList.contains('mix-blend-multiply')).toBe(true)
     expect(quality(img)).toBe('75')
+    expect(img?.getAttribute('alt')).toBe('')
+  })
+
+  it('leaves out a photo’s alt text from Media too: the heading says what the page is', () => {
+    // As a page's photo, from the fixed pages' globals or a page's heading in Pages…
+    expect(renderHero({ photo: mediaPhoto(media) }).img?.getAttribute('alt')).toBe('')
+    cleanup()
+    // …given on its own…
+    expect(renderHero({ media }).img?.getAttribute('alt')).toBe('')
+    cleanup()
+    // …and on the home page
+    const { container } = render(
+      createElement(HomeHero, {
+        hero: { heading: 'For the Glory of God', photo: mediaPhoto(media)!, buttons: [] },
+        serviceTimes: [],
+      }),
+    )
+    expect(container.querySelector('img')?.getAttribute('alt')).toBe('')
   })
 
   it('lays the navy over a hero without a photo, which multiplying would turn near-black', () => {
@@ -128,5 +150,25 @@ describe('the hero', () => {
     const h1 = container.querySelector('h1')!
     expect(h1.innerHTML).toBe('<span class="sr-only">Sermons: </span>Hear the Word')
     expect(h1.textContent).toBe('Sermons: Hear the Word')
+  })
+})
+
+describe('photos from Media elsewhere', () => {
+  // The same photo as the hero's, whose alt text says what it shows
+  const photo = mediaPhoto(media)!
+
+  it('keep their alt text: a service row, the community strip and What to Expect', () => {
+    render(
+      createElement(ServiceRows, {
+        services: [{ name: 'Sunday School', when: 'Sundays 9:45 am', lines: [], photo }],
+      }),
+    )
+    render(createElement(PhotoStrip, { photos: [photo] }))
+    render(
+      createElement(WhatToExpect, {
+        content: { heading: 'What to Expect', intro: 'A warm welcome.', items: [], photo },
+      }),
+    )
+    expect(screen.getAllByRole('img', { name: 'The church in spring' })).toHaveLength(3)
   })
 })

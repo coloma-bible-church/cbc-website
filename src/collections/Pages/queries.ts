@@ -24,7 +24,7 @@ export async function findPage(
   if (isBuiltInPageSlug(slug)) return null
   const { docs } = await payload.find({
     collection: 'pages',
-    ...draftOptions(user),
+    ...draftOptions(user, 'pages'),
     depth: 1,
     limit: 1,
     pagination: false,

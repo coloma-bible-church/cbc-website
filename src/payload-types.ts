@@ -150,6 +150,7 @@ export interface Config {
     tasks: {
       snapshotBulletin: TaskSnapshotBulletin;
       bulletinPreviews: TaskBulletinPreviews;
+      refreshCalendar: TaskRefreshCalendar;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -538,10 +539,7 @@ export interface User {
    * Your name as the church knows you. GroupMe announcements you post end with it.
    */
   name: string;
-  /**
-   * Editors manage the website’s pages, sermons, bulletins, hymns and media, its header, footer and settings, post to GroupMe and answer the Contact page’s messages. Admins can also manage accounts and choose where those messages are emailed.
-   */
-  roles?: ('admin' | 'editor')[] | null;
+  roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
   updatedAt: string;
   createdAt: string;
   email: string;
@@ -1090,7 +1088,7 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish';
+        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'refreshCalendar' | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1123,7 +1121,7 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'schedulePublish') | null;
+  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'refreshCalendar' | 'schedulePublish') | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -1986,7 +1984,7 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
- * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons (in the left menu). They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons-page".
@@ -2112,7 +2110,7 @@ export interface ContactPage {
   createdAt?: string | null;
 }
 /**
- * The menu at the top of every page. The church’s logo is always there too, and goes to the home page.
+ * The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
@@ -2120,7 +2118,7 @@ export interface ContactPage {
 export interface Header {
   id: number;
   /**
-   * In the order they appear, left to right. Drag a link to move it. On phones they’re in the menu behind the ☰ button. Keep the labels short: they share one line.
+   * In the order they appear: left to right in the menu, and top to bottom in the footer. Drag a link to move it. Keep the words short, so the menu fits on one line; on phones it’s behind the ☰ button.
    */
   navItems?:
     | {
@@ -2139,16 +2137,13 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
- * The links at the bottom of every page. The address and phone number beside them come from Site settings.
+ * No longer used: the links at the bottom of every page are the Header’s, after Home. Change them in Header.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "footer".
  */
 export interface Footer {
   id: number;
-  /**
-   * In the order they appear, top to bottom. Drag a link to move it.
-   */
   navItems?:
     | {
         link: {
@@ -2578,6 +2573,16 @@ export interface TaskBulletinPreviews {
   output: {
     made?: number | null;
     failed?: number | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskRefreshCalendar".
+ */
+export interface TaskRefreshCalendar {
+  input?: unknown;
+  output: {
+    result?: string | null;
   };
 }
 /**

@@ -87,6 +87,9 @@ const google = vi.fn<typeof fetch>(async (input) => {
   if (url.startsWith('https://www.googleapis.com/drive/v3/files/') && url.includes('/export?')) {
     return exported()
   }
+  if (url.startsWith('https://www.googleapis.com/calendar/')) {
+    return Response.json({ summary: 'Church events', items: [] })
+  }
   return new Response('Not found', { status: 404 })
 })
 const googleCalls = () => google.mock.calls.map(([url]) => String(url))
@@ -100,7 +103,7 @@ beforeAll(async () => {
   upload.staticDir = tempDir
 
   const password = 'bulletins-test-password'
-  // The first account is an admin, later ones editors
+  // The first account is an admin; the others have the roles given
   const account = async (email: string, name: string, roles?: User['roles']) => {
     let user = await payload.create({ collection: 'users', data: { email, name, password } })
     if (roles) user = await payload.update({ collection: 'users', id: user.id, data: { roles } })
@@ -108,7 +111,10 @@ beforeAll(async () => {
     return { user, token: token! }
   }
   tokens.admin = (await account('admin@example.test', 'Ada Admin')).token
-  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', 'Ed Editor'))
+  // Bulletins are the Office role's
+  ;({ user: editor, token: tokens.editor } = await account('editor@example.test', 'Ed Editor', [
+    'office',
+  ]))
   ;({ user: noRole, token: tokens.noRole } = await account(
     'former@example.test',
     'Fred Former',
@@ -230,7 +236,7 @@ describe('a bulletin', () => {
     ).rejects.toThrow()
   })
 
-  it('is an editor’s upload whatever the form says, and only editors and admins upload', async () => {
+  it('is an editor’s upload whatever the form says, and only the Office role and admins upload', async () => {
     const res = await api(
       '/bulletins',
       { method: 'POST', body: upload({ sunday: '2026-12-20T12:00:00.000Z', source: 'snapshot' }) },
@@ -471,7 +477,7 @@ describe('the Sunday snapshot', () => {
 })
 
 describe('GET /api/google-status', () => {
-  it('is only for signed-in editors and admins', async () => {
+  it('is only for accounts with the Office or Admin role', async () => {
     expect((await api('/google-status')).status).toBe(401)
     expect((await api('/google-status', {}, 'noRole')).status).toBe(403)
   })
@@ -509,6 +515,25 @@ describe('above the list of bulletins', () => {
 
   it('shows nothing to an account without a role', async () => {
     expect(await panel(noRole)).toBeNull()
+  })
+
+  it('shows the calendar’s check on a staging site that reads it with an API key', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    vi.stubEnv('GOOGLE_CALENDAR_ID', 'calendar-id-test@group.calendar.google.com')
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', 'AIzaTestOnly-calendar-key-0000')
+    // Past the few minutes an earlier test's check is kept
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(Date.now() + 10 * 60_000)
+    try {
+      const html = (await panel(editor))!
+      expect(html).toContain('<strong>Calendar:</strong> Reads “Church events” with an API key')
+      expect(html).toContain('Google is switched off on the staging site')
+      expect(html).not.toContain('Bulletin Doc:')
+      expect(html).not.toContain('AIzaTestOnly')
+    } finally {
+      vi.useRealTimers()
+      vi.unstubAllEnvs()
+    }
   })
 })
 

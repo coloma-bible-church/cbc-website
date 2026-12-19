@@ -25,7 +25,7 @@ const filePage = (name: string, extra: Partial<OldSitePage> = {}): OldSitePage =
     links: [`https://cpmfiles1.com/colomabible.org/${name}`, '/admin/files/edit/1'],
   },
   form: [{ name: 'name', value: name.replace(/\.\w+$/, '') }],
-  info: [`Filename: ${name}`, 'Uploaded By: Stephen Miller', 'Upload Date: 2021-09-19'],
+  info: [`Filename: ${name}`, 'Uploaded By: Pat Example', 'Upload Date: 2021-09-19'],
   ...extra,
 })
 const sermonPage = (title: string, audio = '0'): OldSitePage => ({
@@ -242,16 +242,20 @@ describe('old-site records', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('oldSite'))
-    // The first account is the admin; the next gets the editor role
+    // The first account is the admin; the next has the Sermons role, which reads the records
     await payload.create({
       collection: 'users',
       data: { email: 'admin@example.test', name: 'Ada Admin', password: 'test-password-1' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', name: 'Ed Editor', password: 'test-password-1' },
+      data: {
+        email: 'editor@example.test',
+        name: 'Ed Editor',
+        password: 'test-password-1',
+        roles: ['sermons'],
+      },
     })
-    expect(editor.roles).toEqual(['editor'])
   })
 
   afterAll(async () => {
@@ -273,7 +277,7 @@ describe('old-site records', () => {
       overrideAccess: true,
       context: importContext(),
     })
-    expect(doc.searchText).toContain('Uploaded By: Stephen Miller')
+    expect(doc.searchText).toContain('Uploaded By: Pat Example')
     expect(doc.searchText).toContain('Robert Pruitt')
     const { docs } = await payload.find({
       collection: 'old-site-records',
@@ -293,7 +297,7 @@ describe('old-site records', () => {
     })
     expect(updated.searchText).toContain('5_16_21 a.m.mp3')
     expect(updated.searchText).toContain('Robert Pruitt')
-    expect(updated.searchText).toContain('Stephen Miller')
+    expect(updated.searchText).toContain('Pat Example')
   })
 
   it('are read-only in the admin, and hidden from everyone else', async () => {
@@ -329,6 +333,19 @@ describe('old-site records', () => {
     ).rejects.toThrow()
     await expect(
       payload.find({ collection: 'old-site-records', overrideAccess: false }),
+    ).rejects.toThrow()
+    // Nor anyone whose roles don't read them
+    const office = await payload.create({
+      collection: 'users',
+      data: {
+        email: 'office@example.test',
+        name: 'Olive Office',
+        password: 'test-password-1',
+        roles: ['office'],
+      },
+    })
+    await expect(
+      payload.find({ collection: 'old-site-records', overrideAccess: false, user: office }),
     ).rejects.toThrow()
   })
 })

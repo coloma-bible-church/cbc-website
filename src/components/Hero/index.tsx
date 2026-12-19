@@ -14,14 +14,16 @@ type HeroProps = {
   /**
    * A page's photo, as the fixed pages' globals give it (Home, About, Sermons, Resources, Contact)
    * or a page's heading in Pages: from Media or built in, at its focal point. It stands in for
-   * media, image, imagePosition and imageAlt (empty, as the heading says what the page is).
+   * media, image and imagePosition.
    */
   photo?: Photo
-  /** The photo behind, from the Media library… */
+  /**
+   * The photo behind, from the Media library… Whichever it is, it's decoration, with an empty
+   * alt (not Media's alt text), since the heading says what the page is.
+   */
   media?: MediaType | number | null
-  /** …or a picture imported into the code, with what it shows */
+  /** …or a picture imported into the code */
   image?: StaticImageData
-  imageAlt?: string
   /** Under the heading: a sentence, buttons (Button, default or light variant) */
   children?: React.ReactNode
   /** Beside the heading on a wide hero, under it on a narrow one: e.g. the service times */
@@ -73,7 +75,6 @@ export const Hero: React.FC<HeroProps> = ({
   photo,
   media: mediaProp,
   image: imageProp,
-  imageAlt: imageAltProp,
   children,
   aside,
   asidePlacement = 'beside',
@@ -91,7 +92,6 @@ export const Hero: React.FC<HeroProps> = ({
   // A page's photo: from Media if it has one, else the built-in picture (a src wins over Media)
   const media = photo ? photo.media : mediaProp
   const image = photo ? (photo.media ? undefined : photo.image) : imageProp
-  const imageAlt = photo ? '' : imageAltProp
   const imagePosition = photo ? photo.position : imagePositionProp
   const overlay = overlayProp ?? (media || image ? 'multiply' : 'normal')
   // A short hero has a compact hero's padding, and heights of its own
@@ -113,8 +113,8 @@ export const Hero: React.FC<HeroProps> = ({
     >
       {(media || image) && (
         <Media
-          alt={imageAlt}
           className="absolute inset-0 -z-20"
+          decorative
           fill
           imgClassName="object-cover"
           position={imagePosition}

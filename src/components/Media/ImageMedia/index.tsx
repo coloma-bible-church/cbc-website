@@ -48,6 +48,7 @@ const placeholderBlur =
 export const ImageMedia: React.FC<MediaProps> = (props) => {
   const {
     alt: altFromProps,
+    decorative,
     fill,
     pictureClassName,
     imgClassName,
@@ -102,7 +103,8 @@ export const ImageMedia: React.FC<MediaProps> = (props) => {
   return (
     <picture className={cn(pictureClassName)}>
       <NextImage
-        alt={alt || ''}
+        // What the photo shows (from Media when it's from there), unless it's only decoration
+        alt={decorative ? '' : alt || ''}
         className={cn(imgClassName)}
         fill={fill}
         height={!fill ? height : undefined}

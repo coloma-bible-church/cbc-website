@@ -52,9 +52,12 @@ export function VoiceSuggestions() {
     path: 'speaker',
   })
   const speaker = idOf(speakerValue)
+  const { hasSavePermission, savedDocumentData } = useDocumentInfo()
+  // Someone who may only read the sermon (a Reviewer) sees the note without its buttons
+  const canChange = hasSavePermission !== false
   // A save with another speaker takes a confirmation back (forgetSpeakerConfirmation), so the
   // note asks again after each save
-  const savedAt = useDocumentInfo().savedDocumentData?.updatedAt as string | undefined
+  const savedAt = savedDocumentData?.updatedAt as string | undefined
   // The answer about the recording it was for; until the current one's comes, it's being heard
   const [result, setResult] = useState<{ audio: string; answer: Answer | 'failed' }>()
   // What an editor said here since the last answer, about the recording it was for
@@ -161,17 +164,19 @@ export function VoiceSuggestions() {
                 {s.speaker === speaker ? (
                   <span className={`${baseClass}__chosen`}> — chosen</span>
                 ) : (
-                  <Button
-                    buttonStyle="pill"
-                    className={`${baseClass}__use`}
-                    // Numbers on SQLite and PostgreSQL, ObjectId strings on MongoDB
-                    onClick={() =>
-                      setSpeaker(/^\d+$/.test(s.speaker) ? Number(s.speaker) : s.speaker)
-                    }
-                    size="small"
-                  >
-                    Use
-                  </Button>
+                  canChange && (
+                    <Button
+                      buttonStyle="pill"
+                      className={`${baseClass}__use`}
+                      // Numbers on SQLite and PostgreSQL, ObjectId strings on MongoDB
+                      onClick={() =>
+                        setSpeaker(/^\d+$/.test(s.speaker) ? Number(s.speaker) : s.speaker)
+                      }
+                      size="small"
+                    >
+                      Use
+                    </Button>
+                  )
                 )}
               </li>
             ))}
@@ -181,7 +186,7 @@ export function VoiceSuggestions() {
               The first two are close: listen to it to be sure.
             </p>
           )}
-          {doubt && (
+          {doubt && canChange && (
             <p className={`${baseClass}__help ${baseClass}__confirm`}>
               {settled ? (
                 <>

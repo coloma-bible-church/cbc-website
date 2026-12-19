@@ -1,7 +1,10 @@
 'use client'
-import { Button, useConfig } from '@payloadcms/ui'
+import { Button, useAuth, useConfig } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useRef, useState } from 'react'
+
+import { canEdit } from '@/access/roles'
+import type { User } from '@/payload-types'
 
 import './index.scss'
 
@@ -28,9 +31,15 @@ const baseClass = 'voice-check'
 /**
  * On the dashboard: published sermons whose recording sounds like someone other than their
  * speaker, which may be a slip when the sermon was entered, each with a button for an editor who's
- * sure the speaker is right. Shows nothing when there are none.
+ * sure the speaker is right. Shows nothing when there are none, nor to anyone whose roles don't
+ * edit sermons and their recordings.
  */
 export function VoiceCheck() {
+  const { user } = useAuth<User>()
+  return canEdit(user, 'sermons') && canEdit(user, 'sermon-audio') ? <SpeakerCheck /> : null
+}
+
+function SpeakerCheck() {
   const {
     config: {
       routes: { admin: adminRoute, api: apiRoute },

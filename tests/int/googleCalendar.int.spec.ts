@@ -238,9 +238,11 @@ describe('reading the calendar', () => {
   const fetchMock = vi.fn<typeof fetch>()
   let calendar: typeof import('@/google/calendar') & typeof import('@/google/upcomingEvents')
 
-  // Fresh modules, so no token or last read is left over from another test
+  // Fresh modules, and the server's last reads forgotten (they outlast a copy of the modules), so
+  // no token or last read is left over from another test
   const load = async () => {
     vi.resetModules()
+    ;(await import('@/google/calendarCache')).forgetCalendarReads()
     calendar = {
       ...(await import('@/google/calendar')),
       ...(await import('@/google/upcomingEvents')),
@@ -319,7 +321,7 @@ describe('reading the calendar', () => {
       showDeleted: 'true',
       timeMin: '2026-12-11T17:00:00.000Z',
       timeMax: '2027-04-10T17:00:00.000Z',
-      maxResults: '250',
+      maxResults: '2500',
       fields:
         'summary,nextPageToken,items(id,status,visibility,eventType,summary,description,location,' +
         'start,end,recurringEventId,originalStartTime)',
@@ -373,25 +375,59 @@ describe('reading the calendar', () => {
     expect(logWarn).not.toHaveBeenCalled()
   })
 
-  it('stops after ten pages, and logs that it did', async () => {
+  it('stops after twenty pages, and logs that it did', async () => {
     signIn()
-    for (let page = 1; page <= 11; page++) {
+    for (let page = 1; page <= 21; page++) {
       fetchMock.mockResolvedValueOnce(
         Response.json({
           summary: 'Church events',
           nextPageToken: `page-${page + 1}`,
-          items: [worship(SUNDAYS[page])],
+          items: [worship(addDays('2026-12-13', page * 7))],
         }),
       )
     }
     const read = await calendar.fetchUpcomingEvents(new Date('2026-12-11T17:00:00.000Z'))
-    expect(read.events).toHaveLength(10)
-    // Signing in, then ten pages
-    expect(fetchMock).toHaveBeenCalledTimes(13)
+    expect(read.events).toHaveLength(20)
+    // Signing in, then twenty pages
+    expect(fetchMock).toHaveBeenCalledTimes(23)
     expect(logWarn).toHaveBeenCalledTimes(1)
     const [message] = logWarn.mock.calls[0] as [string]
-    expect(message).toContain('Read only the first 10 pages of the church calendar')
+    expect(message).toContain('Read only the first 20 pages of the church calendar')
     expect(message).not.toContain(SETTINGS.GOOGLE_CALENDAR_ID)
+  })
+
+  it('reads the snapshot every events page shows: last year through next year, and the first year', async () => {
+    signIn()
+    fetchMock.mockImplementation(async (url) =>
+      new URL(String(url)).searchParams.has('timeMin')
+        ? Response.json({ summary: 'Church events', items: SUNDAYS.map(worship) })
+        : Response.json({ items: [worship('2019-05-05')] }),
+    )
+    const snapshot = await calendar.fetchCalendarSnapshot(new Date('2026-12-11T17:00:00.000Z'))
+    expect(snapshot).toMatchObject({
+      calendarName: 'Church events',
+      // January 1, 2025 through December 31, 2027 in Coloma, a week more either side
+      from: '2024-12-25T05:00:00.000Z',
+      to: '2028-01-08T05:00:00.000Z',
+      firstYear: 2019,
+    })
+    expect(snapshot.events).toHaveLength(SUNDAYS.length)
+    const params = new URL(String(fetchMock.mock.calls[3][0])).searchParams
+    expect(params.get('timeMin')).toBe('2024-12-25T05:00:00.000Z')
+    expect(params.get('timeMax')).toBe('2028-01-08T05:00:00.000Z')
+    expect(params.get('showDeleted')).toBe('true')
+    // Signing in once, then both reads
+    expect(fetchMock).toHaveBeenCalledTimes(5)
+  })
+
+  it('reads no snapshot unless both its reads succeed', async () => {
+    signIn()
+    fetchMock.mockImplementation(async (url) =>
+      new URL(String(url)).searchParams.has('timeMin')
+        ? Response.json({ summary: 'Church events', items: SUNDAYS.map(worship) })
+        : new Response('Backend Error', { status: 503 }),
+    )
+    await expect(calendar.fetchCalendarSnapshot()).rejects.toThrow('HTTP 503')
   })
 
   it('asks for a month from midnight to midnight in Coloma, with the dates deleted from series', async () => {
@@ -482,7 +518,7 @@ describe('reading the calendar', () => {
 
   it('gives pages null when Google fails, and logs it once, without the calendar’s id', async () => {
     signIn()
-    fetchMock.mockResolvedValueOnce(
+    fetchMock.mockImplementation(async () =>
       Response.json(
         {
           error: {
@@ -505,34 +541,166 @@ describe('reading the calendar', () => {
 
   it('keeps showing the last events read while Google fails, leaving out ended ones', async () => {
     const soon = new Date(Date.now() + 3600_000)
+    let failing = false
     signIn()
-    fetchMock.mockResolvedValueOnce(
-      Response.json({
-        summary: 'Church events',
-        items: [
-          {
-            id: 'soon',
-            summary: 'Prayer meeting',
-            start: { dateTime: new Date(Date.now() + 1800_000).toISOString() },
-            end: { dateTime: soon.toISOString() },
-          },
-        ],
-      }),
+    fetchMock.mockImplementation(async () =>
+      failing
+        ? new Response('Backend Error', { status: 503 })
+        : Response.json({
+            summary: 'Church events',
+            items: [
+              {
+                id: 'soon',
+                summary: 'Prayer meeting',
+                start: { dateTime: new Date(Date.now() + 1800_000).toISOString() },
+                end: { dateTime: soon.toISOString() },
+              },
+            ],
+          }),
     )
     expect((await calendar.getUpcomingEvents())?.events.map((event) => event.id)).toEqual(['soon'])
 
-    fetchMock.mockResolvedValueOnce(new Response('Backend Error', { status: 503 }))
-    expect((await calendar.getUpcomingEvents())?.events.map((event) => event.id)).toEqual(['soon'])
-    expect(logError).toHaveBeenCalledTimes(1)
-
-    // Once it has ended, it's left out, even from what was read before
     vi.useFakeTimers({ toFake: ['Date'] })
     try {
+      // Read again once 15 minutes old: Google fails, so the last read stays
+      failing = true
+      vi.setSystemTime(Date.now() + 16 * 60_000)
+      expect((await calendar.getUpcomingEvents())?.events.map((event) => event.id)).toEqual([
+        'soon',
+      ])
+      expect(logError).toHaveBeenCalledTimes(1)
+
+      // Once it has ended, it's left out, even from what was read before
       vi.setSystemTime(soon.getTime() + 60_000)
-      fetchMock.mockResolvedValueOnce(new Response('Backend Error', { status: 503 }))
       expect((await calendar.getUpcomingEvents())?.events).toEqual([])
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('reading the calendar with an API key', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+  // Made up, and easy to spot anywhere it mustn't be
+  const KEY = 'AIzaTestOnly-calendar-key-0000'
+  let calendar: typeof import('@/google/calendar') & typeof import('@/google/upcomingEvents')
+
+  const load = async () => {
+    vi.resetModules()
+    ;(await import('@/google/calendarCache')).forgetCalendarReads()
+    calendar = {
+      ...(await import('@/google/calendar')),
+      ...(await import('@/google/upcomingEvents')),
+    }
+  }
+
+  const events = () =>
+    Response.json({
+      summary: 'Church events',
+      items: [
+        {
+          id: 'potluck',
+          summary: 'Potluck',
+          start: { dateTime: new Date(Date.now() + 86_400_000).toISOString() },
+          end: { dateTime: new Date(Date.now() + 90_000_000).toISOString() },
+        },
+      ],
+    })
+
+  beforeEach(async () => {
+    vi.stubGlobal('fetch', fetchMock)
+    // As the staging site has it: the calendar's id and the key, and no way to sign in
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    vi.stubEnv('GOOGLE_CALENDAR_ID', SETTINGS.GOOGLE_CALENDAR_ID)
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', KEY)
+    await load()
+  })
+
+  afterEach(() => {
+    fetchMock.mockReset()
+    logError.mockReset()
+    vi.unstubAllGlobals()
+    vi.unstubAllEnvs()
+  })
+
+  it('reads the public calendar on the staging site, with the key in a header, never signing in', async () => {
+    const config = await import('@/google/config')
+    expect(config.calendarAccess()).toBe('api-key')
+    expect(config.calendarConfigured()).toBe(true)
+    // Nothing else of Google's
+    expect(config.googleSignIn()).toBeUndefined()
+    expect(config.bulletinConfigured()).toBe(false)
+
+    fetchMock.mockImplementation(async () => events())
+    expect((await calendar.getUpcomingEvents())?.events.map(({ title }) => title)).toEqual([
+      'Potluck',
+    ])
+    // The snapshot's two reads: its events, and the first year
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    const [url] = fetchMock.mock.calls[0]
+    const address = new URL(String(url))
+    // The same question as the service account asks, with the key in Google's header, not the address
+    expect(address.origin + address.pathname).toBe(
+      `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(SETTINGS.GOOGLE_CALENDAR_ID)}/events`,
+    )
+    expect(address.searchParams.get('showDeleted')).toBe('true')
+    for (const [address, init] of fetchMock.mock.calls) {
+      expect(String(address)).not.toContain(KEY)
+      expect(init?.headers).toEqual({ 'X-Goog-Api-Key': KEY })
+    }
+  })
+
+  it('reads as the service account wherever the site can sign in, even with a key', async () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'production')
+    for (const [name, value] of Object.entries(SETTINGS)) vi.stubEnv(name, value)
+    const config = await import('@/google/config')
+    expect(config.calendarAccess()).toBe('service-account')
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({ access_token: 'azure', expires_on: String(Date.now() / 1000 + 3600) }),
+      )
+      .mockResolvedValueOnce(Response.json({ access_token: 'ya29.federated' }))
+      .mockResolvedValueOnce(
+        Response.json({
+          accessToken: 'ya29.google',
+          expireTime: new Date(Date.now() + 3600_000).toISOString(),
+        }),
+      )
+      .mockResolvedValueOnce(events())
+    await calendar.fetchUpcomingEvents()
+    expect(fetchMock.mock.calls[3][1]?.headers).toEqual({ Authorization: 'Bearer ya29.google' })
+    expect(JSON.stringify(fetchMock.mock.calls)).not.toContain(KEY)
+  })
+
+  it('leaves the calendar off without the key, as the staging site was', async () => {
+    vi.stubEnv('GOOGLE_CALENDAR_API_KEY', '')
+    expect((await import('@/google/config')).calendarConfigured()).toBe(false)
+    await expect(calendar.getUpcomingEvents()).resolves.toBeNull()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('never puts the key in an error or the log, even when Google quotes it', async () => {
+    fetchMock.mockResolvedValueOnce(
+      Response.json(
+        {
+          error: {
+            code: 400,
+            message: `API key not valid: ${KEY}. Please pass a valid API key.`,
+            status: 'INVALID_ARGUMENT',
+          },
+        },
+        { status: 400 },
+      ),
+    )
+    const error = await calendar.fetchUpcomingEvents().catch((err: Error) => err)
+    expect(error).toBeInstanceOf(Error)
+    expect((error as Error).message).toContain('API key not valid: <API key>.')
+    expect((error as Error).message).not.toContain(KEY)
+
+    // A page logs its failure; a network failure says nothing of the key either
+    fetchMock.mockRejectedValue(new TypeError('fetch failed'))
+    await expect(calendar.getUpcomingEvents()).resolves.toBeNull()
+    expect(logError).toHaveBeenCalledTimes(1)
+    for (const [message] of logError.mock.calls) expect(String(message)).not.toContain(KEY)
   })
 })

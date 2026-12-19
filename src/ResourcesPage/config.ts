@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { photo } from '@/fields/photo'
 import { previewPath } from '@/utilities/generatePreviewPath'
 import { noteDraftSave, PAGE_VERSIONS, revalidatePageGlobal } from '@/utilities/pageGlobal'
@@ -17,6 +17,7 @@ export const ResourcesPage: GlobalConfig = {
   slug: 'resources-page',
   label: 'Resources page',
   admin: {
+    hidden: hiddenUnlessReader('resources-page'),
     description:
       'What the Resources page says, and its photo. The new hymns come from Hymns, and the ' +
       'latest bulletins come from Bulletins. They appear by themselves. To go back to an older ' +
@@ -26,7 +27,9 @@ export const ResourcesPage: GlobalConfig = {
     preview,
   },
   access: {
-    read: authenticatedOrPublished,
+    read: publishedOrReadersOf('resources-page'),
+    readVersions: readersOf('resources-page'),
+    update: editorsOf('resources-page'),
   },
   versions: PAGE_VERSIONS,
   fields: [
@@ -60,8 +63,8 @@ export const ResourcesPage: GlobalConfig = {
           name: 'hymns',
           label: 'New hymns',
           description:
-            'The band under the photo. The hymns in it are the three newest in Hymns (in the ' +
-            'left menu). To add a hymn, go to Hymns.',
+            'The band under the photo. The hymns in it are the three newest in Hymns, where ' +
+            'those with the Office role add them.',
           fields: [
             {
               name: 'heading',

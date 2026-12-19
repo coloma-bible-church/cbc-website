@@ -17,7 +17,7 @@ import { fileURLToPath } from 'url'
 
 import { isAdmin } from '../../access/admins'
 import { anyone } from '../../access/anyone'
-import { editorsAndAdmins } from '../../access/editors'
+import { editorsOf, hiddenUnlessReader } from '../../access/byRole'
 import { findBulletinFor } from '../../bulletins/find'
 import { deletePreview, markPreviewDue, schedulePreview } from '../../bulletins/preview/hooks'
 import {
@@ -163,13 +163,14 @@ export const Bulletins: CollectionConfig<'bulletins'> = {
   slug: 'bulletins',
   labels: { singular: 'Bulletin', plural: 'Bulletins' },
   access: {
-    create: editorsAndAdmins,
-    delete: editorsAndAdmins,
+    create: editorsOf('bulletins'),
+    delete: editorsOf('bulletins'),
     read: anyone,
-    update: editorsAndAdmins,
+    update: editorsOf('bulletins'),
   },
   defaultSort: '-sunday',
   admin: {
+    hidden: hiddenUnlessReader('bulletins'),
     useAsTitle: 'title',
     defaultColumns: ['title', 'source', 'filename', 'updatedAt'],
     listSearchableFields: ['title'],

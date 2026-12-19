@@ -1,16 +1,14 @@
--- Takes people's details out of a copy of the live site's database, for the staging site (docs/OPERATIONS.md,
--- "Staging"). The "Deploy to staging" workflow runs it on the newest nightly dump, restored into a throwaway
--- PostgreSQL on its runner, and copies only the result to the staging site, whose code (any branch being tried
--- out) never sees the rest.
+-- Takes people's private details out of a copy of the live site's database, for the staging site
+-- (docs/OPERATIONS.md, "Staging"). The "Deploy to staging" workflow runs it on the newest nightly dump, restored
+-- into a throwaway PostgreSQL on its runner, and copies only the result to the staging site, whose code (any branch
+-- being tried out) never sees the rest.
 --
 --   psql "<a throwaway copy's URL>" -X -v ON_ERROR_STOP=1 -f scripts/staging-sanitize.sql
 --
 -- All of it in one transaction: if anything fails, nothing changes, and the workflow stops before copying.
 --
 -- Emptied:
---   - Every account (users, with their roles and sessions). The workflow adds the staging site's two test
---     accounts afterwards. The database's foreign keys unlink what pointed at an account, such as who confirmed
---     a recording's speaker (the admin then says "An editor").
+--   - Accounts' sessions (users_sessions), so nobody is signed in.
 --   - The activity log (activity): who did what, sign-ins and failed ones included, with the email typed.
 --   - The Contact page's messages (messages): what visitors sent, their names and contact details among it.
 --   - Voiceprints, which identify people by their voice. The staging site makes them again from the
@@ -20,19 +18,27 @@
 --   - What Payload keeps per account (payload_preferences), who is editing what (payload_locked_documents),
 --     its job queue (payload_jobs: scheduled publishing, as the accounts that set it up), and its scratch store
 --     (payload_kv). The staging site's own jobs timer starts its queue afresh.
--- Changed, so no staff address is in the copy (the staging site sends no email anyway):
+-- Changed:
+--   - Accounts (users) keep their names, email addresses and roles, so people sign in to the staging site as
+--     themselves, but nothing that signs in: every password's hash and salt becomes 'staging: no password',
+--     which no password can match (Payload reads a stored hash as hex, which this isn't, so it has nothing to
+--     compare a password's hash with), and reset links, failed sign-ins and locks are cleared. Each person sets a
+--     password there with "Forgot password?", which the staging site emails them, the only email it sends
+--     (src/email/adapter.ts). The workflow then adds the staging site's two test accounts
+--     (scripts/staging-accounts.sh).
 --   - Where the Contact page's messages go (site_settings.contact_form_recipient): forms@staging.example.test.
 -- Kept as they are: everything the site shows (pages, sermons and their drafts and versions, speakers, series,
 -- recordings' details, media's details, bulletins, hymns, the home, About, Sermons, Resources and Contact pages,
--- the header, footer and site settings), the old site's records and the migrations that have run.
+-- the header, footer and site settings), accounts' roles, who confirmed a recording's speaker, the old site's
+-- records and the migrations that have run.
 --
--- It lists every table the migrations make, as emptied or kept, and stops first if the database has one it
--- doesn't know: a new collection must be sorted here before the staging site can take a copy
--- (tests/int/stagingSanitize.int.spec.ts checks the lists against src/migrations). A table or column that's
--- newer than the dump (merged since the last nightly backup) is skipped: it has nothing in it yet. A table the
--- migrations have dropped since the dump was made (the website template's, which drop_template_tables dropped)
--- stops it as one it doesn't know: run "Back up database" for a newer dump. Last, it checks that what it took
--- out is gone.
+-- It lists every table the migrations make, as emptied or kept, and every column of accounts, as kept or changed,
+-- and stops first if the database has one it doesn't know: a new collection, or a new field on accounts, must be
+-- sorted here before the staging site can take a copy (tests/int/stagingSanitize.int.spec.ts checks the lists
+-- against src/migrations). A table or column that's newer than the dump (merged since the last nightly backup) is
+-- skipped: it has nothing in it yet. A table the migrations have dropped since the dump was made (the website
+-- template's, which drop_template_tables dropped) stops it as one it doesn't know: run "Back up database" for a
+-- newer dump. Last, it checks that what it took out is gone.
 \set ON_ERROR_STOP on
 begin;
 
@@ -52,8 +58,6 @@ declare
     'payload_locked_documents_rels',
     'payload_preferences',
     'payload_preferences_rels',
-    'users',
-    'users_roles',
     'users_sessions',
     'voiceprints'
   ];
@@ -125,7 +129,28 @@ declare
     'sermons_passages',
     'site_settings',
     'site_settings_service_times',
-    'speakers'
+    'speakers',
+    'users',
+    'users_roles'
+  ];
+  -- Every column of accounts (users): kept as it is, or changed by the update of users below. Accounts have no
+  -- API keys (src/collections/Users has no useAPIKey); if they ever do, their columns stop the script here until
+  -- they're cleared there too.
+  account_kept constant text[] := array[
+    'created_at',
+    'email',
+    'id',
+    'name',
+    'updated_at'
+  ];
+  account_changed constant text[] := array[
+    'hash',
+    'lock_until',
+    'login_attempts',
+    'reset_password_expiration',
+    'reset_password_requested_at',
+    'reset_password_token',
+    'salt'
   ];
   unknown text;
   t text;
@@ -142,17 +167,30 @@ begin
   if unknown is not null then
     raise exception 'scripts/staging-sanitize.sql doesn''t know the table(s) %: decide whether each holds people''s details, and add it to the emptied or kept list there (or, if the migrations have dropped it since this dump was made, run Back up database for a newer dump)', unknown;
   end if;
+  select string_agg(column_name::text, ', ' order by column_name) into unknown
+  from information_schema.columns
+  where table_schema = 'public' and table_name = 'users' and column_name::text <> all (account_kept || account_changed);
+  if unknown is not null then
+    raise exception 'scripts/staging-sanitize.sql doesn''t know the account column(s) %: decide whether each signs in or is private, and add it to account_kept, or to account_changed and the update of users there', unknown;
+  end if;
 
-  -- Emptied. Deleting the accounts deletes their roles and sessions, what Payload keeps for them and their links
-  -- to locked documents, and blanks who confirmed a speaker, who posted to GroupMe and who did what in the
-  -- activity log, all by the tables' own foreign keys.
+  -- Emptied
   foreach t in array emptied loop
     if to_regclass(format('public.%I', t)) is not null then
       execute format('delete from public.%I', t);
     end if;
   end loop;
 
-  -- Changed
+  -- Changed. Accounts keep their names, email addresses and roles, with nothing that signs in.
+  update users set
+    hash = 'staging: no password',
+    salt = 'staging: no password',
+    reset_password_token = null,
+    reset_password_expiration = null,
+    reset_password_requested_at = null,
+    login_attempts = 0,
+    lock_until = null;
+
   if has_recipient then
     execute 'update site_settings set contact_form_recipient = $1' using 'forms@staging.example.test';
   end if;
@@ -166,6 +204,14 @@ begin
       end if;
     end if;
   end loop;
+
+  select count(*) into left_over from users
+  where hash is distinct from 'staging: no password' or salt is distinct from 'staging: no password'
+    or reset_password_token is not null or reset_password_expiration is not null
+    or reset_password_requested_at is not null or login_attempts is distinct from 0 or lock_until is not null;
+  if left_over > 0 then
+    raise exception 'users still has % account(s) with a password, reset link, failed sign-ins or a lock', left_over;
+  end if;
 
   if has_recipient then
     execute 'select count(*) from site_settings where contact_form_recipient is distinct from $1'

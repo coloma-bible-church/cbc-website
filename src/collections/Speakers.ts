@@ -1,7 +1,7 @@
 import type { CollectionConfig } from 'payload'
 
 import { anyone } from '../access/anyone'
-import { authenticated } from '../access/authenticated'
+import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { slugField } from 'payload'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { kebab } from '../sermons/services'
@@ -11,16 +11,17 @@ import { refreshSermonsOnRename, revalidateSermonLists } from './Sermons/hooks/r
 export const Speakers: CollectionConfig<'speakers'> = {
   slug: 'speakers',
   access: {
-    create: authenticated,
-    delete: authenticated,
+    create: editorsOf('speakers'),
+    delete: editorsOf('speakers'),
     read: anyone,
-    update: authenticated,
+    update: editorsOf('speakers'),
   },
   defaultPopulate: {
     name: true,
     slug: true,
   },
   admin: {
+    hidden: hiddenUnlessReader('speakers'),
     group: 'Sermons',
     useAsTitle: 'name',
     defaultColumns: ['name', 'role'],

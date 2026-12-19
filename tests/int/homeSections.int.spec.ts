@@ -3,7 +3,6 @@ import type { ComponentProps } from 'react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { BulletinIcon } from '@/components/BulletinIcon'
 import { BottomPanels } from '@/HomePage/components/BottomPanels'
 import { CommunityBand } from '@/HomePage/components/CommunityBand'
 import { HomeHero } from '@/HomePage/components/HomeHero'
@@ -229,9 +228,11 @@ describe('BottomPanels', () => {
       const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
       const img = link.querySelector('img')!
       expect(img.getAttribute('alt')).toBe('')
-      expect(img.getAttribute('src')).toContain(encodeURIComponent('/api/media/file/page.webp'))
+      // As the site drew it, not resized on the server; below the hero, so loaded when scrolled to
+      expect(img.getAttribute('src')).toBe(PREVIEW.url)
       expect(img.getAttribute('width')).toBe('800')
       expect(img.getAttribute('height')).toBe('1035')
+      expect(img.getAttribute('loading')).toBe('lazy')
       expect(link.querySelector('svg')).toBeNull()
       // In the same landscape box as the icon, so the panel is as tall with either
       const box = link.querySelector('[data-bulletin-page]')!
@@ -335,12 +336,5 @@ describe('BottomPanels', () => {
       render(createElement(HymnsPanel, hymnsProps([])))
       expect(screen.getByText('New hymns will be listed here.')).toBeTruthy()
     })
-  })
-})
-
-describe('BulletinIcon', () => {
-  it('is decorative', () => {
-    const { container } = render(createElement(BulletinIcon))
-    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
   })
 })

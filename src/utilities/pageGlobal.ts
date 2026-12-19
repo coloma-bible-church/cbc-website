@@ -19,8 +19,8 @@ import { cached } from '@/utilities/cache'
 
 /**
  * Drafts for the live preview (autosaving often enough to follow typing), and the last 50
- * versions. Read access is authenticatedOrPublished (src/access): without it, anyone could read an
- * unpublished draft by asking for it (?draft=true).
+ * versions. Read access is publishedOrReadersOf (src/access/byRole.ts): without it, anyone could
+ * read an unpublished draft by asking for it (?draft=true).
  */
 export const PAGE_VERSIONS = {
   drafts: {
@@ -72,7 +72,7 @@ export function findPageGlobal<S extends PageSlug>(
   slug: S,
   user: TypedUser | null = null,
 ): Promise<Partial<Config['globals'][S]>> {
-  return payload.findGlobal({ slug, depth: 1, ...draftOptions(user) }) as Promise<
+  return payload.findGlobal({ slug, depth: 1, ...draftOptions(user, slug) }) as Promise<
     Partial<Config['globals'][S]>
   >
 }

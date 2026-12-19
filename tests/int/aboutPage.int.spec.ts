@@ -162,14 +162,14 @@ describe('the About page global on a database', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('about-page'))
-    // The first account is an admin; the editor is the second
+    // The first account is an admin; the editor is the second, with the Pages role
     await payload.create({
       collection: 'users',
       data: { email: 'admin@example.test', password, name: 'Ada Admin' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+      data: { email: 'editor@example.test', password, name: 'Ed Editor', roles: ['pages'] },
     })
     token = (
       await payload.login({ collection: 'users', data: { email: 'editor@example.test', password } })
@@ -316,7 +316,7 @@ describe('the About page global on a database', () => {
     })
   })
 
-  it('keeps a draft to signed-in people, and leaves the site as it was', async () => {
+  it('keeps a draft to those whose roles read it, and leaves the site as it was', async () => {
     const before = await entryCount()
     await saveDraft({ hero: { heading: 'Version B' } })
     expect(nextCache.revalidateTag).not.toHaveBeenCalled()
@@ -347,7 +347,7 @@ describe('the About page global on a database', () => {
     expect((await read()).who?.text).toBe(ABOUT_DEFAULTS.who.text)
   })
 
-  it('can be changed only by someone signed in', async () => {
+  it('can be changed only by those with the Pages role', async () => {
     await expect(
       payload.updateGlobal({
         slug: 'about-page',

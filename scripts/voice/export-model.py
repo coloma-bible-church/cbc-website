@@ -139,6 +139,7 @@ def main():
     generator = torch.Generator().manual_seed(2026)
     # Noise at three loudnesses
     signals = {f'noise {gain}': torch.randn(1, RATE * SECONDS, generator=generator) * gain for gain in (0.01, 0.1, 0.5)}
+    # By tracing, as the first model was exported; PyTorch 2.9 made the dynamo exporter the default
     torch.onnx.export(
         model,
         (signals['noise 0.1'],),
@@ -147,6 +148,7 @@ def main():
         output_names=['voiceprint'],
         opset_version=17,
         do_constant_folding=True,
+        dynamo=False,
     )
 
     session = onnxruntime.InferenceSession(args.out, providers=['CPUExecutionProvider'])

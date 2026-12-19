@@ -31,7 +31,7 @@ it('makes accounts saved before roles existed admins, only while there is no adm
   })
   const editor = await payload.create({
     collection: 'users',
-    data: { email: 'ed@example.test', name: 'Ed Editor', password },
+    data: { email: 'ed@example.test', name: 'Ed Editor', password, roles: ['pages'] },
   })
   await clearRoles(owner.id)
 
@@ -40,7 +40,7 @@ it('makes accounts saved before roles existed admins, only while there is no adm
 
   await promoteUsersWithoutRoles(payload)
   expect(await rolesOf(owner.id)).toEqual(['admin'])
-  expect(await rolesOf(editor.id)).toEqual(['editor'])
+  expect(await rolesOf(editor.id)).toEqual(['pages'])
 
   // With an admin in place, an account without roles stays as it is
   await clearRoles(editor.id)

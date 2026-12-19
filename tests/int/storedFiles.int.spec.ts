@@ -8,7 +8,7 @@
 // saves once carried a preview's picture into its bulletin's save, which stored the picture as the
 // bulletin's PDF (December 2026).
 import path from 'path'
-import type { Payload, Plugin } from 'payload'
+import { handleEndpoints, type Payload, type Plugin } from 'payload'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -16,7 +16,9 @@ import { bulletinFileResponse } from '@/bulletins/file'
 import { makeBulletinPreview } from '@/bulletins/preview/make'
 import { samplePdf } from '@/bulletins/preview/samplePdf'
 import { sundayValue } from '@/bulletins/sunday'
+import { UNVERSIONED_CACHE, VERSIONED_CACHE } from '@/media/fileCache'
 import { STORAGE_CONTEXT_KEY } from '@/plugins/uploads'
+import { getMediaUrl } from '@/utilities/getMediaUrl'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Drawing a page takes a second or so
@@ -164,6 +166,77 @@ describe('with Azure storage', () => {
     expect(await makeBulletinPreview(payload, doc.id)).toBe('made')
 
     expect(await pdfOf(replaced.filename!)).toEqual(Buffer.from(otherPdf))
+  })
+
+  it('serves a Media file from storage with how long browsers may keep it', async () => {
+    const photo = await payload.create({
+      collection: 'media',
+      data: { alt: 'A photo' },
+      file: { data: png, mimetype: 'image/png', name: 'photo.png', size: png.length },
+    })
+    const get = (address: string) =>
+      handleEndpoints({
+        config: payload.config,
+        request: new Request(new URL(address, 'http://localhost')),
+      })
+    const versioned = await get(getMediaUrl(photo.url, photo.updatedAt))
+    expect(versioned.status).toBe(200)
+    expect(versioned.headers.get('cache-control')).toBe(VERSIONED_CACHE)
+    // As stored: the upload's cleanup (src/hooks/cleanUploadedPhoto.ts) made it WebP
+    expect(Buffer.from(await versioned.arrayBuffer())).toEqual(stored.get(photo.filename!)!.data)
+    const plain = await get(photo.url!)
+    expect(plain.headers.get('cache-control')).toBe(UNVERSIONED_CACHE)
+    // Not in storage: answered as the storage plugin does, and not kept
+    const gone = await get('/api/media/file/gone.png?2026-12-15T02%3A29%3A50.884Z')
+    expect(gone.status).toBe(404)
+    expect(gone.headers.get('cache-control')).toBeNull()
+  })
+
+  it('stores a photo and its sizes cleaned: WebP, the right way up, with no location data', async () => {
+    // On its side, as a phone saves it, with where it was taken
+    const photo = await sharp({
+      create: { width: 3000, height: 2000, channels: 3, background: '#1a3049' },
+    })
+      .withExif({ IFD3: { GPSLatitudeRef: 'N', GPSLatitude: '10/1 20/1 30/1' } })
+      .withMetadata({ orientation: 6 })
+      .jpeg()
+      .toBuffer()
+    const doc = await payload.create({
+      collection: 'media',
+      data: { alt: 'A photo' },
+      file: { data: photo, mimetype: 'image/jpeg', name: 'IMG_0412.JPG', size: photo.length },
+    })
+
+    expect(doc.filename).toBe('IMG_0412.webp')
+    const sizes = Object.values(doc.sizes ?? {}).flatMap((size) => size?.filename ?? [])
+    expect(sizes.length).toBeGreaterThan(0)
+    for (const filename of [doc.filename!, ...sizes]) {
+      const file = stored.get(filename)
+      expect(file?.type).toBe('image/webp')
+      const { exif, xmp, icc, orientation } = await sharp(file!.data).metadata()
+      expect({ exif, xmp, icc, orientation }).toEqual({})
+    }
+    expect(await sharp(stored.get(doc.filename!)!.data).metadata()).toMatchObject({
+      format: 'webp',
+      width: 1707,
+      height: 2560,
+    })
+    expect(stored.has('IMG_0412.JPG')).toBe(false)
+
+    // Its file replaced by another of the same name: cleaned too, and the old one's files gone
+    const replaced = await payload.update({
+      collection: 'media',
+      id: doc.id,
+      data: {},
+      file: { data: photo, mimetype: 'image/jpeg', name: 'IMG_0412.JPG', size: photo.length },
+    })
+    const replacedSizes = Object.values(replaced.sizes ?? {}).flatMap(
+      (size) => size?.filename ?? [],
+    )
+    expect(replaced.filename).toMatch(/^IMG_0412-\d+\.webp$/)
+    expect([...stored.keys()].sort()).toEqual([replaced.filename!, ...replacedSizes].sort())
+    const { format, exif } = await sharp(stored.get(replaced.filename!)!.data).metadata()
+    expect({ format, exif }).toEqual({ format: 'webp' })
   })
 
   it('stores nothing of one save’s file for another save given the same context', async () => {

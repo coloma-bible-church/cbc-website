@@ -29,6 +29,8 @@ let payload: Payload
 let stop: () => Promise<void>
 let editor: TypedUser
 let token: string
+// An account with only the Pages role, and one with none
+const tokens = { pagesOnly: '', noRole: '' }
 // Outside Next.js there are no pages to refresh
 const context = { disableRevalidate: true }
 // Each collection has a published document with a newer draft ("<collection>-live") and one that
@@ -49,9 +51,20 @@ beforeAll(async () => {
   const credentials = { email: 'editor@example.com', password: 'preview-test-password' }
   editor = await payload.create({
     collection: 'users',
-    data: { ...credentials, name: 'Ed Editor', roles: ['editor'] },
+    data: { ...credentials, name: 'Ed Editor', roles: ['pages', 'sermons'] },
   })
   token = (await payload.login({ collection: 'users', data: credentials })).token!
+  for (const [key, roles] of [
+    ['pagesOnly', ['pages']],
+    ['noRole', []],
+  ] as const) {
+    const others = { email: `${key}@example.com`, password: credentials.password }
+    await payload.create({
+      collection: 'users',
+      data: { ...others, name: key, roles: [...roles] },
+    })
+    tokens[key] = (await payload.login({ collection: 'users', data: others })).token!
+  }
 
   for (const collection of Object.keys(required) as Collection[]) {
     const create = async (key: 'live' | 'unpublished', data: object, draft = false) => {
@@ -123,6 +136,12 @@ describe('getPreviewUser', () => {
     expect(await getPreviewUser(payload)).toMatchObject({ id: editor.id, email: editor.email })
   })
 
+  it('is nobody for an account with no role, which reads no drafts', async () => {
+    request.draftMode = true
+    request.headers = new Headers({ Authorization: `JWT ${tokens.noRole}` })
+    expect(await getPreviewUser(payload)).toBeNull()
+  })
+
   it('is nobody in draft mode without a valid session', async () => {
     request.draftMode = true
     expect(await getPreviewUser(payload)).toBeNull()
@@ -170,6 +189,13 @@ describe('draft pages and sermons', () => {
       pages: 'Never published',
       sermons: 'Never published',
     })
+  })
+
+  it('are shown only where the previewing account’s roles read drafts', async () => {
+    request.draftMode = true
+    request.headers = new Headers({ Authorization: `JWT ${tokens.pagesOnly}` })
+    expect(await titles('live')).toEqual({ pages: 'Edited draft', sermons: 'Published' })
+    expect(await titles('unpublished')).toEqual({ pages: 'Never published', sermons: null })
   })
 
   it('need draft mode as well as a session', async () => {

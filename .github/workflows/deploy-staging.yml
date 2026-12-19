@@ -99,6 +99,11 @@ jobs:
           PG_PASSWORD: ${{ secrets.STAGING_POSTGRES_ADMIN_PASSWORD }}
           # Empty until staging.colomabible.org points at it (docs/OPERATIONS.md, "Staging")
           SITE_URL: ${{ vars.STAGING_SITE_URL }}
+          # The staging site can't sign in to Google, so it reads the church's public calendar with a key that may use
+          # only the Calendar API (docs/OPERATIONS.md, "Staging"). Without the secret its calendar stays switched off.
+          # The calendar's id is public: the live site's variable
+          CALENDAR_API_KEY: ${{ secrets.STAGING_GOOGLE_CALENDAR_API_KEY }}
+          CALENDAR_ID: ${{ vars.GOOGLE_CALENDAR_ID }}
         run: |
           set -euo pipefail
           for name in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET PG_PASSWORD; do
@@ -119,17 +124,26 @@ jobs:
                 payloadSecret: {value: env.PAYLOAD_SECRET},
                 previewSecret: {value: env.PREVIEW_SECRET},
                 cronSecret: {value: env.CRON_SECRET},
-                postgresAdminPassword: {value: env.PG_PASSWORD}
+                postgresAdminPassword: {value: env.PG_PASSWORD},
+                googleCalendarApiKey: {value: (env.CALENDAR_API_KEY // "")}
               }
             }' >"$secrets"
           )
           # Keeps its jobs timer as it is, as the live site's deploy does
           timer=$(bash scripts/jobs-timer-state.sh "$STAGING_RG")
-          # No alerts, backups, log archive, identity, GroupMe or Google: main.bicep's siteEnvironment=staging
+          # No alerts, backups, log archive, GroupMe or Google (but the calendar, with its key): main.bicep's
+          # siteEnvironment=staging. Its identity only sends password resets, once
+          # scripts/setup-email.ps1 -Staging lets it.
           out=$(az deployment group create -g "$STAGING_RG" -n "cbc-website-staging-$GITHUB_RUN_NUMBER" \
             --template-file main.bicep \
-            --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "jobsTimerState=$timer" "@$secrets" \
+            --parameters siteEnvironment=staging alertEmail= "siteUrl=$SITE_URL" "jobsTimerState=$timer" \
+            "googleCalendarId=$CALENDAR_ID" "@$secrets" \
             --query properties.outputs -o json)
+          if [ -n "$CALENDAR_API_KEY" ]; then
+            echo "The staging site reads the church's public calendar with its API key"
+          else
+            echo "No STAGING_GOOGLE_CALENDAR_API_KEY secret, so the staging site's calendar stays switched off"
+          fi
           app=$(jq -r .webAppName.value <<<"$out")
           site=$(jq -r .siteUrl.value <<<"$out")
           case "$app" in
@@ -149,6 +163,9 @@ jobs:
     needs: infra
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read # to see where a pull request comes from (scripts/staging-ref-check.sh)
     outputs:
       commit: ${{ steps.commit.outputs.sha }}
     env:
@@ -171,6 +188,12 @@ jobs:
           sparse-checkout: scripts
           path: main
           persist-credentials: false
+      # Before anything of the ref's is checked out: no code from a fork, as the repository is public
+      - name: Refuse code from outside this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: bash main/scripts/staging-ref-check.sh "$REF"
       - name: Keep main's assembly script
         run: cp main/scripts/assemble-release.sh "$RUNNER_TEMP/assemble-release.sh" && rm -rf main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -296,12 +319,13 @@ jobs:
             exit 1
           fi
           counts=$(sql -c "select concat_ws(', ',
-            (select count(*) from users) || ' accounts',
+            (select count(*) from users_sessions) || ' sessions',
             (select count(*) from activity) || ' activity entries',
             (select count(*) from messages) || ' messages',
             (select count(*) from voiceprints) || ' voiceprints',
             (select count(*) from groupme_posts) || ' GroupMe posts')")
           kept=$(sql -c "select concat_ws(', ',
+            (select count(*) from users) || ' accounts (no passwords)',
             (select count(*) from sermons) || ' sermons',
             (select count(*) from sermon_audio) || ' recordings',
             (select count(*) from media) || ' media',
@@ -556,10 +580,11 @@ jobs:
         id: open-db
         run: bash scripts/pg-firewall.sh open "$STAGING_RG" runner-deploy
       # The test accounts as the staging environment's secrets say (scripts/staging-accounts.sh), on every
-      # deploy: so a refresh, which leaves none, gets them even if its deploy failed, and new passwords
-      # (scripts/setup-staging.sh --new-passwords) work from the next deploy. Before the ref's build first starts,
-      # against the tables as the live site has them, which main's scripts know. If a branch has changed the
-      # accounts' table so they can't be set, the accounts are left as they are, and the deploy goes on.
+      # deploy: so a refresh, which leaves only the live site's accounts, without passwords, gets them even if its
+      # deploy failed, and new passwords (scripts/setup-staging.sh --new-passwords) work from the next deploy.
+      # Before the ref's build first starts, against the tables as the live site has them, which main's scripts
+      # know. If a branch has changed the accounts' table so they can't be set, the accounts are left as they are,
+      # and the deploy goes on.
       - name: Give the test accounts their passwords
         id: accounts
         env:
@@ -639,6 +664,12 @@ jobs:
             echo "Deployed \`$REF\` ($COMMIT) to the staging site: $SITE (admin: $SITE/admin)"
             if [ -n "$signed_in" ]; then echo "- Signing in as the test admin works"; fi
           } >> "$GITHUB_STEP_SUMMARY"
+      # As the live site's deploy does: the main pages, visited once, so the first visit to each isn't slow
+      # (main's scripts/warm-site.sh). Never fails the deploy
+      - name: Warm up the main pages
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash scripts/warm-site.sh "$SITE"
       # Signed in again, since the deploy can outlast GitHub's token for Azure
       - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         if: always() && steps.open-db.outcome != 'skipped'

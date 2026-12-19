@@ -60,7 +60,7 @@ beforeAll(async () => {
   const credentials = { email: 'editor@example.test', password: 'voice-test-password' }
   await payload.create({
     collection: 'users',
-    data: { ...credentials, name: 'Ed Editor', roles: ['editor'] },
+    data: { ...credentials, name: 'Ed Editor', roles: ['sermons'] },
   })
   token = (await payload.login({ collection: 'users', data: credentials })).token!
   // Files go to a folder of the test's own; reading them back goes through Payload's file route
@@ -206,7 +206,7 @@ describe('speaker suggestions', () => {
     expect((await ask(999999)).answer).toEqual({ status: 'none' })
   })
 
-  it('are only for signed-in editors, and voiceprints are never readable', async () => {
+  it('are only for accounts whose roles read sermons, and voiceprints are never readable', async () => {
     const recording = await upload(220, 'anon.mp3')
     expect((await ask(recording.id, '')).status).toBe(403)
     expect((await api('/voiceprints')).status).toBe(403)
@@ -321,7 +321,7 @@ describe('speaker suggestions', () => {
     })
     expect(await confirmation()).toBeNull()
 
-    // Only for signed-in editors, and only about a real recording and speaker
+    // Only for accounts whose roles edit recordings, and only about a real recording and speaker
     expect((await say(black, '')).status).toBe(403)
     expect((await say('not an id')).status).toBe(400)
     expect((await say(999999)).status).toBe(404)

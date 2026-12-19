@@ -39,9 +39,15 @@ beforeAll(async () => {
     collection: 'users',
     data: { email: 'admin@example.test', password, name: 'Ada Admin' },
   })
+  // Messages are the Office role's, and Site settings, where they're sent, Pages'
   editor = await payload.create({
     collection: 'users',
-    data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+    data: {
+      email: 'editor@example.test',
+      password,
+      name: 'Ed Editor',
+      roles: ['office', 'pages'],
+    },
   })
   for (const who of ['admin', 'editor'] as const) {
     const email = `${who}@example.test`

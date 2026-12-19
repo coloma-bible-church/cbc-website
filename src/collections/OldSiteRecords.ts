@@ -1,6 +1,6 @@
 import type { CollectionBeforeChangeHook, CollectionConfig } from 'payload'
 
-import { authenticated } from '../access/authenticated'
+import { hiddenUnlessReader, readersOf } from '../access/byRole'
 import type { OldSiteRecord as OldSiteRecordDoc } from '../payload-types'
 import { searchTextOf } from '../sermons/oldSite'
 
@@ -21,10 +21,11 @@ export const OldSiteRecords: CollectionConfig<'old-site-records'> = {
   access: {
     create: () => false,
     delete: () => false,
-    read: authenticated,
+    read: readersOf('old-site-records'),
     update: () => false,
   },
   admin: {
+    hidden: hiddenUnlessReader('old-site-records'),
     // Only of use for looking back at the old site, so kept apart from the sermons, at the bottom
     group: 'Archive',
     useAsTitle: 'title',

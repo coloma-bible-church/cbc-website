@@ -1,31 +1,25 @@
-// The church calendar's coming events for the site's pages, cached
-import { type ArrangedEvents, arrangeEvents, withoutEnded } from '@/events/arrange'
-import { fetchUpcomingEvents } from './calendar'
-import { cachedCalendarRead, REFRESH_SECONDS } from './calendarCache'
-import { calendarConfigured } from './config'
-
-export { CALENDAR_TAG } from './calendarCache'
-
-// Read from Google at most every 15 minutes
-const cachedUpcoming = cachedCalendarRead(
-  'google-calendar-upcoming',
-  () => fetchUpcomingEvents(),
-  REFRESH_SECONDS,
-)
+// The church calendar's coming events for the site's pages, from the calendar snapshot
+import { type ArrangedEvents, withoutEnded } from '@/events/arrange'
+import { DAYS_AHEAD } from './calendar'
+import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
 
 /**
  * The church calendar's coming events for pages: the weekly services, and everything else soonest
- * first (src/events/arrange.ts), read from Google at most every 15 minutes. Null when the calendar
- * can't be read (Google isn't set up here, or it failed and the failure is logged): show a fallback
- * then, such as a link to the calendar's public page. Events that have ended since the last read
- * are left out. Write their dates and times with formatEventDate and formatEventTime (./events),
- * which use Coloma's time zone.
+ * first (src/events/arrange.ts), over the next DAYS_AHEAD days, from the calendar snapshot that
+ * every events page shows (./calendarSnapshot), read from Google within the last 15 minutes. Null
+ * when the calendar can't be read (Google isn't set up here, or it failed and the failure is
+ * logged): show a fallback then, such as a link to the calendar's public page. Write their dates
+ * and times with formatEventDate and formatEventTime (./events), which use Coloma's time zone.
  */
-export async function getUpcomingEvents(): Promise<ArrangedEvents | null> {
-  if (!calendarConfigured()) return null
-  const read = await cachedUpcoming('next')
-  if (!read) return null
-  // Arranged over the span it was read for, so a weekly service isn't taken to start next week
-  // because this week's date has ended since
-  return withoutEnded(arrangeEvents(read, read))
+export async function getUpcomingEvents(now: Date = new Date()): Promise<ArrangedEvents | null> {
+  const calendar = await getCalendarSnapshot()
+  if (!calendar) return null
+  // From now, as Google would give them if asked now: a weekly service isn't taken to start next
+  // week because this week's date has ended. A snapshot is at most a day old, and holds all of
+  // next year, so it always holds the next 120 days.
+  const span = {
+    from: now.toISOString(),
+    to: new Date(now.getTime() + DAYS_AHEAD * 86_400_000).toISOString(),
+  }
+  return withoutEnded(arrangeSpan(calendar, span), now.getTime())
 }

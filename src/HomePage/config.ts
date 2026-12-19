@@ -1,6 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
-import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { photo } from '@/fields/photo'
 import { siteLink, siteLinkFields } from '@/fields/siteLink'
 import { previewPath } from '@/utilities/generatePreviewPath'
@@ -19,6 +19,7 @@ export const HomePage: GlobalConfig = {
   slug: 'home-page',
   label: 'Home page',
   admin: {
+    hidden: hiddenUnlessReader('home-page'),
     description:
       'What the home page says, and its photos. The service times come from Site settings. The ' +
       'bulletin, the newest sermon and the newest hymns appear by themselves.',
@@ -26,7 +27,9 @@ export const HomePage: GlobalConfig = {
     preview,
   },
   access: {
-    read: authenticatedOrPublished,
+    read: publishedOrReadersOf('home-page'),
+    readVersions: readersOf('home-page'),
+    update: editorsOf('home-page'),
   },
   versions: PAGE_VERSIONS,
   fields: [

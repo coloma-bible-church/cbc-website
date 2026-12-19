@@ -1,7 +1,7 @@
 import type { GlobalConfig, TextFieldSingleValidation } from 'payload'
 import { text } from 'payload/shared'
 
-import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { isSiteLink, siteLink } from '@/fields/siteLink'
 import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
@@ -29,6 +29,7 @@ export const AboutPage: GlobalConfig = {
   slug: 'about-page',
   label: 'About page',
   admin: {
+    hidden: hiddenUnlessReader('about-page'),
     description:
       'What the About page says, with its photos. The services’ days and times, and the ' +
       'church’s address and phone number at the bottom of the page, come from Site settings. ' +
@@ -38,7 +39,9 @@ export const AboutPage: GlobalConfig = {
     preview,
   },
   access: {
-    read: authenticatedOrPublished,
+    read: publishedOrReadersOf('about-page'),
+    readVersions: readersOf('about-page'),
+    update: editorsOf('about-page'),
   },
   versions: PAGE_VERSIONS,
   fields: [

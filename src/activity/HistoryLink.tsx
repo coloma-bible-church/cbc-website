@@ -3,7 +3,7 @@ import { useAuth, useConfig, useDocumentInfo } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
-import { isAdmin } from '@/access/admins'
+import { canRead, hasRole, isAdmin, type Slug } from '@/access/roles'
 import type { User } from '@/payload-types'
 
 function ActivityLink({ query, children }: { query: Record<string, string>; children: string }) {
@@ -27,16 +27,19 @@ function ActivityLink({ query, children }: { query: Record<string, string>; chil
 }
 
 // Whose entries only admins see (their audience in ./plugin.ts): accounts, and Contact page
-// messages, which editors can read but whose entries they can't
+// messages, which Office can read but whose entries it can't
 const FOR_ADMINS = ['users', 'messages']
 
 /**
  * A link from an item's sidebar to its entries in the activity log. Shows nothing for an item not
- * yet saved, nor on an account or a message to anyone but an admin, who alone sees their entries.
+ * yet saved, nor on an account or a message to anyone but an admin, who alone sees their entries,
+ * nor to anyone whose roles don't read the item's entries.
  */
 export function HistoryLink() {
   const { id, collectionSlug, globalSlug } = useDocumentInfo()
   const { user } = useAuth<User>()
+  const slug = (globalSlug ?? collectionSlug) as Slug | undefined
+  if (!slug || !canRead(user, slug)) return null
   if (globalSlug) {
     return (
       <ActivityLink query={{ 'where[itemType][equals]': globalSlug }}>
@@ -61,7 +64,9 @@ export function HistoryLink() {
 /** On an account: what that person did, as far as whoever is looking may see */
 export function ChangesByPerson() {
   const { id } = useDocumentInfo()
-  if (id == null) return null
+  const { user } = useAuth<User>()
+  // An account with no role reads none of the log
+  if (id == null || !hasRole(user)) return null
   return (
     <ActivityLink query={{ 'where[user][equals]': String(id) }}>
       What this person changed

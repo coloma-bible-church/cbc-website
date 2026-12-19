@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation'
 import { NextRequest } from 'next/server'
 
 import configPromise from '@payload-config'
+import { hasRole } from '@/access/roles'
 
 export type PreviewSearchParams = {
   path: string
@@ -50,12 +51,11 @@ export async function GET(req: NextRequest): Promise<Response> {
 
   const draft = await draftMode()
 
-  if (!user) {
+  // An account with no role can't read drafts, so it has nothing to preview
+  if (!user || !hasRole(user)) {
     draft.disable()
     return new Response('You are not allowed to preview this page', { status: 403 })
   }
-
-  // You can add additional checks here to see if the user is allowed to preview this page
 
   draft.enable()
 

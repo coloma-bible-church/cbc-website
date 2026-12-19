@@ -61,7 +61,12 @@ describe('the Sermons page global', () => {
 
   it('lets visitors read only what is published', () => {
     const read = SermonsPage.access!.read as (args: unknown) => unknown
-    expect(read({ req: { user: { id: 1 } } })).toBe(true)
+    // Drafts too for those whose roles read them; an account with no role, like a visitor
+    expect(read({ req: { user: { id: 1, roles: ['pages'] } } })).toBe(true)
+    expect(read({ req: { user: { id: 2, roles: ['reviewer'] } } })).toBe(true)
+    expect(read({ req: { user: { id: 3, roles: [] } } })).toEqual({
+      _status: { equals: 'published' },
+    })
     expect(read({ req: { user: null } })).toEqual({ _status: { equals: 'published' } })
   })
 
@@ -164,14 +169,14 @@ describe('the Sermons page on a database', () => {
 
   beforeAll(async () => {
     ;({ payload, stop } = await startTestPayload('sermons-page'))
-    // The first account is an admin; the editor is the second
+    // The first account is an admin; the editor is the second, with the Pages role
     await payload.create({
       collection: 'users',
       data: { email: 'admin@example.test', password, name: 'Ada Admin' },
     })
     editor = await payload.create({
       collection: 'users',
-      data: { email: 'editor@example.test', password, name: 'Ed Editor' },
+      data: { email: 'editor@example.test', password, name: 'Ed Editor', roles: ['pages'] },
     })
     token = (
       await payload.login({ collection: 'users', data: { email: 'editor@example.test', password } })
@@ -302,7 +307,7 @@ describe('the Sermons page on a database', () => {
     expect(await page()).toMatch(/id="latest-sermon">This Week<\/h2><div/)
   })
 
-  it('keeps a draft to signed-in people, whom the live preview shows it', async () => {
+  it('keeps a draft to those whose roles read it, whom the live preview shows it', async () => {
     await saveDraft({ hero: { heading: 'Draft Heading' } })
     expect(nextCache.revalidateTag).not.toHaveBeenCalled()
     expect(nextCache.revalidatePath).not.toHaveBeenCalled()
@@ -317,7 +322,7 @@ describe('the Sermons page on a database', () => {
     expect(preview).toContain('name="live-preview"')
   })
 
-  it('can be changed only by someone signed in', async () => {
+  it('can be changed only by those with the Pages role', async () => {
     await expect(
       payload.updateGlobal({
         slug: 'sermons-page',

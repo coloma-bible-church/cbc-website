@@ -7,8 +7,7 @@ import type {
 import { slugField } from 'payload'
 import { blocks, text } from 'payload/shared'
 
-import { authenticated } from '@/access/authenticated'
-import { authenticatedOrPublished } from '@/access/authenticatedOrPublished'
+import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { PAGE_BLOCKS } from '@/blocks'
 import { photo } from '@/fields/photo'
 import { capPublicReads } from '@/hooks/capPublicReads'
@@ -66,12 +65,14 @@ export const Pages: CollectionConfig<'pages'> = {
   slug: 'pages',
   labels: { singular: 'Page', plural: 'Pages' },
   access: {
-    create: authenticated,
-    delete: authenticated,
-    read: authenticatedOrPublished,
-    update: authenticated,
+    create: editorsOf('pages'),
+    delete: editorsOf('pages'),
+    read: publishedOrReadersOf('pages'),
+    readVersions: readersOf('pages'),
+    update: editorsOf('pages'),
   },
   admin: {
+    hidden: hiddenUnlessReader('pages'),
     defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
     description:
       'Extra pages, like About the Pastor or Missions, built from sections in any order. The ' +

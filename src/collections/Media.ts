@@ -10,8 +10,10 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 
 import { anyone } from '../access/anyone'
-import { authenticated } from '../access/authenticated'
+import { addersOf, editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { capPublicReads } from '../hooks/capPublicReads'
+import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
+import { mediaFileEndpoint } from '../media/fileCache'
 import { MEDIA_TAG } from '../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
@@ -32,11 +34,17 @@ export const Media: CollectionConfig = {
   slug: 'media',
   folders: true,
   access: {
-    create: authenticated,
-    delete: authenticated,
+    // Sermons may add a speaker's or series' photo from its form (src/access/roles.ts)
+    create: addersOf('media'),
+    delete: editorsOf('media'),
     read: anyone,
-    update: authenticated,
+    update: editorsOf('media'),
   },
+  admin: {
+    hidden: hiddenUnlessReader('media'),
+  },
+  // Payload's file route, with how long browsers may keep each file
+  endpoints: [mediaFileEndpoint],
   fields: [
     {
       name: 'alt',
@@ -54,7 +62,8 @@ export const Media: CollectionConfig = {
     },
   ],
   hooks: {
-    beforeOperation: [capPublicReads()],
+    // A photo loses its location and camera data, and is kept as WebP, before it's stored
+    beforeOperation: [capPublicReads(), cleanUploadedPhoto],
     // Every cache that holds a photo filled in is kept under MEDIA_TAG too: the Home, About,
     // Sermons, Contact and Resources pages (cachedPageGlobal), the pages in Pages (getPage), bulletin
     // previews, and series' and speakers' own pages (getSeries, getSpeaker). Sermon lists and the
@@ -74,6 +83,10 @@ export const Media: CollectionConfig = {
       'image/avif',
       'application/pdf',
     ],
+    // The admin's Paste URL fetches the picture in the browser and uploads it, so it's cleaned like
+    // any other (src/hooks/cleanUploadedPhoto.ts). Allowing no address stops the server fetching
+    // one itself, from a `url` given to the REST API, which would store the file without cleaning.
+    pasteURL: { allowList: [] },
     adminThumbnail: 'thumbnail',
     focalPoint: true,
     imageSizes: [

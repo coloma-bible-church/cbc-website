@@ -1,6 +1,7 @@
 import { revalidateTag } from 'next/cache'
 import { Forbidden, type Endpoint, type PayloadRequest } from 'payload'
 
+import { canEdit, canRead } from '@/access/roles'
 import { logDirectChange } from '@/activity/hooks'
 import type { SermonAudio } from '@/payload-types'
 import {
@@ -49,12 +50,13 @@ async function confirmationOf(
  * POST /api/sermons/voice-matches with a recording's id: who it sounds like, for the note under a
  * sermon's speaker. The first time a recording is asked about, it's listened to (a few seconds).
  * Also how much it sounds like each speaker, so the note can say whether the chosen one fits.
+ * For accounts whose roles read sermons, as this and voice-check do.
  */
 export const voiceMatchesEndpoint: Endpoint = {
   path: '/voice-matches',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new Forbidden(req.t)
+    if (!canRead(req.user, 'sermons')) throw new Forbidden(req.t)
     const body: Record<string, unknown> = (await req.json?.().catch(() => undefined)) ?? {}
     if (!isId(body.audio)) return Response.json({ status: 'none' })
     const recording = await req.payload
@@ -97,7 +99,7 @@ export const voiceCheckEndpoint: Endpoint = {
   path: '/voice-check',
   method: 'get',
   handler: async (req) => {
-    if (!req.user) throw new Forbidden(req.t)
+    if (!canRead(req.user, 'sermons')) throw new Forbidden(req.t)
     // Everything it needs comes from the cached known voices: no query of its own
     const { references, speakers, confirmed } = await getReferences()
     const index = indexVoices(references)
@@ -129,13 +131,13 @@ export const voiceCheckEndpoint: Endpoint = {
  * recording is by that speaker although it sounds like someone else, so the speaker check and the
  * note under a sermon's speaker stop doubting it. A speaker of null takes it back. Kept on the
  * recording straight in the database, so it isn't an edit and runs none of its hooks; the activity
- * log is told here instead.
+ * log is told here instead. Only for accounts whose roles edit recordings.
  */
 export const voiceConfirmEndpoint: Endpoint = {
   path: '/voice-confirm',
   method: 'post',
   handler: async (req) => {
-    if (!req.user) throw new Forbidden(req.t)
+    if (!req.user || !canEdit(req.user, 'sermon-audio')) throw new Forbidden(req.t)
     const body: Record<string, unknown> = (await req.json?.().catch(() => undefined)) ?? {}
     if (!isId(body.audio) || !(body.speaker === null || isId(body.speaker))) {
       return Response.json({ error: 'A recording and a speaker are needed' }, { status: 400 })

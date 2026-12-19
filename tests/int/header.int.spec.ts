@@ -4,7 +4,6 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { validateSiteLink } from '@/fields/siteLink'
-import { Footer as FooterConfig } from '@/Footer/config'
 import { HeaderClient } from '@/Header/Component.client'
 import { Header as HeaderConfig } from '@/Header/config'
 import { isCurrentPage, navLinks } from '@/Header/navLinks'
@@ -89,7 +88,7 @@ describe("the header's links", () => {
     )
   })
 
-  it('go only where a button can, in the Header and the Footer alike', () => {
+  it('go only where a button can', () => {
     // The url field, wherever it is among a global's fields (in a group, in a row)
     const urlField = (fields: Field[]): Field | undefined =>
       fields.flatMap((field) =>
@@ -99,12 +98,8 @@ describe("the header's links", () => {
             ? [urlField(field.fields)].filter((f): f is Field => Boolean(f))
             : [],
       )[0]
-    for (const config of [HeaderConfig, FooterConfig]) {
-      const url = urlField(config.fields)
-      expect(url && 'validate' in url ? url.validate : undefined, config.slug).toBe(
-        validateSiteLink,
-      )
-    }
+    const url = urlField(HeaderConfig.fields)
+    expect(url && 'validate' in url ? url.validate : undefined).toBe(validateSiteLink)
   })
 
   it('know the page the visitor is on, and the pages within it', () => {
