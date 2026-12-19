@@ -916,6 +916,8 @@ The site finds the weekly services itself, with nothing for editors to mark: a r
 
 Either way the site shows it plainly: under the weekly services on every events page ("Not meeting Wednesday, December 23"), in that day's list with a **Canceled** label and the title struck through, with a cross on the month's calendar, and at the top of `/events` for the next three weeks. Only a weekly service's deleted date is shown: any other deleted event simply disappears, so to keep a one-off event on the site marked canceled, rename it "Canceled: …" instead of deleting it. Delete dates in Google Calendar itself (on the web or in its app); another calendar app may leave no trace of a deleted date for the site to find.
 
+**An event's location** is optional, and worth filling in only where people need help finding the place: a bowling alley for Bowling Night, a park for a picnic. The events pages show it as a link to directions in Google Maps (opening in a new tab). A web address in the location (an online event) is linked as it is. If the location is the church's own address (it contains the street in **Site settings**), the site shows it the way the footer does, "211 Wilson St, Coloma, MI 49038", linked to directions to the church. Leave the location empty on the repeating services: everyone knows they meet at the church.
+
 Other changes to one date of a weekly service are listed on that day: a date moved to another day or time says "Moved from …", and a date given its own title (say "Sunday Morning Worship: Missions Sunday") is listed under that title. Changing "this and following events" is fine: the site still sees one service.
 
 To stop the site reading either one, remove the service account from its sharing.

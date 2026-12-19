@@ -1,4 +1,5 @@
 import Link from '@/components/Link'
+import { NewTabLink } from '@/components/NewTabLink'
 import React from 'react'
 
 import { type EventDay, groupEventsByMonth, monthLabel } from '@/events/group'
@@ -16,6 +17,9 @@ import {
   localTime,
 } from '@/google/events'
 import { getUpcomingEvents } from '@/google/upcomingEvents'
+import { eventLocation } from '@/events/location'
+import { getCachedGlobal } from '@/utilities/getGlobals'
+import type { Address } from '@/SiteSettings/format'
 import { localDate } from '@/sermons/services'
 import { cn } from '@/utilities/ui'
 import { CanceledBadge, CanceledNotice } from './Canceled'
@@ -46,14 +50,35 @@ function movedFromText(event: CalendarEvent, now?: Date): string {
     : `Moved from ${formatTimeOfDay(localTime(from))}`
 }
 
+/** An event's place, as a link: directions in Google Maps, or the web address of an online event */
+const Location: React.FC<{ address?: Address | null; location: string }> = ({
+  address,
+  location,
+}) => {
+  const place = eventLocation(location, address)
+  return (
+    <p className="mt-1 break-words text-sm">
+      <NewTabLink
+        className="underline underline-offset-2 hover:no-underline"
+        href={place.href}
+        what={place.kind === 'web' ? undefined : 'directions'}
+      >
+        {place.text}
+      </NewTabLink>
+    </p>
+  )
+}
+
 /** An event's title, times, place and description; a canceled one says so, its title struck */
 export const EventDetails: React.FC<{
+  /** Site settings' address, to tell the church's own address from another place */
+  address?: Address | null
   event: CalendarEvent
   headingLevel: 'h3' | 'h4'
   now?: Date
   /** Under a heading for the day only, so an all-day event over several days says which */
   underDay?: boolean
-}> = ({ event, headingLevel: Heading, now, underDay }) => {
+}> = ({ address, event, headingLevel: Heading, now, underDay }) => {
   const severalDays = underDay && event.allDay && eventStartDay(event) !== eventEndDay(event)
   return (
     <>
@@ -72,33 +97,37 @@ export const EventDetails: React.FC<{
         {formatEventTime(event) ?? (severalDays ? formatEventDate(event, now) : 'All day')}
       </p>
       {event.movedFrom && <p className="mt-1 text-sm font-semibold">{movedFromText(event, now)}</p>}
-      {event.location && !event.canceled && <p className="mt-1 text-sm">{event.location}</p>}
+      {event.location && !event.canceled && (
+        <Location address={address} location={event.location} />
+      )}
       {event.description && <Description text={event.description} />}
     </>
   )
 }
 
 export const EventItem: React.FC<{
+  address?: Address | null
   event: CalendarEvent
   headingLevel?: 'h3' | 'h4'
   now?: Date
-}> = ({ event, headingLevel = 'h3', now }) => (
+}> = ({ address, event, headingLevel = 'h3', now }) => (
   <li className="py-5">
     <p className="text-sm font-medium text-accent-hover">
       <time dateTime={eventStartDay(event)}>{formatEventDate(event, now)}</time>
     </p>
-    <EventDetails event={event} headingLevel={headingLevel} now={now} />
+    <EventDetails address={address} event={event} headingLevel={headingLevel} now={now} />
   </li>
 )
 
 /** Events grouped under a heading for each month, which links to the month's page */
 export const EventList: React.FC<{
+  address?: Address | null
   className?: string
   events: CalendarEvent[]
   /** The heading level of each month, one below the page's own heading */
   monthHeadingLevel?: 'h2' | 'h3'
   now?: Date
-}> = ({ className, events, monthHeadingLevel: Month = 'h2', now }) => {
+}> = ({ address, className, events, monthHeadingLevel: Month = 'h2', now }) => {
   const itemLevel = Month === 'h2' ? 'h3' : 'h4'
   return (
     <div className={cn('space-y-10', className)}>
@@ -111,7 +140,13 @@ export const EventList: React.FC<{
           </Month>
           <ul className="mt-2 divide-y divide-border border-y border-border">
             {month.events.map((event) => (
-              <EventItem event={event} headingLevel={itemLevel} key={event.id} now={now} />
+              <EventItem
+                address={address}
+                event={event}
+                headingLevel={itemLevel}
+                key={event.id}
+                now={now}
+              />
             ))}
           </ul>
         </section>
@@ -121,11 +156,12 @@ export const EventList: React.FC<{
 }
 
 /** A month's events under a heading for each day, each day a place the calendar's grid links to */
-export const DayList: React.FC<{ className?: string; days: EventDay[]; now?: Date }> = ({
-  className,
-  days,
-  now,
-}) => (
+export const DayList: React.FC<{
+  address?: Address | null
+  className?: string
+  days: EventDay[]
+  now?: Date
+}> = ({ address, className, days, now }) => (
   <ol className={cn('divide-y divide-border border-y border-border', className)}>
     {days.map(({ day, events }) => (
       <li
@@ -139,7 +175,7 @@ export const DayList: React.FC<{ className?: string; days: EventDay[]; now?: Dat
         <ul className="space-y-5">
           {events.map((event) => (
             <li key={event.id}>
-              <EventDetails event={event} headingLevel="h4" now={now} underDay />
+              <EventDetails address={address} event={event} headingLevel="h4" now={now} underDay />
             </li>
           ))}
         </ul>
@@ -166,7 +202,10 @@ export const CALENDAR_UNAVAILABLE =
  * else by month. Or a friendly note when the calendar can't be read.
  */
 export const UpcomingEvents: React.FC<{ className?: string }> = async ({ className }) => {
-  const upcoming = await getUpcomingEvents()
+  const [upcoming, settings] = await Promise.all([
+    getUpcomingEvents(),
+    getCachedGlobal('site-settings', 0)(),
+  ])
   if (!upcoming) {
     return (
       <p className={className} role="status">
@@ -181,7 +220,7 @@ export const UpcomingEvents: React.FC<{ className?: string }> = async ({ classNa
       {canceledSoon.length > 0 && <CanceledNotice events={canceledSoon} />}
       {weekly.length > 0 && <WeeklyServices notMeeting={notMeeting} services={weekly} />}
       {events.length > 0 ? (
-        <EventList events={events} />
+        <EventList address={settings?.address} events={events} />
       ) : (
         <p role="status">
           There are no {weekly.length ? 'other ' : ''}upcoming events on the calendar right now.

@@ -23,6 +23,7 @@ import {
 } from '@/events/month'
 import { getEventYears, getMonthEvents } from '@/google/monthEvents'
 import { localDate } from '@/sermons/services'
+import { getCachedGlobal } from '@/utilities/getGlobals'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
 // Read from Google when asked (and cached), never while the site is built
@@ -54,7 +55,10 @@ export default async function EventsMonthPage({ params }: Args) {
       : undefined
   }
 
-  const arranged = await getMonthEvents(key)
+  const [arranged, settings] = await Promise.all([
+    getMonthEvents(key),
+    getCachedGlobal('site-settings', 0)(),
+  ])
   const days = arranged ? groupEventsByDay(arranged.events, key) : []
   // The page is the month, so its dates are written without the year
   const now = monthSpan(key).from
@@ -93,7 +97,7 @@ export default async function EventsMonthPage({ params }: Args) {
               Events in {monthName}
             </h2>
             {days.length > 0 ? (
-              <DayList className="mt-2" days={days} now={now} />
+              <DayList address={settings?.address} className="mt-2" days={days} now={now} />
             ) : (
               <p className="mt-2">
                 There are no {arranged.weekly.length ? 'other ' : ''}events on the calendar in{' '}

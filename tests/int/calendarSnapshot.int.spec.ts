@@ -37,6 +37,11 @@ vi.mock('payload', async (original) => ({
   getPayload: async () => ({ logger: { error: logError, warn: logWarn } }),
 }))
 vi.mock('@payload-config', () => ({ default: {} }))
+vi.mock('@/utilities/getGlobals', () => ({
+  getCachedGlobal: () => async () => ({
+    address: { street: '211 Wilson St', city: 'Coloma', state: 'MI', zip: '49038' },
+  }),
+}))
 
 // Made up, and easy to spot anywhere they mustn't be
 const CALENDAR_ID = 'calendar-id-test@group.calendar.google.com'
