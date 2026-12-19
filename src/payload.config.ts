@@ -2,7 +2,7 @@ import { postgresAdapter } from '@payloadcms/db-postgres'
 import { sqliteAdapter } from '@payloadcms/db-sqlite'
 import sharp from 'sharp'
 import path from 'path'
-import { buildConfig, PayloadRequest, type SanitizedConfig } from 'payload'
+import { buildConfig, PayloadRequest, type Access, type SanitizedConfig } from 'payload'
 import { fileURLToPath } from 'url'
 
 import { Media } from './collections/Media'
@@ -21,7 +21,7 @@ import { Messages } from './collections/Messages'
 import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { editorsOf, readersOf } from './access/byRole'
 import { admins } from './access/admins'
-import { isAdmin } from './access/roles'
+import { hasRole, isAdmin } from './access/roles'
 import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { HomePage } from './HomePage/config'
@@ -96,6 +96,32 @@ const appServiceOrigin = process.env.WEBSITE_HOSTNAME
 function onlyAdminsSeeJobStats(config: SanitizedConfig): SanitizedConfig {
   const stats = config.globals.find(({ slug }) => slug === 'payload-jobs-stats')
   if (stats) stats.access = { ...stats.access, read: admins, readVersions: admins, update: admins }
+  return config
+}
+
+/** Every lock for anyone with a role; an account with none, only its own */
+const theirLocks: Access = ({ req: { user } }) =>
+  hasRole(user) || (user ? { 'user.value': { equals: user.id } } : false)
+
+/**
+ * Who has an item open in the admin, in the payload-locked-documents collection, which Payload
+ * also adds as it builds the config with access for any signed-in account. The admin makes each
+ * lock straight in the database, in the name of whoever opened the item, and reads, takes over and
+ * removes them through the API. Anyone with a role may still do all of that. An account with no
+ * role may only read and remove its own (on its account page): it can't add a lock in someone
+ * else's name, or take over or remove anyone's.
+ */
+function onlyRolesLockDocuments(config: SanitizedConfig): SanitizedConfig {
+  const locks = config.collections.find(({ slug }) => slug === 'payload-locked-documents')
+  if (locks) {
+    locks.access = {
+      ...locks.access,
+      create: ({ req: { user } }) => hasRole(user),
+      delete: theirLocks,
+      read: theirLocks,
+      update: ({ req: { user } }) => hasRole(user),
+    }
+  }
   return config
 }
 
@@ -269,4 +295,6 @@ export default buildConfig({
     // src/bulletins/snapshot.ts and src/bulletins/preview/backfill.ts.
     tasks: [snapshotBulletinTask, bulletinPreviewsTask],
   },
-}).then(onlyAdminsSeeJobStats)
+})
+  .then(onlyAdminsSeeJobStats)
+  .then(onlyRolesLockDocuments)

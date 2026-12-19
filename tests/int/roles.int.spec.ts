@@ -249,17 +249,11 @@ const VISITORS_READ: Record<string, Answer> = {
 const NOBODY_ADDS = ['messages', 'groupme-posts', 'old-site-records', 'voiceprints']
 const NOBODY_CHANGES = ['groupme-posts', 'old-site-records', 'voiceprints']
 const NOBODY_READS = ['voiceprints']
-// With rules of their own, checked below: accounts and the activity log
-const OWN_RULES = ['users', 'activity']
+// With rules of their own, checked below: accounts, the activity log and who has an item open
+const OWN_RULES = ['users', 'activity', 'payload-locked-documents']
 // Payload's own, which look after themselves: nobody but Payload reads its jobs and stored values,
 // each person reads and keeps their own preferences, and the migrations have no API
-const INTERNAL = [
-  'payload-jobs',
-  'payload-kv',
-  'payload-locked-documents',
-  'payload-preferences',
-  'payload-migrations',
-]
+const INTERNAL = ['payload-jobs', 'payload-kv', 'payload-preferences', 'payload-migrations']
 
 type Answer = 'all' | 'published' | 'none' | string
 type Operation = 'create' | 'read' | 'update' | 'delete' | 'readVersions'
@@ -639,6 +633,8 @@ describe('an account with no role', () => {
       data: { email: none.email, password: 'a-new-password-2' },
     })
     expect(token).toBeTruthy()
+    // The new sign-in, for the tests below
+    tokens.none = token!
 
     // No drafts, no log, no messages, and nothing to change
     const pages = await payload.find({ collection: 'pages', draft: true, ...asUser(none) })
@@ -659,6 +655,58 @@ describe('an account with no role', () => {
     ]) {
       await expect(attempt()).rejects.toThrow(DENIED)
     }
+  })
+
+  it('can’t add, take over or remove anyone’s lock, and sees and removes only its own', async () => {
+    const LOCKS = 'payload-locked-documents'
+    const { access } = payload.collections[LOCKS].config
+    const own = JSON.stringify({ 'user.value': { equals: users.none.id } })
+    for (const who of everyone) {
+      const req = await restRequest(who)
+      const role = who !== 'none'
+      expect(
+        {
+          create: await ask(access.create, req),
+          read: await ask(access.read, req),
+          update: await ask(access.update, req),
+          delete: await ask(access.delete, req),
+        },
+        who,
+      ).toEqual({
+        create: role ? 'all' : 'none',
+        read: role ? 'all' : own,
+        update: role ? 'all' : 'none',
+        delete: role ? 'all' : own,
+      })
+    }
+    const visitor = await restRequest(null)
+    for (const operation of ['create', 'read', 'update', 'delete'] as const) {
+      expect(await ask(access[operation], visitor), operation).toBe('none')
+    }
+
+    // As the admin makes them: someone working on the footer, and the account on its own page
+    const lock = (user: User, item: object) =>
+      payload.create({
+        collection: LOCKS,
+        data: { ...item, user: { relationTo: 'users', value: user.id } },
+      })
+    const others = await lock(users.pages, { globalSlug: 'footer' })
+    const its = await lock(users.none, { document: { relationTo: 'users', value: users.none.id } })
+    const ids = async (as: Who) =>
+      ((await (await api(`/${LOCKS}`, {}, as)).json()) as { docs: { id: number }[] }).docs.map(
+        ({ id }) => id,
+      )
+    expect(await ids('none')).toEqual([its.id])
+    expect((await ids('reviewer')).sort()).toEqual([others.id, its.id].sort())
+
+    const body = JSON.stringify({ globalSlug: 'header', user: { relationTo: 'users', value: 1 } })
+    expect((await api(`/${LOCKS}`, { method: 'POST', body }, 'none')).status).toBe(403)
+    expect((await api(`/${LOCKS}/${its.id}`, { method: 'PATCH', body }, 'none')).status).toBe(403)
+    const removeOthers = await api(`/${LOCKS}/${others.id}`, { method: 'DELETE' }, 'none')
+    expect([403, 404]).toContain(removeOthers.status)
+    expect((await api(`/${LOCKS}/${its.id}`, { method: 'DELETE' }, 'none')).status).toBe(200)
+    expect(await ids('reviewer')).toEqual([others.id])
+    await payload.delete({ collection: LOCKS, id: others.id })
   })
 
   it('is told so on the dashboard, which shows it nothing else', () => {
@@ -710,6 +758,30 @@ describe('the old Editor role', () => {
       ...quiet,
       ...asUser(raw),
     })
+  })
+
+  it('lets an editor the migration left with it change their own name, which drops it', async () => {
+    const editor = (
+      await payload.find({
+        collection: 'users',
+        where: { email: { equals: 'old-editor@example.test' } },
+      })
+    ).docs[0]
+    // As the migration leaves an editor: Editor, then the roles it became
+    const migrated = ['editor', 'pages', 'sermons', 'office'] as User['roles']
+    await payload.db.updateOne({ collection: 'users', id: editor.id, data: { roles: migrated } })
+    const saved = await payload.update({
+      collection: 'users',
+      id: editor.id,
+      data: { name: 'Edwina Editor', roles: ['admin'] },
+      ...asUser({ ...editor, roles: migrated }),
+    })
+    expect(saved).toMatchObject({ name: 'Edwina Editor', roles: ['pages', 'sermons', 'office'] })
+    const stored = await payload.db.findOne<User>({
+      collection: 'users',
+      where: { id: { equals: editor.id } },
+    })
+    expect(stored?.roles).toEqual(['pages', 'sermons', 'office'])
   })
 
   it('isn’t offered in the role picker, though the database keeps it', () => {
