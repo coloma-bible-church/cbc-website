@@ -41,6 +41,7 @@ import { emailAdapter } from './email/adapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
 import { bulletinPreviewsTask } from './bulletins/preview/backfill'
 import { refreshCalendarTask } from './google/refreshCalendar'
+import { tidyEmptyPageDraftsTask } from './collections/Pages/tidyEmptyDrafts'
 import { googleStatusEndpoint } from './google/statusEndpoint'
 import { contactEndpoint } from './messages/endpoint'
 import { migrations } from './migrations'
@@ -303,8 +304,13 @@ export default buildConfig({
     // Scheduled publishing adds its own task. The snapshot's, the previews' and the calendar
     // refresh's schedules make each call to /api/payload-jobs/run (every 5 minutes, from the Logic
     // App) queue them; see src/bulletins/snapshot.ts, src/bulletins/preview/backfill.ts and
-    // src/google/refreshCalendar.ts.
-    tasks: [snapshotBulletinTask, bulletinPreviewsTask, refreshCalendarTask],
+    // src/google/refreshCalendar.ts. The Pages tidy runs daily (src/collections/Pages/tidyEmptyDrafts.ts).
+    tasks: [
+      snapshotBulletinTask,
+      bulletinPreviewsTask,
+      refreshCalendarTask,
+      tidyEmptyPageDraftsTask,
+    ],
   },
 })
   .then(onlyAdminsSeeJobStats)

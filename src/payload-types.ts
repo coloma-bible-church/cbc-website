@@ -151,6 +151,7 @@ export interface Config {
       snapshotBulletin: TaskSnapshotBulletin;
       bulletinPreviews: TaskBulletinPreviews;
       refreshCalendar: TaskRefreshCalendar;
+      tidyEmptyPageDrafts: TaskTidyEmptyPageDrafts;
       schedulePublish: TaskSchedulePublish;
       inline: {
         input: unknown;
@@ -1157,7 +1158,13 @@ export interface PayloadJob {
     | {
         executedAt: string;
         completedAt: string;
-        taskSlug: 'inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'refreshCalendar' | 'schedulePublish';
+        taskSlug:
+          | 'inline'
+          | 'snapshotBulletin'
+          | 'bulletinPreviews'
+          | 'refreshCalendar'
+          | 'tidyEmptyPageDrafts'
+          | 'schedulePublish';
         taskID: string;
         input?:
           | {
@@ -1190,7 +1197,16 @@ export interface PayloadJob {
         id?: string | null;
       }[]
     | null;
-  taskSlug?: ('inline' | 'snapshotBulletin' | 'bulletinPreviews' | 'refreshCalendar' | 'schedulePublish') | null;
+  taskSlug?:
+    | (
+        | 'inline'
+        | 'snapshotBulletin'
+        | 'bulletinPreviews'
+        | 'refreshCalendar'
+        | 'tidyEmptyPageDrafts'
+        | 'schedulePublish'
+      )
+    | null;
   queue?: string | null;
   waitUntil?: string | null;
   processing?: boolean | null;
@@ -2677,6 +2693,16 @@ export interface TaskRefreshCalendar {
   input?: unknown;
   output: {
     result?: string | null;
+  };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskTidyEmptyPageDrafts".
+ */
+export interface TaskTidyEmptyPageDrafts {
+  input?: unknown;
+  output: {
+    deleted?: number | null;
   };
 }
 /**
