@@ -155,9 +155,12 @@ export const formatAddress = (address?: Address | null) => addressLines(address)
  */
 export function mapsUrl(address?: Address | null): string | null {
   const text = formatAddress(address)
-  if (!text) return null
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${SITE_NAME}, ${text}`)}`
+  return text ? mapsSearchUrl(`${SITE_NAME}, ${text}`) : null
 }
+
+/** A search for any place in Google Maps, as an event's location is linked */
+export const mapsSearchUrl = (query: string) =>
+  `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`
 
 /** A US phone number's ten digits, from however it's written; nothing if it isn't one */
 export function phoneDigits(phone?: string | null): string | null {
