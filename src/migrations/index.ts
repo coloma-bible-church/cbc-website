@@ -17,6 +17,7 @@ import * as migration_20261219_033138_editors_keep_their_access from './20261219
 import * as migration_20261219_043229_drop_template_tables from './20261219_043229_drop_template_tables'
 import * as migration_20261219_082651_contact_heading_default from './20261219_082651_contact_heading_default'
 import * as migration_20261219_082723_media_bulletin_preview from './20261219_082723_media_bulletin_preview'
+import * as migration_20261219_132542_media_copy_widths from './20261219_132542_media_copy_widths'
 
 export const migrations = [
   {
@@ -113,5 +114,10 @@ export const migrations = [
     up: migration_20261219_082723_media_bulletin_preview.up,
     down: migration_20261219_082723_media_bulletin_preview.down,
     name: '20261219_082723_media_bulletin_preview',
+  },
+  {
+    up: migration_20261219_132542_media_copy_widths.up,
+    down: migration_20261219_132542_media_copy_widths.down,
+    name: '20261219_132542_media_copy_widths',
   },
 ]

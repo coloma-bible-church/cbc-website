@@ -2,6 +2,7 @@
 // Where pages load Media's pictures from (src/media/publicUrl.ts)
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { Media as MediaCollection } from '@/collections/Media'
 import { mediaPublicOrigin, mediaSrc, mediaSrcSet, publicUrl } from '@/media/publicUrl'
 import type { Media } from '@/payload-types'
 
@@ -30,7 +31,9 @@ const photo: Pick<Media, 'url' | 'updatedAt' | 'width' | 'height' | 'sizes'> = {
     square: copy('church-500x500.webp', 500, 500),
     small: copy('church-600x400.webp', 600, 400),
     medium: copy('church-900x600.webp', 900, 600),
+    w1200: copy('church-1200x800.webp', 1200, 800),
     large: copy('church-1400x933.webp', 1400, 933),
+    w1600: copy('church-1600x1067.webp', 1600, 1067),
     xlarge: copy('church-1920x1280.webp', 1920, 1280),
     og: copy('church-1200x630.webp', 1200, 630),
   },
@@ -47,7 +50,9 @@ const preview: typeof photo = {
     square: copy('2026-12-13-bulletin-preview-500x500.webp', 500, 500),
     small: copy('2026-12-13-bulletin-preview-600x464.webp', 600, 464),
     medium: none,
+    w1200: none,
     large: none,
+    w1600: none,
     xlarge: none,
     og: none,
   },
@@ -100,7 +105,9 @@ describe('with MEDIA_PUBLIC_URL', () => {
         `${BASE}/church-300x200.webp${V} 300w`,
         `${BASE}/church-600x400.webp${V} 600w`,
         `${BASE}/church-900x600.webp${V} 900w`,
+        `${BASE}/church-1200x800.webp${V} 1200w`,
         `${BASE}/church-1400x933.webp${V} 1400w`,
+        `${BASE}/church-1600x1067.webp${V} 1600w`,
         `${BASE}/church-1920x1280.webp${V} 1920w`,
         `${BASE}/church.webp${V} 2400w`,
       ].join(', '),
@@ -172,7 +179,9 @@ describe('mediaSrcSet', () => {
     expect(mediaSrcSet(photo, { minWidth: 900 })).toBe(
       [
         `/api/media/file/church-900x600.webp${V} 900w`,
+        `/api/media/file/church-1200x800.webp${V} 1200w`,
         `/api/media/file/church-1400x933.webp${V} 1400w`,
+        `/api/media/file/church-1600x1067.webp${V} 1600w`,
         `/api/media/file/church-1920x1280.webp${V} 1920w`,
         `/api/media/file/church.webp${V} 2400w`,
       ].join(', '),
@@ -181,6 +190,35 @@ describe('mediaSrcSet', () => {
     expect(mediaSrcSet(preview, { minWidth: 1000 })).toBe(
       `/api/media/file/2026-12-13-bulletin-preview.webp${V} 800w`,
     )
+  })
+
+  it('lists the copies a photo stored before the 1200 and 1600 copies has, until it gets them', () => {
+    const older = { ...photo, sizes: { ...photo.sizes, w1200: none, w1600: none } }
+    expect(mediaSrcSet(older)).toBe(
+      [
+        `/api/media/file/church-300x200.webp${V} 300w`,
+        `/api/media/file/church-600x400.webp${V} 600w`,
+        `/api/media/file/church-900x600.webp${V} 900w`,
+        `/api/media/file/church-1400x933.webp${V} 1400w`,
+        `/api/media/file/church-1920x1280.webp${V} 1920w`,
+        `/api/media/file/church.webp${V} 2400w`,
+      ].join(', '),
+    )
+  })
+
+  it('offers every copy Media makes that keeps the picture’s shape', () => {
+    // A copy added to Media's sizes fails here until the photo above has it and mediaSrcSet lists it
+    const { upload } = MediaCollection
+    const sizes = typeof upload === 'object' ? (upload.imageSizes ?? []) : []
+    const sameShape = sizes.filter((size) => !size.height).map((size) => size.name)
+    expect(sameShape).toContain('w1200')
+    expect(sameShape).toContain('w1600')
+    const srcSet = mediaSrcSet(photo)
+    for (const name of sameShape) {
+      const file = photo.sizes?.[name as keyof NonNullable<typeof photo.sizes>]
+      expect(file?.filename, name).toBeTruthy()
+      expect(srcSet).toContain(`/api/media/file/${file?.filename}${V} ${file?.width}w`)
+    }
   })
 
   it('lists the picture alone when Payload made no copies, and nothing without a file', () => {

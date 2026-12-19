@@ -616,7 +616,7 @@ The photo as it came isn't kept anywhere, so keep your own copy of anything you'
 
 ### How pages show photos
 
-Media's files are in the `media` container of `stheedy36tgrl2q`, where anyone can download a file whose exact address they know. The container itself can't be listed, but `/api/media` lists every item's address anyway (see [Media](#media)). Pages load photos straight from there, not through the site: each photo lists the copies Payload makes of every photo (300, 600, 900, 1400 and 1920 pixels wide, never wider than the photo, and the photo itself; not the square and sharing crops), and the browser fetches the one its screen needs. A bulletin's preview is 800 pixels wide, and lists only the 600 copy and itself: a page of text drawn from the 300 copy in a box a little narrower than it (a small preview on a sharp screen) comes out gray and soft. An address looks like `https://stheedy36tgrl2q.blob.core.windows.net/media/church-600x400.webp?2026-12-15T02%3A29%3A50.884Z`: the ending is when the item was last saved, which Azure ignores, so a new photo gets a new address and nobody's browser shows the old one. The staging site's own media account is the same; a [restore drill](#the-restore-drill)'s copy, which holds files the live site has deleted, stays private.
+Media's files are in the `media` container of `stheedy36tgrl2q`, where anyone can download a file whose exact address they know. The container itself can't be listed, but `/api/media` lists every item's address anyway (see [Media](#media)). Pages load photos straight from there, not through the site: each photo lists the copies Payload makes of every photo (300, 600, 900, 1200, 1400, 1600 and 1920 pixels wide, never wider than the photo, and the photo itself; not the square and sharing crops), and the browser fetches the one its screen needs. A bulletin's preview is 800 pixels wide, and lists only the 600 copy and itself: a page of text drawn from the 300 copy in a box a little narrower than it (a small preview on a sharp screen) comes out gray and soft. An address looks like `https://stheedy36tgrl2q.blob.core.windows.net/media/church-600x400.webp?2026-12-15T02%3A29%3A50.884Z`: the ending is when the item was last saved, which Azure ignores, so a new photo gets a new address and nobody's browser shows the old one. The staging site's own media account is the same; a [restore drill](#the-restore-drill)'s copy, which holds files the live site has deleted, stays private.
 
 The first deploy that makes a media account readable (a new account, or one switched from private) can fail at **infra** with `PublicAccessNotPermitted`: Azure takes a little while to let the account's containers be opened up after the account itself allows it. Re-run the failed jobs and it goes through. That happened once for the live site and once for staging on 2026-12-19; deploys after that don't change the setting, so it doesn't come back.
 
@@ -626,6 +626,33 @@ So the site's server resizes and serves no photo. Before, Next.js' image optimiz
 - **What keeps the site's own addresses:** the admin, the picture shared links show (`og:image`), the bulletins' PDFs (`/bulletins/<date>.pdf`, see [The bulletins' addresses](#the-bulletins-addresses)) and any link to `/api/media/file/…` another site has. Payload's file route serves them as before, with the time browsers may keep each ([`src/media/fileCache.ts`](../src/media/fileCache.ts)).
 - **How long browsers keep them:** Azure sends no Cache-Control header, so a browser keeps each file for a while, longer the longer ago it last changed, then asks Azure whether it has changed; the answer, "not changed", is tiny and costs the site nothing. That's on purpose, to keep it simple: nothing sets a Cache-Control header on uploads, and nothing rewrites the stored files' headers.
 - **Nothing private may ever go in Media or Bulletins.** Anyone who has, or guesses, a file's address can download it, without signing in and without the site knowing. The bulletins' PDFs are in the same container, under `bulletins/`, and public anyway. A deleted or replaced file stays downloadable for up to 120 days by anyone with its version id, as a recording does: to make one disappear now, delete its previous versions in `stheedy36tgrl2q` → Containers → `media`, as [Sermons](#sermons) describes for `staudheedy36tgrl2q` → `sermons`.
+
+#### Photos stored before the 1200 and 1600 copies
+
+The 1200- and 1600-pixel copies were added in December 2026, for a photo across a phone (which took the 1400 copy before) and across a 1440-pixel-wide screen (which took the 1920): the home page's top photo, for one, comes down from 387 KB to about 300 KB on both. Payload makes them of every photo uploaded since. A photo stored before has the other copies only, and pages list just those, until [`scripts/regenerate-media-copies.ts`](../scripts/regenerate-media-copies.ts) makes its two ([`src/media/regenerateCopies.ts`](../src/media/regenerateCopies.ts) says how):
+
+- **It makes each copy from the stored photo exactly as Payload makes it of a new upload**, around the photo's focal point, writes it beside the photo, and fills in that copy's columns. It never uploads the photo again: Payload would save it again, losing a little of it each time, perhaps under a new name.
+- **It only adds.** No file is replaced or deleted, and each item's updatedAt stays as it was, so the photos' addresses don't change and browsers keep what they have of them. It writes no activity log entry.
+- **It's safe to run again.** It skips photos that have their copies, PDFs, and pictures narrower than a copy (bulletins' previews among them), and reads each item back to check it.
+- **Pages offer the copies within an hour**, as their cached reads expire, or at once after a deploy.
+
+Run it after the deploy that adds the copies' columns (the `20261219_132542_media_copy_widths` migration), on the staging site first, then the live site. It needs that site's database, opened to your computer and closed after as in [PostgreSQL](#postgresql), and its media account; Payload loads `.env` for the rest. From the repository's root:
+
+```bash
+rg=rg-cbc-website-staging # then rg-cbc-website, once the staging site looks right
+app=$(az webapp list -g $rg --query "[0].name" -o tsv)
+setting() { az webapp config appsettings list -g $rg -n $app --query "[?name=='$1'].value | [0]" -o tsv; }
+bash scripts/pg-firewall.sh open $rg admin
+export PGSSLROOTCERT=system # see PostgreSQL
+export DATABASE_URL=$(setting DATABASE_URL) AZURE_STORAGE_CONNECTION_STRING=$(setting AZURE_STORAGE_CONNECTION_STRING)
+pnpm payload run scripts/regenerate-media-copies.ts -- --dry-run   # what it would make, writing nothing
+pnpm payload run scripts/regenerate-media-copies.ts -- --limit 1   # one photo: check it, then
+pnpm payload run scripts/regenerate-media-copies.ts
+unset DATABASE_URL AZURE_STORAGE_CONNECTION_STRING
+bash scripts/pg-firewall.sh close $rg admin
+```
+
+Both settings hold keys: don't paste them anywhere. The dry run lists each photo and the copies it would make, with their sizes. A photo it can't do (its file missing from storage, a copy's name already another item's file, or the item saved while it ran) is listed as failed, and the rest go on; run it again once that's settled. On the live site, the nightly backup copies the new files like any other.
 
 ## Hymns
 
