@@ -23,7 +23,10 @@ const facts: ContactContent['facts'] = {
   phone: '(269) 468-3411',
   telHref: 'tel:+12694683411',
   email: 'info@colomabible.org',
-  services: [{ name: 'Sunday School', when: 'Sunday, 9:45 am' }],
+  services: [
+    { title: 'Sunday School', when: 'Sun\u00a09:45\u00a0am' },
+    { title: 'Morning Worship', when: 'Sun\u00a011:00\u00a0am' },
+  ],
 }
 
 /** The section, scrolled through, so its map has loaded (tests/int/churchMap.int.spec.ts) */
@@ -63,8 +66,15 @@ describe('ContactDetails', () => {
       'mailto:info@colomabible.org',
     )
     expect(within(container.querySelector('address')!).getByText('211 Wilson St')).toBeTruthy()
-    expect(screen.getByText('Sunday School')).toBeTruthy()
-    expect(screen.getByText('Sunday, 9:45 am')).toBeTruthy()
+  })
+
+  it('lists the services under “Join us”, one to a line, as the home page’s Service Times does', () => {
+    details()
+    const joinUs = screen.getByText('Join us').closest('div')!
+    const lines = within(joinUs)
+      .getAllByRole('listitem')
+      .map((li) => li.textContent?.replace(/\u00a0/g, ' '))
+    expect(lines).toEqual(['Sunday School · Sun 9:45 am', 'Morning Worship · Sun 11:00 am'])
   })
 
   it('has a lazy map named with the address, and the note in its own box', () => {

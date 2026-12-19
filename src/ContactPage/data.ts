@@ -1,9 +1,13 @@
-// What the Contact page shows: the Contact page global and Site settings, made into the sections'
-// view model (./types). Its words have curly quotes, as everywhere on the site (curlyQuotes).
+// What the Contact page shows: the Contact page global, Site settings, and the church's services as
+// the About page lists them and the church's calendar times them, made into the sections' view
+// model (./types). Its words have curly quotes, as everywhere on the site (curlyQuotes).
 import type { Payload, TypedUser } from 'payload'
 
+import { getChurchServices } from '@/AboutPage/churchServices'
+import { toServiceTime } from '@/AboutPage/data'
+import type { WeeklyService } from '@/events/arrange'
 import type { ContactPage, SiteSetting } from '@/payload-types'
-import { addressLines, mapsUrl, serviceWhen, telHref, type Address } from '@/SiteSettings/format'
+import { addressLines, mapsUrl, telHref, type Address } from '@/SiteSettings/format'
 import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
@@ -39,9 +43,13 @@ export function withContactDefaults(
   }
 }
 
-/** Site settings' facts as the page shows them */
+/**
+ * The facts as the page shows them: Site settings' address, phone number and email address, and the
+ * church's services (getChurchServices), as the home page's Service Times lists them
+ */
 export function toContactFacts(
   settings: Partial<SiteSetting> | null | undefined,
+  services?: readonly WeeklyService[] | null,
 ): ContactContent['facts'] {
   const phone = settings?.phone?.trim() ?? ''
   const address = settings?.address as Address | undefined
@@ -51,11 +59,7 @@ export function toContactFacts(
     phone,
     telHref: telHref(phone),
     email: settings?.email?.trim() ?? '',
-    services: (settings?.serviceTimes ?? []).flatMap((service) =>
-      service.name?.trim()
-        ? [{ name: curlyQuotes(service.name.trim()), when: serviceWhen(service) }]
-        : [],
-    ),
+    services: (services ?? []).map(toServiceTime),
   }
 }
 
@@ -63,10 +67,13 @@ export function toContactFacts(
 export function toContactContent({
   page,
   settings,
+  services,
   photos,
 }: {
   page: ContactPageFields
   settings: Partial<SiteSetting> | null | undefined
+  /** The church's services, as the About page lists them and the calendar has them now */
+  services: readonly WeeklyService[] | null | undefined
   photos: ContactBuiltInPhotos
 }): ContactContent {
   return {
@@ -76,13 +83,14 @@ export function toContactContent({
     },
     intro: paragraphsOf(page.body?.intro),
     note: paragraphsOf(page.body?.note),
-    facts: toContactFacts(settings),
+    facts: toContactFacts(settings, services),
   }
 }
 
 /**
  * What the Contact page shows: published, or for `previewUser` their latest draft of the global,
- * uncached. Each part is read through its own cache, all at once.
+ * uncached, with the services the published About page lists, as the home page shows them. Each
+ * part is read through its own cache, all at once.
  */
 export async function getContactContent({
   previewUser = null,
@@ -91,11 +99,12 @@ export async function getContactContent({
   previewUser?: TypedUser | null
   photos: ContactBuiltInPhotos
 }): Promise<ContactContent> {
-  const [page, settings] = await Promise.all([
+  const [page, settings, services] = await Promise.all([
     previewUser
       ? payloadClient().then((payload) => findContactPage(payload, previewUser))
       : getContactPage(),
     getCachedGlobal('site-settings', 0)(),
+    getChurchServices(),
   ])
-  return toContactContent({ page: withContactDefaults(page), settings, photos })
+  return toContactContent({ page: withContactDefaults(page), settings, services, photos })
 }

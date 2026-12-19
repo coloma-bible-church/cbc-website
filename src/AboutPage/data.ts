@@ -1,18 +1,21 @@
-// What the About page shows: the About page global, with its services' days and times from Site
-// settings, made into the sections' view model (./types). Its words have curly quotes, as everywhere
-// on the site (curlyQuotes); paragraphs get theirs where they're drawn or from paragraphsOf.
+// What the About page shows: the About page global, with its services' titles, days and times from
+// the church's Google Calendar (./serviceRows), made into the sections' view model (./types). Its
+// words have curly quotes, as everywhere on the site (curlyQuotes); paragraphs get theirs where
+// they're drawn or from paragraphsOf.
 import type { Payload, TypedUser } from 'payload'
 
 import { toLink } from '@/components/ButtonLink/toLink'
-import type { AboutPage, Media, SiteSetting } from '@/payload-types'
-import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
-import { getCachedGlobal } from '@/utilities/getGlobals'
+import type { ServiceTime } from '@/components/ServiceTimes'
+import type { WeeklyService } from '@/events/arrange'
+import { parseServiceKey, sameTitle, serviceDayTime, type ServiceKey } from '@/events/weekly'
+import { getWeeklyServices } from '@/google/weeklyServices'
+import type { AboutPage, Media } from '@/payload-types'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
 import { curlyQuotes, paragraphsOf } from '@/utilities/typography'
 import { ABOUT_DEFAULTS } from './defaults'
-import { findSiteService, siteServicesOf, type SiteService } from './siteServices'
+import { resolveServiceRows, type ServiceRow, shownService } from './serviceRows'
 import type { AboutContent } from './types'
 
 /** The About page global's own fields, as saved or as on a new site */
@@ -86,46 +89,43 @@ export function toConstitution(
   return null
 }
 
-const sameName = (name: string | null | undefined) => name?.trim().toLowerCase() ?? ''
+/**
+ * A weekly service as the pages write it: its title, with curly quotes, and its day and time, "Sun
+ * 11:00 am" (serviceDayTime). The About page's rows, the home page's Service Times and the Contact
+ * page's "Join us" all write a service with this, so the three read alike, word for word.
+ */
+export const toServiceTime = (
+  service: Pick<WeeklyService, 'title' | 'weekday' | 'time'>,
+): ServiceTime => ({ title: curlyQuotes(service.title.trim()), when: serviceDayTime(service) })
 
-// The service each built-in photo was made for, in the photos' order: one of the four Site settings
-// starts with, by its fixed id and its name there
-const PHOTO_SERVICES = ABOUT_DEFAULTS.services.map(({ service }) => ({
-  id: service,
-  name: sameName(DEFAULT_SERVICE_TIMES.find(({ id }) => id === service)?.name),
-}))
+// The service each built-in photo was made for, in the photos' order: the default rows' services
+const PHOTO_SERVICES = ABOUT_DEFAULTS.services.map(({ calendarService }) =>
+  parseServiceKey(calendarService),
+)
 
 /**
- * Which built-in photo was made for a row's service: by the service's fixed id or, in Site
- * settings saved before those ids existed (whose ids Payload made up), by its name there, else by
- * the row's own name, whatever their case or spaces at either end; -1 for none
+ * Which built-in photo was made for a service: the one for the default service of the same title
+ * (whatever its case, spaces or quotes), else for the one on the same day at the same time (the
+ * service was renamed in Google Calendar); -1 for none
  */
-function photoMadeFor(
-  row: { name?: string | null; service?: string | null },
-  siteServices: SiteService[],
-): number {
-  const byId = row.service ? PHOTO_SERVICES.findIndex(({ id }) => id === row.service) : -1
-  if (byId >= 0) return byId
-  const names = [findSiteService(siteServices, row.service)?.name, row.name].map(sameName)
-  for (const name of names.filter(Boolean)) {
-    const named = PHOTO_SERVICES.findIndex((service) => service.name === name)
-    if (named >= 0) return named
-  }
-  return -1
+function photoMadeFor(service: ServiceKey | null): number {
+  if (!service) return -1
+  const byTitle = PHOTO_SERVICES.findIndex((made) => made && sameTitle(made.title, service.title))
+  if (byTitle >= 0 || service.weekday === null) return byTitle
+  return PHOTO_SERVICES.findIndex(
+    (made) => made && made.weekday === service.weekday && made.time === service.time,
+  )
 }
 
 /**
- * Each service's built-in photo: the one made for the Site settings service the row picks, so
- * moving or deleting rows, or renaming them, keeps each photo with its service. Any other service
- * takes the next built-in photo none of those uses, in order. Photos repeat (by row place) only
- * once all four are taken.
+ * Each row's built-in photo: the one made for the service it shows (as the calendar has it now, or
+ * as the row stored it when the calendar has it no longer, or was never read), so moving or
+ * deleting rows, or renaming or moving a service in Google Calendar, keeps each photo with its
+ * service. Any other service takes the next built-in photo none of those uses, in order. Photos
+ * repeat (by row place) only once all four are taken.
  */
-function builtInServicePhotos(
-  photos: AboutBuiltInPhotos,
-  rows: { name?: string | null; service?: string | null }[],
-  siteServices: SiteService[],
-) {
-  const made = rows.map((row) => photoMadeFor(row, siteServices))
+function builtInServicePhotos(photos: AboutBuiltInPhotos, rows: ServiceRow[]) {
+  const made = rows.map((row) => photoMadeFor(shownService(row) ?? row.key))
   const free = photos.services.map((_, place) => place).filter((place) => !made.includes(place))
   return made.map((place, index) => {
     if (place >= 0) return photos.services[place % photos.services.length]
@@ -134,27 +134,49 @@ function builtInServicePhotos(
   })
 }
 
+// The same service, as two rows stored it
+const sameKey = (a: ServiceKey, b: ServiceKey) =>
+  sameTitle(a.title, b.title) && a.weekday === b.weekday && a.time === b.time
+
 /**
- * Everything the About page shows, from what was read. Each service's day and time are its Site
- * settings service's; one that Site settings no longer has gets none. Its name is its own, if the
- * row gives one, or else its Site settings service's; a row with neither is left out, as it would
- * be a nameless heading, until an editor picks another service.
+ * What a row shows of its service: its title, day and time as the calendar has them now. When the
+ * website has never read the calendar, the title the row stored, without a day and time (once, if
+ * two rows stored the same). Null leaves the row out: its service is no longer on the calendar, or
+ * an earlier row shows it, or none was picked.
+ */
+function shownTime(rows: ServiceRow[], index: number): ServiceTime | null {
+  const row = rows[index]
+  const service = shownService(row)
+  if (service) return toServiceTime(service)
+  if (row.status !== 'unread' || !row.key) return null
+  const { key } = row
+  if (rows.slice(0, index).some((earlier) => earlier.key && sameKey(earlier.key, key))) return null
+  return { title: curlyQuotes(key.title.trim()), when: '' }
+}
+
+/**
+ * Everything the About page shows, from what was read. Each service's title, day and time are the
+ * calendar's (`weekly`: the weekly services meeting now, from getWeeklyServices, or null when the
+ * website has never read the calendar), looked up from the service its row picked
+ * (resolveServiceRows): a row whose service is no longer on the calendar, or that an earlier row
+ * already shows, is left out until an editor picks another. Never read, each row shows the title
+ * it stored, without a time.
  */
 export function toAboutContent({
   about,
-  settings,
+  weekly,
   photos,
 }: {
   about: AboutPageFields
-  settings: Partial<SiteSetting> | null | undefined
+  weekly: readonly WeeklyService[] | null
   photos: AboutBuiltInPhotos
 }): AboutContent {
   const { hero, beliefs, cta } = about
   const fullStatement = pdfHref(beliefs?.fullStatement)
   const services = about.services ?? []
-  const siteServices = siteServicesOf(settings)
+  const rows = resolveServiceRows(services, weekly)
   // From every row, so leaving one out doesn't move the others' photos
-  const builtIn = builtInServicePhotos(photos, services, siteServices)
+  const builtIn = builtInServicePhotos(photos, rows)
   return {
     hero: {
       heading: curlyQuotes(hero?.heading ?? ''),
@@ -164,13 +186,12 @@ export function toAboutContent({
     why: about.why?.text ?? '',
     who: about.who?.text ?? '',
     services: services.flatMap((service, index) => {
-      const siteService = findSiteService(siteServices, service.service)
-      const name = service.name?.trim() || siteService?.name
-      if (!name) return []
+      const shown = shownTime(rows, index)
+      if (!shown) return []
       return [
         {
-          name: curlyQuotes(name),
-          when: siteService?.when ?? '',
+          name: shown.title,
+          when: shown.when,
           lines: (service.lines ?? []).flatMap(({ text }) =>
             text?.trim() ? [curlyQuotes(text.trim())] : [],
           ),
@@ -191,8 +212,9 @@ export function toAboutContent({
 
 /**
  * What the About page shows: published, or for `previewUser` (a signed-in user in draft mode, from
- * getPreviewUser) their latest draft, uncached. `photos` are the built-in ones, used where an
- * editor hasn't chosen one. Each part is read through its own cache, all at once.
+ * getPreviewUser) their latest draft, uncached, with the church's weekly services as the home and
+ * Contact pages read them (getWeeklyServices). `photos` are the built-in ones, used where an editor
+ * hasn't chosen one. Each part is read through its own cache, all at once.
  */
 export async function getAboutContent({
   previewUser = null,
@@ -201,11 +223,15 @@ export async function getAboutContent({
   previewUser?: TypedUser | null
   photos: AboutBuiltInPhotos
 }): Promise<AboutContent> {
-  const [about, settings] = await Promise.all([
+  const [about, weekly] = await Promise.all([
     previewUser
       ? payloadClient().then((payload) => findAboutPage(payload, previewUser))
       : getAboutPage(),
-    getCachedGlobal('site-settings', 0)(),
+    getWeeklyServices(),
   ])
-  return toAboutContent({ about: withAboutDefaults(about), settings, photos })
+  return toAboutContent({
+    about: withAboutDefaults(about),
+    weekly: weekly.source === 'none' ? null : weekly.services,
+    photos,
+  })
 }

@@ -3,7 +3,6 @@ import { sql, type MigrateUpArgs } from '@payloadcms/db-postgres'
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { toAboutContent, withAboutDefaults } from '@/AboutPage/data'
 import {
   down,
   emptyServiceNames,
@@ -153,7 +152,7 @@ describe('the migration on a database', () => {
     }
   })
 
-  it('compares with the saved services once Site settings is saved, and a rename there follows', async () => {
+  it('compares with the saved services once Site settings is saved', async () => {
     await payload.updateGlobal({
       slug: 'site-settings',
       data: {
@@ -174,7 +173,7 @@ describe('the migration on a database', () => {
     })
     await emptyServiceNames(db())
     // The morning row's name is now its own (it differs from Site settings'), and Wednesday's
-    // service is gone, so its name is all the page has
+    // service is gone, so its name is all the row has
     const left = [null, morning.name, null, wednesday.name]
     const result = await names()
     expect(result.about_page_services).toEqual(left)
@@ -182,30 +181,5 @@ describe('the migration on a database', () => {
     // Running it again changes nothing
     await emptyServiceNames(db())
     expect(await names()).toEqual(result)
-
-    // The page shows Site settings' names for the emptied rows, so renaming one there renames it
-    // on the page
-    await payload.updateGlobal({
-      slug: 'site-settings',
-      data: {
-        serviceTimes: [
-          { id: school.id, name: 'Bible School', day: 'sunday', time: '9:45 am' },
-          { id: morning.id, name: 'Lord’s Day Worship', day: 'sunday', time: '11:00 am' },
-          { id: evening.id, name: 'Evening Worship', day: 'sunday', time: '6:00 pm' },
-        ],
-      },
-      ...quiet,
-    })
-    const content = toAboutContent({
-      about: withAboutDefaults(await payload.findGlobal({ slug: 'about-page' })),
-      settings: await payload.findGlobal({ slug: 'site-settings' }),
-      photos: { hero: { alt: '' }, services: [{ alt: '' }] },
-    })
-    expect(content.services.map((service) => service.name)).toEqual([
-      'Bible School',
-      morning.name,
-      'Evening Worship',
-      wednesday.name,
-    ])
   })
 })

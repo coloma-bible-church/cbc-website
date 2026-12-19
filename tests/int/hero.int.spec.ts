@@ -296,8 +296,8 @@ describe('the home page’s header', () => {
     ],
   }
   const serviceTimes = [
-    { name: 'Sunday School', time: '9:45 am' },
-    { name: 'Sun. Morning', time: '11:00 am' },
+    { title: 'Sunday School', when: 'Sun\u00a09:45\u00a0am' },
+    { title: 'Morning Worship', when: 'Sun\u00a011:00\u00a0am' },
   ]
   const renderHome = () =>
     render(

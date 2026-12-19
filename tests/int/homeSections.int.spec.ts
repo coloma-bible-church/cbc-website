@@ -24,9 +24,12 @@ const photo = (alt = 'A photo'): Photo => ({ image: picture, alt })
 // A bulletin's first page, as previewOf gives it
 const PREVIEW = bulletinPreview(1035)
 
+const NBSP = '\u00a0'
+
+// As getHomeContent gives them (toServiceTime): the About page's services, timed by the calendar
 const times = [
-  { name: 'Sunday School', time: '9:45 am' },
-  { name: 'Sun. Morning', time: '11:00 am' },
+  { title: 'Sunday School', when: `Sun${NBSP}9:45${NBSP}am` },
+  { title: 'Morning Worship', when: `Sun${NBSP}11:00${NBSP}am` },
 ]
 
 const hero: HomeContent['hero'] = {
@@ -111,10 +114,14 @@ describe('HomeHero', () => {
 })
 
 describe('ServiceTimes', () => {
-  it('lists each service with its time, in order', () => {
+  it('lists each service with its day and time, in order, under its heading', () => {
     render(createElement(ServiceTimes, { times }))
-    const items = screen.getAllByRole('listitem').map((li) => li.textContent)
-    expect(items).toEqual(['Sunday School 9:45 am', 'Sun. Morning 11:00 am'])
+    const items = screen
+      .getAllByRole('listitem')
+      .map((li) => li.textContent?.replace(/\u00a0/g, ' '))
+    expect(items).toEqual(['Sunday School · Sun 9:45 am', 'Morning Worship · Sun 11:00 am'])
+    // The list the Contact page has too (tests/int/serviceWording.int.spec.ts)
+    expect(screen.getByRole('heading', { level: 2, name: 'Service Times' })).toBeTruthy()
   })
 
   it('renders nothing without services', () => {

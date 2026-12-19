@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 
+import { getChurchServices } from '@/AboutPage/churchServices'
 import { Home } from '@/HomePage/Component'
 import { getHomePage, withHomeDefaults } from '@/HomePage/data'
 import { homeDescription } from '@/HomePage/structuredData'
@@ -14,12 +15,17 @@ export const revalidate = 3600
 export default Home
 
 export async function generateMetadata(): Promise<Metadata> {
-  const [home, settings] = await Promise.all([getHomePage(), getCachedGlobal('site-settings', 0)()])
+  const [home, settings, services] = await Promise.all([
+    getHomePage(),
+    getCachedGlobal('site-settings', 0)(),
+    // The same services as the page's Service Times
+    getChurchServices(),
+  ])
   const { meta } = withHomeDefaults(home)
   return pageMetadata({
     // The church's name alone, without the "| Coloma Bible Church" other pages end with
     title: null,
-    description: meta?.description?.trim() || homeDescription(settings),
+    description: meta?.description?.trim() || homeDescription(settings, services),
     path: '/',
     image: meta?.image,
   })

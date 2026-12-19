@@ -2,6 +2,7 @@ import React from 'react'
 
 import { ChurchMap, DirectionsLink } from '@/components/ChurchMap'
 import { Section } from '@/components/Section'
+import { ServiceTimeList } from '@/components/ServiceTimes'
 
 import type { ContactContent } from '../types'
 
@@ -19,8 +20,9 @@ const Fact: React.FC<{ label: string; children: React.ReactNode }> = ({ label, c
 )
 
 /**
- * The words, then the facts beside the map (under it on a phone). The facts are Site settings'.
- * The form for sending a message is the next Section (./ContactForm).
+ * The words, then the facts beside the map (under it on a phone): Site settings' address, phone
+ * number and email address, and the church's services, listed as the home page's Service Times
+ * lists them. The form for sending a message is the next Section (./ContactForm).
  */
 export const ContactDetails: React.FC<{
   intro: ContactContent['intro']
@@ -90,14 +92,7 @@ export const ContactDetails: React.FC<{
           )}
           {services.length > 0 && (
             <Fact label="Join us">
-              <ul className="grid gap-3">
-                {services.map(({ name, when }, index) => (
-                  <li key={`${name}-${index}`}>
-                    <span className="block font-semibold">{name}</span>
-                    <span className="block text-body-sm">{when}</span>
-                  </li>
-                ))}
-              </ul>
+              <ServiceTimeList className="grid gap-2" services={services} />
             </Fact>
           )}
         </dl>
