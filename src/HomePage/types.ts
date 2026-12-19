@@ -1,6 +1,7 @@
 // What the home page shows, as its sections take it. getHomeContent (./data) makes it from the
 // Home page global, Site settings, Bulletins, Sermons and Hymns; the sections in ./components only
-// ever see this, never Payload.
+// ever see this, never Payload, except the newest sermon, which is passed as the sermon lists have
+// it (SermonListItem) so SermonCard draws it the same way as the Sermons page's Latest Sermon.
 import type { BulletinPreview } from '@/bulletins/queries'
 import type { SermonListItem } from '@/sermons/queries'
 import type { Photo } from '@/utilities/mediaPhoto'
