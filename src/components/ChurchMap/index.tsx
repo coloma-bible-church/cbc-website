@@ -41,6 +41,8 @@ export function ChurchMap({
         loading="lazy"
         referrerPolicy="strict-origin-when-cross-origin"
         src={MAP_EMBED_URL}
+        // Google's own controls inside it would add 9 to 11 Tab stops; "Get directions" is the keyboard's way
+        tabIndex={-1}
         title={mapTitle(addressLines)}
       />
     </NearScreen>
