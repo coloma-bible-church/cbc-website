@@ -5,7 +5,7 @@ import type { Payload, TaskConfig } from 'payload'
 import { SKIP_ACTIVITY } from '@/activity/context'
 import { clearStuckJobs } from '@/bulletins/snapshot'
 
-/** Once a day, at 8:17 UTC (3:17 AM in Coloma), when nobody is likely to be editing */
+/** Once a day, at 8:17 UTC (3:17 AM in winter, 4:17 AM in summer, in Coloma), when nobody is likely to be editing */
 export const TIDY_EMPTY_DRAFTS_CRON = '17 8 * * *'
 
 /** How old an untouched draft has to be before it goes */
