@@ -321,7 +321,6 @@ jobs:
           counts=$(sql -c "select concat_ws(', ',
             (select count(*) from users_sessions) || ' sessions',
             (select count(*) from activity) || ' activity entries',
-            (select count(*) from form_submissions) || ' form submissions',
             (select count(*) from messages) || ' messages',
             (select count(*) from voiceprints) || ' voiceprints',
             (select count(*) from groupme_posts) || ' GroupMe posts')")

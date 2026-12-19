@@ -145,7 +145,7 @@ describe('scripts/staging-sanitize.sql', () => {
       expect(unknown).toBeGreaterThan(-1)
       expect(unknown).toBeLessThan(sql.indexOf("execute format('delete from"))
       expect(unknown).toBeLessThan(sql.indexOf('update users set'))
-      expect(unknown).toBeLessThan(sql.indexOf('update forms_emails'))
+      expect(unknown).toBeLessThan(sql.indexOf('update site_settings'))
     }
   })
 
@@ -162,12 +162,10 @@ describe('scripts/staging-sanitize.sql', () => {
     expect(Object.keys(accountUpdate()).sort()).toEqual(accountChanged)
   })
 
-  it('takes out sessions, visitors’ submissions, the activity log and voiceprints', () => {
+  it('takes out sessions, visitors’ messages, the activity log and voiceprints', () => {
     for (const table of [
       'users_sessions',
       'activity',
-      'form_submissions',
-      'form_submissions_submission_data',
       'messages',
       'voiceprints',
       'groupme_posts',
@@ -175,21 +173,10 @@ describe('scripts/staging-sanitize.sql', () => {
     ]) {
       expect(emptied).toContain(table)
     }
-    // And no staff address stays among forms' recipients, or where the Contact page's messages go
-    expect(sql).toMatch(/update forms_emails\s+set\s+email_to = /)
+    // And no staff address stays where the Contact page's messages go
     expect(sql).toMatch(
       /update site_settings set contact_form_recipient = \$1' using 'forms@staging\.example\.test'/,
     )
-  })
-
-  it('keeps a Reply-To or From only if it has no address outside its placeholders', () => {
-    // A value such as "{{email}}, office@…" or "{{name}}" <office@…> has one of its own
-    const outside = (column: string) => `regexp_replace(${column}, '\\{\\{[^}]*\\}\\}', '', 'g')`
-    for (const column of ['reply_to', 'email_from']) {
-      expect(sql).toContain(`when ${column} like '%{{%}}%' and ${outside(column)} not like '%@%'`)
-      // And the check at the end counts any that's left
-      expect(sql).toContain(`or ${outside(`coalesce(${column}, '')`)} like '%@%'`)
-    }
   })
 
   it('keeps accounts’ names, emails and roles, with a password no one can sign in with', () => {
