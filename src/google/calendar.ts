@@ -1,7 +1,6 @@
-import { getPayload } from 'payload'
-
 import type { Span } from '@/events/arrange'
 import { monthKey, monthSpan, thisMonth } from '@/events/month'
+import { payloadClient } from '@/utilities/payloadClient'
 import { GoogleNotConfiguredError, googleGet, googleGetWithKey } from './auth'
 import { calendarAccess, calendarApiKey, calendarId } from './config'
 import { type CalendarItems, type GoogleEvent, eventStartDay, normalizeItems } from './events'
@@ -43,10 +42,9 @@ async function listEvents(params: Record<string, string>) {
   return (await res.json()) as { summary?: string; items?: GoogleEvent[]; nextPageToken?: string }
 }
 
-// Logged through Payload, imported when first needed, as ./calendarCache does
+// Logged through Payload, whose config payloadClient imports only now, as ./calendarCache does
 async function warn(msg: string) {
-  const logger = await import('@payload-config')
-    .then(({ default: config }) => getPayload({ config }))
+  const logger = await payloadClient()
     .then((payload) => payload.logger)
     .catch(() => undefined)
   if (logger) logger.warn(msg)
