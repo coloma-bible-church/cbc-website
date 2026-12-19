@@ -1,12 +1,10 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { cleanup, render, screen, within } from '@testing-library/react'
-import type { ArrayField } from 'payload'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Footer } from '@/Footer/Component'
-import { Footer as FooterConfig } from '@/Footer/config'
 import { MAP_EMBED_URL } from '@/components/ChurchMap'
 import { FooterContent, type FooterContentProps } from '@/Footer/FooterContent'
 import { Header as HeaderConfig } from '@/Header/config'
@@ -307,7 +305,7 @@ describe("the footer's links", () => {
     }
   })
 
-  it("are read from the Header, not the Footer's old list, and a save of the Header changes them", async () => {
+  it('are read from the Header, and a save of the Header changes them', async () => {
     nextCache.data = {
       header: {
         navItems: [
@@ -317,7 +315,6 @@ describe("the footer's links", () => {
           { link: { url: '/draft', label: ' ' } },
         ],
       },
-      footer: { navItems: [{ link: { url: '/old', label: 'Old footer link' } }] },
       'site-settings': { address: DEFAULT_ADDRESS, phone: DEFAULT_PHONE },
     }
     render(await Footer())
@@ -332,8 +329,6 @@ describe("the footer's links", () => {
         .getByRole('link', { name: /Missions/ })
         .getAttribute('target'),
     ).toBe('_blank')
-    expect(screen.queryByText('Old footer link')).toBeNull()
-    expect(nextCache.tags.has('footer')).toBe(false)
     // Site settings still give it the address and phone number
     expect(
       within(screen.getByRole('contentinfo')).getByRole('link', { name: DEFAULT_PHONE }),
@@ -350,17 +345,8 @@ describe("the footer's links", () => {
   })
 })
 
-describe('the Footer in the admin', () => {
-  it('is hidden, with its old list, which nothing reads any more', () => {
-    expect(FooterConfig.admin?.hidden).toBe(true)
-    const navItems = FooterConfig.fields.find(
-      (f): f is ArrayField => f.type === 'array' && f.name === 'navItems',
-    )
-    expect(navItems?.admin?.hidden).toBe(true)
-  })
-
-  it("points to the Header for the footer's links", () => {
-    expect(String(FooterConfig.admin?.description)).toMatch(/Header/)
+describe('the Header in the admin', () => {
+  it("says it also sets the footer's links, which have no list of their own", () => {
     expect(String(HeaderConfig.admin?.description)).toMatch(/footer/)
   })
 })

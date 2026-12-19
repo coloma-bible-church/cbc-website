@@ -1046,6 +1046,6 @@ describe('the activity log', () => {
         'voiceprints',
       ].sort(),
     )
-    expect(logged).toEqual(expect.arrayContaining(['header', 'footer', 'payload-folders']))
+    expect(logged).toEqual(expect.arrayContaining(['header', 'site-settings', 'payload-folders']))
   })
 })

@@ -107,11 +107,8 @@ describe('the About page global’s shape and defaults', () => {
         },
       },
     })
-    // Kept, unread, until a later release drops its column
-    const time = configField('services.time')
-    expect(time).toMatchObject({ type: 'text', admin: { hidden: true } })
-    expect(time).not.toHaveProperty('required')
-    expect(time).not.toHaveProperty('validate')
+    // Its own time is gone: the time is only ever Site settings'
+    expect(() => configField('services.time')).toThrow('No field services.time')
   })
 
   it('takes each service’s name from Site settings, unless the row gives its own', () => {

@@ -22,7 +22,6 @@ import { promoteUsersWithoutRoles } from './collections/Users/hooks/roles'
 import { editorsOf, readersOf } from './access/byRole'
 import { admins } from './access/admins'
 import { hasRole, isAdmin } from './access/roles'
-import { Footer } from './Footer/config'
 import { Header } from './Header/config'
 import { HomePage } from './HomePage/config'
 import { AboutPage } from './AboutPage/config'
@@ -246,16 +245,7 @@ export default buildConfig({
   graphQL: {
     disable: true,
   },
-  globals: [
-    HomePage,
-    AboutPage,
-    SermonsPage,
-    ResourcesPage,
-    ContactPage,
-    Header,
-    Footer,
-    SiteSettings,
-  ],
+  globals: [HomePage, AboutPage, SermonsPage, ResourcesPage, ContactPage, Header, SiteSettings],
   i18n: {
     translations: {
       en: {

@@ -154,13 +154,6 @@ export const AboutPage: GlobalConfig = {
                   },
                 },
                 {
-                  // No longer read or shown: the time comes from Site settings. A later release
-                  // drops its column, once no live build reads it.
-                  name: 'time',
-                  type: 'text',
-                  admin: { hidden: true },
-                },
-                {
                   name: 'lines',
                   type: 'array',
                   label: 'What to say about it',
