@@ -205,11 +205,14 @@ describe('FeaturedBulletin', () => {
     const picture = region.querySelector('a[aria-hidden="true"]')!
     expect(picture.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
     expect(picture.getAttribute('tabindex')).toBe('-1')
-    // Both open it in the same tab, so neither needs a rel
+    // Both open it in a new tab, which the button's name says once, without repeating "PDF"
     for (const link of [links[0], picture]) {
-      expect(link.hasAttribute('target')).toBe(false)
-      expect(link.hasAttribute('rel')).toBe(false)
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     }
+    expect(links[0].textContent).toBe(
+      'Open the PDF for Sunday, December 13, 2026 (245 KB) (opens in a new tab)',
+    )
     expect(picture.querySelector('img')?.getAttribute('alt')).toBe('')
     // At the top of the page, so not left until it's scrolled to
     expect(picture.querySelector('img')?.hasAttribute('loading')).toBe(false)
@@ -260,12 +263,18 @@ describe('BulletinList', () => {
     const links = screen.getAllByRole('link')
     // Named as everywhere else, the home page, Resources and the admin included
     expect(links.map((link) => link.textContent)).toEqual([
-      'Sunday, December 6, 2026 bulletin (PDF)',
-      'Sunday, November 29, 2026 bulletin (PDF)',
+      'Sunday, December 6, 2026 bulletin (PDF, opens in a new tab)',
+      'Sunday, November 29, 2026 bulletin (PDF, opens in a new tab)',
     ])
-    expect(screen.getByRole('link', { name: 'Sunday, December 6, 2026 bulletin (PDF)' })).toBe(
-      links[0],
-    )
+    expect(
+      screen.getByRole('link', {
+        name: 'Sunday, December 6, 2026 bulletin (PDF, opens in a new tab)',
+      }),
+    ).toBe(links[0])
+    for (const link of links) {
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
+    }
     expect(links.map((link) => link.getAttribute('href'))).toEqual([
       '/bulletins/2026-12-06.pdf',
       '/bulletins/2026-11-29.pdf',
@@ -298,12 +307,12 @@ describe('BulletinList', () => {
       createElement(BulletinList, { bulletins: [{ ...bulletin('2026-12-06'), filesize: null }] }),
     )
     expect(container.querySelector('li p')).toBeNull()
-    expect(container.textContent).not.toContain('PDF,')
+    expect(container.textContent).not.toContain('PDF, 2')
   })
 })
 
 describe('BulletinLabel', () => {
-  it('is the bulletin’s name, as a time of its Sunday, then “bulletin (PDF)” for screen readers', () => {
+  it('is the bulletin’s name, as a time of its Sunday, then “bulletin” for screen readers', () => {
     const { container } = render(
       createElement('a', { href: '/bulletins/2026-12-13.pdf' }, [
         createElement(BulletinLabel, {
@@ -312,10 +321,10 @@ describe('BulletinLabel', () => {
         }),
       ]),
     )
-    const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
+    const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin' })
     expect(link.querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-13')
     expect(link.querySelector('time')?.textContent).toBe('Sunday, December 13, 2026')
-    expect(container.querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
+    expect(container.querySelector('.sr-only')?.textContent).toBe('bulletin')
   })
 
   it('keeps each month with its day where the name wraps, and breaks only after the weekday or the day', () => {

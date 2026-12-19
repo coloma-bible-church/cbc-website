@@ -223,8 +223,12 @@ describe('BottomPanels', () => {
   describe('bulletin', () => {
     it('is one link to the PDF, named by its Sunday, with the icon until there’s a preview', () => {
       renderPanels()
-      const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
+      const link = screen.getByRole('link', {
+        name: 'Sunday, December 13, 2026 bulletin (PDF, opens in a new tab)',
+      })
       expect(link.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
+      expect(link.getAttribute('target')).toBe('_blank')
+      expect(link.getAttribute('rel')).toBe('noopener noreferrer')
       expect(link.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
       expect(link.querySelector('img')).toBeNull()
       const box = link.querySelector('[data-bulletin-page]')!
@@ -239,7 +243,9 @@ describe('BottomPanels', () => {
           bulletin: { ...panels.bulletin.bulletin!, preview: PREVIEW },
         },
       })
-      const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
+      const link = screen.getByRole('link', {
+        name: 'Sunday, December 13, 2026 bulletin (PDF, opens in a new tab)',
+      })
       const img = link.querySelector('img')!
       expect(img.getAttribute('alt')).toBe('')
       // As the site drew it or a copy Media made, as the box needs, never resized on the server;

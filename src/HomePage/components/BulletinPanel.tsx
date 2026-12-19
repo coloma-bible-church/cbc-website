@@ -4,6 +4,7 @@ import React from 'react'
 import { BULLETINS_PATH } from '@/bulletins/paths'
 import { BulletinPage } from '@/components/BulletinPage'
 import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
+import { NewTabLink } from '@/components/NewTabLink'
 import { Section } from '@/components/Section'
 import { EMPTY } from '@/utilities/emptyStates'
 
@@ -25,7 +26,11 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
       </h2>
       {bulletin ? (
         <>
-          <a className="group mt-3 inline-flex flex-col items-center gap-3" href={bulletin.href}>
+          <NewTabLink
+            className="group mt-3 inline-flex flex-col items-center gap-3"
+            href={bulletin.href}
+            what="PDF"
+          >
             <span className="text-[0.9375rem] group-hover:underline">
               <BulletinLabel bulletin={bulletin} />
             </span>
@@ -35,7 +40,7 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
               // As className: 8rem, 9rem from lg up
               sizes="(min-width: 64rem) 9rem, 8rem"
             />
-          </a>
+          </NewTabLink>
           <p className="text-sm">
             <Link
               className="inline-block py-3 underline underline-offset-4 lg:py-1"
