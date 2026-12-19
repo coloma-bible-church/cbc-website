@@ -37,12 +37,12 @@ describe('the playback speed menu', () => {
 
   it('is a menu button that screen readers hear as the speed', () => {
     const button = speedButton()
-    expect(screen.getByRole('button', { name: 'Playback speed, 1 times' })).toBe(button)
+    expect(screen.getByRole('button', { name: 'Playback speed, 1×' })).toBe(button)
     expect(button.getAttribute('aria-haspopup')).toBe('menu')
     expect(button.getAttribute('aria-expanded')).toBe('false')
     expect(button.textContent).toContain('1×')
     act(() => player.setSpeed(1.25))
-    expect(screen.getByRole('button', { name: 'Playback speed, 1.25 times' })).toBe(speedButton())
+    expect(screen.getByRole('button', { name: 'Playback speed, 1.25×' })).toBe(speedButton())
   })
 
   it('opens a menu of six speeds with the current one marked, focused', () => {
@@ -50,12 +50,12 @@ describe('the playback speed menu', () => {
     expect(speedButton().getAttribute('aria-expanded')).toBe('true')
     const items = within(menu).getAllByRole('menuitemradio')
     expect(items.map((item) => item.textContent)).toEqual([
-      '0.75×0.75 times',
-      '✓1×1 times',
-      '1.25×1.25 times',
-      '1.5×1.5 times',
-      '1.75×1.75 times',
-      '2×2 times',
+      '0.75×',
+      '✓1×',
+      '1.25×',
+      '1.5×',
+      '1.75×',
+      '2×',
     ])
     expect(document.activeElement).toBe(items[1])
   })
@@ -87,7 +87,7 @@ describe('the playback speed menu', () => {
     fireEvent.click(items[2]!)
     expect(screen.queryByRole('menu')).toBeNull()
     expect(document.activeElement).toBe(speedButton())
-    expect(screen.getByRole('button', { name: 'Playback speed, 1.25 times' })).toBe(speedButton())
+    expect(screen.getByRole('button', { name: 'Playback speed, 1.25×' })).toBe(speedButton())
     expect(speedButton().getAttribute('aria-expanded')).toBe('false')
     expect(within(open()).getByRole('menuitemradio', { checked: true }).textContent).toContain(
       '1.25',
@@ -99,7 +99,7 @@ describe('the playback speed menu', () => {
     fireEvent.keyDown(items[1]!, { key: 'Escape' })
     expect(screen.queryByRole('menu')).toBeNull()
     expect(document.activeElement).toBe(speedButton())
-    expect(screen.getByRole('button', { name: 'Playback speed, 1 times' })).toBe(speedButton())
+    expect(screen.getByRole('button', { name: 'Playback speed, 1×' })).toBe(speedButton())
   })
 
   it('closes on a click elsewhere', () => {
@@ -112,25 +112,25 @@ describe('the playback speed menu', () => {
     act(() => player.toggle(track(1)))
     const first = FakeAudio.last
     first.playTo(10)
-    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '1.5 times' }))
+    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '1.5×' }))
     expect(first.playbackRate).toBe(1.5)
     expect(first.defaultPlaybackRate).toBe(1.5)
     act(() => player.toggle(track(2)))
     expect(FakeAudio.last).toBe(first)
     expect(first.src).toBe(track(2).src)
     expect(first.playbackRate).toBe(1.5)
-    expect(screen.getByRole('button', { name: 'Playback speed, 1.5 times' })).toBe(speedButton())
+    expect(screen.getByRole('button', { name: 'Playback speed, 1.5×' })).toBe(speedButton())
   })
 
   it('applies a speed chosen before anything played, to the first sermon', () => {
-    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '2 times' }))
+    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '2×' }))
     act(() => player.toggle(track(1)))
     expect(FakeAudio.last.playbackRate).toBe(2)
   })
 
   it('starts a new visit at 1×, and stores nothing', async () => {
     const setItem = vi.spyOn(Storage.prototype, 'setItem')
-    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '1.75 times' }))
+    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '1.75×' }))
     expect(setItem.mock.calls.filter(([key]) => /speed|rate/i.test(String(key)))).toEqual([])
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/1\.75|speed|rate/i)
     expect(JSON.stringify({ ...sessionStorage })).not.toMatch(/1\.75|speed|rate/i)
@@ -141,7 +141,7 @@ describe('the playback speed menu', () => {
     player = await import('@/components/Sermons/player')
     ui = await import('@/components/Sermons/SermonControls')
     render(createElement(ui.SermonControls, { track: track(1) }))
-    expect(screen.getByRole('button', { name: 'Playback speed, 1 times' })).toBe(speedButton())
+    expect(screen.getByRole('button', { name: 'Playback speed, 1×' })).toBe(speedButton())
   })
 
   it('tells the lock screen the new rate', () => {
@@ -153,7 +153,7 @@ describe('the playback speed menu', () => {
     })
     act(() => player.toggle(track(1)))
     FakeAudio.last.playTo(10)
-    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '1.25 times' }))
+    fireEvent.click(within(open()).getByRole('menuitemradio', { name: '1.25×' }))
     expect(setPositionState).toHaveBeenLastCalledWith(
       expect.objectContaining({ playbackRate: 1.25 }),
     )

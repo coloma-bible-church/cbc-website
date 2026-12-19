@@ -3,18 +3,17 @@ import React, { useEffect, useId, useRef, useState } from 'react'
 
 import { SPEEDS, setSpeed, useSpeed, type Speed } from './player'
 
-/** "1.25×", as it's written */
+/** "1.25×", as it's shown, and as screen readers say it ("1.25 times") */
 const written = (speed: Speed) => `${speed}×`
-/** "1.25 times", as it's spoken */
-const spoken = (speed: Speed) => `${speed} times`
 
 /**
  * The playback speed button, after Start over: it shows the current speed ("1×") and opens a short
  * menu of the speeds with the current one marked, as the WAI-ARIA menu button pattern has it. Down
  * and Up open it (on the current speed), the arrow keys, Home and End move, Enter or Space picks,
  * Escape closes it and puts the keyboard back on the button, and Tab or a click elsewhere closes it.
- * Screen readers hear "Playback speed, 1.25 times". The speed is the player's (./player.ts), kept
- * for the visit only.
+ * Its name is "Playback speed, 1.25×", with the speed it shows in it, so speech input can name it
+ * by what it shows; screen readers say the × as "times". The speed is the player's (./player.ts),
+ * kept for the visit only.
  */
 export const SpeedMenu: React.FC = () => {
   const speed = useSpeed()
@@ -66,7 +65,7 @@ export const SpeedMenu: React.FC = () => {
       <button
         aria-controls={open ? menuId : undefined}
         aria-expanded={open}
-        aria-label={`Playback speed, ${spoken(speed)}`}
+        aria-label={`Playback speed, ${written(speed)}`}
         aria-haspopup="menu"
         className="inline-flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-full px-2 text-sm font-semibold tabular-nums transition-colors hover:bg-current/10 motion-reduce:transition-none"
         onClick={() => (open ? close(false) : show(SPEEDS.indexOf(speed)))}
@@ -138,8 +137,7 @@ export const SpeedMenu: React.FC = () => {
               <span aria-hidden="true" className="w-4 text-center">
                 {option === speed ? '✓' : ''}
               </span>
-              <span aria-hidden="true">{written(option)}</span>
-              <span className="sr-only">{spoken(option)}</span>
+              {written(option)}
             </button>
           ))}
         </div>
