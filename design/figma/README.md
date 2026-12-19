@@ -6,7 +6,8 @@ site can be compared with the design without opening Figma.
 
 The frame pictures stay on your computer, not in git: they contain Adobe Stock previews with
 watermarks, and the repository may become public (`design/figma/frames/` is in `.gitignore`).
-Anyone with a `FIGMA_TOKEN` can export them again. The logo and `manifest.json` are committed.
+Anyone with a `FIGMA_TOKEN` can export them again. The logo, the icons and `manifest.json` are
+committed.
 
 Nothing here is part of the website: the site doesn't serve `design/`, and the build doesn't read
 it.
@@ -18,6 +19,13 @@ What's here, once exported:
 - `frames/web-style-guide@2x.png` (local only): the Web Style Guide again at 2x, for its small print.
 - `logo/cbc-logo-navy.svg` and `logo/cbc-logo-white.svg`: the logo, "CBC Logo Vector" (committed).
 - `make-icons.mjs`: makes the site's icons from the logo (see below).
+- `icons/*.svg` and `icons/manifest.json` (committed): Josh's icons (menu, search, arrows, chevrons,
+  plus, the bulletin and the play button) as drawn, taken from an SVG export of the page rather than
+  by `export.mjs`, and for each its Figma layer, where the design uses it and what on the site it
+  replaces. The site draws them from `src/components/Icons/`, without the fixed colors, so a change
+  to one goes there too; where the design draws one icon a few slightly different ways (the
+  chevrons, the link arrow), the site uses one of them everywhere. The play button's aren't used
+  yet: `SermonPlayButton` still draws its own.
 - `manifest.json` (committed): which Figma layer each file is (node ids, names, sizes), and when it was
   exported.
 

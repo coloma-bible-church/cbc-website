@@ -93,7 +93,19 @@ describe('BulletinPage', () => {
     )
     const icon = container.querySelector('[data-bulletin-page="icon"] svg')!
     expect(icon.getAttribute('aria-hidden')).toBe('true')
+    // The size given, at every width: the default's lg: size doesn't win from lg up
     expect(icon.getAttribute('class')).toContain('size-20')
+    expect(icon.getAttribute('class')).not.toContain('lg:')
+  })
+
+  it('draws the icon at the design’s two sizes when given none', () => {
+    const { container } = render(
+      createElement(BulletinPage, { preview: null, className: 'w-36', sizes: '9rem' }),
+    )
+    const classes = container.querySelector('svg')!.getAttribute('class')!.split(' ')
+    expect(classes).toEqual(
+      expect.arrayContaining(['h-[3.35rem]', 'w-[2.68rem]', 'lg:h-[4.0625rem]', 'lg:w-[3.25rem]']),
+    )
   })
 })
 

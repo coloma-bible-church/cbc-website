@@ -2,7 +2,7 @@
 import { Header } from '@/payload-types'
 import { RowLabelProps, useRowLabel } from '@payloadcms/ui'
 
-/** "Link 2: Sermons" for each link in the Header's and the Footer's lists */
+/** "Link 2: Sermons" for each link in the Header's list */
 export const RowLabel: React.FC<RowLabelProps> = () => {
   const data = useRowLabel<NonNullable<Header['navItems']>[number]>()
 

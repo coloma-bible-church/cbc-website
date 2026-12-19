@@ -3,7 +3,6 @@ import type { ComponentProps } from 'react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { BulletinIcon } from '@/components/BulletinIcon'
 import { BottomPanels } from '@/HomePage/components/BottomPanels'
 import { CommunityBand } from '@/HomePage/components/CommunityBand'
 import { HomeHero } from '@/HomePage/components/HomeHero'
@@ -337,12 +336,5 @@ describe('BottomPanels', () => {
       render(createElement(HymnsPanel, hymnsProps([])))
       expect(screen.getByText('New hymns will be listed here.')).toBeTruthy()
     })
-  })
-})
-
-describe('BulletinIcon', () => {
-  it('is decorative', () => {
-    const { container } = render(createElement(BulletinIcon))
-    expect(container.querySelector('svg')?.getAttribute('aria-hidden')).toBe('true')
   })
 })

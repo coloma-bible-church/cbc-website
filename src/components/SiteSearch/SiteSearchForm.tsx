@@ -1,6 +1,6 @@
 import React from 'react'
 
-import { Search } from 'lucide-react'
+import { SearchIcon } from '@/components/Icons'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -26,10 +26,7 @@ export const SiteSearchForm: React.FC<{ q?: string }> = ({ q }) => (
       Search
     </Label>
     <div className="relative min-w-0 sm:flex-1">
-      <Search
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-navy"
-      />
+      <SearchIcon className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2" />
       <Input
         className="h-11 pl-9 placeholder:text-navy/75 lg:h-[1.875rem]"
         defaultValue={q}

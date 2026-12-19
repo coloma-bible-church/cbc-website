@@ -12,6 +12,7 @@ import { fileURLToPath } from 'url'
 import { anyone } from '../access/anyone'
 import { authenticated } from '../access/authenticated'
 import { capPublicReads } from '../hooks/capPublicReads'
+import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
 import { mediaFileEndpoint } from '../media/fileCache'
 import { MEDIA_TAG } from '../utilities/cacheTags'
 
@@ -57,7 +58,8 @@ export const Media: CollectionConfig = {
     },
   ],
   hooks: {
-    beforeOperation: [capPublicReads()],
+    // A photo loses its location and camera data, and is kept as WebP, before it's stored
+    beforeOperation: [capPublicReads(), cleanUploadedPhoto],
     // Every cache that holds a photo filled in is kept under MEDIA_TAG too: the Home, About,
     // Sermons, Contact and Resources pages (cachedPageGlobal), the pages in Pages (getPage), bulletin
     // previews, and series' and speakers' own pages (getSeries, getSpeaker). Sermon lists and the
@@ -77,6 +79,10 @@ export const Media: CollectionConfig = {
       'image/avif',
       'application/pdf',
     ],
+    // The admin's Paste URL fetches the picture in the browser and uploads it, so it's cleaned like
+    // any other (src/hooks/cleanUploadedPhoto.ts). Allowing no address stops the server fetching
+    // one itself, from a `url` given to the REST API, which would store the file without cleaning.
+    pasteURL: { allowList: [] },
     adminThumbnail: 'thumbnail',
     focalPoint: true,
     imageSizes: [

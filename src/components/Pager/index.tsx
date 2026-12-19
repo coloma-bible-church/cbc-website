@@ -1,7 +1,7 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
 import Link from 'next/link'
 import React from 'react'
 
+import { ChevronLeftIcon, ChevronRightIcon } from '@/components/Icons'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/utilities/ui'
 
@@ -47,7 +47,7 @@ export const Pager: React.FC<{
       {previous ? (
         <Button asChild className={cn(PAGER_BUTTON_CLASS, 'justify-self-start')} variant="light">
           <Link href={previous.href} rel="prev">
-            <ChevronLeft aria-hidden="true" />
+            <ChevronLeftIcon />
             {previous.label}
           </Link>
         </Button>
@@ -63,7 +63,7 @@ export const Pager: React.FC<{
         >
           <Link href={next.href} rel="next">
             {next.label}
-            <ChevronRight aria-hidden="true" />
+            <ChevronRightIcon />
           </Link>
         </Button>
       ) : (

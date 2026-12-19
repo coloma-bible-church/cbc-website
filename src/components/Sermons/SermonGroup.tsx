@@ -19,6 +19,7 @@ import {
   type SermonQuery,
 } from '@/sermons/queries'
 import { pageMetadata } from '@/utilities/pageMetadata'
+import { curlyQuotes } from '@/utilities/typography'
 import { SermonList } from './SermonList'
 import { SermonPagination } from './SermonPagination'
 import { SermonSort } from './SermonSort'
@@ -59,7 +60,7 @@ export async function sermonGroupMetadata({
   const query = parseGroupQuery(await searchParams)
   const facets = await getSermonFacets()
   return pageMetadata({
-    title: `${label}: ${name}${query.page > 1 ? `, page ${query.page}` : ''}`,
+    title: `${label}: ${curlyQuotes(name)}${query.page > 1 ? `, page ${query.page}` : ''}`,
     description,
     path: sermonListPath(query, query.page, path),
     // Oldest first lists the same sermons as the page itself. Until there are some, there's
@@ -138,7 +139,7 @@ export const SermonGroup: React.FC<{
             <p className="uppercase">{label}</p>
           </>
         }
-        heading={name}
+        heading={curlyQuotes(name)}
       >
         {subtitle && <p className="text-body">{subtitle}</p>}
         {description && <p className="text-body-sm whitespace-pre-line">{description}</p>}

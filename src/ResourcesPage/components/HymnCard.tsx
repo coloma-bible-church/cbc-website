@@ -1,9 +1,10 @@
 'use client'
 
-import { ArrowUpRight, Music } from 'lucide-react'
+import { Music } from 'lucide-react'
 import Image from 'next/image'
 import React, { useEffect, useRef, useState } from 'react'
 
+import { LinkArrowIcon } from '@/components/Icons'
 import { cn } from '@/utilities/ui'
 
 import type { ResourcesHymn } from '../types'
@@ -48,7 +49,7 @@ export const HymnCard: React.FC<{ hymn: ResourcesHymn; className?: string }> = (
       target="_blank"
     >
       Watch on YouTube
-      <ArrowUpRight aria-hidden="true" className="size-3.5" />
+      <LinkArrowIcon size={10} />
       <span className="sr-only">(opens in a new tab)</span>
     </a>
   )

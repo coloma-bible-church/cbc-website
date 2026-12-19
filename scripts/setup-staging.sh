@@ -182,5 +182,8 @@ Done$([ "$dry" = true ] && echo ' (a dry run: nothing changed)'). Next:
        gh workflow run "Deploy to staging" --ref main -f ref=main -f refresh_data=true
   2. Open the address in the run's summary, and sign in at /admin as staging-admin@example.test or
      staging-editor@example.test, with the passwords in $accounts_file.
+  3. So that everyone else can sign in with their own account, by asking the staging site for a password
+     reset, have the Microsoft 365 admin run this once (docs/OPERATIONS.md, "Staging"):
+       pwsh -File scripts/setup-email.ps1 -Admin <their Microsoft 365 admin address> -Staging
 To try out a branch or pull request: gh workflow run "Deploy to staging" --ref main -f ref=<branch>
 EOF

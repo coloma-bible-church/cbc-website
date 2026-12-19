@@ -1,6 +1,7 @@
 import type { FieldHook, Payload } from 'payload'
 
 import type { Sermon, SermonAudio } from '@/payload-types'
+import { curlyQuotes } from '@/utilities/typography'
 
 import type { PodcastConfig } from './podcastConfig'
 import { recordingDate } from './recordingDate'
@@ -180,8 +181,8 @@ export function episodeDescription(episode: PodcastEpisode, config: PodcastConfi
   const kind = episode.service === 'sunday-school' ? 'A Sunday School lesson' : 'A sermon'
   const details = [
     episode.passageLabel && ` on ${episode.passageLabel}`,
-    episode.speaker && ` by ${episode.speaker}`,
-    episode.series && `, part of the series ${episode.series}`,
+    episode.speaker && ` by ${curlyQuotes(episode.speaker)}`,
+    episode.series && `, part of the series ${curlyQuotes(episode.series)}`,
   ]
     .filter(Boolean)
     .join('')
@@ -242,7 +243,8 @@ function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string
   // A recording without an address yet can't be an episode, as in toPodcastEpisode
   if (!audioPath) return ''
   const lines = [
-    element('title', episode.title),
+    // Titles and names as the site shows them
+    element('title', curlyQuotes(episode.title)),
     element('link', `${baseURL}${sermonPath(episode)}`),
     `<guid isPermaLink="false">${xml(episodeGuid(episode))}</guid>`,
     // RFC 2822 with a numeric zone, which validators prefer to "GMT"
@@ -252,7 +254,7 @@ function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string
     audio.duration ? element('itunes:duration', Math.round(audio.duration)) : '',
     element('itunes:explicit', String(config.explicit)),
     '<itunes:episodeType>full</itunes:episodeType>',
-    episode.speaker ? element('podcast:person', episode.speaker) : '',
+    episode.speaker ? element('podcast:person', curlyQuotes(episode.speaker)) : '',
   ].filter(Boolean)
   return `<item>\n${lines.map((line) => `      ${line}`).join('\n')}\n    </item>`
 }

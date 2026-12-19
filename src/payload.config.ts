@@ -175,8 +175,8 @@ export default buildConfig({
   // Contact page's message form (src/messages/endpoint.ts)
   endpoints: [googleStatusEndpoint, contactEndpoint],
   // On App Service, send through Microsoft 365 with the managed identity; on the staging site,
-  // never (src/email/adapter.ts). Elsewhere (local development), Payload logs each email's
-  // address and subject.
+  // only password resets (src/email/adapter.ts). Elsewhere (local development), Payload logs each
+  // email's address and subject.
   email: emailAdapter(),
   // The site and the admin use the REST and Local APIs; GraphQL is unused
   graphQL: {

@@ -535,7 +535,8 @@ describe('the activity log', () => {
         context: quiet(),
         ...asEditor(),
       })
-      expect(await newest()).toMatchObject({ action: 'created', title: 'red-square.png' })
+      // Stored as WebP (src/hooks/cleanUploadedPhoto.ts), so named so
+      expect(await newest()).toMatchObject({ action: 'created', title: 'red-square.webp' })
 
       const res = await send('PATCH', `/media/${media.id}`, { alt: 'A small red square' }, 'editor')
       expect(res.status).toBe(200)
