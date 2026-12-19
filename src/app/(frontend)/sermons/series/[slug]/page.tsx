@@ -11,6 +11,7 @@ import {
 } from '@/components/Sermons/SermonGroup'
 import { getSeries, type SearchParams } from '@/sermons/queries'
 import { SERIES_LIST_PATH, seriesPath } from '@/sermons/urls'
+import { decodeSlug } from '@/utilities/decodeSlug'
 
 const LABEL = 'Sermon series'
 
@@ -20,8 +21,11 @@ type Args = {
 }
 
 // The page and its metadata share one lookup, which for an unknown slug reaches the database.
-// Decoded to support slugs with special characters.
-const querySeries = cache(async (slug = '') => getSeries(decodeURIComponent(slug)))
+// Decoded to support slugs with special characters; an address that can't be decoded is no one's.
+const querySeries = cache(async (raw = '') => {
+  const slug = decodeSlug(raw)
+  return slug === null ? null : getSeries(slug)
+})
 
 export default async function SeriesPage({ params, searchParams }: Args) {
   const series = await querySeries((await params).slug)

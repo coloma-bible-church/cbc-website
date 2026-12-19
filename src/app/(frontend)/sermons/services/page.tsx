@@ -2,10 +2,11 @@ import type { Metadata } from 'next'
 
 import React from 'react'
 
-import { serviceName, sermonMetadata } from '@/components/Sermons/format'
+import { serviceName } from '@/components/Sermons/format'
 import { SermonIndex } from '@/components/Sermons/SermonIndex'
 import { getSermonFacets } from '@/sermons/queries'
 import { SERVICES_LIST_PATH, servicePath } from '@/sermons/urls'
+import { pageMetadata } from '@/utilities/pageMetadata'
 
 const TITLE = 'Sermons by service'
 
@@ -21,7 +22,7 @@ export default async function ServicesListPage() {
   return <SermonIndex empty="No sermons yet." entries={entries} title={TITLE} />
 }
 
-export const metadata: Metadata = sermonMetadata({
+export const metadata: Metadata = pageMetadata({
   title: TITLE,
   description: 'Sermons from Sunday School and the worship services at Coloma Bible Church.',
   path: SERVICES_LIST_PATH,

@@ -11,6 +11,7 @@ import {
 } from '@/components/Sermons/SermonGroup'
 import { getSpeaker, type SearchParams } from '@/sermons/queries'
 import { SPEAKERS_LIST_PATH, speakerPath } from '@/sermons/urls'
+import { decodeSlug } from '@/utilities/decodeSlug'
 import { curlyQuotes } from '@/utilities/typography'
 
 const LABEL = 'Speaker'
@@ -21,8 +22,11 @@ type Args = {
 }
 
 // The page and its metadata share one lookup, which for an unknown slug reaches the database.
-// Decoded to support slugs with special characters.
-const querySpeaker = cache(async (slug = '') => getSpeaker(decodeURIComponent(slug)))
+// Decoded to support slugs with special characters; an address that can't be decoded is no one's.
+const querySpeaker = cache(async (raw = '') => {
+  const slug = decodeSlug(raw)
+  return slug === null ? null : getSpeaker(slug)
+})
 
 export default async function SpeakerPage({ params, searchParams }: Args) {
   const speaker = await querySpeaker((await params).slug)

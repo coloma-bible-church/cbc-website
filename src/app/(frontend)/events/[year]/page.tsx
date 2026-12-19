@@ -8,9 +8,7 @@ import { CALENDAR_UNAVAILABLE } from '@/components/Events/EventList'
 import { PeriodNav } from '@/components/Events/PeriodNav'
 import { SubscribeLinks } from '@/components/Events/SubscribeLinks'
 import { WeeklyServices } from '@/components/Events/WeeklyServices'
-import { Hero } from '@/components/Hero'
-import { Section } from '@/components/Section'
-import { sermonMetadata } from '@/components/Sermons/format'
+import { InnerPage } from '@/components/InnerPage'
 import { type ArrangedEvents, combineMonths } from '@/events/arrange'
 import { monthLabel } from '@/events/group'
 import {
@@ -22,6 +20,7 @@ import {
   parseYear,
 } from '@/events/month'
 import { getEventYears, getMonthEvents } from '@/google/monthEvents'
+import { pageMetadata } from '@/utilities/pageMetadata'
 
 // Read from Google when asked (and cached), never while the site is built
 export const dynamic = 'force-dynamic'
@@ -60,71 +59,57 @@ export default async function EventsYearPage({ params }: Args) {
       : undefined
 
   return (
-    <>
-      <Hero
-        compact
-        eyebrow={
-          <nav aria-label="Breadcrumb">
-            <Link className="hover:underline" href={EVENTS_PATH}>
-              Events
-            </Link>
-          </nav>
-        }
-        heading={String(year)}
-        innerClassName="mx-auto w-full max-w-[48rem]"
-      >
-        <p>The church calendar for {year}. All times are Eastern.</p>
-      </Hero>
-
-      <Section band="off-white" className="pt-12 pb-14" spaced={false}>
-        <div className="mx-auto max-w-[48rem]">
-          <PeriodNav label="Years" next={yearLink(year + 1)} previous={yearLink(year - 1)} />
-          <SubscribeLinks className="mt-8" />
-          {arranged.some((month) => !month) && (
-            <p className="mt-8" role="status">
-              {CALENDAR_UNAVAILABLE}
-            </p>
-          )}
-          {yearly.weekly.length > 0 && (
-            <WeeklyServices
-              className="mt-10"
-              notMeeting={yearly.notMeeting}
-              now={now}
-              services={yearly.weekly}
-            />
-          )}
-          <ul className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 md:grid-cols-3">
-            {months.map((key, index) => {
-              const events = arranged[index]?.events
-              return (
-                <li key={key}>
-                  <h2 className="font-sans text-xl font-semibold leading-snug">
-                    <Link className="hover:underline" href={eventsMonthPath(key)}>
-                      {monthLabel(key).split(' ')[0]}
-                    </Link>
-                  </h2>
-                  {events && (
-                    <p className="mt-1 text-sm text-navy/75">
-                      {count(
-                        events.filter((event) => !event.canceled).length,
-                        yearly.weekly.length > 0,
-                      )}
-                    </p>
+    <InnerPage
+      breadcrumbs={[{ href: EVENTS_PATH, label: 'Events' }]}
+      intro={<p>The church calendar for {year}. All times are Eastern.</p>}
+      title={String(year)}
+      width="narrow"
+    >
+      <PeriodNav label="Years" next={yearLink(year + 1)} previous={yearLink(year - 1)} />
+      <SubscribeLinks className="mt-8" />
+      {arranged.some((month) => !month) && (
+        <p className="mt-8" role="status">
+          {CALENDAR_UNAVAILABLE}
+        </p>
+      )}
+      {yearly.weekly.length > 0 && (
+        <WeeklyServices
+          className="mt-10"
+          notMeeting={yearly.notMeeting}
+          now={now}
+          services={yearly.weekly}
+        />
+      )}
+      <ul className="mt-10 grid gap-x-6 gap-y-8 sm:grid-cols-2 md:grid-cols-3">
+        {months.map((key, index) => {
+          const events = arranged[index]?.events
+          return (
+            <li key={key}>
+              <h2 className="font-sans text-xl font-semibold leading-snug">
+                <Link className="hover:underline" href={eventsMonthPath(key)}>
+                  {monthLabel(key).split(' ')[0]}
+                </Link>
+              </h2>
+              {events && (
+                <p className="mt-1 text-sm text-navy/75">
+                  {count(
+                    events.filter((event) => !event.canceled).length,
+                    yearly.weekly.length > 0,
                   )}
-                </li>
-              )
-            })}
-          </ul>
-        </div>
-      </Section>
-    </>
+                </p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+    </InnerPage>
   )
 }
 
 export async function generateMetadata({ params }: Args): Promise<Metadata> {
   const found = await findYear((await params).year)
   if (!found) return {}
-  return sermonMetadata({
+  return pageMetadata({
     title: `Events, ${found.year}`,
     description: `The weekly services and events at Coloma Bible Church in ${found.year}, month by month.`,
     path: eventsYearPath(found.year),

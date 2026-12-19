@@ -43,6 +43,9 @@ export const speakerPath = (speaker: { slug?: string | null }) =>
   `/sermons/speakers/${speaker.slug}`
 export const servicePath = (service: Service) => `/sermons/services/${service}`
 
+/** The Sermons page: the latest sermon, then all of them, searchable */
+export const SERMONS_PATH = '/sermons'
+
 // The lists of the series, speakers and services that have sermons
 export const SERIES_LIST_PATH = '/sermons/series'
 export const SPEAKERS_LIST_PATH = '/sermons/speakers'
