@@ -134,7 +134,7 @@ describe('HymnsBand', () => {
 })
 
 describe('BulletinsBand', () => {
-  it('has an h2, a link to each PDF in order, and the See All Bulletins button', () => {
+  it('has an h2, a link to each PDF in order, and the View All Bulletins button', () => {
     const { container } = render(
       createElement(BulletinsBand, {
         content: bulletins(['Sunday, December 13, 2026', 'Sunday, December 6, 2026']),
@@ -147,10 +147,17 @@ describe('BulletinsBand', () => {
       '/bulletins/2026-12-13.pdf',
       '/bulletins/2026-12-06.pdf',
     ])
-    expect(items[0].textContent).toContain('Sunday, December 13, 2026')
-    expect(screen.getByRole('link', { name: 'See All Bulletins' }).getAttribute('href')).toBe(
+    // Named as everywhere else, by the label the Bulletins page and the home page use
+    expect(items.map((a) => a.textContent)).toEqual([
+      'Sunday, December 13, 2026 bulletin (PDF)',
+      'Sunday, December 6, 2026 bulletin (PDF)',
+    ])
+    expect(items[0].querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
+    // The frames' verb, as the home page's View All Sermons
+    expect(screen.getByRole('link', { name: 'View All Bulletins' }).getAttribute('href')).toBe(
       '/bulletins',
     )
+    expect(screen.queryByRole('link', { name: 'See All Bulletins' })).toBeNull()
   })
 
   it('shows each bulletin’s first page, or the icon for one without a preview yet', () => {
@@ -205,6 +212,6 @@ describe('BulletinsBand', () => {
         .className.split(' '),
     ).toContain('text-balance')
     expect(screen.getAllByRole('link')).toHaveLength(1)
-    expect(screen.getByRole('link', { name: 'See All Bulletins' })).toBeTruthy()
+    expect(screen.getByRole('link', { name: 'View All Bulletins' })).toBeTruthy()
   })
 })
