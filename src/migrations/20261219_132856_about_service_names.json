@@ -3186,6 +3186,42 @@
           "primaryKey": false,
           "notNull": false
         },
+        "sizes_w1200_url": {
+          "name": "sizes_w1200_url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1200_width": {
+          "name": "sizes_w1200_width",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1200_height": {
+          "name": "sizes_w1200_height",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1200_mime_type": {
+          "name": "sizes_w1200_mime_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1200_filesize": {
+          "name": "sizes_w1200_filesize",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1200_filename": {
+          "name": "sizes_w1200_filename",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
         "sizes_large_url": {
           "name": "sizes_large_url",
           "type": "varchar",
@@ -3218,6 +3254,42 @@
         },
         "sizes_large_filename": {
           "name": "sizes_large_filename",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1600_url": {
+          "name": "sizes_w1600_url",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1600_width": {
+          "name": "sizes_w1600_width",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1600_height": {
+          "name": "sizes_w1600_height",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1600_mime_type": {
+          "name": "sizes_w1600_mime_type",
+          "type": "varchar",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1600_filesize": {
+          "name": "sizes_w1600_filesize",
+          "type": "numeric",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "sizes_w1600_filename": {
+          "name": "sizes_w1600_filename",
           "type": "varchar",
           "primaryKey": false,
           "notNull": false
@@ -3416,11 +3488,41 @@
           "method": "btree",
           "with": {}
         },
+        "media_sizes_w1200_sizes_w1200_filename_idx": {
+          "name": "media_sizes_w1200_sizes_w1200_filename_idx",
+          "columns": [
+            {
+              "expression": "sizes_w1200_filename",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
         "media_sizes_large_sizes_large_filename_idx": {
           "name": "media_sizes_large_sizes_large_filename_idx",
           "columns": [
             {
               "expression": "sizes_large_filename",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "media_sizes_w1600_sizes_w1600_filename_idx": {
+          "name": "media_sizes_w1600_sizes_w1600_filename_idx",
+          "columns": [
+            {
+              "expression": "sizes_w1600_filename",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
