@@ -36,6 +36,7 @@ import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
 import { getServerSideURL } from './utilities/getURL'
 import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
 import { SITE_NAME } from './utilities/siteName'
+import { CLOCK_PATTERN } from './utilities/clock'
 import { emailAdapter } from './email/adapter'
 import { snapshotBulletinTask } from './bulletins/snapshot'
 import { bulletinPreviewsTask } from './bulletins/preview/backfill'
@@ -128,6 +129,8 @@ function onlyRolesLockDocuments(config: SanitizedConfig): SanitizedConfig {
 
 export default buildConfig({
   admin: {
+    // A document's Created and Updated, in lists and beside it, with the time as the site writes one
+    dateFormat: `MMMM d, yyyy, ${CLOCK_PATTERN}`,
     components: {
       // A line above the sign-in form
       beforeLogin: ['@/components/BeforeLogin'],

@@ -2,6 +2,7 @@ import type { Access, CollectionConfig, Where } from 'payload'
 
 import { hiddenUnlessReader } from '../access/byRole'
 import { canRead, hasRole, isAdmin, type Slug, type WithRoles } from '../access/roles'
+import { CLOCK_PATTERN } from '../utilities/clock'
 import { ACTIONS, AUDIENCES } from './actions'
 import { ACTIVITY_SLUG } from './record'
 
@@ -69,7 +70,7 @@ export const activityCollection = (
       index: true,
       admin: {
         ...recorded,
-        date: { pickerAppearance: 'dayAndTime', displayFormat: 'MMM d, yyyy h:mm a' },
+        date: { pickerAppearance: 'dayAndTime', displayFormat: `MMM d, yyyy, ${CLOCK_PATTERN}` },
       },
     },
     {

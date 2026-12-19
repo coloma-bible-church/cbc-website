@@ -3,6 +3,7 @@ import type { CollectionConfig, FieldAccess } from 'payload'
 import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
 import { MAX_LENGTH } from '../messages/form'
+import { CLOCK_PATTERN } from '../utilities/clock'
 
 // What the visitor sent, kept as they sent it: staff read it, and only tick Replied
 const sent: { access: { update: FieldAccess } } = { access: { update: () => false } }
@@ -44,7 +45,7 @@ export const Messages: CollectionConfig<'messages'> = {
       admin: {
         readOnly: true,
         position: 'sidebar',
-        date: { pickerAppearance: 'dayAndTime', displayFormat: 'MMM d, yyyy h:mm a' },
+        date: { pickerAppearance: 'dayAndTime', displayFormat: `MMM d, yyyy, ${CLOCK_PATTERN}` },
       },
     },
     {

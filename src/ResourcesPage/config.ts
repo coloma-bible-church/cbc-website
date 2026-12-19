@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
+import { SNAPSHOT_WINDOW } from '@/bulletins/sunday'
 import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { RESOURCES_DEFAULTS, RESOURCES_DESCRIPTION } from './defaults'
 
@@ -59,7 +60,7 @@ export const ResourcesPage: GlobalConfig = {
           label: 'Latest bulletins',
           description:
             'The orange band at the bottom. The bulletins in it are the three newest in ' +
-            'Bulletins, saved from the Google Doc every Sunday at 10:30 am.',
+            `Bulletins, saved from the Google Doc every Sunday ${SNAPSHOT_WINDOW}.`,
           fields: [
             {
               name: 'heading',

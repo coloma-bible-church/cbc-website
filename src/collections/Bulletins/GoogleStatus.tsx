@@ -7,10 +7,8 @@ import {
   bulletinTitle,
   lastSnapshotSunday,
   nextSnapshotSunday,
-  SNAPSHOT_FROM,
-  SNAPSHOT_UNTIL,
+  SNAPSHOT_WINDOW,
 } from '@/bulletins/sunday'
-import { formatTimeOfDay } from '@/google/events'
 import { getGoogleStatus, type GoogleCheck, type GoogleStatus as Status } from '@/google/status'
 
 import './GoogleStatus.scss'
@@ -87,8 +85,7 @@ export async function GoogleStatus({
         <>
           <p className={`${baseClass}__help`}>
             {status.configured
-              ? 'The website saves the bulletin Doc here as a PDF every Sunday between ' +
-                `${formatTimeOfDay(SNAPSHOT_FROM)} and ${formatTimeOfDay(SNAPSHOT_UNTIL)}. ` +
+              ? `The website saves the bulletin Doc here as a PDF every Sunday ${SNAPSHOT_WINDOW}. ` +
                 `The next is ${bulletinTitle(nextSnapshotSunday(now))}.`
               : 'Bulletins aren’t saved from Google on this copy of the website: upload them here.'}
           </p>

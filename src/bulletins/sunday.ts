@@ -2,6 +2,7 @@
 // The server runs in UTC, so nothing here uses the computer's own time zone.
 
 import { TIME_ZONE, addDays, fromLocal, localDate } from '@/sermons/services'
+import { formatTimeOfDay } from '@/utilities/clock'
 
 /**
  * A bulletin's Sunday is stored as noon in Coloma that day (12:00 Eastern, 16:00 or 17:00 UTC).
@@ -14,6 +15,12 @@ export const SUNDAY_TIME = '12:00'
 // 5 minutes until it works
 export const SNAPSHOT_FROM = '10:30'
 export const SNAPSHOT_UNTIL = '12:00'
+
+/**
+ * When the snapshot is taken, as the admin's help says it everywhere: "between 10:30 am and
+ * 12:00 pm", following "every Sunday"
+ */
+export const SNAPSHOT_WINDOW = `between ${formatTimeOfDay(SNAPSHOT_FROM)} and ${formatTimeOfDay(SNAPSHOT_UNTIL)}`
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 

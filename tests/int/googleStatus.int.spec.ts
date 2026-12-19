@@ -267,11 +267,14 @@ describe('checkGoogleStatus', () => {
   })
 })
 
-// Between 10:30 and noon in Coloma (SNAPSHOT_FROM and SNAPSHOT_UNTIL), as the site writes times
-const SNAPSHOT_WINDOW = 'between 10:30\u00a0am and 12:00\u00a0pm'
-
 describe('when the weekly snapshot is taken', () => {
+  it('is said from SNAPSHOT_FROM and SNAPSHOT_UNTIL, as the site writes times', async () => {
+    const { SNAPSHOT_WINDOW } = await import('@/bulletins/sunday')
+    expect(SNAPSHOT_WINDOW).toBe('between 10:30\u00a0am and 12:00\u00a0pm')
+  })
+
   it('is said the same way above the list of bulletins and in the list’s help', async () => {
+    const { SNAPSHOT_WINDOW } = await import('@/bulletins/sunday')
     const { GoogleStatus } = await import('@/collections/Bulletins/GoogleStatus')
     // No database here: last Sunday's bulletin just can't be found
     const payload = {
