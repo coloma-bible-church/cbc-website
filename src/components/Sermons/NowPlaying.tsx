@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import React, { useRef } from 'react'
+import React from 'react'
 
 import { ThinCloseIcon } from '@/components/Icons'
 import { cn } from '@/utilities/ui'
@@ -23,22 +23,14 @@ import { SermonPlayButton } from './SermonPlayButton'
  */
 export const NowPlaying: React.FC = () => {
   const track = useNowPlaying()
-  const bar = useRef<HTMLElement>(null)
   if (!track) return null
-
-  const closeBar = () => {
-    const hadFocus = bar.current?.contains(document.activeElement)
-    close()
-    // The keyboard was in the bar, which goes: it moves to the page's content, which stays put
-    if (hadFocus) document.getElementById('main-content')?.focus({ preventScroll: true })
-  }
 
   return (
     <section
       aria-label="Now playing"
       className="band-navy sticky bottom-0 z-30 border-t border-white/15 bg-navy pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-6px_24px_rgb(26_48_73/0.2)] print:hidden"
+      // close() (./player.ts) moves the keyboard out of the bar by this, as the bar goes
       data-now-playing=""
-      ref={bar}
     >
       <div className="container grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 md:flex md:gap-x-5 md:py-3">
         <SermonPlayButton
@@ -50,9 +42,19 @@ export const NowPlaying: React.FC = () => {
           title={track.title}
         />
         <div className="min-w-0 md:w-44 md:shrink-0 lg:w-64 xl:w-80">
-          <p className="truncate font-heading text-sm leading-snug font-semibold md:text-base">
+          {/* The link cuts a long title short itself: inside a paragraph that did, its focus
+              outline (outside it) was cut off too */}
+          <p
+            className={cn(
+              'font-heading text-sm leading-snug font-semibold md:text-base',
+              !track.href && 'truncate',
+            )}
+          >
             {track.href ? (
-              <Link className="hover:underline" href={track.href}>
+              <Link
+                className="inline-block max-w-full truncate align-top hover:underline"
+                href={track.href}
+              >
                 {track.title}
               </Link>
             ) : (
@@ -68,7 +70,7 @@ export const NowPlaying: React.FC = () => {
         <SermonControls className="col-span-3 row-start-2 md:flex-1" track={track} />
         <button
           className={cn(ICON_BUTTON, 'col-start-3 row-start-1')}
-          onClick={closeBar}
+          onClick={close}
           type="button"
         >
           <ThinCloseIcon />

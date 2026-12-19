@@ -56,8 +56,17 @@ let audio: HTMLAudioElement | undefined
 let loaded: (Track & { key?: string; duration: number }) | undefined
 /** Whether the now-playing bar shows: from a sermon's first play until the visitor closes it */
 let barOpen = false
-/** Where to start the loaded sermon once the browser knows its length, when resuming it */
+/**
+ * Where to start the loaded sermon once the browser knows its length: where it was left, or a place
+ * chosen on its slider or skip buttons
+ */
 let resumeAt = 0
+/**
+ * Whether that place was chosen. One chosen past the recording's end (the slider's end is the
+ * site's length until then, which can be a little more) goes to its end; one remembered past it,
+ * from before the recording was replaced, is forgotten.
+ */
+let chosen = false
 /** Whole seconds into the loaded sermon, as its time left shows it */
 let second = 0
 /** Seconds into it as its ring was last drawn */
@@ -111,15 +120,19 @@ function savePlace() {
 
 /** Where a sermon is, `position` being where the loaded one is up to as the caller shows it */
 function progressOf(src: string, position: number): Progress {
+  const key = recordingKey(src)
+  const left = key ? rememberedProgress(remembered().get(key)) : NOT_STARTED
   if (audio && loaded?.src === src) {
     const duration = Math.round(lengthOf(audio))
     if (!audio.paused) return { status: 'playing', position, duration }
     if (audio.ended) return { status: 'played', position: duration, duration }
-    // Paused before it got anywhere (or it couldn't play): as if it weren't loaded
-    if (position >= 1) return { status: 'paused', position, duration }
+    // Paused before it got anywhere (a click by mistake, or it couldn't play) is as if it weren't
+    // loaded; but one started before was taken back to the start, and resumes from there
+    if (position >= 1 || (left.status === 'started' && !audio.error)) {
+      return { status: 'paused', position, duration }
+    }
   }
-  const key = recordingKey(src)
-  return key ? rememberedProgress(remembered().get(key)) : NOT_STARTED
+  return left
 }
 
 /**
@@ -266,8 +279,9 @@ function player(): HTMLAudioElement {
     element.addEventListener(type, () => sync(true))
   }
   element.addEventListener('loadedmetadata', () => {
-    // Resuming: start where they left off, now the browser can go there
-    if (resumeAt && resumeAt < lengthOf(element)) element.currentTime = resumeAt
+    // Resuming, or going to a place chosen before: start there, now the browser can go there
+    const length = lengthOf(element)
+    if (resumeAt && (chosen || resumeAt < length)) element.currentTime = Math.min(resumeAt, length)
     resumeAt = 0
     sync(true)
   })
@@ -296,8 +310,11 @@ function player(): HTMLAudioElement {
     element.pause()
     sync(true)
   })
+  // 'playing' as well as 'play': the system counts on from the position it's given, so it's given
+  // it again when the audio really starts, after loading and after any stall
   for (const type of [
     'play',
+    'playing',
     'pause',
     'seeked',
     'loadedmetadata',
@@ -327,6 +344,7 @@ function load(track: Track, from?: number) {
   const before = progressOf(track.src, 0)
   loaded = { ...track, key: recordingKey(track.src), duration: track.duration || before.duration }
   resumeAt = from ?? (before.status === 'started' ? before.position : 0)
+  chosen = from !== undefined
   second = Math.floor(resumeAt)
   drawn = saved = resumeAt
   element.src = track.src
@@ -359,15 +377,19 @@ export function seek(track: Track, seconds: number) {
   const length = lengthOf(element)
   const to = Math.max(0, length ? Math.min(seconds, length) : seconds)
   // Still loading: it goes there once the browser knows the length (loadedmetadata, above)
-  if (Number.isNaN(element.duration)) resumeAt = to
-  else element.currentTime = to
+  if (Number.isNaN(element.duration)) {
+    resumeAt = to
+    chosen = true
+  } else {
+    element.currentTime = to
+  }
   sync(true)
   updateSession(element)
 }
 
 /**
- * Back or forward from where the sermon is: the loaded one's place, or where any other was left (a
- * finished one counts from the start, as it starts again)
+ * Back or forward from where the sermon is, as its slider shows it: the loaded one's place, or
+ * where any other was left (the end of a finished one, as when it has just finished playing)
  */
 export function skip(track: Track, by: number) {
   let from = 0
@@ -376,6 +398,7 @@ export function skip(track: Track, by: number) {
   } else {
     const left = progressOf(track.src, 0)
     if (left.status === 'started') from = left.position
+    else if (left.status === 'played') from = left.duration
   }
   seek(track, from + by)
 }
@@ -392,8 +415,9 @@ export function startOver(track: Track) {
 }
 
 /**
- * The bar's Close: stops the sermon and hides the bar. Its place is saved first, so its play button
- * and Resume carry on from there; unloading it lets the system's media controls go too.
+ * The bar's Close, and the system's Stop: stops the sermon and hides the bar. Its place is saved
+ * first, so its play button and Resume carry on from there; unloading it lets the system's media
+ * controls go too.
  */
 export function close() {
   if (!audio) return
@@ -406,6 +430,10 @@ export function close() {
   element.removeAttribute('src')
   element.load()
   clearSession()
+  // The keyboard was in the bar, which goes: it moves to the page's content, which stays put
+  if (document.activeElement?.closest('[data-now-playing]')) {
+    document.getElementById('main-content')?.focus({ preventScroll: true })
+  }
   notify()
 }
 
@@ -454,9 +482,9 @@ function snapshot(src: string | undefined, cadence: keyof typeof shown): Progres
  * Where a sermon is up to. With `second` it follows a playing sermon every second, for the time
  * left; with `ring`, only when the ring needs drawing again; with `place`, every second too, for
  * the seek slider, which shows the loaded sermon exactly where it is (even paused at 0:00, where
- * the cards show it as if it weren't loaded). The server, and the first render in the browser,
- * always say it hasn't started, so every visitor gets the same HTML: what the browser remembers
- * shows once the page is interactive.
+ * the cards show one not started before as if it weren't loaded). The server, and the first render
+ * in the browser, always say it hasn't started, so every visitor gets the same HTML: what the
+ * browser remembers shows once the page is interactive.
  */
 export const useProgress = (src: string | undefined, cadence: keyof typeof shown) =>
   useSyncExternalStore(

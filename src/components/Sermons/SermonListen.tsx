@@ -1,7 +1,7 @@
 'use client'
-import React, { useSyncExternalStore } from 'react'
+import React, { useCallback, useEffect, useRef, useSyncExternalStore } from 'react'
 
-import type { Track } from './player'
+import { seek, type Track } from './player'
 import { SermonControls } from './SermonControls'
 import { SermonPlayButton } from './SermonPlayButton'
 
@@ -11,7 +11,8 @@ import { SermonPlayButton } from './SermonPlayButton'
  * up to, playing from a card or left to resume, and only one sermon ever plays.
  *
  * Until the page is interactive, and without JavaScript, it's the browser's own player instead,
- * of the stored file (`fallback`), which doesn't use or change the remembered place.
+ * of the stored file (`fallback`), which doesn't use or change the remembered place. Whatever it's
+ * playing as the page becomes interactive carries on in the site's player, from there.
  */
 export const SermonListen: React.FC<{
   /** The stored file's own address, for the browser's player */
@@ -25,6 +26,23 @@ export const SermonListen: React.FC<{
     () => true,
     () => false,
   )
+  const latest = useRef(track)
+  useEffect(() => {
+    latest.current = track
+  })
+  // The browser pauses a player taken off the page, as its own is once the page is interactive, so
+  // a visitor who pressed play on it before then would hear it stop. As it goes, the site's player
+  // takes over where it's up to (a recording at either address is the same), once React has
+  // finished changing the page.
+  const handOver = useCallback((native: HTMLAudioElement | null) => {
+    if (!native) return
+    return () => {
+      if (native.paused) return
+      const at = native.currentTime
+      native.pause()
+      queueMicrotask(() => seek(latest.current, at))
+    }
+  }, [])
 
   if (!ready) {
     return (
@@ -34,6 +52,7 @@ export const SermonListen: React.FC<{
         className="w-full"
         controls
         preload="none"
+        ref={handOver}
         src={fallback}
       >
         {download && <a href={download}>Download the recording</a>}

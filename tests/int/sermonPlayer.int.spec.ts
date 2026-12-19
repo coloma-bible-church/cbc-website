@@ -233,6 +233,106 @@ describe('the sermon player', () => {
     expect(slider().getAttribute('aria-valuetext')).toBe('10:00 of 45:00')
   })
 
+  // The slider's end, before the recording says how long it is, is the site's length, which can
+  // be a little more than the recording's: a place there was dropped, and it played from 0:00
+  it('goes to the end when the slider is taken there before the recording’s length is known', () => {
+    player()
+    fireEvent.change(slider(), { target: { value: '2700' } })
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(2700)
+  })
+
+  it('goes no further than the recording’s end, when it’s shorter than the site says', () => {
+    player()
+    fireEvent.change(slider(), { target: { value: '2660' } })
+    FakeAudio.last.duration = 2640
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(2640)
+  })
+
+  it('goes where the slider is taken while the recording is still loading', () => {
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Play Grace' }))
+    fireEvent.change(slider(), { target: { value: '2700' } })
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(2700)
+    expect(FakeAudio.last.paused).toBe(false)
+  })
+
+  it('forgets a remembered place past the end of a recording that has since been replaced', () => {
+    remember({ v: 1, s: [[ID, 2000, 2700]] })
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Resume Grace at 33:20' }))
+    FakeAudio.last.duration = 1500
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(0)
+  })
+
+  // It offered Resume at the place remembered before (8:20), and played from 0:00
+  it('resumes from the start when it was taken back there, as its slider shows', () => {
+    remember({ v: 1, s: [[ID, 432, 2700]] })
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Resume Grace at 7:12' }))
+    FakeAudio.last.playTo(500, 2700)
+    fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 500, 2700]] })
+
+    fireEvent.change(slider(), { target: { value: '0' } })
+    expect(slider().getAttribute('aria-valuetext')).toBe('0:00 of 45:00')
+    fireEvent.click(onPage().getByRole('button', { name: 'Resume Grace at 0:00' }))
+    expect(FakeAudio.last.paused).toBe(false)
+    expect(FakeAudio.last.currentTime).toBe(0)
+  })
+
+  it('resumes from the start when it was skipped back there', () => {
+    remember({ v: 1, s: [[ID, 432, 2700]] })
+    player()
+    fireEvent.click(onPage().getByRole('button', { name: 'Start over' }))
+    FakeAudio.last.playTo(12, 2700)
+    fireEvent.click(onPage().getByRole('button', { name: 'Pause Grace' }))
+    fireEvent.click(onPage().getByRole('button', { name: 'Back 15 seconds' }))
+    expect(slider().getAttribute('aria-valuetext')).toBe('0:00 of 45:00')
+    expect(onPage().getByRole('button', { name: 'Resume Grace at 0:00' })).toBeTruthy()
+  })
+
+  // Back 15 seconds started it from 0:00, though its slider showed it at the end
+  it('skips from the end of a sermon it remembers finishing, where its slider shows it', () => {
+    remember({ v: 1, s: [[ID, 2690, 2700]] })
+    player()
+    expect(slider().getAttribute('aria-valuetext')).toBe('45:00 of 45:00')
+    fireEvent.click(onPage().getByRole('button', { name: 'Back 15 seconds' }))
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(2685)
+    expect(FakeAudio.last.paused).toBe(false)
+  })
+
+  // The browser pauses a player taken off the page, as the browser's own is once the page is
+  // interactive: what was playing stopped, and its place was lost
+  it('carries on with what the browser’s own player was playing as the page becomes interactive', async () => {
+    const element = page()
+    let native: HTMLAudioElement | null = null
+    const errors = await hydrate(element, renderToString(element), (container) => {
+      native = container.querySelector('audio')
+      // Playing, 42 seconds in (jsdom's audio element can't play)
+      Object.defineProperties(native!, {
+        paused: { configurable: true, value: false },
+        currentTime: { configurable: true, value: 42 },
+        pause: { configurable: true, value: vi.fn() },
+      })
+    })
+    expect(errors).toEqual([])
+    expect(document.querySelector('audio')).toBeNull()
+    expect(native!.pause).toHaveBeenCalled()
+    expect(onPage().getByRole('button', { name: 'Pause Grace' })).toBeTruthy()
+    expect(FakeAudio.last.src).toBe(SRC)
+    FakeAudio.last.duration = 2700
+    FakeAudio.last.fire('loadedmetadata')
+    expect(FakeAudio.last.currentTime).toBe(42)
+  })
+
   it('starts over from 0:00, forgetting nothing until the new listen counts', () => {
     remember({ v: 1, s: [[ID, 432, 2700]] })
     player()
@@ -266,11 +366,19 @@ describe('the sermon player', () => {
 
 const hydrated: Root[] = []
 
-/** Hydrates the server's HTML as the browser would, and returns any mismatch React reports */
-async function hydrate(element: ReactElement, html: string) {
+/**
+ * Hydrates the server's HTML as the browser would, and returns any mismatch React reports. `before`
+ * gets the page as the browser shows it before then, as a visitor might use it.
+ */
+async function hydrate(
+  element: ReactElement,
+  html: string,
+  before?: (container: HTMLElement) => void,
+) {
   const container = document.createElement('div')
   container.innerHTML = html
   document.body.append(container)
+  before?.(container)
   const errors: unknown[] = []
   const consoleError = vi.spyOn(console, 'error').mockImplementation((...args) => {
     errors.push(args)

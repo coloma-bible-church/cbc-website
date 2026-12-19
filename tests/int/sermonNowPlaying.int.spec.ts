@@ -1,4 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { createElement, type ReactNode } from 'react'
 import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -61,6 +63,11 @@ const visible = (element: Element | null | undefined) => {
 }
 const details = (title = TITLE) => visible(screen.getByTestId(title).querySelector('p'))
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+/** Moves the keyboard to `element`, as the Tab key does (a click or a script's focus() isn't it) */
+const tabTo = (element: HTMLElement) => {
+  fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Tab' })
+  act(() => element.focus())
+}
 
 /** Plays the sermon from its card, and on to `seconds` */
 const playFromCard = (seconds = 378) => {
@@ -238,6 +245,67 @@ describe('the now-playing bar', () => {
     expect(details()).toBe('18 min left · Resume')
   })
 
+  // Screen readers read out a focused slider's value whenever it changes: every second, as it was
+  it('moves the slider on only once a minute while the keyboard is on it', () => {
+    render(site(card()))
+    playFromCard()
+    tabTo(slider())
+    for (let time = 379; time < 438; time++) FakeAudio.last.playTo(time)
+    expect(slider().getAttribute('aria-valuetext')).toBe('6:18 of 25:00')
+    expect((slider() as HTMLInputElement).value).toBe('378')
+    // The times beside it still count every second
+    expect(visible(slider().parentElement)).toBe('7:17−17:43')
+    FakeAudio.last.playTo(438)
+    expect(slider().getAttribute('aria-valuetext')).toBe('7:18 of 25:00')
+
+    // A key moves it from where the sermon really is, and it says so at once
+    FakeAudio.last.playTo(450)
+    fireEvent.keyDown(slider(), { key: 'ArrowRight' })
+    expect((slider() as HTMLInputElement).value).toBe('450')
+    fireEvent.change(slider(), { target: { value: '451' } })
+    expect(FakeAudio.last.currentTime).toBe(451)
+    expect(slider().getAttribute('aria-valuetext')).toBe('7:31 of 25:00')
+
+    // Taken back (by a media key), it says so at once too
+    FakeAudio.last.playTo(300)
+    expect(slider().getAttribute('aria-valuetext')).toBe('5:00 of 25:00')
+
+    // Paused (by a media key), it's exact, and it's held from there once it plays again
+    FakeAudio.last.playTo(310)
+    FakeAudio.last.pause()
+    expect(slider().getAttribute('aria-valuetext')).toBe('5:10 of 25:00')
+    FakeAudio.last.play()
+    FakeAudio.last.playTo(311)
+    expect(slider().getAttribute('aria-valuetext')).toBe('5:10 of 25:00')
+
+    // Away from it, it follows the sermon every second again
+    tabTo(inBar().getByRole('button', { name: 'Start over' }))
+    FakeAudio.last.playTo(312)
+    expect(slider().getAttribute('aria-valuetext')).toBe('5:12 of 25:00')
+  })
+
+  it('moves the slider every second with the mouse or a finger on it', () => {
+    render(site(card()))
+    playFromCard()
+    // A click's focus, not the keyboard's
+    act(() => slider().focus())
+    FakeAudio.last.playTo(379)
+    expect(slider().getAttribute('aria-valuetext')).toBe('6:19 of 25:00')
+  })
+
+  // Inside the paragraph that cut a long title short, the link's focus outline was cut off too
+  it('keeps its title link’s focus outline clear of anything that clips it', () => {
+    render(site(card()))
+    playFromCard()
+    const link = inBar().getByRole('link', { name: TITLE })
+    // The link cuts a long title short itself
+    expect(link.classList.contains('truncate')).toBe(true)
+    for (let parent = link.parentElement; parent; parent = parent.parentElement) {
+      expect(parent.className).not.toMatch(/\b(truncate|overflow-(hidden|clip))\b/)
+      if (parent === bar()) break
+    }
+  })
+
   it('names every control for what it does, in an order that follows the bar', () => {
     render(site(card()))
     playFromCard()
@@ -352,6 +420,26 @@ describe('the lock screen and media keys (the Media Session API)', () => {
     expect(session.playbackState).toBe('paused')
   })
 
+  // The system counts on from the position it was given: from when the play button was pressed, it
+  // ran ahead of the audio by however long it took to load, and by every stall after
+  it('tells the system where it is once it really plays, after loading or a stall', () => {
+    render(site(card()))
+    playFromCard()
+    FakeAudio.last.currentTime = 400
+    FakeAudio.last.fire('playing')
+    expect(position()).toEqual({ duration: 1500, playbackRate: 1, position: 400 })
+  })
+
+  // Only the bar's own Close moved the keyboard out of the bar, which left it nowhere
+  it('moves the keyboard to the page when Stop closes the bar it was in', () => {
+    render(site(card()))
+    playFromCard()
+    inBar().getByRole('button', { name: 'Back 15 seconds' }).focus()
+    press('stop')
+    expect(bar()).toBeNull()
+    expect(document.activeElement?.id).toBe('main-content')
+  })
+
   it('answers the media keys and lock screen buttons', () => {
     render(site(card()))
     playFromCard()
@@ -394,5 +482,43 @@ describe('the lock screen and media keys (the Media Session API)', () => {
     playFromCard()
     expect(bar()).toBeTruthy()
     expect(session.setActionHandler).not.toHaveBeenCalled()
+  })
+})
+
+describe('the seek slider’s look', () => {
+  const css = readFileSync(path.resolve(process.cwd(), 'src/app/(frontend)/globals.css'), 'utf8')
+  /** The rules inside each `@media (forced-colors: active)` block */
+  const forcedColors = [...css.matchAll(/@media \(forced-colors: active\) \{([\s\S]*?)\n\}/g)]
+    .map(([, rules]) => rules)
+    .join('\n')
+  const rule = (rules: string, selector: string) =>
+    rules.match(
+      new RegExp(`(?:^|\\n)\\s*${selector.replace(/[.:()]/g, '\\$&')} \\{([^}]*)\\}`),
+    )?.[1]
+
+  // High contrast mode draws backgrounds in its own colors and gradients not at all, which left no
+  // track, fill or thumb to see
+  it('is drawn in the system’s colors in high contrast mode', () => {
+    for (const part of [
+      '.seek-slider::-webkit-slider-runnable-track',
+      '.seek-slider::-webkit-slider-thumb',
+      '.seek-slider::-moz-range-track',
+      '.seek-slider::-moz-range-progress',
+      '.seek-slider::-moz-range-thumb',
+    ]) {
+      const declarations = rule(forcedColors, part)
+      expect(declarations, part).toMatch(/background: [^;]*\b(Highlight|CanvasText)\b/)
+      expect(declarations, part).toContain('forced-color-adjust: none')
+    }
+    expect(rule(forcedColors, '.seek-slider::-webkit-slider-runnable-track')).toMatch(
+      /Highlight var\(--played, 0%\),\s*CanvasText var\(--played, 0%\)/,
+    )
+  })
+
+  // The focus outline, outside the slider, covered the tops of the times under it
+  it('draws its focus outline inside itself, clear of the times under it', () => {
+    expect(rule(css, '.seek-slider:focus-visible')).toContain('outline-offset: -3px')
+    // And the thumb stays inside it at either end
+    expect(rule(css, '.seek-slider')).toContain('padding-inline: 4px')
   })
 })
