@@ -1,7 +1,8 @@
 // Finds web addresses in an event's plain-text description so the page can link them.
 export type TextPart = { text: string; href?: string }
 
-const URL_PATTERN = /https?:\/\/[^\s<>"']+/gi
+// An address ends before a quote, straight or curly: the description's own, around or after it
+const URL_PATTERN = /https?:\/\/[^\s<>"'“”‘’]+/gi
 // Punctuation that ends a sentence rather than an address
 const TRAILING = /[.,;:!?)\]}]+$/
 
