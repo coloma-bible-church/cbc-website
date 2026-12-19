@@ -5,6 +5,7 @@ import { BULLETINS_PATH } from '@/bulletins/paths'
 import { BulletinPage } from '@/components/BulletinPage'
 import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
 import { Section } from '@/components/Section'
+import { EMPTY } from '@/utilities/emptyStates'
 
 import type { HomeContent } from '../types'
 import { PANEL_CLASS, PANEL_HEADING_CLASS } from './panel'
@@ -45,7 +46,7 @@ export const BulletinPanel: React.FC<{ content: HomeContent['panels']['bulletin'
           </p>
         </>
       ) : (
-        <p className="mt-3 text-balance">The newest bulletin will be here after Sunday morning.</p>
+        <p className="mt-3 text-balance">{EMPTY.bulletins}</p>
       )}
     </Section>
   )

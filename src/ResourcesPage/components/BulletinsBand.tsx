@@ -6,6 +6,7 @@ import { BulletinPage } from '@/components/BulletinPage'
 import { BulletinLabel } from '@/components/Bulletins/BulletinLabel'
 import { Section } from '@/components/Section'
 import { Button } from '@/components/ui/button'
+import { EMPTY } from '@/utilities/emptyStates'
 
 import type { ResourcesContent } from '../types'
 
@@ -50,9 +51,7 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
           ))}
         </ul>
       ) : (
-        <p className="mt-8 text-body text-balance">
-          The newest bulletin will be here after Sunday morning.
-        </p>
+        <p className="mt-8 text-body text-balance">{EMPTY.bulletins}</p>
       )}
       <div className="mt-10">
         <Button asChild className="max-sm:min-h-7 max-sm:px-4" variant="light">

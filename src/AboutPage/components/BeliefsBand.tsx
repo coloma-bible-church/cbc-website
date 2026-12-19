@@ -2,6 +2,7 @@ import React from 'react'
 
 import { Accordion } from '@/components/Accordion'
 import { LabeledBand } from '@/components/LabeledBand'
+import { NewTabLink } from '@/components/NewTabLink'
 import { Button } from '@/components/ui/button'
 
 import type { AboutContent } from '../types'
@@ -37,10 +38,7 @@ export const BeliefsBand: React.FC<{
     )}
     {beliefs.fullStatement && (
       <Button asChild className="mt-6" variant="outline">
-        <a href={beliefs.fullStatement.href} rel="noopener" target="_blank">
-          Read the Full Statement (PDF)
-          <span className="sr-only"> (opens in a new tab)</span>
-        </a>
+        <NewTabLink href={beliefs.fullStatement.href}>Read the Full Statement (PDF)</NewTabLink>
       </Button>
     )}
     {constitution && (

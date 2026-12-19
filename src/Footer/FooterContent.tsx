@@ -1,11 +1,13 @@
 import Link from '@/components/Link'
 import React from 'react'
 
-import { ChurchMap, DirectionsLink, NEW_TAB } from '@/components/ChurchMap'
+import { ChurchMap, DirectionsLink } from '@/components/ChurchMap'
 import { Logo } from '@/components/Logo/Logo'
+import { NewTabLink } from '@/components/NewTabLink'
 import type { NavLink } from '@/Header/navLinks'
 import { addressLines, type Address, mapsUrl, telHref } from '@/SiteSettings/format'
 import { SITE_NAME } from '@/utilities/siteName'
+import { FooterNav } from './FooterNav'
 
 export type FooterContentProps = {
   /** Home and the Header's links (footerLinks) */
@@ -46,25 +48,7 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
               <Logo alt="" className="h-[76px] @4xl:h-[87px]" variant="navy" />
             </Link>
 
-            {links.length > 0 && (
-              <nav aria-label="Footer" className="font-semibold leading-[1.5]">
-                <ul>
-                  {links.map(({ href, label, newTab }) => (
-                    <li key={`${href} ${label}`}>
-                      <Link className={linkClass} href={href} {...(newTab ? NEW_TAB : {})}>
-                        {label}
-                        {newTab && (
-                          <>
-                            {' '}
-                            <span className="sr-only">(opens in a new tab)</span>
-                          </>
-                        )}
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            )}
+            {links.length > 0 && <FooterNav linkClassName={linkClass} links={links} />}
           </div>
 
           {(lines.length > 0 || phoneText) && (
@@ -76,11 +60,10 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
               {lines.length > 0 && (
                 <p>
                   {directions ? (
-                    <a className={linkClass} href={directions} {...NEW_TAB}>
+                    <NewTabLink className={linkClass} href={directions} what="directions">
                       {/* A real comma, not a CSS one, so screen readers and copying get it too */}
-                      {lines.join(', ')}{' '}
-                      <span className="sr-only">(directions, opens in a new tab)</span>
-                    </a>
+                      {lines.join(', ')}
+                    </NewTabLink>
                   ) : (
                     lines.join(', ')
                   )}

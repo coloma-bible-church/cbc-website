@@ -5,6 +5,7 @@ import Image from 'next/image'
 import React, { useEffect, useRef, useState } from 'react'
 
 import { LinkArrowIcon } from '@/components/Icons'
+import { NewTabLink } from '@/components/NewTabLink'
 import { cn } from '@/utilities/ui'
 
 import type { ResourcesHymn } from '../types'
@@ -42,16 +43,13 @@ export const HymnCard: React.FC<{ hymn: ResourcesHymn; className?: string }> = (
   }, [playing])
 
   const link = video && (
-    <a
+    <NewTabLink
       className="mt-1 inline-flex items-center gap-1 py-2 text-sm text-white/80 underline underline-offset-4 hover:text-white"
       href={video.url}
-      rel="noopener noreferrer"
-      target="_blank"
     >
       Watch on YouTube
       <LinkArrowIcon size={10} />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
+    </NewTabLink>
   )
 
   if (!video || (thumbFailed && !playing)) {

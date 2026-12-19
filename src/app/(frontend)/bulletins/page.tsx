@@ -1,6 +1,5 @@
 import type { Metadata } from 'next'
 
-import Link from '@/components/Link'
 import { permanentRedirect } from 'next/navigation'
 import React from 'react'
 
@@ -9,6 +8,8 @@ import { BULLETINS_PATH, bulletinsPath, parseBulletinPage } from '@/bulletins/pa
 import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinList'
 import { BulletinPagination } from '@/components/Bulletins/BulletinPagination'
 import { InnerPage } from '@/components/InnerPage'
+import { PastLastPage } from '@/components/PastLastPage'
+import { EMPTY } from '@/utilities/emptyStates'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
 type Args = {
@@ -36,7 +37,7 @@ export default async function BulletinsPage({ searchParams }: Args) {
     >
       {!results.latest && (
         <p className="text-pretty" role="status">
-          There are no bulletins here yet. Please check back after Sunday morning.
+          {EMPTY.bulletins}
         </p>
       )}
 
@@ -52,12 +53,11 @@ export default async function BulletinsPage({ searchParams }: Args) {
       )}
 
       {page > 1 && results.docs.length === 0 && results.latest && (
-        <p>
-          There are no more bulletins after page {Math.max(1, results.totalPages)}.{' '}
-          <Link className="underline" href={BULLETINS_PATH}>
-            Back to the first page
-          </Link>
-        </p>
+        <PastLastPage
+          firstPage={BULLETINS_PATH}
+          lastPage={Math.max(1, results.totalPages)}
+          noun="bulletins"
+        />
       )}
 
       <BulletinPagination page={results.page} totalPages={Math.max(1, results.totalPages)} />

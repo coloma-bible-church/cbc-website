@@ -6,6 +6,7 @@ import React from 'react'
 import { indexOrder, SermonIndex, sortEntries } from '@/components/Sermons/SermonIndex'
 import { getSermonFacets, withoutEmptyParams, type SearchParams } from '@/sermons/queries'
 import { SERIES_LIST_PATH, seriesPath } from '@/sermons/urls'
+import { EMPTY } from '@/utilities/emptyStates'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
 const TITLE = 'Sermons by series'
@@ -27,7 +28,7 @@ export default async function SeriesListPage({ searchParams }: Args = {}) {
 
   return (
     <SermonIndex
-      empty="No series yet."
+      empty={EMPTY.series}
       entries={entries}
       sort={{ order, path: SERIES_LIST_PATH }}
       title={TITLE}

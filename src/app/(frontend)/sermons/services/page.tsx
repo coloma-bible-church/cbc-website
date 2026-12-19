@@ -6,6 +6,7 @@ import { serviceName } from '@/components/Sermons/format'
 import { SermonIndex } from '@/components/Sermons/SermonIndex'
 import { getSermonFacets } from '@/sermons/queries'
 import { SERVICES_LIST_PATH, servicePath } from '@/sermons/urls'
+import { EMPTY } from '@/utilities/emptyStates'
 import { pageMetadata } from '@/utilities/pageMetadata'
 
 const TITLE = 'Sermons by service'
@@ -19,7 +20,7 @@ export default async function ServicesListPage() {
     name: serviceName(service.value) ?? service.value,
   }))
 
-  return <SermonIndex empty="No sermons yet." entries={entries} title={TITLE} />
+  return <SermonIndex empty={EMPTY.sermons} entries={entries} title={TITLE} />
 }
 
 export const metadata: Metadata = pageMetadata({
