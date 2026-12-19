@@ -30,9 +30,11 @@ export function localDate(date: Date | string): string {
   return localDateFormat.format(new Date(date))
 }
 
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+
 /** Whether a value is a bare day, YYYY-MM-DD, rather than an instant */
 export const isDay = (value: unknown): value is string =>
-  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+  typeof value === 'string' && DAY_PATTERN.test(value)
 
 /**
  * The day a date is on in Coloma, as YYYY-MM-DD: a bare YYYY-MM-DD is that day, and an instant
