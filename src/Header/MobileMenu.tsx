@@ -1,6 +1,6 @@
 'use client'
 
-import Link from 'next/link'
+import Link from '@/components/Link'
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 
 import { CloseIcon, MenuIcon } from '@/components/Icons'

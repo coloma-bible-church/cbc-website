@@ -1,7 +1,7 @@
 import type { Metadata } from 'next/types'
 
 import configPromise from '@payload-config'
-import Link from 'next/link'
+import Link from '@/components/Link'
 import { getPayload } from 'payload'
 import React from 'react'
 import { Hero } from '@/components/Hero'

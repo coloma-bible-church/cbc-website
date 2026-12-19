@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/components/Link'
 import React, { useId, useSyncExternalStore } from 'react'
 
 import { cn } from '@/utilities/ui'

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 
 import { draftMode } from 'next/headers'
-import Link from 'next/link'
+import Link from '@/components/Link'
 import { permanentRedirect } from 'next/navigation'
 import React from 'react'
 

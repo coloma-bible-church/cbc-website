@@ -51,11 +51,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           Skip to main content
         </a>
         <StagingBanner />
-        <AdminBar
-          adminBarProps={{
-            preview: isEnabled,
-          }}
-        />
+        {/* Only while previewing drafts, for its "Exit preview mode". Anywhere else it would only
+            ask the server who's signed in (/api/users/me) on every page, for every visitor. */}
+        {isEnabled && <AdminBar adminBarProps={{ preview: true }} />}
 
         <Header />
         <main className="flex-1 focus:outline-none" id="main-content" tabIndex={-1}>

@@ -11,8 +11,10 @@ import { getPreviewUser } from '@/utilities/drafts'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { payloadClient } from '@/utilities/payloadClient'
 
-// A page is cached and refreshed when it's published or a photo in Media changes
-// (src/collections/Pages/queries.ts); this is only the safety net
+// Only a full build (pnpm build) uses this and generateStaticParams, to make the published pages
+// ahead of time and again hourly. The deploy's build (build:ci) is compile-only and prerenders
+// nothing, so each visit makes the page; what's cached is the page's data
+// (src/collections/Pages/queries.ts), refreshed when it's published or a photo in Media changes.
 export const revalidate = 3600
 
 export async function generateStaticParams() {

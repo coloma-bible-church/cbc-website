@@ -44,9 +44,11 @@ export function fillFromAddress(form: HTMLFormElement, address: string) {
 }
 
 /**
- * A search form (next/form, so its page is prefetched) whose address leaves out the empty fields.
+ * A search form whose address leaves out the empty fields, which it goes to with Next.js' router.
  * Without JavaScript the browser sends every field, and the page redirects to the address without
- * the empty ones.
+ * the empty ones. It's next/form with its prefetch turned off, like the site's links
+ * (src/components/Link): prefetching the results page only cost the server a render, and made no
+ * search faster.
  *
  * With `live`, the results also update as the form changes: after a pause in typing, at once for
  * the other fields, and at once for a button marked `data-search-clear` (which empties the fields
@@ -55,7 +57,7 @@ export function fillFromAddress(form: HTMLFormElement, address: string) {
  * follow it.
  */
 export const SearchForm: React.FC<
-  Omit<FormProps, 'action' | 'onSubmit' | 'replace' | 'scroll'> & {
+  Omit<FormProps, 'action' | 'onSubmit' | 'prefetch' | 'replace' | 'scroll'> & {
     action: string
     live?: { current: string }
   }
@@ -138,6 +140,7 @@ export const SearchForm: React.FC<
     <Form
       {...props}
       action={action}
+      prefetch={false}
       onChange={(event) => {
         if ((event.nativeEvent as InputEvent).isComposing) return
         changed(event.currentTarget, event.target)
