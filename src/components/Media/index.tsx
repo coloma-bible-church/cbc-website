@@ -3,12 +3,11 @@ import React, { Fragment } from 'react'
 import type { Props } from './types'
 
 import { ImageMedia } from './ImageMedia'
-import { VideoMedia } from './VideoMedia'
 
+/** A photo from Media, or one built into the site (ImageMedia), in a div (or htmlElement) with className */
 export const Media: React.FC<Props> = (props) => {
-  const { className, htmlElement = 'div', resource } = props
+  const { className, htmlElement = 'div' } = props
 
-  const isVideo = typeof resource === 'object' && resource?.mimeType?.includes('video')
   const Tag = htmlElement || Fragment
 
   return (
@@ -19,7 +18,7 @@ export const Media: React.FC<Props> = (props) => {
           }
         : {})}
     >
-      {isVideo ? <VideoMedia {...props} /> : <ImageMedia {...props} />}
+      <ImageMedia {...props} />
     </Tag>
   )
 }
