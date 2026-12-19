@@ -72,6 +72,12 @@ export const personOf = (user: Person) => {
 const jobRuns = new AsyncLocalStorage<string>()
 const wrapped = new WeakSet<object>()
 
+/** What the log calls Payload's scheduled-publishing job, and what runningJob gives while it runs */
+export const SCHEDULED_PUBLISHING = 'scheduled publishing'
+
+/** The background job running now, as the log names it, or undefined outside one */
+export const runningJob = () => jobRuns.getStore()
+
 /**
  * Makes changes made by Payload's background jobs, such as scheduled publishing, say so. The job
  * saves as whoever scheduled it, and with no sign of being a job, so each task's handler runs with
@@ -84,7 +90,7 @@ export function attributeJobs(payload: Payload) {
     if (typeof handler !== 'function' || wrapped.has(task)) continue
     const job =
       task.slug === 'schedulePublish'
-        ? 'scheduled publishing'
+        ? SCHEDULED_PUBLISHING
         : task.label
           ? `the ${task.label}`
           : `the ${task.slug} job`
@@ -107,7 +113,7 @@ export function actorOf(
   req: PayloadRequest,
   { visitor = false }: { visitor?: boolean } = {},
 ): { who: string; user: ID | null } {
-  const job = jobRuns.getStore()
+  const job = runningJob()
   const user = req.user && !req.context[OWN_ACCOUNT_DELETED] ? req.user.id : null
   if (job) {
     return { who: req.user ? `${job} (set up by ${nameAndEmail(req.user).join(', ')})` : job, user }

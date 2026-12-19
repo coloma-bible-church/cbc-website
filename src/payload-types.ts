@@ -729,7 +729,7 @@ export interface Speaker {
    */
   role?: string | null;
   /**
-   * Optional. Shown round beside their name on their page. A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media.
+   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media.
    */
   photo?: (number | null) | Media;
   /**

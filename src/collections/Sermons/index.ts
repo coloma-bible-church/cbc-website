@@ -9,6 +9,7 @@ import { slugField } from 'payload'
 import { number } from 'payload/shared'
 
 import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '../../access/byRole'
+import { runningJob, SCHEDULED_PUBLISHING } from '../../activity/record'
 import { addressSlug } from '../../fields/addressSlug'
 import type { Sermon } from '../../payload-types'
 import { BOOKS, validatePassage, type Passage, type PassageNumber } from '../../sermons/bible'
@@ -30,11 +31,18 @@ const derived = { readOnly: true, hidden: true } as const
 /**
  * A chapter or verse of a passage, checked against its book and the passage's other numbers as the
  * sermon is published (drafts aren't checked), with the message under the number to fix: the
- * fields are too narrow for Payload's own error tooltip
+ * fields are too narrow for Payload's own error tooltip. Scheduled publishing skips that check:
+ * nobody is there to see its message, and a sermon that silently stayed a draft would be worse
+ * than one published with a passage to correct.
  */
 const passageNumber = (name: PassageNumber, label: string, max: number): NumberField => {
-  const validate: NumberFieldSingleValidation = (value, options) =>
-    validatePassage(options.siblingData as Partial<Passage>)[name] ?? number(value, options)
+  const validate: NumberFieldSingleValidation = (value, options) => {
+    const problem =
+      runningJob() === SCHEDULED_PUBLISHING
+        ? undefined
+        : validatePassage(options.siblingData as Partial<Passage>)[name]
+    return problem ?? number(value, options)
+  }
   return {
     name,
     label,

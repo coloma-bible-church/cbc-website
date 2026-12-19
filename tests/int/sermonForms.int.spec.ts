@@ -4,6 +4,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { OldSiteRecords } from '@/collections/OldSiteRecords'
 import { Series } from '@/collections/Series'
 import { SermonAudio } from '@/collections/SermonAudio'
 import { Sermons } from '@/collections/Sermons'
@@ -91,6 +92,10 @@ describe('the forms', () => {
       expect(field).toMatchObject({ label, relationTo: 'media' })
       expect(field.filterOptions).toEqual({ mimeType: { contains: 'image' } })
       expect(admin(field).description).toMatch(/Alt text in Media\.$/)
+      // Both sit in the same place on the page, beside the name, and say so the same way
+      expect(admin(field).description).toMatch(
+        /^Optional\. Shown .*beside .* \(under it on phones\)/,
+      )
     }
   })
 
@@ -103,6 +108,8 @@ describe('the forms', () => {
       expect(condition({ legacyId: null })).toBe(false)
       expect(condition({})).toBe(false)
     }
+    // And the same words on the old site's records, which their sidebars link to
+    expect(fieldOf(OldSiteRecords.fields, 'oldId').label).toBe('Id on the old site')
   })
 
   it('label the passage numbers in sentence case', () => {
@@ -314,6 +321,25 @@ describe('with Payload', () => {
         passages: [{ book: 'John', startChapter: 3, startVerse: 16, endVerse: 21 }],
       })
       expect(fixed.passageLabel).toBe('John 3:16–21')
+    })
+
+    it('don’t hold back a scheduled publish, which has nobody to show the message to', async () => {
+      const draft = await create(
+        { date: '2026-11-15T16:00:00Z', passages: [{ book: 'Jude', startChapter: 3 }] },
+        { draft: true },
+      )
+      await payload.jobs.queue({
+        task: 'schedulePublish',
+        input: { type: 'publish', doc: { relationTo: 'sermons', value: draft.id } },
+      })
+      await payload.jobs.run()
+      const sermon = await payload.findByID({ collection: 'sermons', id: draft.id, depth: 0 })
+      expect(sermon).toMatchObject({ _status: 'published', passageLabel: 'Jude 3' })
+
+      // Publishing it by hand still checks them
+      await expect(
+        update(draft.id, { passages: [{ book: 'Jude', startChapter: 4 }] }),
+      ).rejects.toMatchObject(rejected('passages.0.startChapter', 'Jude has only 1 chapter.'))
     })
   })
 })
