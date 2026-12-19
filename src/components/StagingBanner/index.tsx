@@ -9,12 +9,14 @@ import { isStaging, STAGING_NOTICE } from '@/utilities/siteEnvironment'
 export function StagingBanner() {
   if (!isStaging()) return null
   return (
-    <div
-      className="bg-[#f6d365] px-4 py-2 text-center font-heading text-sm font-semibold text-navy"
-      data-staging-banner
-      role="note"
-    >
-      {STAGING_NOTICE}
+    <div aria-label="Staging site" role="region">
+      <div
+        className="bg-[#f6d365] px-4 py-2 text-center font-heading text-sm font-semibold text-navy"
+        data-staging-banner
+        role="note"
+      >
+        {STAGING_NOTICE}
+      </div>
     </div>
   )
 }

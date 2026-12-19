@@ -75,6 +75,11 @@ describe('the church map', () => {
     expect((container.firstElementChild as HTMLElement).classList).toContain('max-h-below-header')
   })
 
+  it('keeps Google’s own controls out of the Tab order, leaving Get directions as the way', () => {
+    const html = renderToStaticMarkup(createElement(ChurchMap, { addressLines: LINES }))
+    expect(html).toContain('tabindex="-1"')
+  })
+
   it('is named from Site settings’ address, not a fixed one', () => {
     expect(mapTitle(['1 Main St', 'Watervliet, MI 49098'])).toBe(
       'Map of Coloma Bible Church, 1 Main St, Watervliet, MI 49098',

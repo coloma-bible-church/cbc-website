@@ -16,7 +16,9 @@ function holds(events: EventDay['events']): string {
     .join(', ')
 }
 
-const Dot = () => <span className="block size-1.5 rounded-full bg-accent" />
+const Dot = () => (
+  <span className="block size-1.5 rounded-full bg-accent forced-colors:bg-[CanvasText] forced-colors:forced-color-adjust-none" />
+)
 const Cross = () => <X className="size-2.5 text-accent-hover" strokeWidth={4} />
 
 /**
@@ -64,7 +66,7 @@ export const MonthCalendar: React.FC<{
                 const current = day === today ? 'date' : undefined
                 const box = cn(
                   'mx-auto flex size-10 flex-col items-center justify-center rounded-full',
-                  current && 'ring-2 ring-navy',
+                  current && 'border-2 border-navy',
                 )
                 return (
                   <td className="py-0.5" key={day}>
