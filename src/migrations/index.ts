@@ -1,25 +1,25 @@
-import * as migration_20261102_023535_initial from './20261102_023535_initial';
-import * as migration_20261102_122035_users_name_required from './20261102_122035_users_name_required';
-import * as migration_20261211_122634_unique_ids from './20261211_122634_unique_ids';
-import * as migration_20261212_003914_site_settings from './20261212_003914_site_settings';
-import * as migration_20261212_050601_bulletins from './20261212_050601_bulletins';
-import * as migration_20261212_053826_home_page_and_hymns from './20261212_053826_home_page_and_hymns';
-import * as migration_20261212_063954_about_and_resources_pages from './20261212_063954_about_and_resources_pages';
-import * as migration_20261212_073049_contact_page from './20261212_073049_contact_page';
-import * as migration_20261215_001546_contact_messages from './20261215_001546_contact_messages';
-import * as migration_20261215_014230_bulletin_previews from './20261215_014230_bulletin_previews';
-import * as migration_20261217_042433_sermons_page from './20261217_042433_sermons_page';
-import * as migration_20261217_053325_about_services_from_settings from './20261217_053325_about_services_from_settings';
-import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages_blocks';
-import * as migration_20261218_225820_calendar_refresh from './20261218_225820_calendar_refresh';
-import * as migration_20261219_033128_composable_roles from './20261219_033128_composable_roles';
-import * as migration_20261219_033138_editors_keep_their_access from './20261219_033138_editors_keep_their_access';
-import * as migration_20261219_043229_drop_template_tables from './20261219_043229_drop_template_tables';
-import * as migration_20261219_082651_contact_heading_default from './20261219_082651_contact_heading_default';
-import * as migration_20261219_082723_media_bulletin_preview from './20261219_082723_media_bulletin_preview';
-import * as migration_20261219_132542_media_copy_widths from './20261219_132542_media_copy_widths';
-import * as migration_20261219_132856_about_service_names from './20261219_132856_about_service_names';
-import * as migration_20261219_165501 from './20261219_165501';
+import * as migration_20261102_023535_initial from './20261102_023535_initial'
+import * as migration_20261102_122035_users_name_required from './20261102_122035_users_name_required'
+import * as migration_20261211_122634_unique_ids from './20261211_122634_unique_ids'
+import * as migration_20261212_003914_site_settings from './20261212_003914_site_settings'
+import * as migration_20261212_050601_bulletins from './20261212_050601_bulletins'
+import * as migration_20261212_053826_home_page_and_hymns from './20261212_053826_home_page_and_hymns'
+import * as migration_20261212_063954_about_and_resources_pages from './20261212_063954_about_and_resources_pages'
+import * as migration_20261212_073049_contact_page from './20261212_073049_contact_page'
+import * as migration_20261215_001546_contact_messages from './20261215_001546_contact_messages'
+import * as migration_20261215_014230_bulletin_previews from './20261215_014230_bulletin_previews'
+import * as migration_20261217_042433_sermons_page from './20261217_042433_sermons_page'
+import * as migration_20261217_053325_about_services_from_settings from './20261217_053325_about_services_from_settings'
+import * as migration_20261217_055430_pages_blocks from './20261217_055430_pages_blocks'
+import * as migration_20261218_225820_calendar_refresh from './20261218_225820_calendar_refresh'
+import * as migration_20261219_033128_composable_roles from './20261219_033128_composable_roles'
+import * as migration_20261219_033138_editors_keep_their_access from './20261219_033138_editors_keep_their_access'
+import * as migration_20261219_043229_drop_template_tables from './20261219_043229_drop_template_tables'
+import * as migration_20261219_082651_contact_heading_default from './20261219_082651_contact_heading_default'
+import * as migration_20261219_082723_media_bulletin_preview from './20261219_082723_media_bulletin_preview'
+import * as migration_20261219_132542_media_copy_widths from './20261219_132542_media_copy_widths'
+import * as migration_20261219_132856_about_service_names from './20261219_132856_about_service_names'
+import * as migration_20261219_165501 from './20261219_165501'
 
 export const migrations = [
   {
@@ -130,6 +130,6 @@ export const migrations = [
   {
     up: migration_20261219_165501.up,
     down: migration_20261219_165501.down,
-    name: '20261219_165501'
+    name: '20261219_165501',
   },
-];
+]
