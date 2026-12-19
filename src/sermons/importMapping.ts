@@ -11,7 +11,7 @@ import type { Sermon } from '@/payload-types'
 import { addDays, fromLocal, weekdayIndex } from '@/utilities/churchTime'
 import { findBook, type Passage } from './bible'
 import { recordingDate } from './recordingDate'
-import { SERVICES, sermonSlug, type Service } from './services'
+import { serviceTime, sermonSlug, type Service } from './services'
 
 // Mapping from the old Church Plant Media sermon archive to the sermons collection. Kept free of
 // I/O so scripts/import-sermons.ts can be tested through it.
@@ -299,9 +299,6 @@ export const importContext = (): RequestContext => ({
   [KEEP_SERMON_TIME]: true,
   [ACTIVITY_ACTOR]: 'the sermon import',
 })
-
-export const serviceTime = (service: Service) =>
-  SERVICES.find((s) => s.value === service)?.time ?? '12:00'
 
 /**
  * When each sermon was preached: its day at its service's time. Sermons that share a

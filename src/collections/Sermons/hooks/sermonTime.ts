@@ -1,7 +1,8 @@
 import type { CollectionBeforeValidateHook } from 'payload'
 
 import type { Sermon } from '@/payload-types'
-import { fromLocal, localDate, SERVICES } from '@/sermons/services'
+import { serviceTime } from '@/sermons/services'
+import { dayOf, fromLocal, isDay } from '@/utilities/churchTime'
 
 /**
  * Pass `context: { [KEEP_SERMON_TIME]: true }` to save a sermon's date exactly as sent. Only the
@@ -10,16 +11,10 @@ import { fromLocal, localDate, SERVICES } from '@/sermons/services'
  */
 export const KEEP_SERMON_TIME = 'keepSermonTime'
 
-// An unknown service at noon, as the import times one
-const serviceTime = (service: unknown) =>
-  SERVICES.find(({ value }) => value === service)?.time ?? '12:00'
-
-/** The day a date stands for in Coloma. A bare YYYY-MM-DD is that day. */
-const dayOf = (value: unknown): string | undefined => {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value
+/** The day a date stands for in Coloma (dayOf), or nothing when it isn't a date */
+const dayOfValue = (value: unknown): string | undefined => {
   if (typeof value !== 'string' && !(value instanceof Date)) return undefined
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? undefined : localDate(date)
+  return isDay(value) || !Number.isNaN(new Date(value).getTime()) ? dayOf(value) : undefined
 }
 
 /**
@@ -40,11 +35,11 @@ export const sermonTime: CollectionBeforeValidateHook<Sermon> = ({
 }) => {
   if (!data || context[KEEP_SERMON_TIME]) return data
   if ('date' in data && !data.date) return data
-  const day = dayOf(data.date ?? originalDoc?.date)
+  const day = dayOfValue(data.date ?? originalDoc?.date)
   if (!day) return data
 
   const service = 'service' in data ? data.service : originalDoc?.service
-  const storedDay = dayOf(originalDoc?.date)
+  const storedDay = dayOfValue(originalDoc?.date)
   if (storedDay === day && (service ?? null) === (originalDoc?.service ?? null)) {
     // The day picked again comes as noon UTC: the stored time stays
     return data.date === undefined ? data : { ...data, date: originalDoc!.date }
