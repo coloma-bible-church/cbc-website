@@ -3,12 +3,13 @@
 import type { Payload, TypedUser } from 'payload'
 
 import type { AboutPage, Media, SiteSetting } from '@/payload-types'
+import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
 import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, paragraphsOf, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
 import { ABOUT_DEFAULTS } from './defaults'
-import { findSiteService, siteServicesOf } from './siteServices'
+import { findSiteService, siteServicesOf, type SiteService } from './siteServices'
 import type { AboutContent, HomeLink } from './types'
 
 /** The About page global's own fields, as saved or as on a new site */
@@ -81,15 +82,46 @@ const toLink = (link: { label?: string | null; url?: string | null } | null | un
     ? ({ label: link.label.trim(), href: link.url.trim() } satisfies HomeLink)
     : null
 
+const sameName = (name: string | null | undefined) => name?.trim().toLowerCase() ?? ''
+
+// The service each built-in photo was made for, in the photos' order: one of the four Site settings
+// starts with, by its fixed id and its name there
+const PHOTO_SERVICES = ABOUT_DEFAULTS.services.map(({ service }) => ({
+  id: service,
+  name: sameName(DEFAULT_SERVICE_TIMES.find(({ id }) => id === service)?.name),
+}))
+
 /**
- * Each service's built-in photo: the one made for the service of that name, so moving or deleting
- * rows keeps each photo with its service. Any other service takes the next built-in photo no
- * named service uses, in order. Photos repeat (by row place) only once all four are taken.
+ * Which built-in photo was made for a row's service: by the service's fixed id or, in Site
+ * settings saved before those ids existed (whose ids Payload made up), by its name there, else by
+ * the row's own name, whatever their case or spaces at either end; -1 for none
  */
-function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null | undefined)[]) {
-  const made = names.map((name) =>
-    ABOUT_DEFAULTS.services.findIndex((service) => service.name === name?.trim()),
-  )
+function photoMadeFor(
+  row: { name?: string | null; service?: string | null },
+  siteServices: SiteService[],
+): number {
+  const byId = row.service ? PHOTO_SERVICES.findIndex(({ id }) => id === row.service) : -1
+  if (byId >= 0) return byId
+  const names = [findSiteService(siteServices, row.service)?.name, row.name].map(sameName)
+  for (const name of names.filter(Boolean)) {
+    const named = PHOTO_SERVICES.findIndex((service) => service.name === name)
+    if (named >= 0) return named
+  }
+  return -1
+}
+
+/**
+ * Each service's built-in photo: the one made for the Site settings service the row picks, so
+ * moving or deleting rows, or renaming them, keeps each photo with its service. Any other service
+ * takes the next built-in photo none of those uses, in order. Photos repeat (by row place) only
+ * once all four are taken.
+ */
+function builtInServicePhotos(
+  photos: AboutBuiltInPhotos,
+  rows: { name?: string | null; service?: string | null }[],
+  siteServices: SiteService[],
+) {
+  const made = rows.map((row) => photoMadeFor(row, siteServices))
   const free = photos.services.map((_, place) => place).filter((place) => !made.includes(place))
   return made.map((place, index) => {
     if (place >= 0) return photos.services[place % photos.services.length]
@@ -100,7 +132,9 @@ function builtInServicePhotos(photos: AboutBuiltInPhotos, names: (string | null 
 
 /**
  * Everything the About page shows, from what was read. Each service's day and time are its Site
- * settings service's; one that Site settings no longer has gets none.
+ * settings service's; one that Site settings no longer has gets none. Its name is its own, if the
+ * row gives one, or else its Site settings service's; a row with neither is left out, as it would
+ * be a nameless heading, until an editor picks another service.
  */
 export function toAboutContent({
   about,
@@ -115,10 +149,8 @@ export function toAboutContent({
   const fullStatement = pdfHref(beliefs?.fullStatement)
   const services = about.services ?? []
   const siteServices = siteServicesOf(settings)
-  const builtIn = builtInServicePhotos(
-    photos,
-    services.map((service) => service.name),
-  )
+  // From every row, so leaving one out doesn't move the others' photos
+  const builtIn = builtInServicePhotos(photos, services, siteServices)
   return {
     hero: {
       heading: hero?.heading ?? '',
@@ -127,12 +159,19 @@ export function toAboutContent({
     constitution: toConstitution(about.constitution),
     why: about.why?.text ?? '',
     who: about.who?.text ?? '',
-    services: services.map((service, index) => ({
-      name: service.name ?? '',
-      when: findSiteService(siteServices, service.service)?.when ?? '',
-      lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
-      photo: mediaPhoto(service.photo) ?? builtIn[index],
-    })),
+    services: services.flatMap((service, index) => {
+      const siteService = findSiteService(siteServices, service.service)
+      const name = service.name?.trim() || siteService?.name
+      if (!name) return []
+      return [
+        {
+          name,
+          when: siteService?.when ?? '',
+          lines: (service.lines ?? []).flatMap(({ text }) => (text?.trim() ? [text.trim()] : [])),
+          photo: mediaPhoto(service.photo) ?? builtIn[index],
+        },
+      ]
+    }),
     beliefs: {
       summary: beliefs?.summary ?? '',
       articles: (beliefs?.articles ?? []).flatMap(({ title, text }) =>

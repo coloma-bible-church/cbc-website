@@ -257,11 +257,17 @@ export default buildConfig({
     translations: {
       en: {
         version: {
-          // All the admin's Restore button says when a restore fails. A sermon restored as a draft
-          // isn't checked for duplicates until it's published, and publishing says what's wrong.
+          // All the admin's Restore button says when a restore fails. A fixed page's draft can't
+          // be restored over the published page (refuseDraftRestore in
+          // src/utilities/pageGlobal.ts). A sermon restored as a draft isn't checked for
+          // duplicates until it's published, and publishing says what's wrong.
           problemRestoringVersion:
-            'There was a problem restoring this version. If it’s a sermon, it may be a duplicate: ' +
-            'choose Restore as draft instead, then publish it to see why.',
+            'There was a problem restoring this version. A draft of a page can’t be restored over ' +
+            'the published page: restore one marked Previously Published. If it’s a sermon, it ' +
+            'may be a duplicate: choose Restore as draft instead, then publish it to see why.',
+          // Confirming a restore of a fixed page (the only globals with versions)
+          aboutToRestoreGlobal:
+            'You’re about to put the {{label}} back as it was on {{versionDate}}.',
         },
       },
     },

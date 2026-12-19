@@ -1836,7 +1836,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves.
+ * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home-page".
@@ -1867,11 +1867,14 @@ export interface HomePage {
       | null;
   };
   /**
-   * The words in the navy band under the photo.
+   * The words in the navy band under the photo. A blank line starts a new paragraph.
    */
   mission: string;
   whatToExpect: {
     heading: string;
+    /**
+     * Under the heading, above the list. A blank line starts a new paragraph.
+     */
     intro: string;
     /**
      * Short points, one per row. Drag a row to move it.
@@ -1910,7 +1913,7 @@ export interface HomePage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use one made from the address and service times in Site settings.
+     * What search results and shared links show under the page’s title. Leave empty to use one made from the address and service times in Site settings.
      */
     description?: string | null;
     /**
@@ -1923,7 +1926,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -1942,13 +1945,13 @@ export interface AboutPage {
   };
   why: {
     /**
-     * The words in the navy band, beside the big WHY.
+     * The words in the navy band, beside the big WHY. A blank line starts a new paragraph.
      */
     text: string;
   };
   who: {
     /**
-     * The words in the orange band, beside the big WHO.
+     * The words in the orange band, beside the big WHO. A blank line starts a new paragraph.
      */
     text: string;
   };
@@ -1956,8 +1959,11 @@ export interface AboutPage {
    * Drag a row to move it.
    */
   services: {
-    name: string;
     service: string;
+    /**
+     * Leave empty to use the service’s name in Site settings.
+     */
+    name?: string | null;
     time?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
@@ -1980,16 +1986,14 @@ export interface AboutPage {
     /**
      * Each opens when someone clicks its title. Drag a section to move it.
      */
-    articles?:
-      | {
-          title: string;
-          /**
-           * A blank line starts a new paragraph.
-           */
-          text: string;
-          id?: string | null;
-        }[]
-      | null;
+    articles: {
+      title: string;
+      /**
+       * A blank line starts a new paragraph.
+       */
+      text: string;
+      id?: string | null;
+    }[];
     /**
      * Optional. If you add one, a link to it appears under the sections.
      */
@@ -2018,7 +2022,7 @@ export interface AboutPage {
   };
   meta?: {
     /**
-     * What search results show under the page title. Leave empty to use a standard sentence.
+     * What search results and shared links show under the page’s title. Leave empty to use “About Coloma Bible Church: why we exist, who we are, when we meet, and what we believe.”
      */
     description?: string | null;
     /**
@@ -2031,7 +2035,7 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
- * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons-page".
@@ -2064,7 +2068,7 @@ export interface SermonsPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
+     * What search results and shared links show under the page’s title. Leave empty to use “Listen to sermons preached at Coloma Bible Church, by series, speaker or passage.”
      */
     description?: string | null;
     /**
@@ -2077,7 +2081,7 @@ export interface SermonsPage {
   createdAt?: string | null;
 }
 /**
- * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Resources page says, and its photo. The new hymns come from Hymns, and the latest bulletins come from Bulletins. They appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "resources-page".
@@ -2102,7 +2106,7 @@ export interface ResourcesPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
+     * What search results and shared links show under the page’s title. Leave empty to use “New hymns to learn and the latest weekly bulletins from Coloma Bible Church.”
      */
     description?: string | null;
     /**
@@ -2115,7 +2119,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".
@@ -2144,7 +2148,7 @@ export interface ContactPage {
   };
   meta?: {
     /**
-     * What search results and shared links show under the church’s name. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
+     * What search results and shared links show under the page’s title. Leave empty to use “How to reach Coloma Bible Church: our address and directions, phone number, email and service times.”
      */
     description?: string | null;
     /**
@@ -2362,8 +2366,8 @@ export interface AboutPageSelect<T extends boolean = true> {
   services?:
     | T
     | {
-        name?: T;
         service?: T;
+        name?: T;
         time?: T;
         lines?:
           | T
