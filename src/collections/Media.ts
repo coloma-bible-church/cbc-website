@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, FieldAccess, TextFieldSingleValidation } from 'payload'
 
 import {
   FixedToolbarFeature,
@@ -14,6 +14,7 @@ import { addersOf, editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { capPublicReads } from '../hooks/capPublicReads'
 import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
 import { mediaFileEndpoint } from '../media/fileCache'
+import { keepWhatIsUsed } from '../media/usage'
 import { MEDIA_TAG } from '../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
@@ -30,6 +31,17 @@ const revalidateMedia = ({
   return doc
 }
 
+/** A photo needs words for people who can't see it; a PDF or other file doesn't */
+export const validateAlt: TextFieldSingleValidation = (value, { siblingData }) =>
+  String((siblingData as { mimeType?: unknown })?.mimeType ?? '').startsWith('image/') &&
+  !value?.trim()
+    ? 'Describe the photo for people who can’t see it.'
+    : true
+
+// Set only by the website, through the Local API; from the admin or the REST API, a value sent is
+// ignored
+const siteOnly: FieldAccess = () => false
+
 export const Media: CollectionConfig = {
   slug: 'media',
   folders: true,
@@ -42,6 +54,11 @@ export const Media: CollectionConfig = {
   },
   admin: {
     hidden: hiddenUnlessReader('media'),
+    description:
+      'Photos and PDFs for the website. Everything here is public: anyone can find and download ' +
+      'it, linked or not, so never upload anything private (directories, giving records, names ' +
+      'and addresses).',
+    defaultColumns: ['filename', 'alt', 'folder', 'updatedAt'],
   },
   // Payload's file route, with how long browsers may keep each file
   endpoints: [mediaFileEndpoint],
@@ -49,9 +66,35 @@ export const Media: CollectionConfig = {
     {
       name: 'alt',
       type: 'text',
-      //required: true,
+      label: 'Alt text',
+      validate: validateAlt,
+      admin: {
+        description:
+          'What the photo shows, for people who can’t see it: one plain sentence, like ' +
+          '“Children coloring at a long table in the fellowship hall.” Don’t start with “Photo ' +
+          'of”.',
+      },
     },
     {
+      // Where the item is chosen, read from the pages, speakers, series and bulletins (../media/usage)
+      name: 'usedIn',
+      type: 'ui',
+      admin: {
+        position: 'sidebar',
+        disableListColumn: true,
+        components: { Field: '@/media/UsedIn#UsedIn' },
+      },
+    },
+    {
+      // A bulletin's preview, which the website made (src/bulletins/preview/make.ts): kept out of
+      // the photo fields' choices (src/fields/photo.ts)
+      name: 'bulletinPreview',
+      type: 'checkbox',
+      access: { create: siteOnly, update: siteOnly },
+      admin: { hidden: true, readOnly: true, disableBulkEdit: true, disableListColumn: true },
+    },
+    {
+      // Nothing shows it. Hidden now; a later release drops its column, once no live build has it.
       name: 'caption',
       type: 'richText',
       editor: lexicalEditor({
@@ -59,6 +102,7 @@ export const Media: CollectionConfig = {
           return [...rootFeatures, FixedToolbarFeature(), InlineToolbarFeature()]
         },
       }),
+      admin: { hidden: true, disableListColumn: true },
     },
   ],
   hooks: {
@@ -69,6 +113,8 @@ export const Media: CollectionConfig = {
     // previews, and series' and speakers' own pages (getSeries, getSpeaker). Sermon lists and the
     // voice references hold none, so a photo upload or a bulletin preview leaves them be.
     afterChange: [revalidateMedia],
+    // Not while a page, speaker, series or anything else has it chosen
+    beforeDelete: [keepWhatIsUsed],
     afterDelete: [revalidateMedia],
   },
   upload: {

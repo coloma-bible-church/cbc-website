@@ -1,0 +1,25 @@
+@import '@payloadcms/ui/scss';
+
+.used-in {
+  // A heading for screen readers' heading navigation, sized like a field's label
+  &__heading {
+    margin: 0 0 base(0.25);
+    font-size: inherit;
+    line-height: inherit;
+    font-weight: 600;
+  }
+
+  &__list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    & li + li {
+      margin-top: base(0.25);
+    }
+  }
+
+  &__note {
+    margin: base(0.25) 0 0;
+  }
+}
