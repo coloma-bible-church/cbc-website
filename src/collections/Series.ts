@@ -6,6 +6,7 @@ import { slugField } from 'payload'
 import { addressSlug } from '../fields/addressSlug'
 import { photo } from '../fields/photo'
 import { capPublicReads } from '../hooks/capPublicReads'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 import { kebab } from '../sermons/services'
 import { seriesPath } from '../sermons/urls'
 import { keepWhatSermonsUse } from './Sermons/hooks/keepWhatSermonsUse'
@@ -29,7 +30,7 @@ export const Series: CollectionConfig<'series'> = {
   },
   admin: {
     hidden: hiddenUnlessReader('series'),
-    group: 'Sermons',
+    group: MENU_GROUPS.sermons,
     useAsTitle: 'title',
   },
   fields: [

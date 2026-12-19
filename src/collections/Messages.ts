@@ -3,6 +3,7 @@ import type { CollectionConfig, FieldAccess } from 'payload'
 import { editorsOf, hiddenUnlessReader } from '../access/byRole'
 import { DEFAULT_MESSAGE_RECIPIENT } from '../messages/email'
 import { MAX_LENGTH } from '../messages/form'
+import { MENU_GROUPS } from '../utilities/adminMenu'
 import { CLOCK_PATTERN } from '../utilities/clock'
 
 // What the visitor sent, kept as they sent it: staff read it, and only tick Replied
@@ -27,6 +28,7 @@ export const Messages: CollectionConfig<'messages'> = {
   disableDuplicate: true,
   admin: {
     hidden: hiddenUnlessReader('messages'),
+    group: MENU_GROUPS.office,
     useAsTitle: 'name',
     defaultColumns: ['createdAt', 'name', 'email', 'replied', 'emailed'],
     listSearchableFields: ['name', 'email', 'message'],

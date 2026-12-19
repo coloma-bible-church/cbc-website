@@ -8,7 +8,8 @@ import './index.scss'
 
 const baseClass = 'dashboard-shortcuts'
 
-// Each with what it changes, so a person sees only those their roles allow
+// Each with what it changes, so a person sees only those their roles allow. Each names what it
+// opens as the admin's menu does, unless the words already do ("Add a hymn" opens Hymns).
 const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
   ['Add a sermon', '/collections/sermons/create', 'sermons'],
   // The weekly snapshot saves them, so most visits are to check one, or to replace or add a PDF
@@ -19,17 +20,17 @@ const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
   ['Change the Resources page', '/globals/resources-page', 'resources-page'],
   ['Change the Contact page', '/globals/contact-page', 'contact-page'],
   ['Add or change another page, such as Missions', '/collections/pages', 'pages'],
-  ['Add a photo or PDF', '/collections/media/create', 'media'],
+  ['Add a photo or PDF to Media', '/collections/media/create', 'media'],
   ['Read the messages sent from the Contact page', '/collections/messages', 'messages'],
   ['Add a hymn', '/collections/hymns/create', 'hymns'],
   // Posted from the form above the list
   ['Post an announcement to GroupMe', '/collections/groupme-posts', 'groupme-posts'],
   [
-    'Change the service times, address, phone number or email',
+    'Change the service times, address, phone number or email in Site settings',
     '/globals/site-settings',
     'site-settings',
   ],
-  ['Change the links at the top and bottom of the website', '/globals/header', 'header'],
+  ['Change the menu links at the top and bottom of the website', '/globals/header', 'header'],
 ]
 
 /**

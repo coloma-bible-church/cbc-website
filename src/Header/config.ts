@@ -3,14 +3,20 @@ import type { GlobalConfig } from 'payload'
 import { editorsOf, hiddenUnlessReader } from '@/access/byRole'
 import { rowLabel } from '@/components/RowLabel/config'
 import { navLink } from '@/fields/siteLink'
+import { MENU_GROUPS } from '@/utilities/adminMenu'
 import { DEFAULT_HEADER_LINKS, defaultNavItems } from './navLinks'
 import { revalidateHeader } from './hooks/revalidateHeader'
 
+/**
+ * The site's main links, which the menu at the top of every page and the footer both show. Called
+ * Menu links in the admin; its slug is still 'header'.
+ */
 export const Header: GlobalConfig = {
   slug: 'header',
-  label: 'Header',
+  label: 'Menu links',
   admin: {
     hidden: hiddenUnlessReader('header'),
+    group: MENU_GROUPS.website,
     description:
       'The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page. Saving changes the website at once.',
   },
@@ -21,7 +27,8 @@ export const Header: GlobalConfig = {
   fields: [
     {
       name: 'navItems',
-      label: 'Menu links',
+      // Not "Menu links" again under the page's own name
+      label: 'Links',
       labels: { singular: 'Link', plural: 'Links' },
       type: 'array',
       fields: [navLink()],

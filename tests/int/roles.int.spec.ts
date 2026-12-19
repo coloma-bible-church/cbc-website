@@ -615,9 +615,15 @@ describe('what each role may do', () => {
     expect(html('sermons')).not.toContain('GroupMe')
     // Sermons add a photo only from a speaker's or series' form
     expect(html('sermons')).not.toContain('Add a photo or PDF')
-    expect(html('pages')).toContain('Change the links at the top and bottom of the website')
+    // Named as the admin's menu names them
     expect(html('pages')).toContain(
-      '<a href="/admin/collections/media/create">Add a photo or PDF</a>',
+      '<a href="/admin/globals/header">Change the menu links at the top and bottom of the website</a>',
+    )
+    expect(html('pages')).toContain(
+      '<a href="/admin/collections/media/create">Add a photo or PDF to Media</a>',
+    )
+    expect(html('pages')).toContain(
+      'Change the service times, address, phone number or email in Site settings',
     )
     expect(html('pages')).not.toContain('GroupMe')
     expect(html('reviewer')).toContain('You can read everything in the menu, drafts included')

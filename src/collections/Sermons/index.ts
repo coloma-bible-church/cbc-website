@@ -17,6 +17,7 @@ import { newEpisodeGuid } from '../../sermons/podcast'
 import { SERVICES, sermonSlug } from '../../sermons/services'
 import { sermonPath } from '../../sermons/urls'
 import { capPublicReads } from '../../hooks/capPublicReads'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { noteLiveState } from '../../utilities/draftSaves'
 import { generatePreviewPath } from '../../utilities/generatePreviewPath'
 import { possibleDuplicatesEndpoint } from './endpoints/possibleDuplicates'
@@ -137,7 +138,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
   ],
   admin: {
     hidden: hiddenUnlessReader('sermons'),
-    group: 'Sermons',
+    group: MENU_GROUPS.sermons,
     description:
       'Each sermon’s page, and its place in the lists and the podcast. Fill in the date, ' +
       'service and speaker, add any passages, upload the recording under Audio if there is ' +

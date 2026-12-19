@@ -5,6 +5,7 @@ import { anyone } from '../../access/anyone'
 import { editorsOf, hiddenUnlessReader } from '../../access/byRole'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import { YOUTUBE_URL_ERROR, isYouTubeUrl } from '../../hymns/youtube'
+import { MENU_GROUPS } from '../../utilities/adminMenu'
 import { dayOf, fromLocal } from '../../utilities/churchTime'
 import { revalidateDeletedHymn, revalidateHymns } from './hooks/revalidateHymns'
 
@@ -41,6 +42,7 @@ export const Hymns: CollectionConfig<'hymns'> = {
   defaultSort: '-introduced',
   admin: {
     hidden: hiddenUnlessReader('hymns'),
+    group: MENU_GROUPS.office,
     useAsTitle: 'title',
     defaultColumns: ['title', 'introduced', 'youtubeUrl'],
     description:

@@ -41,7 +41,7 @@ export function footerLinks(menu: NavLink[]): NavLink[] {
   return menu.some(goesHome) ? menu : [HOME_LINK, ...menu]
 }
 
-/** The header's menu on a new site, until an editor changes it (Header → Menu links) */
+/** The header's menu on a new site, until an editor changes it (Menu links, in the admin) */
 export const DEFAULT_HEADER_LINKS: [label: string, url: string][] = [
   ['About Us', '/about'],
   ['Sermons', '/sermons'],

@@ -69,18 +69,18 @@ export interface Config {
   collections: {
     pages: Page;
     media: Media;
-    users: User;
     sermons: Sermon;
     speakers: Speaker;
     series: Series;
     'sermon-audio': SermonAudio;
-    'old-site-records': OldSiteRecord;
-    voiceprints: Voiceprint;
-    'groupme-posts': GroupMePost;
     bulletins: Bulletin;
     hymns: Hymn;
     messages: Message;
+    'groupme-posts': GroupMePost;
+    users: User;
     activity: ActivityEntry;
+    'old-site-records': OldSiteRecord;
+    voiceprints: Voiceprint;
     'payload-kv': PayloadKv;
     'payload-jobs': PayloadJob;
     'payload-folders': FolderInterface;
@@ -96,18 +96,18 @@ export interface Config {
   collectionsSelect: {
     pages: PagesSelect<false> | PagesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
-    users: UsersSelect<false> | UsersSelect<true>;
     sermons: SermonsSelect<false> | SermonsSelect<true>;
     speakers: SpeakersSelect<false> | SpeakersSelect<true>;
     series: SeriesSelect<false> | SeriesSelect<true>;
     'sermon-audio': SermonAudioSelect<false> | SermonAudioSelect<true>;
-    'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
-    voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
-    'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
     bulletins: BulletinsSelect<false> | BulletinsSelect<true>;
     hymns: HymnsSelect<false> | HymnsSelect<true>;
     messages: MessagesSelect<false> | MessagesSelect<true>;
+    'groupme-posts': GroupmePostsSelect<false> | GroupmePostsSelect<true>;
+    users: UsersSelect<false> | UsersSelect<true>;
     activity: ActivitySelect<false> | ActivitySelect<true>;
+    'old-site-records': OldSiteRecordsSelect<false> | OldSiteRecordsSelect<true>;
+    voiceprints: VoiceprintsSelect<false> | VoiceprintsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-jobs': PayloadJobsSelect<false> | PayloadJobsSelect<true>;
     'payload-folders': PayloadFoldersSelect<false> | PayloadFoldersSelect<true>;
@@ -179,7 +179,7 @@ export interface UserAuthOperations {
   };
 }
 /**
- * Extra pages, like About the Pastor or Missions, built from sections in any order. The home, About, Sermons, Resources and Contact pages have their own places in the menu on the left. Nothing links to a new page until you add it to Header > Menu links or point a button at it.
+ * Extra pages, like About the Pastor or Missions, built from sections in any order. The home, About, Sermons, Resources and Contact pages have their own places in the menu on the left. Nothing links to a new page until you add it to Menu links or point a button at it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
@@ -552,37 +552,6 @@ export interface TextBlock {
   blockType: 'text';
 }
 /**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users".
- */
-export interface User {
-  id: number;
-  /**
-   * The person’s name as the church knows them. GroupMe announcements they post end with it.
-   */
-  name: string;
-  roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
-  updatedAt: string;
-  createdAt: string;
-  email: string;
-  resetPasswordToken?: string | null;
-  resetPasswordExpiration?: string | null;
-  salt?: string | null;
-  hash?: string | null;
-  resetPasswordRequestedAt?: string | null;
-  loginAttempts?: number | null;
-  lockUntil?: string | null;
-  sessions?:
-    | {
-        id: string;
-        createdAt?: string | null;
-        expiresAt: string;
-      }[]
-    | null;
-  password?: string | null;
-  collection: 'users';
-}
-/**
  * Each sermon’s page, and its place in the lists and the podcast. Fill in the date, service and speaker, add any passages, upload the recording under Audio if there is one, then Publish, or schedule it. Preview shows the page before it’s published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -844,86 +813,35 @@ export interface SermonAudio {
   focalY?: number | null;
 }
 /**
- * Every sermon and file of the old Church Plant Media site, with everything its admin showed for it, kept as the import found it. Search finds any of it, e.g. who uploaded a file.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "old-site-records".
+ * via the `definition` "users".
  */
-export interface OldSiteRecord {
+export interface User {
   id: number;
-  kind: 'sermon' | 'file';
-  oldId: number;
   /**
-   * The sermon’s title or the file’s name on the old site
+   * The person’s name as the church knows them. GroupMe announcements they post end with it.
    */
-  title?: string | null;
-  sermon?: (number | null) | Sermon;
-  recording?: (number | null) | SermonAudio;
-  /**
-   * Its row in the old admin’s list, every field of its page there, and any other details the page showed, such as who uploaded a file and when
-   */
-  data?:
+  name: string;
+  roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
+  updatedAt: string;
+  createdAt: string;
+  email: string;
+  resetPasswordToken?: string | null;
+  resetPasswordExpiration?: string | null;
+  salt?: string | null;
+  hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
+  loginAttempts?: number | null;
+  lockUntil?: string | null;
+  sessions?:
     | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
+        id: string;
+        createdAt?: string | null;
+        expiresAt: string;
+      }[]
     | null;
-  /**
-   * What the recording says about itself (its ID3 or MP4 tags), e.g. a preacher’s name as its artist. The copy on this site has them too.
-   */
-  fileTags?:
-    | {
-        [k: string]: unknown;
-      }
-    | unknown[]
-    | string
-    | number
-    | boolean
-    | null;
-  searchText?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "voiceprints".
- */
-export interface Voiceprint {
-  id: number;
-  recording: number | SermonAudio;
-  model: string;
-  slicing: string;
-  slices?: string | null;
-  voice?: string | null;
-  error?: string | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * Announcements posted to the church’s GroupMe group from here, and how each went. The website only posts: it never sees what anyone else writes in the group.
- *
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "groupme-posts".
- */
-export interface GroupMePost {
-  id: number;
-  text: string;
-  /**
-   * Its first line, for lists
-   */
-  summary?: string | null;
-  outcome: 'sending' | 'sent' | 'failed' | 'unknown';
-  /**
-   * The HTTP status GroupMe answered with, when it wasn’t a yes
-   */
-  statusCode?: number | null;
-  error?: string | null;
-  postedBy?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
+  password?: string | null;
+  collection: 'users';
 }
 /**
  * The bulletin as a PDF for each Sunday, which the website shows. Every Sunday between 10:30 am and 12:00 pm the website saves the bulletin Google Doc here by itself, so there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a wrong one, open it and choose a new file.
@@ -1012,6 +930,29 @@ export interface Message {
   updatedAt: string;
 }
 /**
+ * Announcements posted to the church’s GroupMe group from here, and how each went. The website only posts: it never sees what anyone else writes in the group.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "groupme-posts".
+ */
+export interface GroupMePost {
+  id: number;
+  text: string;
+  /**
+   * Its first line, for lists
+   */
+  summary?: string | null;
+  outcome: 'sending' | 'sent' | 'failed' | 'unknown';
+  /**
+   * The HTTP status GroupMe answered with, when it wasn’t a yes
+   */
+  statusCode?: number | null;
+  error?: string | null;
+  postedBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * Who changed what on the website, and when. Use Filters to see one person, one kind of item or one sort of change. It says which fields changed, never what was in them.
  *
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1087,6 +1028,65 @@ export interface ActivityEntry {
   email?: string | null;
   audience: 'editors' | 'admins';
   updatedAt: string;
+}
+/**
+ * Every sermon and file of the old Church Plant Media site, with everything its admin showed for it, kept as the import found it. Search finds any of it, e.g. who uploaded a file.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "old-site-records".
+ */
+export interface OldSiteRecord {
+  id: number;
+  kind: 'sermon' | 'file';
+  oldId: number;
+  /**
+   * The sermon’s title or the file’s name on the old site
+   */
+  title?: string | null;
+  sermon?: (number | null) | Sermon;
+  recording?: (number | null) | SermonAudio;
+  /**
+   * Its row in the old admin’s list, every field of its page there, and any other details the page showed, such as who uploaded a file and when
+   */
+  data?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  /**
+   * What the recording says about itself (its ID3 or MP4 tags), e.g. a preacher’s name as its artist. The copy on this site has them too.
+   */
+  fileTags?:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  searchText?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "voiceprints".
+ */
+export interface Voiceprint {
+  id: number;
+  recording: number | SermonAudio;
+  model: string;
+  slicing: string;
+  slices?: string | null;
+  voice?: string | null;
+  error?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1222,10 +1222,6 @@ export interface PayloadLockedDocument {
         value: number | Media;
       } | null)
     | ({
-        relationTo: 'users';
-        value: number | User;
-      } | null)
-    | ({
         relationTo: 'sermons';
         value: number | Sermon;
       } | null)
@@ -1242,18 +1238,6 @@ export interface PayloadLockedDocument {
         value: number | SermonAudio;
       } | null)
     | ({
-        relationTo: 'old-site-records';
-        value: number | OldSiteRecord;
-      } | null)
-    | ({
-        relationTo: 'voiceprints';
-        value: number | Voiceprint;
-      } | null)
-    | ({
-        relationTo: 'groupme-posts';
-        value: number | GroupMePost;
-      } | null)
-    | ({
         relationTo: 'bulletins';
         value: number | Bulletin;
       } | null)
@@ -1264,6 +1248,22 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'messages';
         value: number | Message;
+      } | null)
+    | ({
+        relationTo: 'groupme-posts';
+        value: number | GroupMePost;
+      } | null)
+    | ({
+        relationTo: 'users';
+        value: number | User;
+      } | null)
+    | ({
+        relationTo: 'old-site-records';
+        value: number | OldSiteRecord;
+      } | null)
+    | ({
+        relationTo: 'voiceprints';
+        value: number | Voiceprint;
       } | null)
     | ({
         relationTo: 'payload-folders';
@@ -1565,31 +1565,6 @@ export interface MediaSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "users_select".
- */
-export interface UsersSelect<T extends boolean = true> {
-  name?: T;
-  roles?: T;
-  updatedAt?: T;
-  createdAt?: T;
-  email?: T;
-  resetPasswordToken?: T;
-  resetPasswordExpiration?: T;
-  salt?: T;
-  hash?: T;
-  resetPasswordRequestedAt?: T;
-  loginAttempts?: T;
-  lockUntil?: T;
-  sessions?:
-    | T
-    | {
-        id?: T;
-        createdAt?: T;
-        expiresAt?: T;
-      };
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons_select".
  */
 export interface SermonsSelect<T extends boolean = true> {
@@ -1683,50 +1658,6 @@ export interface SermonAudioSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "old-site-records_select".
- */
-export interface OldSiteRecordsSelect<T extends boolean = true> {
-  kind?: T;
-  oldId?: T;
-  title?: T;
-  sermon?: T;
-  recording?: T;
-  data?: T;
-  fileTags?: T;
-  searchText?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "voiceprints_select".
- */
-export interface VoiceprintsSelect<T extends boolean = true> {
-  recording?: T;
-  model?: T;
-  slicing?: T;
-  slices?: T;
-  voice?: T;
-  error?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "groupme-posts_select".
- */
-export interface GroupmePostsSelect<T extends boolean = true> {
-  text?: T;
-  summary?: T;
-  outcome?: T;
-  statusCode?: T;
-  error?: T;
-  postedBy?: T;
-  updatedAt?: T;
-  createdAt?: T;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "bulletins_select".
  */
 export interface BulletinsSelect<T extends boolean = true> {
@@ -1777,6 +1708,45 @@ export interface MessagesSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "groupme-posts_select".
+ */
+export interface GroupmePostsSelect<T extends boolean = true> {
+  text?: T;
+  summary?: T;
+  outcome?: T;
+  statusCode?: T;
+  error?: T;
+  postedBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "users_select".
+ */
+export interface UsersSelect<T extends boolean = true> {
+  name?: T;
+  roles?: T;
+  updatedAt?: T;
+  createdAt?: T;
+  email?: T;
+  resetPasswordToken?: T;
+  resetPasswordExpiration?: T;
+  salt?: T;
+  hash?: T;
+  resetPasswordRequestedAt?: T;
+  loginAttempts?: T;
+  lockUntil?: T;
+  sessions?:
+    | T
+    | {
+        id?: T;
+        createdAt?: T;
+        expiresAt?: T;
+      };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "activity_select".
  */
 export interface ActivitySelect<T extends boolean = true> {
@@ -1793,6 +1763,36 @@ export interface ActivitySelect<T extends boolean = true> {
   email?: T;
   audience?: T;
   updatedAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "old-site-records_select".
+ */
+export interface OldSiteRecordsSelect<T extends boolean = true> {
+  kind?: T;
+  oldId?: T;
+  title?: T;
+  sermon?: T;
+  recording?: T;
+  data?: T;
+  fileTags?: T;
+  searchText?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "voiceprints_select".
+ */
+export interface VoiceprintsSelect<T extends boolean = true> {
+  recording?: T;
+  model?: T;
+  slicing?: T;
+  slices?: T;
+  voice?: T;
+  error?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
