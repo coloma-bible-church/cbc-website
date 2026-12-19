@@ -27,7 +27,8 @@ const oldServiceFields = ({ tables, enums }: Snapshot) => [
 ]
 
 // Release 1 of 2: the build before this one still names them while a deploy runs, and after a
-// rollback, so a later release drops them (docs/OPERATIONS.md, "Changing the database's tables")
+// rollback, so the next release drops them, in drop_leftover_columns (docs/OPERATIONS.md,
+// "Changing the database's tables")
 describe('the migration that takes the old service times out of the code', () => {
   it('takes them out of the snapshot the code is compared with', () => {
     expect(oldServiceFields(snapshot('20261219_204445_about_services_from_calendar'))).toEqual([

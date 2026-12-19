@@ -1,12 +1,12 @@
 import { sql, type MigrateUpArgs } from '@payloadcms/db-postgres'
 
 /**
- * What the calendar release took out of the code but left in the database for a later release
- * (src/migrations/20261219_221957_retire_site_service_times.ts): the About page's services'
- * `service` (the id of a Site settings service) and `name` columns, and Site settings' service
- * times. The older migrations that read them are tested on a database made from the code, which
- * lacks them, so their tests put them back, as they were. Plain SQL that SQLite and PostgreSQL both
- * take, one statement at a time.
+ * What the calendar release took out of the code (retire_site_service_times), and the release
+ * after it dropped from the database (src/migrations/20261219_232234_drop_leftover_columns.ts):
+ * the About page's services' `service` (the id of a Site settings service) and `name` columns, and
+ * Site settings' service times. The older migrations that read them are tested on a database made
+ * from the code, which lacks them, so their tests put them back, as they were. Plain SQL that
+ * SQLite and PostgreSQL both take, one statement at a time.
  */
 
 type Db = MigrateUpArgs['db']

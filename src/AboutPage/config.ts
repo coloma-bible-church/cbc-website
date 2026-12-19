@@ -149,10 +149,9 @@ export const AboutPage: GlobalConfig = {
                     },
                   },
                 },
-                // The rows' old `service` (their Site settings service's id) and `name` are gone
-                // from the config, but their columns stay in the database for the build before
-                // this one, which names them whenever it reads the page; a later release drops them
-                // (src/migrations/20261219_221957_retire_site_service_times.ts)
+                // The rows' old `service` (their Site settings service's id), `name` and `time`
+                // are gone, from the config and then from the database
+                // (src/migrations/20261219_232234_drop_leftover_columns.ts)
                 {
                   name: 'lines',
                   type: 'array',

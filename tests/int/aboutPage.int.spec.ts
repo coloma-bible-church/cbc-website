@@ -121,7 +121,7 @@ describe('the About page global’s shape and defaults', () => {
       },
     })
     // Its Site settings service and its own name are gone: the service, and its name, are the
-    // calendar's. Their columns stay in the database until a later release drops them.
+    // calendar's. Their columns are gone from the database too (drop_leftover_columns).
     expect(() => configField('services.service')).toThrow('No field services.service')
     expect(() => configField('services.name')).toThrow('No field services.name')
     // Its own time is gone: the time is only ever the calendar's
