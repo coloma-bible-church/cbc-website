@@ -1,0 +1,125 @@
+// Accessibility fixes for the admin that CSS alone can fix. Payload's own
+// stylesheet is imported before this one, so these rules win. Each block says
+// what it fixes, because Payload's class names can drift on an upgrade.
+
+// 1. Gray text in the light theme. Payload colors field descriptions, column
+//    headings, nav group labels, placeholders, inactive tabs and version dates
+//    with these two tokens; they are 2.8:1 and 3.9:1 on white. The dark theme
+//    already passes. Our own RecentActivity, GroupMe and roles text use them too.
+html[data-theme='light'] {
+  --theme-elevation-400: var(--color-base-600);
+  --theme-elevation-500: var(--color-base-650);
+}
+
+// 2. Keyboard focus that Payload hides or never draws: the list search box,
+//    drawer close buttons, the date picker, and our own links.
+.search-filter__input:focus-visible,
+.drawer__close:focus-visible,
+.react-datepicker :focus-visible,
+.dashboard-shortcuts a:focus-visible,
+.recent-activity a:focus-visible,
+.used-in a:focus-visible,
+.no-access a:focus-visible,
+.document-fields__sidebar .field-type > a:focus-visible {
+  outline: 2px solid var(--theme-text);
+  outline-offset: 2px;
+}
+
+// 3. Click targets of at least 24 by 24 pixels (the icons keep their size).
+.sort-column__asc,
+.sort-column__desc,
+.array-actions__button,
+.date-time-picker__clear-button,
+.multi-value-remove,
+.clear-indicator,
+.dropdown-indicator {
+  align-items: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  justify-content: center;
+  min-height: 24px;
+  min-width: 24px;
+}
+
+// 4. Windows high contrast: controls that are only a background color.
+@media (forced-colors: active) {
+  .pill,
+  .paginator__page {
+    border: 1px solid ButtonText;
+  }
+
+  .paginator__page--is-current {
+    border-width: 2px;
+    text-decoration: underline;
+  }
+
+  input[type='checkbox']:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  // The three dots of the document controls menu are drawn with a background.
+  .doc-controls__dots div {
+    background: CanvasText;
+    forced-color-adjust: none;
+  }
+
+  // 'Toggle block' is visually hidden text that otherwise prints over the row label.
+  .collapsible__toggle span {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    width: 1px;
+  }
+
+  .collapsible__drag svg,
+  .drag-handle svg {
+    fill: CanvasText;
+  }
+}
+
+// 5. Reflow at 320px and text spacing: let these wrap and grow instead of
+//    clipping at a fixed height.
+.doc-controls__meta {
+  flex-wrap: wrap;
+}
+
+.doc-controls__content {
+  height: auto;
+  overflow: visible;
+}
+
+.rs__value-container {
+  flex-wrap: wrap;
+  height: auto;
+}
+
+@media (max-width: 480px) {
+  .app-header__step-nav {
+    min-width: 0;
+    overflow: hidden;
+  }
+}
+
+// 6. Reduced motion, including the Edit Image crop selection's marching ants.
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.001ms !important;
+  }
+}
+
+// 7. The version diff marks added and removed text by color alone; add a
+//    second cue.
+[data-match-type='create'] {
+  text-decoration: underline;
+}
+
+[data-match-type='delete'] {
+  text-decoration: line-through;
+}
