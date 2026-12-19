@@ -1,7 +1,8 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { BottomPanels } from '@/HomePage/components/BottomPanels'
 import { CommunityBand } from '@/HomePage/components/CommunityBand'
@@ -16,7 +17,17 @@ import type { Photo } from '@/utilities/mediaPhoto'
 
 import { bulletinPreview, PREVIEW_SRC, previewSrcSet } from '../helpers/bulletinPreview'
 
-afterEach(cleanup)
+// jsdom has no ResizeObserver, which the photo strip's scrolling row watches its size with
+class NoResizeObserver {
+  observe() {}
+  disconnect() {}
+}
+beforeEach(() => vi.stubGlobal('ResizeObserver', NoResizeObserver))
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
 
 const picture = { src: '/test.jpg', width: 1200, height: 900 }
 const photo = (alt = 'A photo'): Photo => ({ image: picture, alt })
@@ -197,14 +208,31 @@ describe('CommunityBand and PhotoStrip', () => {
     expect(screen.getAllByRole('img')).toHaveLength(4)
   })
 
-  it('makes a row of more than two photos reachable by keyboard', () => {
-    render(createElement(PhotoStrip, { photos: content(4).photos }))
-    expect(screen.getByRole('region', { name: 'Photos' }).getAttribute('tabindex')).toBe('0')
-  })
+  describe('the photo strip', () => {
+    const measured = (scrollWidth: number, clientWidth: number) => {
+      vi.spyOn(HTMLElement.prototype, 'scrollWidth', 'get').mockReturnValue(scrollWidth)
+      vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(clientWidth)
+    }
+    it('is a labeled region and a tab stop while the row scrolls', () => {
+      measured(600, 375)
+      const { container } = render(createElement(PhotoStrip, { photos: content(4).photos }))
+      const row = screen.getByRole('region', { name: 'Photos' })
+      expect(row.getAttribute('tabindex')).toBe('0')
+      expect(container.querySelectorAll('[tabindex]')).toHaveLength(1)
+    })
 
-  it('does not add a tab stop to a row that fits', () => {
-    render(createElement(PhotoStrip, { photos: content(2).photos }))
-    expect(screen.getByRole('region', { name: 'Photos' }).hasAttribute('tabindex')).toBe(false)
+    it('is neither when the row fits', () => {
+      measured(375, 375)
+      const { container } = render(createElement(PhotoStrip, { photos: content(4).photos }))
+      expect(screen.queryByRole('region', { name: 'Photos' })).toBeNull()
+      expect(container.querySelector('[tabindex]')).toBeNull()
+    })
+
+    it('has neither in the server’s markup', () => {
+      const html = renderToStaticMarkup(createElement(PhotoStrip, { photos: content(4).photos }))
+      expect(html).not.toContain('tabindex')
+      expect(html).not.toContain('role="region"')
+    })
   })
 
   it('shows no more than four, and nothing for none', () => {

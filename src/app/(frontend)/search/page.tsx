@@ -57,12 +57,14 @@ export default async function Page({ searchParams: searchParamsPromise }: Args) 
 }
 
 export async function generateMetadata({ searchParams }: Args): Promise<Metadata> {
+  const query = searchedFor((await searchParams).q)
   return pageMetadata({
-    title: 'Search',
+    // A search has its own title, so a browser's tabs and history tell searches apart
+    title: query ? `Search results for “${query}”` : 'Search',
     description:
       'Search the sermons preached at Coloma Bible Church by topic, speaker, series or Bible passage.',
     path: '/search',
     // Each search is an endless variation of this page, as on the sermon list
-    noindex: Boolean(searchedFor((await searchParams).q)),
+    noindex: Boolean(query),
   })
 }

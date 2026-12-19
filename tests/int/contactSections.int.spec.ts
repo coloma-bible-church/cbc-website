@@ -94,7 +94,7 @@ describe('ContactDetails', () => {
     const box = container.querySelector('[data-page-map]')
     expect(box?.querySelector('iframe')).toBeTruthy()
     expect(box?.classList).toContain('aspect-[4/3]')
-    expect(box?.classList).toContain('lg:min-h-[28rem]')
+    expect(box?.classList).toContain('lg:min-h-[min(28rem,var(--below-header-height))]')
   })
 
   it('leaves out what is empty: no note box, no phone, no map without an address', () => {

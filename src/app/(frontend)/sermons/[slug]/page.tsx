@@ -17,6 +17,7 @@ import {
   serviceLabel,
   summarize,
 } from '@/components/Sermons/format'
+import { dotted } from '@/components/Sermons/Dot'
 import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
@@ -88,16 +89,22 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
       <InnerPage
         breadcrumbs={breadcrumbs}
         intro={
+          // Who and when, joined as in the sermon lists
           <p className="text-body">
-            {speaker && (
-              <>
-                <Link className="hover:underline" href={speakerPath(speaker)}>
+            {dotted([
+              speaker && (
+                <Link
+                  className="underline hover:no-underline"
+                  href={speakerPath(speaker)}
+                  key="speaker"
+                >
                   {curlyQuotes(speaker.name)}
-                </Link>{' '}
-                ·{' '}
-              </>
-            )}
-            <time dateTime={sermon.date}>{formatSermonDay(sermon.date)}</time>
+                </Link>
+              ),
+              <time dateTime={sermon.date} key="date">
+                {formatSermonDay(sermon.date)}
+              </time>,
+            ])}
           </p>
         }
         title={title}
@@ -155,7 +162,7 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
           )}
         </dl>
 
-        <div className="scroll-mt-header" id="listen">
+        <div id="listen">
           <SermonPlayer
             audio={sermon.audio}
             className="mt-8"

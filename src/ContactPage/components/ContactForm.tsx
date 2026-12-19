@@ -172,7 +172,7 @@ export const ContactForm: React.FC<{ token: string; result?: ResultCode | null }
   })
 
   return (
-    <Section aria-labelledby={HEADING_ID} band="navy" className="scroll-mt-20" id={FORM_SECTION_ID}>
+    <Section aria-labelledby={HEADING_ID} band="navy" id={FORM_SECTION_ID}>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:gap-16">
         <div>
           <h2 className="font-heading text-h2 font-semibold text-band-heading" id={HEADING_ID}>
@@ -198,7 +198,7 @@ export const ContactForm: React.FC<{ token: string; result?: ResultCode | null }
           }}
           onSubmit={onSubmit}
         >
-          <div className="scroll-mt-32" ref={statusRef} role="status">
+          <div ref={statusRef} role="status">
             {sending && <p className="sr-only">Sending your message…</p>}
             {status && (
               <p

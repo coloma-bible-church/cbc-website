@@ -62,7 +62,6 @@ export const PhotoRows: React.FC<{
   <Section
     aria-labelledby={heading ? `${id}-heading` : undefined}
     band="off-white"
-    className="scroll-mt-20"
     contained={false}
     id={id}
   >

@@ -467,6 +467,16 @@ describe('the month’s calendar', () => {
   const renderCalendar = (today = '2027-01-17') =>
     render(createElement(MonthCalendar, { days, month: '2027-01', today }))
 
+  it('draws today with a border and the dots in a system color, so high contrast keeps them', () => {
+    const { container } = renderCalendar()
+    const today = container.querySelector('[aria-current="date"]')
+    expect(today?.classList).toContain('border-2')
+    expect(today?.className).not.toMatch(/\bring-/)
+    const dot = container.querySelector('span.rounded-full.size-1\\.5')
+    expect(dot?.className).toContain('forced-colors:bg-[CanvasText]')
+    expect(dot?.className).toContain('forced-colors:forced-color-adjust-none')
+  })
+
   it('is a table of the month’s days, a week to a row, Sunday first', () => {
     renderCalendar()
     const table = screen.getByRole('table', { name: 'January 2027' })

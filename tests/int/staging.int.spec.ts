@@ -219,6 +219,11 @@ describe('saying it’s the staging site', () => {
     expect(STAGING_SIGN_IN).toContain('different from your real one')
   })
 
+  it('puts the site’s note in a landmark', () => {
+    vi.stubEnv('SITE_ENVIRONMENT', 'staging')
+    expect(render().site).toMatch(/^<div aria-label="Staging site" role="region">/)
+  })
+
   it('says in the admin that it reads the public calendar, once it has the calendar’s API key', () => {
     vi.stubEnv('SITE_ENVIRONMENT', 'staging')
     vi.stubEnv('GOOGLE_CALENDAR_ID', 'calendar-id-test@group.calendar.google.com')

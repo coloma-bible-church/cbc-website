@@ -1,6 +1,7 @@
 'use client'
 import React from 'react'
 
+import { Dot } from './Dot'
 import { toggle, useProgress } from './player'
 import { playButtonName, timeLeft } from './progress'
 
@@ -37,12 +38,12 @@ export const SermonTimeLeft: React.FC<{
 
   return (
     <>
-      {dot && <span aria-hidden="true">{'\u00a0· '}</span>}
+      {dot && <Dot />}
       <span className="whitespace-nowrap">
         {text}
         {progress.status === 'started' && (
           <>
-            <span aria-hidden="true">{'\u00a0·\u00a0'}</span>
+            <Dot keepWithNext />
             {/* Named as the play button is when it would do the same */}
             <button
               aria-label={playButtonName(title, progress)}

@@ -24,7 +24,7 @@ import { pageMetadata } from '@/utilities/pageMetadata'
 import { curlyQuotes } from '@/utilities/typography'
 import { SermonList } from './SermonList'
 import { SermonPagination } from './SermonPagination'
-import { SermonSort } from './SermonSort'
+import { listTitle, SermonSort } from './SermonSort'
 
 /** The one series, speaker or service whose sermons a page lists */
 export type SermonGroupFilter = Pick<SermonQuery, 'series' | 'speaker' | 'service'>
@@ -41,8 +41,8 @@ export async function sermonGroupQuery(searchParams: Promise<SearchParams>, path
 }
 
 /**
- * A group page's title, in the one pattern of "Speaker: William Brown" (", page 2" past the first
- * page, as on Bulletins), and its own address, written the one way the site links to it
+ * A group page's title, in the one pattern of "Speaker: William Brown" (with ", oldest first" and
+ * ", page 2" as on /sermons), and its own address, written the one way the site links to it
  */
 export async function sermonGroupMetadata({
   description,
@@ -62,7 +62,7 @@ export async function sermonGroupMetadata({
   const query = parseGroupQuery(await searchParams)
   const facets = await getSermonFacets()
   return pageMetadata({
-    title: `${label}: ${curlyQuotes(name)}${query.page > 1 ? `, page ${query.page}` : ''}`,
+    title: listTitle(`${label}: ${curlyQuotes(name)}`, query),
     description,
     path: sermonListPath(query, query.page, path),
     // Oldest first lists the same sermons as the page itself. Until there are some, there's

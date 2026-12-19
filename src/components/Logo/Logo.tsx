@@ -39,6 +39,9 @@ export const Logo = ({
   <img
     alt={alt}
     className={cn('h-10 w-auto', className)}
+    // Which one it is, for Windows' high contrast mode, where a logo alone is drawn black or white
+    // to show on the theme (globals.css)
+    data-logo={variant}
     decoding="async"
     fetchPriority={priority}
     height={LOGO_HEIGHT}

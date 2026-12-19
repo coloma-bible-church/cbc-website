@@ -389,7 +389,8 @@ describe('an item’s sidebar', () => {
     const photo = await addPhoto()
     await publishHome({ hero: { ...HOME_DEFAULTS.hero, photo: photo.id } })
     const html = await render(photo.id)
-    expect(html).toContain('<h3 class="used-in__heading">Used in</h3>')
+    // A heading under the page's h1 (the item's name), for screen readers' heading navigation
+    expect(html).toContain('<h2 class="used-in__heading">Used in</h2>')
     expect(html).toContain(
       '<a href="/admin/globals/home-page">Home page &gt; Top of the page &gt; Photo</a>',
     )

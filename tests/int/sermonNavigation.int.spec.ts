@@ -654,9 +654,15 @@ describe('sermon navigation', () => {
       ).toMatchObject({ description: 'Sermons by Andrew Adams at Coloma Bible Church.' })
       // Oldest first lists the same sermons as the pages newest first
       expect(await series.generateMetadata(pageArgs({ slug }, { sort: 'oldest' }))).toMatchObject({
+        title: 'Sermon series: Songs of Ascents, oldest first | Coloma Bible Church',
         alternates: { canonical: `/sermons/series/${slug}?sort=oldest` },
         robots: { index: false },
       })
+      // ...named as the order's link is, as on /sermons
+      expect(
+        (await speaker.generateMetadata(pageArgs({ slug: beth }, { sort: 'oldest', page: '2' })))
+          .title,
+      ).toBe('Speaker: Beth Brown, oldest first, page 2 | Coloma Bible Church')
     })
 
     it('lead back to the lists of series, speakers and services, in the lists’ wide column', async () => {
@@ -700,6 +706,21 @@ describe('sermon navigation', () => {
       expect(await generateMetadata(params({ slug: slugs['Born Again'] }))).toMatchObject({
         alternates: { canonical: `/sermons/${slugs['Born Again']}` },
       })
+    })
+
+    // Was: the speaker's name underlined only under the mouse, the same color as the date beside
+    // it, and a dot that screen readers read out
+    it('links its speaker, underlined, and joins the day to it as the lists do', async () => {
+      const { default: SermonPage } = await sermonPage()
+      const markup = await html(SermonPage(params({ slug: slugs['Born Again'] })))
+      const speaker = `/sermons/speakers/${slugs['Andrew Adams']}`
+      expect(markup).toContain(
+        `<a class="underline hover:no-underline" href="${speaker}">Andrew Adams</a>` +
+          '<span class="sr-only">,</span><span aria-hidden="true">\u00a0·</span>\u00a0<time',
+      )
+      // The player's place, which links to it (#listen) bring into view below the header, by the
+      // page's own scroll padding alone
+      expect(markup).toContain('<div id="listen">')
     })
 
     // Next.js decodes /sermons/%25 to "%", which the page decoded again, logging a URIError
@@ -819,6 +840,68 @@ describe('sermon navigation', () => {
         alternates: { canonical: '/sermons?q=grace&year=2024&page=2' },
         robots: { index: false },
       })
+    })
+  })
+
+  // Was: "Sermons" for every search and order, so a browser's tabs and history, and a screen reader
+  // arriving on the page, couldn't tell them apart
+  describe('the sermon list’s title', () => {
+    const title = async (search: Record<string, string>) => {
+      const { generateMetadata } = await import('@/app/(frontend)/sermons/page')
+      return String((await generateMetadata(searchParams(search))).title).replace(
+        / \| Coloma Bible Church$/,
+        '',
+      )
+    }
+
+    it('names the search with the filters’ own words', async () => {
+      const beth = slugs['Beth Brown']
+      const ascents = slugs['Songs of Ascents']
+      const titles: [Record<string, string>, string][] = [
+        [{}, 'Sermons'],
+        [{ q: 'grace' }, 'Sermons matching “grace”'],
+        [{ q: 'John 3:16' }, 'Sermons on John 3:16'],
+        // A book's name alone is a word too, as the count says
+        [{ q: 'mark' }, 'Sermons on Mark or mentioning “mark”'],
+        [{ series: ascents }, 'Sermons in the series “Songs of Ascents”'],
+        [{ speaker: beth }, 'Sermons by Beth Brown'],
+        // As the service's own page describes its sermons
+        [{ service: 'morning' }, 'Morning Worship sermons'],
+        [{ book: 'Isa' }, 'Sermons in Isaiah'],
+        [{ book: 'Isa', chapter: '53' }, 'Sermons in Isaiah 53'],
+        [{ year: '2024' }, 'Sermons from 2024'],
+        [{ sort: 'oldest' }, 'Sermons, oldest first'],
+        [{ page: '2' }, 'Sermons, page 2'],
+        [
+          {
+            q: 'grace',
+            series: ascents,
+            speaker: beth,
+            service: 'morning',
+            book: 'John',
+            chapter: '3',
+            year: '2024',
+            sort: 'oldest',
+            page: '2',
+          },
+          'Morning Worship sermons matching “grace” in the series “Songs of Ascents” by Beth Brown in John 3 from 2024, oldest first, page 2',
+        ],
+        // A speaker or series no sermon has, which the filters don't offer, goes unnamed
+        [{ speaker: 'nobody', series: slugs['Not Started'] }, 'Sermons'],
+      ]
+      for (const [search, expected] of titles) {
+        expect(await title(search), JSON.stringify(search)).toBe(expected)
+      }
+    })
+
+    it('says what was searched for as the count of what was found does', async () => {
+      const { default: SermonsPage } = await import('@/app/(frontend)/sermons/page')
+      for (const q of ['John 3:16', 'grace']) {
+        const markup = (await html(SermonsPage(searchParams({ q })))).replaceAll('<!-- -->', '')
+        const count = markup.match(/<p[^>]*role="status"[^>]*>(.*?)<\/p>/)?.[1] ?? ''
+        const searched = (await title({ q })).replace(/^Sermons /, '')
+        expect(count).toMatch(new RegExp(`^\\d+ sermons? ${searched}`))
+      }
     })
   })
 

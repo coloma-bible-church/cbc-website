@@ -395,6 +395,18 @@ describe('the site search', () => {
       }
     })
 
+    // Was: "Search" for every search, so a browser's tabs and history couldn't tell them apart
+    it('titles each search by what was searched for, as the box shows it', async () => {
+      expect((await metadata('grace')).title).toBe(
+        'Search results for “grace” | Coloma Bible Church',
+      )
+      expect((await metadata(['  living   water ', 'grace'])).title).toBe(
+        'Search results for “living water” | Coloma Bible Church',
+      )
+      // Nothing to search for is the search page itself
+      expect((await metadata('   ')).title).toBe('Search | Coloma Bible Church')
+    })
+
     it('searches sermons for the shortened words', async () => {
       const searched = async (q: string) => {
         const find = vi.spyOn(payload, 'find')

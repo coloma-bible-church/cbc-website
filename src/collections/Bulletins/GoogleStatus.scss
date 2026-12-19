@@ -12,7 +12,9 @@
     color: var(--theme-warning-800);
   }
 
+  // An h2, as it comes after the page's h1, sized like the admin's h3s
   &__heading {
+    @extend %h3;
     margin: 0 0 base(0.25);
   }
 

@@ -93,9 +93,9 @@ export async function GoogleStatus({
       aria-labelledby={`${baseClass}-heading`}
       className={[baseClass, problem && `${baseClass}--problem`].filter(Boolean).join(' ')}
     >
-      <h3 className={`${baseClass}__heading`} id={`${baseClass}-heading`}>
+      <h2 className={`${baseClass}__heading`} id={`${baseClass}-heading`}>
         Weekly bulletin and Google
-      </h3>
+      </h2>
       {!lastBulletin && (
         <p className={`${baseClass}__missing`}>
           There’s no bulletin for {bulletinTitle(last)}. To add it, make the PDF in Google Docs

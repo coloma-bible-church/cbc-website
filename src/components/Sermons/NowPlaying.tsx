@@ -28,9 +28,12 @@ export const NowPlaying: React.FC = () => {
   return (
     <section
       aria-label="Now playing"
-      className="band-navy sticky bottom-0 z-30 border-t border-white/15 bg-navy pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-6px_24px_rgb(26_48_73/0.2)] print:hidden"
+      className="band-navy sticky bottom-0 z-30 border-t border-white/15 bg-navy pb-[env(safe-area-inset-bottom)] text-white shadow-[0_-6px_24px_rgb(26_48_73/0.2)] focus:outline-none print:hidden"
       // close() (./player.ts) moves the keyboard out of the bar by this, as the bar goes
       data-now-playing=""
+      // The "Skip to the sermon player" link (./SkipToPlayer) lands here
+      id="now-playing"
+      tabIndex={-1}
     >
       <div className="container grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 md:flex md:gap-x-5 md:py-3">
         <SermonPlayButton
