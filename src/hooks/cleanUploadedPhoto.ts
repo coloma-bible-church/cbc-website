@@ -22,8 +22,11 @@
 //
 // It works on `req.file` in a beforeOperation hook, the only one Payload runs before it reads the
 // file, so everything comes from the cleaned photo: the file Payload stores, its sizes, its width
-// and height, and the copy the Azure storage plugin stores (which reads `req.file` too).
-import { writeFile } from 'fs/promises'
+// and height, and the copy the Azure storage plugin stores (which reads `req.file` too). That's
+// also before Payload checks the file is a type Media takes, so sharp is only given a file whose
+// first bytes are a JPEG's, PNG's, WebP's or AVIF's: Media takes no SVG so that the server never
+// parses one (src/collections/Media.ts), and sharp would read an SVG, a TIFF and more.
+import { open, writeFile } from 'fs/promises'
 import { FileUploadError, type CollectionBeforeOperationHook, type PayloadRequest } from 'payload'
 import sharp, { type Metadata } from 'sharp'
 
@@ -35,6 +38,33 @@ type UploadEdits = {
   crop?: { x?: unknown; y?: unknown }
   heightInPixels?: unknown
   widthInPixels?: unknown
+}
+
+/**
+ * Whether a file's first bytes (`head`, at least HEAD_BYTES of them when the file has as many) are
+ * a JPEG's, PNG's, WebP's or AVIF's. AVIF's brand may follow others in its `ftyp` box.
+ */
+export const looksLikePhoto = (head: Buffer): boolean => {
+  const text = head.toString('latin1')
+  return (
+    text.startsWith('\xff\xd8\xff') ||
+    text.startsWith('\x89PNG\r\n\x1a\n') ||
+    (text.startsWith('RIFF') && text.slice(8, 12) === 'WEBP') ||
+    (text.slice(4, 8) === 'ftyp' && /avi[fs]/.test(text.slice(8, head.readUInt32BE(0))))
+  )
+}
+const HEAD_BYTES = 256
+
+/** The file's first HEAD_BYTES bytes, from its temporary file if Payload made one */
+async function headOf({ data, tempFilePath }: NonNullable<PayloadRequest['file']>) {
+  if (!tempFilePath) return Buffer.from(data.subarray(0, HEAD_BYTES))
+  const handle = await open(tempFilePath)
+  try {
+    const { buffer, bytesRead } = await handle.read(Buffer.alloc(HEAD_BYTES), 0, HEAD_BYTES, 0)
+    return buffer.subarray(0, bytesRead)
+  } finally {
+    await handle.close()
+  }
 }
 
 /** A photo made WebP: JPEG, PNG, WebP or AVIF (an iPhone's HEIC isn't one Media takes) */
@@ -65,14 +95,14 @@ export const cleanUploadedPhoto: CollectionBeforeOperationHook = async ({
   // this hook, and reading a stranger's picture first would let anyone keep the server busy
   if (!req.user && !overrideAccess) return args
 
+  // Not a photo, such as a PDF or a GIF: Payload takes it or turns it down as before
+  if (!looksLikePhoto(await headOf(file))) return args
   const input = file.tempFilePath || file.data
-  // Not a picture sharp reads, such as a PDF: Payload takes it or turns it down as before
-  const meta = await sharp(input)
-    .metadata()
-    .catch(() => undefined)
-  if (!meta || !isPhoto(meta) || isClean(meta)) return args
 
   try {
+    // One that starts as a photo but that sharp can't read is turned down, never kept as it came
+    const meta = await sharp(input).metadata()
+    if (!isPhoto(meta) || isClean(meta)) return args
     // An animated WebP keeps every frame. sharp can't turn those (and they never need turning).
     const animated = (meta.pages ?? 1) > 1
     const image = sharp(input, { animated })

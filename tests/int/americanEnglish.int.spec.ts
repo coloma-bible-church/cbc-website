@@ -20,7 +20,8 @@ describe('check-american-english', () => {
 
   it('does not flag American plurals such as analyses, or American -ise words', () => {
     const text =
-      'The analyses and catalyses show a precise promise to exercise, advertise and raise funds'
+      'The analyses and catalyses show a precise promise to exercise, advertise and raise funds, ' +
+      'turned clockwise or counterclockwise'
     expect(findBritishSpellings(text, 'a.md')).toEqual([])
   })
 

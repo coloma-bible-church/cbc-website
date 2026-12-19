@@ -196,6 +196,21 @@ describe('with Azure storage', () => {
       height: 2560,
     })
     expect(stored.has('IMG_0412.JPG')).toBe(false)
+
+    // Its file replaced by another of the same name: cleaned too, and the old one's files gone
+    const replaced = await payload.update({
+      collection: 'media',
+      id: doc.id,
+      data: {},
+      file: { data: photo, mimetype: 'image/jpeg', name: 'IMG_0412.JPG', size: photo.length },
+    })
+    const replacedSizes = Object.values(replaced.sizes ?? {}).flatMap(
+      (size) => size?.filename ?? [],
+    )
+    expect(replaced.filename).toMatch(/^IMG_0412-\d+\.webp$/)
+    expect([...stored.keys()].sort()).toEqual([replaced.filename!, ...replacedSizes].sort())
+    const { format, exif } = await sharp(stored.get(replaced.filename!)!.data).metadata()
+    expect({ format, exif }).toEqual({ format: 'webp' })
   })
 
   it('stores nothing of one save’s file for another save given the same context', async () => {

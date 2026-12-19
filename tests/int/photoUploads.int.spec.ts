@@ -10,7 +10,7 @@ import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { samplePdf } from '@/bulletins/preview/samplePdf'
-import { MAX_SIDE } from '@/hooks/cleanUploadedPhoto'
+import { looksLikePhoto, MAX_SIDE } from '@/hooks/cleanUploadedPhoto'
 import type { Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -309,6 +309,44 @@ describe('a photo uploaded to Media', () => {
     const doc = await add(fileOf(pdf, 'application/pdf', 'directory.pdf'))
     expect(doc).toMatchObject({ filename: 'directory.pdf', mimeType: 'application/pdf' })
     expect(storedFile(doc.filename)).toEqual(pdf)
+  })
+
+  it('gives sharp only what starts as a JPEG, PNG, WebP or AVIF, never an SVG', async () => {
+    const square = sharp({ create: { width: 8, height: 8, channels: 3, background: '#1a3049' } })
+    for (const format of ['jpeg', 'png', 'webp', 'avif'] as const) {
+      expect(looksLikePhoto(await square.clone().toFormat(format).toBuffer())).toBe(true)
+    }
+    // An AVIF whose brand follows another's in its `ftyp` box, as some programs write it
+    const ftyp = (...brands: string[]) =>
+      Buffer.concat([
+        Buffer.from([0, 0, 0, 8 + 4 * brands.length]),
+        Buffer.from('ftyp' + brands.join('')),
+      ])
+    expect(looksLikePhoto(ftyp('mif1', '\0\0\0\0', 'mif1', 'avif'))).toBe(true)
+    expect(looksLikePhoto(ftyp('heic', '\0\0\0\0', 'mif1', 'heic'))).toBe(false)
+    const svg = Buffer.from(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>',
+    )
+    for (const other of [
+      svg,
+      await square.clone().gif().toBuffer(),
+      await square.clone().tiff().toBuffer(),
+      Buffer.from(samplePdf({ heading: 'Church directory' })),
+      Buffer.alloc(0),
+    ]) {
+      expect(looksLikePhoto(other)).toBe(false)
+    }
+
+    // An SVG said to be a JPEG is still turned away, as Payload turns it away
+    await expect(add(fileOf(svg, 'image/jpeg', 'logo.jpg'))).rejects.toThrow()
+    // And so is a JPEG sharp can't read, its location never kept: here, only its header
+    const photo = await phonePhoto(400, 300)
+    const header = photo.subarray(0, photo.indexOf(Buffer.from([0xff, 0xda])))
+    expect(hasGps(header)).toBe(true)
+    await expect(add(fileOf(header, 'image/jpeg', 'IMG_0415.JPG'))).rejects.toThrow(
+      'problem while uploading',
+    )
+    expect((await payload.find({ collection: 'media' })).totalDocs).toBe(0)
   })
 
   it('cleans a photo that replaces another', async () => {
