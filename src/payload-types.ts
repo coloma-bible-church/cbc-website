@@ -439,7 +439,7 @@ export interface PhotoRowsBlock {
   rows: {
     heading: string;
     /**
-     * Optional. A short line under the heading, in the same type: a time, like 9:45 am, or a role.
+     * Optional. A short line under the heading, like a role or when it meets. For a regular service, use its time from Site settings: the About page’s Services show it.
      */
     detail?: string | null;
     /**
@@ -2212,7 +2212,7 @@ export interface Footer {
   createdAt?: string | null;
 }
 /**
- * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.
+ * The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too. The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too. Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".
@@ -2220,7 +2220,7 @@ export interface Footer {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).
+   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here renames it on the About page too, unless the About page gives it its own name; deleting one takes its time off the About page until you pick another there (About page > Services). The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too.
    */
   serviceTimes?:
     | {
@@ -2238,7 +2238,7 @@ export interface SiteSetting {
       }[]
     | null;
   /**
-   * Where the church meets. It’s at the bottom of every page, with a link to directions.
+   * Where the church meets. It’s at the bottom of every page, with a link to directions. The maps don’t move with it: if the church moves, ask the webmaster to remake them.
    */
   address: {
     street: string;

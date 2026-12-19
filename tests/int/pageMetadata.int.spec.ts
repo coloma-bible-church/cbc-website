@@ -141,7 +141,7 @@ describe('the fixed pages’ metadata', () => {
       'Coloma Bible Church',
       'About Us | Coloma Bible Church',
       'Sermons | Coloma Bible Church',
-      'Contact Us | Coloma Bible Church',
+      'Contact | Coloma Bible Church',
       'Resources | Coloma Bible Church',
     ])
     for (const [path, metadata] of Object.entries(pages)) {
