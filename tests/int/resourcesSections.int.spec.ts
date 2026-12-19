@@ -142,17 +142,22 @@ describe('BulletinsBand', () => {
     )
     expect(container.querySelector('section')?.className).toContain('band-accent')
     expect(screen.getByRole('heading', { level: 2 }).textContent).toBe('Latest Bulletins')
-    const items = screen.getAllByRole('link', { name: /bulletin \(PDF\)/ })
+    const items = screen.getAllByRole('link', { name: /bulletin \(PDF, opens in a new tab\)/ })
     expect(items.map((a) => a.getAttribute('href'))).toEqual([
       '/bulletins/2026-12-13.pdf',
       '/bulletins/2026-12-06.pdf',
     ])
     // Named as everywhere else, by the label the Bulletins page and the home page use
     expect(items.map((a) => a.textContent)).toEqual([
-      'Sunday, December 13, 2026 bulletin (PDF)',
-      'Sunday, December 6, 2026 bulletin (PDF)',
+      'Sunday, December 13, 2026 bulletin (PDF, opens in a new tab)',
+      'Sunday, December 6, 2026 bulletin (PDF, opens in a new tab)',
     ])
-    expect(items[0].querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
+    expect(items[0].querySelector('.sr-only')?.textContent).toBe('bulletin')
+    // Every one opens in a new tab
+    for (const a of items) {
+      expect(a.getAttribute('target')).toBe('_blank')
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer')
+    }
     // Each name a time of its Sunday, as on the home page and the Bulletins page
     expect(items.map((a) => a.querySelector('time[datetime]')?.getAttribute('datetime'))).toEqual([
       '2026-12-13',
@@ -171,9 +176,13 @@ describe('BulletinsBand', () => {
         content: bulletins(['Sunday, December 13, 2026', 'Sunday, December 6, 2026'], [PREVIEW]),
       }),
     )
-    const [withPreview, withIcon] = screen.getAllByRole('link', { name: /bulletin \(PDF\)/ })
+    const [withPreview, withIcon] = screen.getAllByRole('link', {
+      name: /bulletin \(PDF, opens in a new tab\)/,
+    })
     // Named by the Sunday alone: the picture is decorative
-    expect(withPreview.textContent).toBe('Sunday, December 13, 2026 bulletin (PDF)')
+    expect(withPreview.textContent).toBe(
+      'Sunday, December 13, 2026 bulletin (PDF, opens in a new tab)',
+    )
     expect(withPreview.querySelector('img')?.getAttribute('alt')).toBe('')
     // As the site drew it or a copy Media made, as the box needs, never resized on the server;
     // loaded when scrolled to

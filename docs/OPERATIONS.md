@@ -944,6 +944,8 @@ Each Sunday's PDF is at `/bulletins/<date>.pdf`, such as `/bulletins/2026-12-13.
 
 Payload's own addresses, `/api/bulletins/file/2026-12-13-bulletin.pdf?prefix=bulletins`, keep working, so links shared before still open. The `?prefix=bulletins` was only Payload's way of naming the folder in the `media` container that bulletins are kept in: the Azure storage plugin adds it to the address of every file stored in a folder, and the file route finds the file without it.
 
+Every link to a bulletin's PDF (the home page's panel, Resources' bulletins, and the featured and earlier ones on `/bulletins`) opens it in a new tab, like the constitution's and the full statement's PDFs, and its name for screen readers ends "(PDF, opens in a new tab)" (the shared [`NewTabLink`](../src/components/NewTabLink/index.tsx)). The featured bulletin's button already says "Open the PDF", so its name ends "(opens in a new tab)" only.
+
 ### Bulletin previews
 
 The website shows each bulletin as a small picture of its PDF's first page: on the home page, under **Latest Bulletins** on Resources, and on `/bulletins`, where this week's is larger and the earlier ones are a grid. Until a bulletin's picture is made, it shows a PDF icon instead.
