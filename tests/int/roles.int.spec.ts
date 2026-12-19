@@ -602,14 +602,27 @@ describe('what each role may do', () => {
       const element = DashboardShortcuts({ payload, user: users[who] as TypedUser })
       return element ? renderToStaticMarkup(element) : ''
     }
-    expect(html('office')).toContain('Upload a bulletin')
+    expect(html('office')).toContain('Check or fix a bulletin')
     expect(html('office')).toContain('Add a hymn')
+    expect(html('office')).toContain(
+      '<a href="/admin/collections/groupme-posts">Post an announcement to GroupMe</a>',
+    )
     expect(html('office')).not.toContain('Add a sermon')
     expect(html('office')).not.toContain('Change the home page')
+    expect(html('office')).not.toContain('Add a photo or PDF')
     expect(html('sermons')).toContain('Add a sermon')
-    expect(html('sermons')).not.toContain('Upload a bulletin')
+    expect(html('sermons')).not.toContain('Check or fix a bulletin')
+    expect(html('sermons')).not.toContain('GroupMe')
+    // Sermons add a photo only from a speaker's or series' form
+    expect(html('sermons')).not.toContain('Add a photo or PDF')
     expect(html('pages')).toContain('Change the links at the top and bottom of the website')
+    expect(html('pages')).toContain(
+      '<a href="/admin/collections/media/create">Add a photo or PDF</a>',
+    )
+    expect(html('pages')).not.toContain('GroupMe')
     expect(html('reviewer')).toContain('You can read everything in the menu, drafts included')
+    // Sermons have Preview, not Live Preview
+    expect(html('reviewer')).toContain('choose Live Preview, or Preview for a sermon.')
     expect(html('reviewer')).not.toContain('Change the')
     expect(html('admin')).not.toContain('You can read everything')
     expect(html('none')).toBe('')

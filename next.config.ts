@@ -30,6 +30,20 @@ const securityHeaders = [
 ]
 
 /**
+ * The logo and the icons in public/, which every page loads. Browsers keep them for a day, and for
+ * a week after that use the copy they have while they check for a new one in the background.
+ * Without this they'd ask on every page load whether each had changed: Next.js' own default for the
+ * public folder, max-age=0, which it sends only when no rule here sets Cache-Control. The addresses
+ * stay the same when a file is replaced (the site's pages, the admin and the player's lock-screen
+ * artwork name them), so a new logo reaches a returning visitor within a day or so
+ * (src/components/Logo/Logo.tsx).
+ */
+const iconPaths = ['/logo/:file*', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png']
+const iconCaching = [
+  { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
+]
+
+/**
  * Whether this is a build of the staging site: SITE_ENVIRONMENT set to anything but production, as
  * src/utilities/siteEnvironment.ts reads it at run time (the same rule, here so that the config loads
  * nothing from src). Next.js fixes the headers below when it builds, so the staging deploy builds
@@ -68,6 +82,7 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      ...iconPaths.map((source) => ({ source, headers: iconCaching })),
       // The staging site stays out of search results whatever its hostname (docs/OPERATIONS.md,
       // "Staging")
       ...(buildsStaging()

@@ -12,6 +12,18 @@ export function formatClock({ hour, minute }: { hour: number; minute: number }):
   return `${hour % 12 || 12}:${String(minute).padStart(2, '0')}${NO_BREAK}${period}`
 }
 
+/** "9:45 am", from a time of day written "09:45" */
+export function formatTimeOfDay(time: string): string {
+  const [hour, minute] = time.split(':').map(Number)
+  return formatClock({ hour, minute })
+}
+
+/**
+ * The same, as a date-fns pattern, for the dates Payload's admin writes with date-fns (lists'
+ * columns, a document's Created and Updated): "aaa" is a lowercase am or pm
+ */
+export const CLOCK_PATTERN = `h:mm${NO_BREAK}aaa`
+
 /**
  * A time, or a range of them, from Intl's formatToParts or formatRangeToParts in English, written
  * as formatClock writes one: "10:30 – 11:45 am", "Fri 6:00 pm". Only Intl's own am and pm change,

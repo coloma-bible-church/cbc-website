@@ -16,7 +16,7 @@ export function navLinks(items: Header['navItems']): NavLink[] {
 }
 
 /** The page part of a link to this website: "/sermons/" and "/sermons?page=2#list" are "/sermons" */
-const pathOf = (href: string) => href.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
+export const pathOf = (href: string) => href.split(/[?#]/)[0].replace(/\/+$/, '') || '/'
 
 /** Whether a link is to the page the visitor is on, or to a page within it (a sermon, say) */
 export function isCurrentPage(href: string, pathname: string | null): boolean {

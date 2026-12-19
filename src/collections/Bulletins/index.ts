@@ -23,6 +23,7 @@ import { deletePreview, markPreviewDue, schedulePreview } from '../../bulletins/
 import {
   bulletinFilename,
   bulletinTitle,
+  SNAPSHOT_WINDOW,
   sundayDay,
   sundayValue,
   weekdayOf,
@@ -156,8 +157,9 @@ const revalidateDeletedBulletin: CollectionAfterDeleteHook<Bulletin> = ({
 
 /**
  * The weekly bulletin, as a PDF for each Sunday. The live bulletin is a Google Doc the church
- * edits all week, so the website never shows or links it: every Sunday at 10:30 AM, Coloma time,
- * the snapshotBulletin job saves it here (src/bulletins/snapshot.ts), and pages show only these.
+ * edits all week, so the website never shows or links it: every Sunday morning, Coloma time
+ * (SNAPSHOT_WINDOW), the snapshotBulletin job saves it here (src/bulletins/snapshot.ts), and pages
+ * show only these.
  */
 export const Bulletins: CollectionConfig<'bulletins'> = {
   slug: 'bulletins',
@@ -175,11 +177,11 @@ export const Bulletins: CollectionConfig<'bulletins'> = {
     defaultColumns: ['title', 'source', 'filename', 'updatedAt'],
     listSearchableFields: ['title'],
     description:
-      'The bulletin as a PDF for each Sunday, which the website shows. Every Sunday at 10:30 AM ' +
-      'the website saves the bulletin Google Doc here by itself, so there’s usually nothing to ' +
-      'do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > ' +
-      'Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a ' +
-      'wrong one, open it and choose a new file.',
+      'The bulletin as a PDF for each Sunday, which the website shows. Every Sunday ' +
+      `${SNAPSHOT_WINDOW} the website saves the bulletin Google Doc here by itself, so ` +
+      'there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF ' +
+      'in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, ' +
+      'choose Create New; for a wrong one, open it and choose a new file.',
     components: {
       beforeListTable: ['@/collections/Bulletins/GoogleStatus#GoogleStatus'],
     },

@@ -6,6 +6,7 @@ import { loadSermonFacets } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
 import {
   SERIES_LIST_PATH,
+  SERMONS_PATH,
   SERVICES_LIST_PATH,
   SPEAKERS_LIST_PATH,
   sermonPath,
@@ -15,14 +16,12 @@ import {
 } from '@/sermons/urls'
 import { SERMONS_TAG } from '@/utilities/cacheTags'
 import { cached } from '@/utilities/cache'
+import { getServerSideURL } from '@/utilities/getURL'
 
 const getSermonsSitemap = cached(
   async () => {
     const payload = await getPayload({ config })
-    const SITE_URL =
-      process.env.NEXT_PUBLIC_SERVER_URL ||
-      process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-      'https://example.com'
+    const SITE_URL = getServerSideURL()
 
     // No limit: with pagination off, a limit would quietly drop the oldest sermons
     const results = await payload.find({
@@ -45,14 +44,12 @@ const getSermonsSitemap = cached(
       },
     })
 
-    const dateFallback = new Date().toISOString()
-
     const sitemap = results.docs
       ? results.docs
           .filter((sermon) => Boolean(sermon?.slug))
           .map((sermon) => ({
             loc: `${SITE_URL}${sermonPath(sermon)}`,
-            lastmod: sermon.updatedAt || dateFallback,
+            lastmod: sermon.updatedAt,
           }))
       : []
 
@@ -66,7 +63,7 @@ const getSermonsSitemap = cached(
     const lastChange = (docs: { updatedAt: string }[]) =>
       docs.reduce((last, doc) => (doc.updatedAt > last ? doc.updatedAt : last), '')
     const lists = [
-      ...['/sermons', SERIES_LIST_PATH, SPEAKERS_LIST_PATH, SERVICES_LIST_PATH].map((path) => ({
+      ...[SERMONS_PATH, SERIES_LIST_PATH, SPEAKERS_LIST_PATH, SERVICES_LIST_PATH].map((path) => ({
         path,
         docs: results.docs,
       })),
@@ -88,7 +85,7 @@ const getSermonsSitemap = cached(
       .filter(({ docs }) => docs.length > 0)
       .map(({ path, docs }) => ({
         loc: `${SITE_URL}${path}`,
-        lastmod: lastChange(docs) || dateFallback,
+        lastmod: lastChange(docs),
       }))
 
     return [...listSitemap, ...sitemap]

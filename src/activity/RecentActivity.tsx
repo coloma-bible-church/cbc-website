@@ -3,6 +3,8 @@ import { formatAdminURL } from 'payload/shared'
 import React from 'react'
 
 import { hasRole } from '@/access/roles'
+import { TIME_ZONE } from '@/sermons/services'
+import { clockFromParts } from '@/utilities/clock'
 import { itemPath } from './actions'
 import { ACTIVITY_SLUG } from './record'
 
@@ -10,13 +12,15 @@ import './RecentActivity.scss'
 
 const SHOWN = 10
 
-const when = new Intl.DateTimeFormat('en-US', {
+const whenFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
-  timeZone: 'America/Detroit',
+  timeZone: TIME_ZONE,
 })
+/** "Dec 19, 4:05 pm", with the time as the site writes one (src/utilities/clock.ts) */
+const when = (date: string) => clockFromParts(whenFormat.formatToParts(new Date(date)))
 
 const baseClass = 'recent-activity'
 
@@ -61,7 +65,7 @@ export async function RecentActivity({
             return (
               <li key={entry.id}>
                 <time className={`${baseClass}__when`} dateTime={entry.createdAt}>
-                  {when.format(new Date(entry.createdAt))}
+                  {when(entry.createdAt)}
                 </time>{' '}
                 {path ? (
                   <a href={formatAdminURL({ adminRoute, path })}>{entry.summary}</a>

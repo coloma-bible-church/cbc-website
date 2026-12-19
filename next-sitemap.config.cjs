@@ -1,7 +1,6 @@
-const SITE_URL =
-  process.env.NEXT_PUBLIC_SERVER_URL ||
-  process.env.VERCEL_PROJECT_PRODUCTION_URL ||
-  'https://example.com'
+// The site's own address, by the rule of getServerSideURL (src/utilities/getURL.ts). The sitemap
+// command loads this file on its own, as CommonJS, so it can't use the site's TypeScript.
+const SITE_URL = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
 
 // Until the SITE_URL variable gives the site its own domain, it's built for App Service's hostname,
 // which search engines should leave alone (next.config.ts also sends X-Robots-Tag: noindex there)

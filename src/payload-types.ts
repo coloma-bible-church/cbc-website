@@ -179,7 +179,7 @@ export interface UserAuthOperations {
   };
 }
 /**
- * Extra pages, like About the Pastor or Missions, built from sections in any order. The home, About, Resources and Contact pages have their own places in the menu on the left.
+ * Extra pages, like About the Pastor or Missions, built from sections in any order. The home, About, Sermons, Resources and Contact pages have their own places in the menu on the left. Nothing links to a new page until you add it to Header > Menu links or point a button at it.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "pages".
@@ -211,7 +211,7 @@ export interface Page {
    */
   generateSlug?: boolean | null;
   /**
-   * The end of the page’s web address: “missions” puts it at /missions. Made from the title until you change it.
+   * The end of the page’s web address: “missions” puts it at /missions. Made from the title until you change it. Once the page is published and linked, changing this breaks links to the old address.
    */
   slug: string;
   updatedAt: string;
@@ -420,7 +420,7 @@ export interface PhotoAndTextBlock {
     | {
         label: string;
         /**
-         * A page on this website starts with /, like /about. Another website starts with https://.
+         * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
          */
         url: string;
         id?: string | null;
@@ -500,7 +500,7 @@ export interface InvitationBlock {
   button: {
     label: string;
     /**
-     * A page on this website starts with /, like /about. Another website starts with https://.
+     * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
      */
     url: string;
   };
@@ -514,7 +514,7 @@ export interface InvitationBlock {
  */
 export interface TextBlock {
   /**
-   * Choose Heading 2 for a heading and Heading 3 for one under it. A link to a page on this website starts with /, like /about.
+   * Choose Heading 2 for a heading and Heading 3 for one under it.
    */
   text: {
     root: {
@@ -542,7 +542,7 @@ export interface TextBlock {
 export interface User {
   id: number;
   /**
-   * Your name as the church knows you. GroupMe announcements you post end with it.
+   * The person’s name as the church knows them. GroupMe announcements they post end with it.
    */
   name: string;
   roles?: ('admin' | 'pages' | 'sermons' | 'office' | 'reviewer' | 'editor')[] | null;
@@ -910,7 +910,7 @@ export interface GroupMePost {
   createdAt: string;
 }
 /**
- * The bulletin as a PDF for each Sunday, which the website shows. Every Sunday at 10:30 AM the website saves the bulletin Google Doc here by itself, so there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a wrong one, open it and choose a new file.
+ * The bulletin as a PDF for each Sunday, which the website shows. Every Sunday between 10:30 am and 12:00 pm the website saves the bulletin Google Doc here by itself, so there’s usually nothing to do. If a Sunday is missing or its PDF is wrong, make the PDF in Google Docs (File > Download > PDF Document), then upload it: for a missing Sunday, choose Create New; for a wrong one, open it and choose a new file.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "bulletins".
@@ -1866,7 +1866,7 @@ export interface HomePage {
       | {
           label: string;
           /**
-           * A page on this website starts with /, like /about. Another website starts with https://.
+           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
            */
           url: string;
           id?: string | null;
@@ -1896,7 +1896,7 @@ export interface HomePage {
     button: {
       label: string;
       /**
-       * A page on this website starts with /, like /about. Another website starts with https://.
+       * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
        */
       url: string;
     };
@@ -2022,7 +2022,7 @@ export interface AboutPage {
     button: {
       label: string;
       /**
-       * A page on this website starts with /, like /about. Another website starts with https://.
+       * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
        */
       url: string;
     };
@@ -2168,7 +2168,7 @@ export interface ContactPage {
   createdAt?: string | null;
 }
 /**
- * The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.
+ * The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page. Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "header".
@@ -2183,7 +2183,7 @@ export interface Header {
         link: {
           label: string;
           /**
-           * A page on this website starts with /, like /about. Another website starts with https://.
+           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
            */
           url: string;
           newTab?: boolean | null;
@@ -2207,7 +2207,7 @@ export interface Footer {
         link: {
           label: string;
           /**
-           * A page on this website starts with /, like /about. Another website starts with https://.
+           * /about for a page on this website, https://… for another website, mailto:… for an email address or tel:… for a phone number.
            */
           url: string;
           newTab?: boolean | null;

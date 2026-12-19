@@ -9,13 +9,17 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 import type { Sermon } from '../../../payload-types'
 import { sermonPath } from '../../../sermons/urls'
 import { SERMONS_TAG, VOICES_TAG } from '../../../utilities/cacheTags'
-import { savedOnlyADraft } from '../../../utilities/draftSaves'
+import { liveBefore, savedOnlyADraft } from '../../../utilities/draftSaves'
 import { buildSearchText } from './deriveSermonFields'
 
 // The sermons and voices tags are expired at once rather than refreshed in the background, so a
 // sermon just saved, or a speaker just corrected, shows on the next look, not the one after
 export const expireVoices = () => revalidateTag(VOICES_TAG, { expire: 0 })
 
+/**
+ * Shows a publish, an unpublish or a new address at once. What the site showed until now is as
+ * noteLiveState noted it before the save: previousDoc is a pending draft whenever there is one.
+ */
 export const revalidateSermon: CollectionAfterChangeHook<Sermon> = async ({
   doc,
   previousDoc,
@@ -23,8 +27,9 @@ export const revalidateSermon: CollectionAfterChangeHook<Sermon> = async ({
 }) => {
   const { payload, context } = req
   if (context.disableRevalidate) return doc
+  const before = liveBefore(req, 'sermons', doc.id, previousDoc)
   // A draft of a published sermon: the site, and every cache of sermons, stay as they were
-  if (await savedOnlyADraft({ collection: 'sermons', doc, previousDoc, req })) return doc
+  if (await savedOnlyADraft({ collection: 'sermons', doc, before, req })) return doc
 
   if (doc._status === 'published') {
     const path = sermonPath(doc)
@@ -35,15 +40,12 @@ export const revalidateSermon: CollectionAfterChangeHook<Sermon> = async ({
     revalidateTag(SERMONS_TAG, { expire: 0 })
   }
 
-  // If the sermon was previously published, revalidate the old path too
-  if (
-    previousDoc?._status === 'published' &&
-    (doc._status !== 'published' || previousDoc.slug !== doc.slug)
-  ) {
-    revalidatePath(sermonPath(previousDoc))
+  // If the sermon was published, its old address too
+  if (before.published && (doc._status !== 'published' || before.slug !== doc.slug)) {
+    revalidatePath(sermonPath(before))
     revalidateTag(SERMONS_TAG, { expire: 0 })
   }
-  if (doc._status === 'published' || previousDoc?._status === 'published') expireVoices()
+  if (doc._status === 'published' || before.published) expireVoices()
   return doc
 }
 

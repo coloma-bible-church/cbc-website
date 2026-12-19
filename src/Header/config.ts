@@ -11,7 +11,7 @@ export const Header: GlobalConfig = {
   admin: {
     hidden: hiddenUnlessReader('header'),
     description:
-      'The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page.',
+      'The site’s main links. They show in the menu at the top of every page, and in the footer at the bottom, after Home. The church’s logo is always at the top too, and goes to the home page. Saving changes the website at once.',
   },
   access: {
     read: () => true,

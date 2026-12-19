@@ -11,15 +11,19 @@ const baseClass = 'dashboard-shortcuts'
 // Each with what it changes, so a person sees only those their roles allow
 const SHORTCUTS: [label: string, path: `/${string}`, changes: Slug][] = [
   ['Add a sermon', '/collections/sermons/create', 'sermons'],
-  ['Upload a bulletin', '/collections/bulletins', 'bulletins'],
+  // The weekly snapshot saves them, so most visits are to check one, or to replace or add a PDF
+  ['Check or fix a bulletin', '/collections/bulletins', 'bulletins'],
   ['Change the home page', '/globals/home-page', 'home-page'],
   ['Change the About page', '/globals/about-page', 'about-page'],
   ['Change the Sermons page', '/globals/sermons-page', 'sermons-page'],
   ['Change the Resources page', '/globals/resources-page', 'resources-page'],
   ['Change the Contact page', '/globals/contact-page', 'contact-page'],
   ['Add or change another page, such as Missions', '/collections/pages', 'pages'],
+  ['Add a photo or PDF', '/collections/media/create', 'media'],
   ['Read the messages sent from the Contact page', '/collections/messages', 'messages'],
   ['Add a hymn', '/collections/hymns/create', 'hymns'],
+  // Posted from the form above the list
+  ['Post an announcement to GroupMe', '/collections/groupme-posts', 'groupme-posts'],
   [
     'Change the service times, address, phone number or email',
     '/globals/site-settings',
@@ -49,7 +53,7 @@ export function DashboardShortcuts({
       {!shortcuts.length && (
         <p className={`${baseClass}__read-only`}>
           You can read everything in the menu, drafts included, but not change it. To see a draft as
-          the website would show it, open it and choose Live Preview.
+          the website would show it, open it and choose Live Preview, or Preview for a sermon.
         </p>
       )}
       <ul className={`${baseClass}__list`}>

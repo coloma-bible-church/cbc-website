@@ -10,12 +10,12 @@ import { FixedToolbarFeatureClient as FixedToolbarFeatureClient_e70f5e05f09f93e0
 import { OrderedListFeatureClient as OrderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { UnorderedListFeatureClient as UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { HeadingFeatureClient as HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
+import { LinkFeatureClient as LinkFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ParagraphFeatureClient as ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { UnderlineFeatureClient as UnderlineFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { BoldFeatureClient as BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
 import { ItalicFeatureClient as ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
-import { LinkFeatureClient as LinkFeatureClient_e70f5e05f09f93e00b997edb1ef0c864 } from '@payloadcms/richtext-lexical/client'
-import { SlugField as SlugField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { AddressField as AddressField_8c4132756c1aacd5672be3a8aa05d5aa } from '@/fields/AddressField'
 import { HistoryLink as HistoryLink_17a211b986abcefd024d3498382714dd } from '@/activity/HistoryLink'
 import { AltLabel as AltLabel_7524b8ce5a67667f388784bf93bbe471 } from '@/media/AltLabel'
 import { UsedIn as UsedIn_11612468f11b98a8cb620bf7fb8d3fd3 } from '@/media/UsedIn'
@@ -29,7 +29,6 @@ import { ErrorBelow as ErrorBelow_b102a948f0f69682ac44ce6762683e56 } from '@/fie
 import { NoErrorTooltip as NoErrorTooltip_b102a948f0f69682ac44ce6762683e56 } from '@/fields/ErrorBelow'
 import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0 } from '@/collections/Sermons/PossibleDuplicates'
 import { OldSiteRecordLink as OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543 } from '@/collections/OldSiteRecordLink'
-import { AddressField as AddressField_8c4132756c1aacd5672be3a8aa05d5aa } from '@/fields/AddressField'
 import { SermonsUsingRecording as SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde } from '@/collections/SermonsUsingRecording'
 import { DurationCell as DurationCell_d531778806b5e2255af44e9006d0067e } from '@/components/DurationCell'
 import { PostToGroupMe as PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe } from '@/collections/GroupMePosts/PostToGroupMe'
@@ -75,6 +74,8 @@ export const importMap = {
     UnorderedListFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   '@payloadcms/richtext-lexical/client#HeadingFeatureClient':
     HeadingFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
+  '@payloadcms/richtext-lexical/client#LinkFeatureClient':
+    LinkFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   '@payloadcms/richtext-lexical/client#ParagraphFeatureClient':
     ParagraphFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   '@payloadcms/richtext-lexical/client#UnderlineFeatureClient':
@@ -83,9 +84,7 @@ export const importMap = {
     BoldFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
   '@payloadcms/richtext-lexical/client#ItalicFeatureClient':
     ItalicFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
-  '@payloadcms/richtext-lexical/client#LinkFeatureClient':
-    LinkFeatureClient_e70f5e05f09f93e00b997edb1ef0c864,
-  '@payloadcms/next/client#SlugField': SlugField_2b8867833a34864a02ddf429b0728a40,
+  '@/fields/AddressField#AddressField': AddressField_8c4132756c1aacd5672be3a8aa05d5aa,
   '@/activity/HistoryLink#HistoryLink': HistoryLink_17a211b986abcefd024d3498382714dd,
   '@/media/AltLabel#AltLabel': AltLabel_7524b8ce5a67667f388784bf93bbe471,
   '@/media/UsedIn#UsedIn': UsedIn_11612468f11b98a8cb620bf7fb8d3fd3,
@@ -104,7 +103,6 @@ export const importMap = {
     PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0,
   '@/collections/OldSiteRecordLink#OldSiteRecordLink':
     OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543,
-  '@/fields/AddressField#AddressField': AddressField_8c4132756c1aacd5672be3a8aa05d5aa,
   '@/collections/SermonsUsingRecording#SermonsUsingRecording':
     SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde,
   '@/components/DurationCell#DurationCell': DurationCell_d531778806b5e2255af44e9006d0067e,

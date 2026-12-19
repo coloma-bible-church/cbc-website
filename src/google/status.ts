@@ -1,4 +1,5 @@
 import { TIME_ZONE } from '@/sermons/services'
+import { clockFromParts } from '@/utilities/clock'
 import { isStaging } from '@/utilities/siteEnvironment'
 
 import { googleAccessToken, GoogleError } from './auth'
@@ -60,6 +61,8 @@ const editedFormat = new Intl.DateTimeFormat('en-US', {
   minute: '2-digit',
   timeZone: TIME_ZONE,
 })
+/** "Sunday, December 13, 2026 at 9:58 am", with the time as the site writes one (src/utilities/clock.ts) */
+const formatEdited = (time: number) => clockFromParts(editedFormat.formatToParts(time))
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const httpStatus = (err: unknown) => (err instanceof GoogleError ? err.status : undefined)
@@ -304,7 +307,7 @@ export async function checkGoogleStatus(now: Date = new Date()): Promise<GoogleS
     }
   } else if (doc.value) {
     const edited = Date.parse(doc.value.modifiedTime)
-    const lastEdited = Number.isNaN(edited) ? undefined : editedFormat.format(edited)
+    const lastEdited = Number.isNaN(edited) ? undefined : formatEdited(edited)
     status.bulletinDoc = {
       state: 'ok',
       name: doc.value.name,

@@ -5,6 +5,7 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import { canEdit } from '@/access/roles'
 import type { User } from '@/payload-types'
+import { TIME_ZONE } from '@/sermons/services'
 
 import './index.scss'
 
@@ -23,7 +24,7 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
   year: 'numeric',
-  timeZone: 'America/Detroit',
+  timeZone: TIME_ZONE,
 })
 
 const baseClass = 'voice-check'

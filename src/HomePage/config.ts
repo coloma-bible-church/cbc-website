@@ -1,5 +1,6 @@
 import type { GlobalConfig } from 'payload'
 
+import { SNAPSHOT_WINDOW } from '@/bulletins/sunday'
 import { photo } from '@/fields/photo'
 import { siteLink, siteLinkFields } from '@/fields/siteLink'
 import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
@@ -176,8 +177,8 @@ export const HomePage: GlobalConfig = {
           label: 'Bulletin, sermon and hymns',
           description:
             'The three colored boxes near the bottom. What’s in them appears by itself: the ' +
-            'newest bulletin (saved from the Google Doc every Sunday at 10:30 am), the newest ' +
-            'published sermon that has a recording, and the three newest hymns in Hymns.',
+            `newest bulletin (saved from the Google Doc every Sunday ${SNAPSHOT_WINDOW}), the ` +
+            'newest published sermon that has a recording, and the three newest hymns in Hymns.',
           fields: [
             {
               name: 'bulletinHeading',
