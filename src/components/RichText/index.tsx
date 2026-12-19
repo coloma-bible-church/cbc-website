@@ -5,8 +5,9 @@ import {
   LinkJSXConverter,
   RichText as ConvertRichText,
 } from '@payloadcms/richtext-lexical/react'
+import { cloneElement, isValidElement, type ReactNode } from 'react'
 
-import { NewTabLink } from '@/components/NewTabLink'
+import { NewTabNote } from '@/components/NewTabLink'
 import { cn } from '@/utilities/ui'
 
 // Links are addresses (src/fields/defaultLexical.ts): none can name a page or a post any more
@@ -16,19 +17,16 @@ const links = LinkJSXConverter({ internalDocToHref })
 type LinkNode = Extract<DefaultNodeTypes, { type: 'link' | 'autolink' }>
 
 /**
- * A link in the text as Payload draws it, but one an editor set to open in a new tab is the site's
- * NewTabLink, so it says so to screen readers as every other new-tab link does
+ * A link in the text as Payload draws it: its address (none for an autolink without one, '#' for
+ * an old link to a document) and, for one an editor set to open in a new tab, the same rel and
+ * target as NEW_TAB. That one also ends with the site's NewTabNote, so it says so to screen
+ * readers as every other new-tab link does.
  */
 function withNewTabNote<T extends LinkNode>(convert: JSXConverter<T>): JSXConverter<T> {
   return function LinkInText(args) {
-    if (args.node.fields.newTab) {
-      return (
-        <NewTabLink href={args.node.fields.url ?? ''}>
-          {args.nodesToJSX({ nodes: args.node.children })}
-        </NewTabLink>
-      )
-    }
-    return typeof convert === 'function' ? convert(args) : convert
+    const link = typeof convert === 'function' ? convert(args) : convert
+    if (!args.node.fields.newTab || !isValidElement<{ children?: ReactNode }>(link)) return link
+    return cloneElement(link, undefined, link.props.children, <NewTabNote />)
   }
 }
 

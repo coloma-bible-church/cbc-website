@@ -95,13 +95,14 @@ describe('a link in rich text', () => {
     indent: 0,
     ...extra,
   })
-  const text = (type: 'link' | 'autolink', newTab: boolean) => ({
+  const text = (
+    type: 'link' | 'autolink',
+    newTab: boolean,
+    fields: object = { linkType: 'custom', url: 'https://example.org/form' },
+  ) => ({
     root: element('root', [
       element('paragraph', [
-        element(type, [words('the form')], {
-          version: 3,
-          fields: { linkType: 'custom', url: 'https://example.org/form', newTab },
-        }),
+        element(type, [words('the form')], { version: 3, fields: { ...fields, newTab } }),
       ]),
     ]),
   })
@@ -129,6 +130,26 @@ describe('a link in rich text', () => {
     expect(link.getAttribute('href')).toBe('https://example.org/form')
     expect(link.hasAttribute('target')).toBe(false)
     expect(link.hasAttribute('rel')).toBe(false)
+  })
+
+  // The note is all a new tab adds: the address is Payload's, in a new tab or not
+  it('keeps the address Payload gives it, even when it has none', () => {
+    const cases = [
+      // An autolink without an address has no href, not an empty one
+      { type: 'autolink', fields: { linkType: 'custom' }, href: null },
+      { type: 'link', fields: { linkType: 'custom' }, href: '' },
+      // An old link to a document, from before links were only addresses
+      { type: 'link', fields: { linkType: 'internal', doc: { relationTo: 'pages' } }, href: '#' },
+    ] as const
+    for (const { type, fields, href } of cases) {
+      for (const newTab of [false, true]) {
+        const { container } = renderText(text(type, newTab, fields))
+        const link = container.querySelector('a')
+        expect(link?.getAttribute('href'), `${type} ${fields.linkType} ${newTab}`).toBe(href)
+        expect(link?.textContent).toBe(newTab ? 'the form (opens in a new tab)' : 'the form')
+        cleanup()
+      }
+    }
   })
 })
 
