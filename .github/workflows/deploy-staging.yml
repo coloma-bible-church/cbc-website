@@ -149,6 +149,9 @@ jobs:
     needs: infra
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: read # to see where a pull request comes from (scripts/staging-ref-check.sh)
     outputs:
       commit: ${{ steps.commit.outputs.sha }}
     env:
@@ -171,6 +174,12 @@ jobs:
           sparse-checkout: scripts
           path: main
           persist-credentials: false
+      # Before anything of the ref's is checked out: no code from a fork, as the repository is public
+      - name: Refuse code from outside this repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REF: ${{ inputs.ref }}
+        run: bash main/scripts/staging-ref-check.sh "$REF"
       - name: Keep main's assembly script
         run: cp main/scripts/assemble-release.sh "$RUNNER_TEMP/assemble-release.sh" && rm -rf main
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
