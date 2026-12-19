@@ -15,7 +15,7 @@ overrides:
   fast-uri: ^3.1.9
   # GHSA-c8p4-j97h-3vg8, GHSA-834v-8h66-3h79. Payload's rich text pins Lexical 0.50, whose
   # @lexical/headless asks for happy-dom 20 (for its withDOM helper, which nothing here calls). Remove
-  # once Payload is on Lexical 0.54 or later, which asks for ^21.0.4 itself.
+  # once Payload is on Lexical 0.53 or later, which asks for ^21.0.4 itself.
   '@lexical/headless>happy-dom': ^21.0.4
   # GHSA-67mh-4wv8-2f99, in esbuild's dev server, which nothing here runs. drizzle-kit, under Payload's
   # database adapters, still lists @esbuild-kit/esm-loader, whose core-utils pins esbuild 0.18, though
