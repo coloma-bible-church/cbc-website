@@ -67,7 +67,10 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           <a href={bulletin.url} {...NEW_TAB}>
             <FileText aria-hidden="true" />
             Open the PDF
-            <span className="sr-only"> for {bulletin.title}</span>
+            <span className="sr-only">: </span>
+            <span className="sr-only">
+              <BulletinLabel bulletin={bulletin} />
+            </span>
             {details && <span className="font-sans font-normal"> ({details})</span>}
             <NewTabNote />
           </a>
