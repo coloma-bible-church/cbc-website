@@ -16,6 +16,7 @@ import {
   eventEndsAt,
   eventStartsAt,
   localTime,
+  type Occurrence,
 } from '@/google/events'
 import { addDays, fromLocal, localDate } from '@/sermons/services'
 import { weekdayOf } from './month'
@@ -53,6 +54,39 @@ export type ArrangedEvents = {
 
 /** The span of time a read covers, as ISO times: events that end after from and start before to */
 export type Span = { from: string; to: string }
+
+/** Whether a read of one span holds all of another */
+export const spanCovers = (outer: Span, inner: Span) =>
+  Date.parse(outer.from) <= Date.parse(inner.from) && Date.parse(inner.to) <= Date.parse(outer.to)
+
+/**
+ * What a read of a narrower span would have given, from a wider one's (the calendar snapshot's), so
+ * a span arranges the same either way: the events that end after it begins and start before it
+ * ends, as Google picks them, and the dates deleted from or hidden in a series that would have. Such
+ * a date has no times of its own, so it's taken to last as long as its series' other dates.
+ */
+export function itemsWithin(
+  { events, cancellations, hidden = [] }: CalendarItems,
+  span: Span,
+): CalendarItems {
+  const [from, to] = [Date.parse(span.from), Date.parse(span.to)]
+  const lengths = new Map<string, number>()
+  for (const event of events) {
+    const series = event.occurrence?.seriesId
+    if (series && !lengths.has(series)) {
+      lengths.set(series, eventEndsAt(event) - eventStartsAt(event))
+    }
+  }
+  const dueWithin = ({ seriesId, originalStart }: Occurrence) => {
+    const start = eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
+    return start < to && start + (lengths.get(seriesId) ?? 0) > from
+  }
+  return {
+    events: events.filter((event) => eventStartsAt(event) < to && eventEndsAt(event) > from),
+    cancellations: cancellations.filter(dueWithin),
+    hidden: hidden.filter(dueWithin),
+  }
+}
 
 // One weekly slot of one series: its dates, and the dates deleted from it
 type Slot = {

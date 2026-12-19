@@ -4,7 +4,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { forgetCalendarReads } from '@/google/calendarCache'
 import { getMonthEvents, getEventYears } from '@/google/monthEvents'
-import { CALENDAR_REFRESH_CRON, monthsToRefresh, refreshCalendar } from '@/google/refreshCalendar'
+import { CALENDAR_REFRESH_CRON, refreshCalendar } from '@/google/refreshCalendar'
 import { getUpcomingEvents } from '@/google/upcomingEvents'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -22,7 +22,8 @@ const KEY = 'AIzaTestOnly-calendar-key-0000'
 // Monday, December 14, 2026, 10 AM in Coloma
 const NOW = new Date('2026-12-14T15:00:00Z')
 
-// Google's calendar, as the site sees it: one event a week after the start of what was asked
+// Google's calendar, as the site sees it: one event a week after the start of what was asked (the
+// snapshot's: New Year's Day, 2025)
 let failing = false
 const google = vi.fn<typeof fetch>(async (input) => {
   const url = new URL(String(input))
@@ -80,67 +81,33 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('the months the calendar refresh reads', () => {
-  it('are this year’s, which its page shows together, and next month', () => {
-    expect(monthsToRefresh(new Date('2027-07-04T16:00:00Z'))).toEqual([
-      '2027-01',
-      '2027-02',
-      '2027-03',
-      '2027-04',
-      '2027-05',
-      '2027-06',
-      '2027-07',
-      '2027-08',
-      '2027-09',
-      '2027-10',
-      '2027-11',
-      '2027-12',
-    ])
-    // In December, next month is next year's
-    expect(monthsToRefresh(NOW)).toHaveLength(13)
-    expect(monthsToRefresh(NOW).slice(-2)).toEqual(['2026-12', '2027-01'])
-  })
-
-  it('go by Coloma’s calendar, not UTC’s', () => {
-    // 8 PM on New Year's Eve in Coloma, already 2027 in UTC
-    const months = monthsToRefresh(new Date('2027-01-01T01:00:00Z'))
-    expect(months[0]).toBe('2026-01')
-    expect(months.at(-1)).toBe('2027-01')
-  })
-})
-
 describe('the calendar refresh', () => {
-  it('reads what the events pages show most, so they then find it without asking Google', async () => {
+  it('reads the whole calendar snapshot, so every events page then finds it without asking Google', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
-    await expect(refreshCalendar(payload)).resolves.toEqual({
-      result: 'refreshed',
-      read: 15,
-      failed: 0,
-    })
-    // The coming events from now, the first year (from the very beginning), and 13 months, each
-    // read a week either side
-    expect(asked()).toHaveLength(15)
-    expect(asked()).toContain(NOW.toISOString())
-    expect(asked()).toContain(null)
-    expect(asked()).toContain('2025-12-25T05:00:00.000Z')
-    expect(asked()).toContain('2026-12-25T05:00:00.000Z')
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'refreshed' })
+    // One read from the first day of last year through the last day of next year, a week more
+    // either side, and the first year (from the very beginning)
+    expect(asked()).toEqual(expect.arrayContaining(['2024-12-25T05:00:00.000Z', null]))
+    expect(asked()).toHaveLength(2)
 
     google.mockClear()
     vi.setSystemTime(NOW.getTime() + 10 * 60_000)
-    expect((await getUpcomingEvents())?.events).toHaveLength(1)
+    expect((await getUpcomingEvents())?.events).toEqual([])
     await expect(getEventYears()).resolves.toEqual({ first: 2025, last: 2027 })
-    for (const key of monthsToRefresh(NOW)) expect(await getMonthEvents(key)).not.toBeNull()
+    // Every month of last year, this year and next year
+    for (let year = 2025; year <= 2027; year++) {
+      for (let month = 1; month <= 12; month++) {
+        const key = `${year}-${String(month).padStart(2, '0')}`
+        expect(await getMonthEvents(key), key).not.toBeNull()
+      }
+    }
     expect(google).not.toHaveBeenCalled()
   })
 
   it('does nothing where the calendar isn’t set up', async () => {
     vi.stubEnv('GOOGLE_CALENDAR_API_KEY', '')
-    await expect(refreshCalendar(payload)).resolves.toEqual({
-      result: 'not-configured',
-      read: 0,
-      failed: 0,
-    })
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'not-configured' })
     expect(google).not.toHaveBeenCalled()
   })
 
@@ -151,18 +118,16 @@ describe('the calendar refresh', () => {
     const error = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
     failing = true
     vi.setSystemTime(NOW.getTime() + 20 * 60_000)
-    await expect(refreshCalendar(payload)).resolves.toEqual({
-      result: 'failed',
-      read: 0,
-      failed: 15,
-    })
+    await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'failed' })
     expect(error).toHaveBeenCalledTimes(1)
     const [message] = error.mock.calls[0] as unknown as [string]
-    expect(message).toContain('Couldn’t refresh the church calendar from Google: 15 of 15 reads')
+    expect(message).toContain(
+      'Couldn’t refresh the church calendar from Google, so the events pages show what was read last.',
+    )
     expect(message).toContain('HTTP 503')
     expect(message).not.toContain(KEY)
     // The last read is still shown
-    expect((await getUpcomingEvents())?.events).toHaveLength(1)
+    expect(await getMonthEvents('2025-01')).toMatchObject({ events: [{ title: 'Potluck' }] })
   })
 })
 
@@ -193,9 +158,9 @@ describe('the calendar refresh job', () => {
     await payload.db.deleteMany({ collection: 'payload-jobs', where: {} })
     await payload.jobs.queue({ task: 'refreshCalendar', input: {} })
     await payload.jobs.run()
-    expect(google).toHaveBeenCalled()
+    expect(google).toHaveBeenCalledTimes(2)
     google.mockClear()
-    expect((await getUpcomingEvents())?.events).toHaveLength(1)
+    expect(await getUpcomingEvents()).not.toBeNull()
     expect(google).not.toHaveBeenCalled()
   })
 })

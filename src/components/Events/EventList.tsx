@@ -164,10 +164,10 @@ export const CALENDAR_UNAVAILABLE =
   'We can’t show the calendar right now. Please check back soon, or call the church office to ask what is coming up.'
 
 /**
- * The church calendar's coming events, read through the cache (at most every 15 minutes): canceled
- * dates in the next few weeks, the weekly services with the dates they aren't meeting (as on a
- * month's and a year's page), then everything else by month. Or a friendly note when the calendar
- * can't be read.
+ * The church calendar's coming events, from the calendar snapshot every events page shows (at most
+ * 15 minutes old, src/google/calendarSnapshot.ts): canceled dates in the next few weeks, the weekly
+ * services with the dates they aren't meeting (as on a month's and a year's page), then everything
+ * else by month. Or a friendly note when the calendar can't be read.
  */
 export const UpcomingEvents: React.FC<{ className?: string }> = async ({ className }) => {
   const upcoming = await getUpcomingEvents()

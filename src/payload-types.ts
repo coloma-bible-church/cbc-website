@@ -2589,8 +2589,6 @@ export interface TaskRefreshCalendar {
   input?: unknown;
   output: {
     result?: string | null;
-    read?: number | null;
-    failed?: number | null;
   };
 }
 /**
