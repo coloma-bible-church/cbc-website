@@ -7,7 +7,7 @@ import MonthPage from '@/app/(frontend)/events/[year]/[month]/page'
 import YearPage from '@/app/(frontend)/events/[year]/page'
 import { UpcomingEvents } from '@/components/Events/EventList'
 import { arrangeEvents, withinSpan, withoutEnded } from '@/events/arrange'
-import { addMonths, monthSpan } from '@/events/month'
+import { addMonths, monthKey, monthSpan } from '@/events/month'
 import { fetchMonthEvents, fetchUpcomingEvents } from '@/google/calendar'
 import { forgetCalendarReads } from '@/google/calendarCache'
 import { getCalendarSnapshot, refreshCalendarSnapshot } from '@/google/calendarSnapshot'
@@ -123,7 +123,7 @@ const oneOff = (id: string, title: string, day: string, time: string): GoogleEve
   }
 }
 
-/** An editor deletes one date of a series: Google keeps it, cancelled, with only when it was due */
+/** An editor deletes one date of a series: Google keeps it, as deleted, with only when it was due */
 function deleteDate(id: string) {
   calendar = calendar.map((item) =>
     item.id === id
@@ -416,6 +416,40 @@ describe('the calendar snapshot', () => {
     // measures one: the cached value written as JSON, within JSON
     const entry = { value: await getCalendarSnapshot(), readAt: NOW.getTime(), at: NOW.getTime() }
     expect(JSON.stringify({ body: JSON.stringify(entry) }).length).toBeLessThan(2 * 1024 * 1024)
+  })
+
+  it('gives a year’s page its months without working out every date’s time afresh', async () => {
+    // A weekly all-day event through all three years, beside the Wednesdays
+    calendar.push(
+      ...Array.from({ length: 157 }, (_, week): GoogleEvent => {
+        const day = addDays('2025-01-04', week * 7)
+        return {
+          id: `pantry_${day}`,
+          summary: 'Food pantry',
+          recurringEventId: 'pantry',
+          originalStartTime: { date: day },
+          start: { date: day },
+          end: { date: addDays(day, 1) },
+        }
+      }),
+    )
+    await refreshCalendarSnapshot()
+    const year = () =>
+      Promise.all(
+        Array.from({ length: 12 }, (_, index) => getMonthEvents(monthKey(2026, index + 1))),
+      )
+    await year()
+    // Each month picks its dates out of the whole snapshot, asking when each all-day date begins
+    // and ends. Building a date formatter to answer takes tens of microseconds: one for each of
+    // the snapshot's dates, twelve times over, took a year's page half a second.
+    const formatters = vi.spyOn(Intl, 'DateTimeFormat')
+    try {
+      const months = await year()
+      expect(months.map((month) => month?.weekly.length)).toEqual(Array(12).fill(2))
+      expect(formatters.mock.calls.length).toBeLessThan(12)
+    } finally {
+      formatters.mockRestore()
+    }
   })
 })
 
