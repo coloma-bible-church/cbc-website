@@ -63,8 +63,8 @@ export const ResourcesPage: GlobalConfig = {
           name: 'hymns',
           label: 'New hymns',
           description:
-            'The band under the photo. The hymns in it are the three newest in Hymns (in the ' +
-            'left menu). To add a hymn, go to Hymns.',
+            'The band under the photo. The hymns in it are the three newest in Hymns, where ' +
+            'those with the Office role add them.',
           fields: [
             {
               name: 'heading',

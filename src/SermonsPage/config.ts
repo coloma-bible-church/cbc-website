@@ -20,9 +20,9 @@ export const SermonsPage: GlobalConfig = {
     hidden: hiddenUnlessReader('sermons-page'),
     description:
       'What the Sermons page says, and its photo. The latest sermon and the list of all sermons ' +
-      'come from Sermons (in the left menu). They appear by themselves. To go back to an older ' +
-      'version, restore one marked Previously Published. Restoring a Draft or Autosave takes the ' +
-      'page off the site until you publish again.',
+      'come from Sermons, which those with the Sermons role add. They appear by themselves. To ' +
+      'go back to an older version, restore one marked Previously Published. Restoring a Draft ' +
+      'or Autosave takes the page off the site until you publish again.',
     livePreview: { url: preview },
     preview,
   },

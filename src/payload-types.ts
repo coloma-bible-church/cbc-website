@@ -1983,7 +1983,7 @@ export interface AboutPage {
   createdAt?: string | null;
 }
 /**
- * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons (in the left menu). They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
+ * What the Sermons page says, and its photo. The latest sermon and the list of all sermons come from Sermons, which those with the Sermons role add. They appear by themselves. To go back to an older version, restore one marked Previously Published. Restoring a Draft or Autosave takes the page off the site until you publish again.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons-page".
