@@ -23,6 +23,9 @@ export function ScrollRow({
     if (!element) return
     const measure = () => setScrolls(element.scrollWidth > element.clientWidth)
     measure()
+    // Every browser the site supports has it; without it (an old one, or a test's DOM), the first
+    // measure stands
+    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(element)
     for (const child of Array.from(element.children)) observer.observe(child)
