@@ -1,12 +1,13 @@
 // What the Sermons page says: the Sermons page global, made into the sections' view model
-// (./types). The sermons, search and filters are read by the page itself (src/sermons/queries.ts).
+// (./types), its words with curly quotes, as everywhere on the site (curlyQuotes). The sermons,
+// search and filters are read by the page itself (src/sermons/queries.ts).
 import type { Payload, TypedUser } from 'payload'
 
 import type { SermonsPage } from '@/payload-types'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
-import { paragraphsOf } from '@/utilities/typography'
+import { curlyQuotes, paragraphsOf } from '@/utilities/typography'
 import { SERMONS_DEFAULTS } from './defaults'
 import type { SermonsContent } from './types'
 
@@ -51,11 +52,17 @@ export function toSermonsContent({
 }): SermonsContent {
   return {
     hero: {
-      heading: page.hero?.heading ?? '',
+      heading: curlyQuotes(page.hero?.heading ?? ''),
       photo: mediaPhoto(page.hero?.photo) ?? photos.hero,
     },
-    latest: { heading: page.latest?.heading ?? '', intro: paragraphsOf(page.latest?.intro) },
-    archive: { heading: page.archive?.heading ?? '', intro: paragraphsOf(page.archive?.intro) },
+    latest: {
+      heading: curlyQuotes(page.latest?.heading ?? ''),
+      intro: paragraphsOf(page.latest?.intro),
+    },
+    archive: {
+      heading: curlyQuotes(page.archive?.heading ?? ''),
+      intro: paragraphsOf(page.archive?.intro),
+    },
   }
 }
 

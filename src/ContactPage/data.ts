@@ -1,5 +1,5 @@
 // What the Contact page shows: the Contact page global and Site settings, made into the sections'
-// view model (./types).
+// view model (./types). Its words have curly quotes, as everywhere on the site (curlyQuotes).
 import type { Payload, TypedUser } from 'payload'
 
 import type { ContactPage, SiteSetting } from '@/payload-types'
@@ -8,7 +8,7 @@ import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
-import { paragraphsOf } from '@/utilities/typography'
+import { curlyQuotes, paragraphsOf } from '@/utilities/typography'
 import { CONTACT_DEFAULTS } from './defaults'
 import type { ContactContent } from './types'
 
@@ -52,7 +52,9 @@ export function toContactFacts(
     telHref: telHref(phone),
     email: settings?.email?.trim() ?? '',
     services: (settings?.serviceTimes ?? []).flatMap((service) =>
-      service.name?.trim() ? [{ name: service.name.trim(), when: serviceWhen(service) }] : [],
+      service.name?.trim()
+        ? [{ name: curlyQuotes(service.name.trim()), when: serviceWhen(service) }]
+        : [],
     ),
   }
 }
@@ -69,7 +71,7 @@ export function toContactContent({
 }): ContactContent {
   return {
     hero: {
-      heading: page.hero?.heading ?? '',
+      heading: curlyQuotes(page.hero?.heading ?? ''),
       photo: mediaPhoto(page.hero?.photo) ?? photos.hero,
     },
     intro: paragraphsOf(page.body?.intro),

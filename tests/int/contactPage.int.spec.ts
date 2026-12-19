@@ -107,6 +107,21 @@ describe('what the page shows', () => {
     expect(content.intro).toEqual(['A', 'B'])
     expect(content.note).toEqual([])
   })
+
+  it('gives its heading, paragraphs and service names curly quotes, as the site shows words', () => {
+    const content = toContactContent({
+      page: {
+        ...withContactDefaults(null),
+        hero: { heading: "We'd Love to Hear From You" },
+        body: { intro: 'Say "hello."', note: "We'll reply." },
+      },
+      settings: { serviceTimes: [{ name: "Children's Church", day: 'sunday', time: '11am' }] },
+      photos: { hero: { image, alt: '' } },
+    })
+    expect(content.hero.heading).toBe('We’d Love to Hear From You')
+    expect([content.intro, content.note]).toEqual([['Say “hello.”'], ['We’ll reply.']])
+    expect(content.facts.services.map(({ name }) => name)).toEqual(['Children’s Church'])
+  })
 })
 
 describe('the route', () => {

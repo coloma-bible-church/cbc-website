@@ -540,4 +540,52 @@ describe('the Home page global on a database', () => {
       { title: 'It’s Well', youtubeUrl: 'https://youtu.be/dQw4w9WgXcQ' },
     ])
   })
+
+  // The mission and What to expect's intro get theirs from Paragraphs, where they're drawn
+  it('gives its headings, short words, service names and buttons curly quotes too', () => {
+    const content = data.toHomeContent({
+      home: {
+        hero: {
+          heading: "God's House",
+          buttons: [{ label: "Plan a Visit '26", url: '/about#services' }],
+        },
+        mission: "We're a church.",
+        whatToExpect: {
+          heading: "What You'll Find",
+          intro: "You'll hear:",
+          items: [{ text: 'Singing "Amazing Grace"' }],
+          button: { label: "What We've Believed", url: '/about#beliefs' },
+        },
+        community: { heading: "Who We're With", text: "Y'all come!" },
+        panels: {
+          bulletinHeading: "This Week's Bulletin",
+          sermonHeading: "Last Sunday's Sermon",
+          hymnsHeading: "Hymns We're Learning",
+        },
+      },
+      settings: {
+        serviceTimes: [
+          { name: "Children's Church", shortName: "Kids' Church", day: 'sunday', time: '11am' },
+        ],
+      },
+      bulletin: null,
+      sermon: null,
+      hymns: null,
+      photos: BUILT_IN,
+    })
+    expect(content.hero.heading).toBe('God’s House')
+    expect(content.hero.buttons).toEqual([{ label: 'Plan a Visit ’26', href: '/about#services' }])
+    expect(content.serviceTimes).toEqual([{ name: 'Kids’ Church', time: '11:00\u00a0am' }])
+    expect(content.mission).toBe("We're a church.")
+    expect(content.whatToExpect).toMatchObject({
+      heading: 'What You’ll Find',
+      intro: "You'll hear:",
+      items: ['Singing “Amazing Grace”'],
+      button: { label: 'What We’ve Believed', href: '/about#beliefs' },
+    })
+    expect(content.community).toMatchObject({ heading: 'Who We’re With', text: 'Y’all come!' })
+    expect(
+      [content.panels.bulletin, content.panels.sermon, content.panels.hymns].map((p) => p.heading),
+    ).toEqual(['This Week’s Bulletin', 'Last Sunday’s Sermon', 'Hymns We’re Learning'])
+  })
 })

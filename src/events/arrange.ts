@@ -9,6 +9,10 @@
 // is listed date by date. A date that was deleted (a cancellation) still counts as a week, so a
 // canceled Wednesday doesn't break the run. Series with the same title, day and time count as
 // one, since Google splits a series in two when an editor changes "this and following events".
+//
+// Titles, places and descriptions come out with curly quotes, as the site shows all words
+// (src/utilities/typography.ts), and titles are compared that way too: a date retyped on a phone,
+// which types curly quotes ("Men’s Prayer" for "Men's Prayer"), is still the service as usual.
 import {
   type CalendarCancellation,
   type CalendarEvent,
@@ -19,6 +23,7 @@ import {
   type Occurrence,
 } from '@/google/events'
 import { addDays, fromLocal, localDate, weekdayIndex } from '@/utilities/churchTime'
+import { curlyQuotes } from '@/utilities/typography'
 
 /** How many weeks running make a repeating event a weekly service */
 export const MIN_WEEKS = 3
@@ -119,11 +124,24 @@ function usualTitle(events: CalendarEvent[]): string {
 const moved = (event: CalendarEvent) =>
   Boolean(event.occurrence) && event.start !== event.occurrence!.originalStart
 
+// An event's words as the site shows them, with curly quotes; the event itself if that's no change.
+// A web or email address, and a mark for feet or inches, stays as it was typed.
+function asShown(event: CalendarEvent): CalendarEvent {
+  const shown = { ...event, title: curlyQuotes(event.title) }
+  if (event.location) shown.location = curlyQuotes(event.location)
+  if (event.description) shown.description = curlyQuotes(event.description)
+  const changed = (['title', 'location', 'description'] as const).some(
+    (field) => shown[field] !== event[field],
+  )
+  return changed ? shown : event
+}
+
 /** The weekly services in what was read, and everything else to list by date */
 export function arrangeEvents(
-  { events, cancellations, hidden = [] }: CalendarItems,
+  { events: read, cancellations, hidden = [] }: CalendarItems,
   span: Span,
 ): ArrangedEvents {
+  const events = read.map(asShown)
   // Each series' title, from the dates it meets: a deleted date has none of its own
   const seriesDates = new Map<string, CalendarEvent[]>()
   for (const event of events) {
