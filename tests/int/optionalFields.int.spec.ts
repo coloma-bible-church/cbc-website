@@ -124,9 +124,9 @@ describe('an optional field', () => {
       'about-page.constitution.url',
       // The page leaves it out, and search results and the podcast describe the sermon instead
       'sermons.description',
-      // The page, its card and the podcast leave out a missing speaker or passage; without a
-      // recording, the page says there's none and the podcast leaves the sermon out
-      'sermons.speaker',
+      // The page, its card and the podcast leave out a missing passage; without a recording,
+      // the page says there's none and the podcast leaves the sermon out. (Every sermon should
+      // name its speaker, so Speaker isn't marked, though the pages cope without one.)
       'sermons.passages',
       'sermons.audio',
     ]) {

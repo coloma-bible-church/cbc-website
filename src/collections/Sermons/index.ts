@@ -140,8 +140,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
     group: 'Sermons',
     description:
       'Each sermon’s page, and its place in the lists and the podcast. Fill in the date, ' +
-      'service, speaker and passages, upload the recording under Audio, then Publish, or ' +
-      'schedule it. Preview shows the page before it’s published.',
+      'service and speaker, add any passages, upload the recording under Audio if there is ' +
+      'one, then Publish, or schedule it. Preview shows the page before it’s published.',
     useAsTitle: 'title',
     defaultColumns: ['title', 'date', 'speaker', 'series', '_status'],
     listSearchableFields: ['title', 'searchText'],
@@ -192,7 +192,7 @@ export const Sermons: CollectionConfig<'sermons'> = {
           relationTo: 'speakers',
           index: true,
           admin: {
-            description: 'Optional. Who preached. To add someone new, use the + beside it.',
+            description: 'Who preached. To add someone new, use the + beside it.',
           },
         },
         {

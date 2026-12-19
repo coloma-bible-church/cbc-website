@@ -583,7 +583,7 @@ export interface User {
   collection: 'users';
 }
 /**
- * Each sermon’s page, and its place in the lists and the podcast. Fill in the date, service, speaker and passages, upload the recording under Audio, then Publish, or schedule it. Preview shows the page before it’s published.
+ * Each sermon’s page, and its place in the lists and the podcast. Fill in the date, service and speaker, add any passages, upload the recording under Audio if there is one, then Publish, or schedule it. Preview shows the page before it’s published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "sermons".
@@ -600,7 +600,7 @@ export interface Sermon {
   date: string;
   service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
   /**
-   * Optional. Who preached. To add someone new, use the + beside it.
+   * Who preached. To add someone new, use the + beside it.
    */
   speaker?: (number | null) | Speaker;
   /**
