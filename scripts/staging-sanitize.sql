@@ -242,7 +242,10 @@ begin
     login_attempts = 0,
     lock_until = null;
 
-  -- A value with an @ left once its placeholders are taken out names an address of its own
+  -- A value with an @ left once its placeholders are taken out names an address of its own. Only while the
+  -- template's form tables are there: a later migration drops them, and a database made from today's
+  -- collections (the tests') never had them.
+  if to_regclass('public.forms_emails') is not null then
   update forms_emails
   set
     email_to = case when nullif(trim(email_to), '') is null then email_to else 'forms@staging.example.test' end,
@@ -255,6 +258,7 @@ begin
       when email_from like '%{{%}}%' and regexp_replace(email_from, '\{\{[^}]*\}\}', '', 'g') not like '%@%'
         then email_from
     end;
+  end if;
   if has_recipient then
     execute 'update site_settings set contact_form_recipient = $1' using 'forms@staging.example.test';
   end if;
@@ -277,6 +281,7 @@ begin
     raise exception 'users still has % account(s) with a password, reset link, failed sign-ins or a lock', left_over;
   end if;
 
+  if to_regclass('public.forms_emails') is not null then
   select count(*) into left_over from forms_emails
   where cc is not null or bcc is not null
     or (nullif(trim(email_to), '') is not null and email_to <> 'forms@staging.example.test')
@@ -284,6 +289,7 @@ begin
     or regexp_replace(coalesce(email_from, ''), '\{\{[^}]*\}\}', '', 'g') like '%@%';
   if left_over > 0 then
     raise exception 'forms_emails still has % fixed address(es)', left_over;
+  end if;
   end if;
 
   if has_recipient then
