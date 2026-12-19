@@ -1,22 +1,29 @@
 // Bulletins for the site's pages, cached. The collection, the snapshot and the PDF address use
 // ./find instead.
 
-import type { Bulletin } from '@/payload-types'
+import type { Bulletin, Media } from '@/payload-types'
 import { BULLETINS_TAG, MEDIA_TAG } from '@/utilities/cacheTags'
-import { getMediaUrl } from '@/utilities/getMediaUrl'
 import { payloadClient } from '@/utilities/payloadClient'
 
 import { bulletinPdfPath } from './paths'
 import { sundayDay, sundayValue } from './sunday'
 import { cached } from '@/utilities/cache'
 
-/** A picture of a bulletin's first page, as pages show it in place of the PDF icon */
+/**
+ * A picture of a bulletin's first page, as pages show it in place of the PDF icon: its item in
+ * Media, as far as its addresses need (src/media/publicUrl.ts, which pages make them with as they're
+ * made, so they follow MEDIA_PUBLIC_URL at once)
+ */
 export type BulletinPreview = {
-  /** The picture in Media, with its last change so a new one isn't cached as the old */
+  /** Payload's address for the picture (/api/media/file/…) */
   url: string
+  /** When it was last saved, which its addresses carry so a new one isn't cached as the old */
+  updatedAt: string
   /** In pixels, for its shape */
   width: number
   height: number
+  /** The smaller copies Media made of it: 300 and 600 pixels wide for an 800-pixel picture */
+  sizes?: Media['sizes']
 }
 
 /** A bulletin, as pages need it */
@@ -50,9 +57,11 @@ export function previewOf(doc: Pick<Bulletin, 'preview' | 'previewDue'>): Bullet
   if (doc.previewDue !== false || !media || typeof media !== 'object') return null
   if (!media.url || !media.width || !media.height) return null
   return {
-    url: getMediaUrl(media.url, media.updatedAt),
+    url: media.url,
+    updatedAt: media.updatedAt,
     width: media.width,
     height: media.height,
+    sizes: media.sizes,
   }
 }
 

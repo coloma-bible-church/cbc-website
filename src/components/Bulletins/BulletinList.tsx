@@ -8,6 +8,18 @@ import { formatFileSize } from '@/components/Sermons/format'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/utilities/ui'
 
+// How wide each picture is, as its box's classes and the Bulletins page's column make it (rem, as
+// Tailwind's are, so they follow a larger default text size): the featured one is w-48, w-52 from
+// md up; the grid's columns share the page's column, 48rem wide inside the container's padding
+// (1rem a side, 2rem from md), less the gaps (gap-x-6: 1.5rem) between its 2, 3 or 4 columns.
+const FEATURED_SIZES = '(min-width: 48rem) 13rem, 12rem'
+const GRID_SIZES = [
+  '(min-width: 64rem) calc((48rem - 4.5rem) / 4)',
+  '(min-width: 48rem) calc((44rem - 4.5rem) / 4)',
+  '(min-width: 40rem) calc((38rem - 3rem) / 3)',
+  'calc((100vw - 3.5rem) / 2)',
+].join(', ')
+
 /**
  * The newest bulletin, large: a picture of its first page (the PDF icon until there's one) beside
  * its Sunday and a clear way to open it. The picture opens it too, but only the button is in the
@@ -38,6 +50,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           iconClassName="h-[4.875rem] w-[3.9rem]"
           preload
           preview={bulletin.preview}
+          sizes={FEATURED_SIZES}
         />
       </a>
       <div>
@@ -78,6 +91,7 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
               className="w-full"
               iconClassName="h-[4.0625rem] w-[3.25rem]"
               preview={bulletin.preview}
+              sizes={GRID_SIZES}
             />
             <span className="text-base font-semibold text-balance leading-snug group-hover:underline">
               <time dateTime={bulletin.sunday}>{bulletinDate(bulletin.sunday)}</time>

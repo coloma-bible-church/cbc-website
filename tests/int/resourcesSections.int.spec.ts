@@ -9,6 +9,8 @@ import { ResourcesHero } from '@/ResourcesPage/components/ResourcesHero'
 import type { ResourcesContent, ResourcesHymn } from '@/ResourcesPage/types'
 import { youtubeThumbnailUrl } from '@/hymns/youtube'
 
+import { bulletinPreview, PREVIEW_SRC, previewSrcSet } from '../helpers/bulletinPreview'
+
 afterEach(cleanup)
 
 const picture = { src: '/test.jpg', width: 1200, height: 900 }
@@ -30,8 +32,8 @@ const hymns = (list: ResourcesHymn[]): ResourcesContent['hymns'] => ({
   heading: 'New Hymns',
   hymns: list,
 })
-// A bulletin's first page, as Media serves it: a Letter page on its side, as the church's are
-const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 618 }
+// A bulletin's first page, as previewOf gives it: a Letter page on its side, as the church's are
+const PREVIEW = bulletinPreview()
 
 const bulletins = (
   titles: string[],
@@ -161,8 +163,13 @@ describe('BulletinsBand', () => {
     // Named by the Sunday alone: the picture is decorative
     expect(withPreview.textContent).toBe('Sunday, December 13, 2026 bulletin (PDF)')
     expect(withPreview.querySelector('img')?.getAttribute('alt')).toBe('')
-    // As the site drew it, not resized on the server; loaded when scrolled to
-    expect(withPreview.querySelector('img')?.getAttribute('src')).toBe(PREVIEW.url)
+    // As the site drew it or a copy Media made, as the box needs, never resized on the server;
+    // loaded when scrolled to
+    const img = withPreview.querySelector('img')
+    expect(img?.getAttribute('src')).toBe(PREVIEW_SRC)
+    expect(img?.getAttribute('srcset')).toBe(previewSrcSet())
+    // As wide as its box: w-36
+    expect(img?.getAttribute('sizes')).toBe('9rem')
     expect(withPreview.querySelector('img')?.getAttribute('loading')).toBe('lazy')
     expect(withPreview.querySelector('svg')).toBeNull()
     expect(withIcon.querySelector('img')).toBeNull()

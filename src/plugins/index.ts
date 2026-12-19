@@ -87,7 +87,9 @@ export const plugins: Plugin[] = [
     enabled: Boolean(process.env.AZURE_STORAGE_CONNECTION_STRING),
     collections: {
       media: true,
-      // The weekly bulletins' PDFs, in the same private container, which the site serves
+      // The weekly bulletins' PDFs, in the same container, under bulletins/. Anyone who has a
+      // file's exact address can read it, though nobody can list them (main.bicep), so nothing
+      // private may go in Media or Bulletins. The site serves the PDFs at /bulletins/<date>.pdf.
       bulletins: { prefix: STORAGE_PREFIXES.bulletins },
     },
     connectionString: process.env.AZURE_STORAGE_CONNECTION_STRING || '',

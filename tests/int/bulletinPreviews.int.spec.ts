@@ -336,11 +336,18 @@ describe('a bulletin’s preview', () => {
       id: (typeof media.folder === 'object' ? media.folder?.id : media.folder) as number,
     })
     expect(folder.name).toBe(PREVIEW_FOLDER)
+    // What pages make its addresses from, as they're made (src/media/publicUrl.ts)
     expect(previewOf(saved)).toEqual({
-      url: `${media.url}?${encodeURIComponent(media.updatedAt)}`,
+      url: media.url,
+      updatedAt: media.updatedAt,
       width: 800,
       height: 1035,
+      sizes: media.sizes,
     })
+    // With the copies Media makes of every picture that aren't wider than it: 300 and 600
+    expect(media.sizes?.thumbnail).toMatchObject({ width: 300, mimeType: 'image/webp' })
+    expect(media.sizes?.small).toMatchObject({ width: 600, mimeType: 'image/webp' })
+    expect(media.sizes?.medium?.url ?? null).toBeNull()
     // The site's own work, not a change anyone made: the log has the bulletin's creation alone
     const { docs: entries } = await payload.find({
       collection: 'activity',

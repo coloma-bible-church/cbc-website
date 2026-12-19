@@ -170,7 +170,14 @@ resource drillRunnerRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRul
   }
 ]
 
-// Media uploads. The website holds this account's key.
+// Media uploads: the photos pages show, the bulletins' PDFs (under bulletins/) and their previews. The website holds
+// this account's key. Pages load the photos straight from its 'media' container (MEDIA_PUBLIC_URL, below), so
+// anyone can read a file there whose address they know, but nobody can list them, as with the recordings: nothing
+// private may go in Media or Bulletins. The staging site's account is the same. A drill's copy holds every file the
+// backups keep, those the live site has deleted included, so its container stays private and its pages show
+// photos through the site.
+var mediaReadableByAddress = !drill
+
 resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   name: 'st${unique}'
   location: location
@@ -180,7 +187,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
   }
   properties: {
     minimumTlsVersion: 'TLS1_2'
-    allowBlobPublicAccess: false
+    allowBlobPublicAccess: mediaReadableByAddress
     supportsHttpsTrafficOnly: true
   }
   resource blobService 'blobServices' = {
@@ -200,7 +207,7 @@ resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
     resource media 'containers' = {
       name: 'media'
       properties: {
-        publicAccess: 'None'
+        publicAccess: mediaReadableByAddress ? 'Blob' : 'None'
       }
     }
   }
@@ -596,6 +603,11 @@ resource appSettings 'Microsoft.Web/sites/config@2025-03-01' = {
     AZURE_STORAGE_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${storage.name};AccountKey=${storage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_STORAGE_CONTAINER_NAME: storage::blobService::media.name
     AZURE_STORAGE_ACCOUNT_BASEURL: storage.properties.primaryEndpoints.blob
+    // Where pages load Media's pictures from (src/media/publicUrl.ts): the container's address, without a trailing
+    // slash. Empty, as on a drill's copy, they come through the site's own addresses.
+    MEDIA_PUBLIC_URL: mediaReadableByAddress
+      ? '${storage.properties.primaryEndpoints.blob}${storage::blobService::media.name}'
+      : ''
     AZURE_AUDIO_CONNECTION_STRING: 'DefaultEndpointsProtocol=https;AccountName=${audioStorage.name};AccountKey=${audioStorage.listKeys().keys[0].value};EndpointSuffix=${environment().suffixes.storage}'
     AZURE_AUDIO_CONTAINER_NAME: audioStorage::blobService::sermons.name
     // File URLs are built as <base>/<container>/<file>, so no trailing slash

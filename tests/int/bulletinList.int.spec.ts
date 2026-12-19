@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { bulletinPdfPath, parseBulletinPdf } from '@/bulletins/paths'
 import type { BulletinSummary } from '@/bulletins/queries'
@@ -8,10 +8,21 @@ import { bulletinDate } from '@/bulletins/sunday'
 import { BulletinPage } from '@/components/BulletinPage'
 import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinList'
 
-afterEach(cleanup)
+import {
+  bulletinPreview,
+  PREVIEW_SRC,
+  PREVIEW_VERSION,
+  previewSrcSet,
+} from '../helpers/bulletinPreview'
 
-// A bulletin's first page, as Media serves it: a Letter page on its side, as the church's are
-const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 618 }
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+  document.head.querySelectorAll('link').forEach((link) => link.remove())
+})
+
+// A bulletin's first page, as previewOf gives it: a Letter page on its side, as the church's are
+const PREVIEW = bulletinPreview()
 
 // The box's shape and size, from its classes: one landscape shape for picture and icon alike
 const shape = (box: Element) =>
@@ -39,7 +50,7 @@ describe('a bulletin’s address', () => {
 describe('BulletinPage', () => {
   it('is the picture of the first page, decorative, in a landscape box its link sets the width of', () => {
     const { container } = render(
-      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36' }),
+      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36', sizes: '9rem' }),
     )
     const box = container.querySelector('[data-bulletin-page="preview"]')!
     expect(shape(box)).toBe('aspect-[11/8.5] w-36')
@@ -51,32 +62,61 @@ describe('BulletinPage', () => {
     expect(container.querySelector('svg')).toBeNull()
   })
 
-  it('is the picture the site drew, at its own size, not resized by the server, loaded as it comes into view', () => {
+  it('is the picture the site drew or a copy Media made of it, as the box needs, loaded as it comes into view', () => {
     const { container } = render(
-      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36' }),
+      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36', sizes: '9rem' }),
     )
     const img = container.querySelector('img')!
-    // Its own address in Media, with its version, so browsers keep it: not /_next/image
-    expect(img.getAttribute('src')).toBe(PREVIEW.url)
-    expect(img.hasAttribute('srcset')).toBe(false)
-    expect(img.hasAttribute('sizes')).toBe(false)
+    // Its own address in Media, with its version, so browsers keep it: never /_next/image
+    expect(img.getAttribute('src')).toBe(PREVIEW_SRC)
+    // The 600 copy and the picture, for the browser to pick by the box's width: never the 300,
+    // which a 9rem box on a sharp screen would pick, and its text come out gray and soft
+    expect(img.getAttribute('srcset')).toBe(previewSrcSet())
+    expect(img.getAttribute('srcset')).not.toContain('300w')
+    expect(img.getAttribute('sizes')).toBe('9rem')
     // Its real size, so the page keeps its place before it loads
     expect(img.getAttribute('width')).toBe('800')
     expect(img.getAttribute('height')).toBe('618')
     expect(img.getAttribute('loading')).toBe('lazy')
+    expect(img.getAttribute('decoding')).toBe('async')
+    expect(img.hasAttribute('fetchpriority')).toBe(false)
     // The look: a white sheet with a hairline edge and a shadow that lifts on hover
     expect(img.className).toContain('bg-white')
     expect(img.className).toContain('ring-1')
     expect(img.className).toContain('group-hover:-translate-y-0.5')
   })
 
-  it('loads at once when it’s at the top of the page', () => {
+  it('loads at once when it’s at the top of the page, the copy the box needs first', () => {
     const { container } = render(
-      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36', preload: true }),
+      createElement(BulletinPage, {
+        preview: PREVIEW,
+        className: 'w-36',
+        sizes: '9rem',
+        preload: true,
+      }),
     )
     const img = container.querySelector('img')!
-    expect(img.getAttribute('src')).toBe(PREVIEW.url)
+    expect(img.getAttribute('src')).toBe(PREVIEW_SRC)
     expect(img.hasAttribute('loading')).toBe(false)
+    expect(img.getAttribute('fetchpriority')).toBe('high')
+    const hint = document.head.querySelector('link[rel="preload"][as="image"]')!
+    expect(hint.getAttribute('imagesrcset')).toBe(previewSrcSet())
+    expect(hint.getAttribute('imagesizes')).toBe('9rem')
+    expect(hint.getAttribute('fetchpriority')).toBe('high')
+  })
+
+  it('comes straight from storage when MEDIA_PUBLIC_URL is set, connecting to it early', () => {
+    const base = 'https://stexample.blob.core.windows.net/media'
+    vi.stubEnv('MEDIA_PUBLIC_URL', base)
+    const { container } = render(
+      createElement(BulletinPage, { preview: PREVIEW, className: 'w-36', sizes: '9rem' }),
+    )
+    const img = container.querySelector('img')!
+    expect(img.getAttribute('src')).toBe(`${base}/page.webp${PREVIEW_VERSION}`)
+    expect(img.getAttribute('srcset')).toBe(previewSrcSet(618, base))
+    expect(document.head.querySelector('link[rel="preconnect"]')?.getAttribute('href')).toBe(
+      'https://stexample.blob.core.windows.net',
+    )
   })
 
   it('is the PDF icon until there’s a picture, in the same box', () => {
@@ -84,6 +124,7 @@ describe('BulletinPage', () => {
       createElement(BulletinPage, {
         preview: null,
         className: 'w-36',
+        sizes: '9rem',
         iconClassName: 'size-20',
       }),
     )
@@ -99,7 +140,9 @@ describe('BulletinPage', () => {
   })
 
   it('draws the icon at the design’s two sizes when given none', () => {
-    const { container } = render(createElement(BulletinPage, { preview: null, className: 'w-36' }))
+    const { container } = render(
+      createElement(BulletinPage, { preview: null, className: 'w-36', sizes: '9rem' }),
+    )
     const classes = container.querySelector('svg')!.getAttribute('class')!.split(' ')
     expect(classes).toEqual(
       expect.arrayContaining(['h-[3.35rem]', 'w-[2.68rem]', 'lg:h-[4.0625rem]', 'lg:w-[3.25rem]']),
@@ -122,6 +165,10 @@ describe('FeaturedBulletin', () => {
     expect(picture.querySelector('img')?.getAttribute('alt')).toBe('')
     // At the top of the page, so not left until it's scrolled to
     expect(picture.querySelector('img')?.hasAttribute('loading')).toBe(false)
+    // As wide as its box: w-48, w-52 from md up
+    expect(picture.querySelector('img')?.getAttribute('sizes')).toBe(
+      '(min-width: 48rem) 13rem, 12rem',
+    )
     expect(shape(picture.querySelector('[data-bulletin-page]')!)).toBe(
       'aspect-[11/8.5] w-48 md:w-52',
     )
@@ -164,8 +211,12 @@ describe('BulletinList', () => {
     expect(links[0].querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-06')
     // A picture for one with a preview, the icon for one without yet, in the same box
     expect(links[0].querySelector('img')?.getAttribute('alt')).toBe('')
-    expect(links[0].querySelector('img')?.getAttribute('src')).toBe(PREVIEW.url)
+    expect(links[0].querySelector('img')?.getAttribute('src')).toBe(PREVIEW_SRC)
     expect(links[0].querySelector('img')?.getAttribute('loading')).toBe('lazy')
+    // As wide as a column of the Bulletins page's grid: 2, 3 or 4 of them in its 48rem column
+    expect(links[0].querySelector('img')?.getAttribute('sizes')).toBe(
+      '(min-width: 64rem) calc((48rem - 4.5rem) / 4), (min-width: 48rem) calc((44rem - 4.5rem) / 4), (min-width: 40rem) calc((38rem - 3rem) / 3), calc((100vw - 3.5rem) / 2)',
+    )
     expect(links[1].querySelector('img')).toBeNull()
     const boxes = [...container.querySelectorAll('[data-bulletin-page]')]
     expect(boxes.map(shape)).toEqual(['aspect-[11/8.5] w-full', 'aspect-[11/8.5] w-full'])

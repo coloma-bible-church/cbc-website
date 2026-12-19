@@ -2,7 +2,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { imageConfigDefault } from 'next/dist/shared/lib/image-config'
 import { ImageConfigContext } from 'next/dist/shared/lib/image-config-context.shared-runtime'
 import { createElement, type ComponentProps } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { ServiceRows } from '@/AboutPage/components/ServiceRows'
 import { ContactHero } from '@/ContactPage/components/ContactHero'
@@ -15,7 +15,11 @@ import { ResourcesHero } from '@/ResourcesPage/components/ResourcesHero'
 import { SermonsHero } from '@/SermonsPage/components/SermonsHero'
 import { mediaPhoto, type Photo } from '@/utilities/mediaPhoto'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.unstubAllEnvs()
+  document.head.querySelectorAll('link').forEach((link) => link.remove())
+})
 
 const picture = { src: '/test.jpg', width: 1200, height: 900 }
 
@@ -31,7 +35,42 @@ const media = {
   focalY: 30,
   updatedAt: '2026-12-01T00:00:00.000Z',
   createdAt: '2026-12-01T00:00:00.000Z',
+  sizes: {
+    thumbnail: { url: '/api/media/file/church-300x200.jpg', width: 300, height: 200 },
+    square: { url: '/api/media/file/church-500x500.jpg', width: 500, height: 500 },
+    small: { url: '/api/media/file/church-600x400.jpg', width: 600, height: 400 },
+    medium: { url: '/api/media/file/church-900x600.jpg', width: 900, height: 600 },
+    large: { url: '/api/media/file/church-1400x933.jpg', width: 1400, height: 933 },
+    xlarge: { url: '/api/media/file/church-1920x1280.jpg', width: 1920, height: 1280 },
+    og: { url: '/api/media/file/church-1200x630.jpg', width: 1200, height: 630 },
+  },
 } as Media
+
+// The version every one of its addresses carries: when it was last saved
+const versionOf = (saved: string) => `?${encodeURIComponent(saved)}`
+const V = versionOf(media.updatedAt)
+// Payload's copies of the same shape, smallest first, and the photo itself
+const FILES = [
+  ['church-300x200.jpg', 300],
+  ['church-600x400.jpg', 600],
+  ['church-900x600.jpg', 900],
+  ['church-1400x933.jpg', 1400],
+  ['church-1920x1280.jpg', 1920],
+  ['church.jpg', 2400],
+] as const
+const SRCSET = (base: string, saved = media.updatedAt) =>
+  FILES.map(([name, width]) => `${base}/${name}${versionOf(saved)} ${width}w`).join(', ')
+
+// The same photo saved again, whose addresses the page hasn't hinted at yet: React gives each hint
+// to a document once
+const savedAgain = (day: number): Media => ({
+  ...media,
+  updatedAt: `2026-12-${String(day).padStart(2, '0')}T00:00:00.000Z`,
+})
+
+// How wide a full hero's photo is drawn: wider than a phone's screen, as the hero is taller than
+// the photo's shape there and object-cover enlarges it
+const FULL_SIZES = '(min-width: 40rem) 100vw, (min-width: 30rem) 120vw, 145vw'
 
 /** The hero's section, its photo and its overlay, with the qualities next.config.ts allows */
 function renderHero(props: Partial<ComponentProps<typeof Hero>>) {
@@ -68,11 +107,58 @@ describe('the hero', () => {
     const { img, overlay } = renderHero({
       photo: { media, image: picture, alt: '', position: '50% 30%' },
     })
-    const src = new URL(img!.getAttribute('src')!, 'http://localhost')
-    expect(src.searchParams.get('url')).toContain('/api/media/file/church.jpg')
-    expect(src.searchParams.get('q')).toBe('75')
+    // Payload's own copies, for the browser to pick from, never resized on the server
+    expect(img?.getAttribute('src')).toBe(`/api/media/file/church.jpg${V}`)
+    expect(img?.getAttribute('srcset')).toBe(SRCSET('/api/media/file'))
+    expect(img?.getAttribute('sizes')).toBe(FULL_SIZES)
     expect(img?.style.objectPosition).toBe('50% 30%')
     expect(overlay.classList.contains('mix-blend-multiply')).toBe(true)
+  })
+
+  it('fills the hero with it as next/image did, and fetches it first', () => {
+    const photo = savedAgain(2)
+    const { img } = renderHero({ media: photo })
+    expect(img?.style.position).toBe('absolute')
+    expect(img?.style.width).toBe('100%')
+    expect(img?.style.height).toBe('100%')
+    expect(img?.className).toBe('object-cover')
+    // Media's focal point, without one given
+    expect(img?.style.objectPosition).toBe('50% 30%')
+    expect(img?.hasAttribute('loading')).toBe(false)
+    expect(img?.getAttribute('fetchpriority')).toBe('high')
+    expect(img?.getAttribute('decoding')).toBe('async')
+    const hint = document.head.querySelector('link[rel="preload"][as="image"]')!
+    expect(hint.getAttribute('imagesrcset')).toBe(SRCSET('/api/media/file', photo.updatedAt))
+    expect(hint.getAttribute('imagesizes')).toBe(FULL_SIZES)
+    expect(hint.getAttribute('fetchpriority')).toBe('high')
+  })
+
+  it('loads it straight from storage when MEDIA_PUBLIC_URL is set', () => {
+    const base = 'https://stexample.blob.core.windows.net/media'
+    vi.stubEnv('MEDIA_PUBLIC_URL', base)
+    const { img } = renderHero({ media })
+    expect(img?.getAttribute('src')).toBe(`${base}/church.jpg${V}`)
+    expect(img?.getAttribute('srcset')).toBe(SRCSET(base))
+    expect(
+      document.head.querySelector('link[rel="preload"][as="image"]')?.getAttribute('imagesrcset'),
+    ).toBe(SRCSET(base))
+    expect(document.head.querySelector('link[rel="preconnect"]')?.getAttribute('href')).toBe(
+      'https://stexample.blob.core.windows.net',
+    )
+  })
+
+  it('asks for a copy as wide as a full hero draws the photo, and the screen’s width for a low one', () => {
+    // Home's and About's: on a 390-pixel phone the hero is about 351 pixels tall, so a 3:2 photo is
+    // drawn about 527 wide (135vw), which 100vw would leave a copy too narrow for
+    expect(renderHero({ media }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
+    cleanup()
+    // Sermons', Resources' and Contact's, 280 pixels tall on a phone, and an inner page's
+    expect(renderHero({ media, short: true }).img?.getAttribute('sizes')).toBe('100vw')
+    cleanup()
+    expect(renderHero({ media, compact: true }).img?.getAttribute('sizes')).toBe('100vw')
+    cleanup()
+    // A built-in photo too, which next/image picks its size for by the same sizes
+    expect(renderHero({ image: picture }).img?.getAttribute('sizes')).toBe(FULL_SIZES)
   })
 
   it('treats a picture given piece by piece the same way (the Sermons page’s)', () => {
@@ -170,5 +256,23 @@ describe('photos from Media elsewhere', () => {
       }),
     )
     expect(screen.getAllByRole('img', { name: 'The church in spring' })).toHaveLength(3)
+  })
+
+  it('ask for a copy as wide as the photo is drawn, which object-cover makes wider than its box', () => {
+    // The community strip: 4:3 boxes 38vw wide on a phone, so a 3:2 photo is drawn about 43vw
+    const strip = render(createElement(PhotoStrip, { photos: [photo] }))
+    expect(strip.container.querySelector('img')?.getAttribute('sizes')).toBe(
+      '(min-width: 48rem) 25vw, 43vw',
+    )
+    // What to Expect: from lg up, half the width but at least 39.625rem tall, so a 3:2 photo is
+    // drawn about 59.4rem wide until half the screen is wider
+    const split = render(
+      createElement(WhatToExpect, {
+        content: { heading: 'What to Expect', intro: 'A warm welcome.', items: [], photo },
+      }),
+    )
+    expect(split.container.querySelector('img')?.getAttribute('sizes')).toBe(
+      '(min-width: 120rem) 50vw, (min-width: 64rem) 60rem, 100vw',
+    )
   })
 })

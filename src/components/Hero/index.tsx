@@ -36,7 +36,10 @@ type HeroProps = {
   asidePlacement?: 'beside' | 'corner'
   /** A centered row of buttons, 20px under the heading */
   actions?: React.ReactNode
-  /** The photo's quality, 1 to 100: 75 unless given, as a photo under the navy doesn't need 100 */
+  /**
+   * A built-in photo's quality, 1 to 100: 75 unless given, as a photo under the navy doesn't need
+   * 100. A photo from Media is shown as Payload stored it.
+   */
   imageQuality?: number
   /** The photo's focal point, as CSS object-position: "50% 30%" */
   imagePosition?: string
@@ -62,6 +65,15 @@ type HeroProps = {
   innerClassName?: string
   className?: string
 }
+
+/**
+ * How wide a full hero's photo is drawn, for the browser to fetch a copy at least that wide. On a
+ * phone the hero is taller than a photo's shape (min-h-hero: 21.6875rem at 360 pixels wide), so
+ * object-cover draws a 3:2 photo (as most are) 1.5 times as wide as the hero is tall: about 145vw
+ * up to 30rem, 120vw up to 40rem, and no wider than the screen from there. A short or compact
+ * hero is low enough on a phone that the screen's width is near enough.
+ */
+const FULL_HERO_SIZES = '(min-width: 40rem) 100vw, (min-width: 30rem) 120vw, 145vw'
 
 /**
  * The top of a page: a photo under navy at 75%, with the heading in white. It slides up under the
@@ -121,7 +133,7 @@ export const Hero: React.FC<HeroProps> = ({
           preload
           quality={imageQuality}
           resource={media}
-          size="100vw"
+          size={tight ? '100vw' : FULL_HERO_SIZES}
           src={image}
         />
       )}

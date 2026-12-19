@@ -6,6 +6,14 @@ import type { Photo } from '@/utilities/mediaPhoto'
 import { PhotoImage } from './PhotoImage'
 
 /**
+ * How wide each photo is drawn, for the browser to fetch a copy at least that wide: a little wider
+ * than its 4:3 box, as object-cover draws a 3:2 photo (as most are) 1.125 times the box's width. On
+ * a phone that's 38vw * 1.125, about 43vw; from md up the box is a little under a quarter of the
+ * width, and the photo about a quarter, 25vw.
+ */
+const PHOTO_SIZES = '(min-width: 48rem) 25vw, 43vw'
+
+/**
  * Up to four photos in a row, on white. On a phone the row scrolls sideways, with the next photo
  * peeking in; from md up they share the width, and fewer than four are centered.
  */
@@ -28,7 +36,7 @@ export const PhotoStrip: React.FC<{ photos: Photo[] }> = ({ photos }) => {
             className="relative aspect-[4/3] w-[38vw] shrink-0 snap-start md:w-auto md:basis-[calc((100%-3*var(--gap))/4)]"
             key={index}
           >
-            <PhotoImage photo={photo} sizes="(min-width: 48rem) 25vw, 38vw" />
+            <PhotoImage photo={photo} sizes={PHOTO_SIZES} />
           </div>
         ))}
       </div>

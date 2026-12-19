@@ -14,13 +14,15 @@ import { WhatToExpect } from '@/HomePage/components/WhatToExpect'
 import type { HomeContent } from '@/HomePage/types'
 import type { Photo } from '@/utilities/mediaPhoto'
 
+import { bulletinPreview, PREVIEW_SRC, previewSrcSet } from '../helpers/bulletinPreview'
+
 afterEach(cleanup)
 
 const picture = { src: '/test.jpg', width: 1200, height: 900 }
 const photo = (alt = 'A photo'): Photo => ({ image: picture, alt })
 
-// A bulletin's first page, as Media serves it
-const PREVIEW = { url: '/api/media/file/page.webp?2026-12-13', width: 800, height: 1035 }
+// A bulletin's first page, as previewOf gives it
+const PREVIEW = bulletinPreview(1035)
 
 const times = [
   { name: 'Sunday School', time: '9:45 am' },
@@ -235,8 +237,12 @@ describe('BottomPanels', () => {
       const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
       const img = link.querySelector('img')!
       expect(img.getAttribute('alt')).toBe('')
-      // As the site drew it, not resized on the server; below the hero, so loaded when scrolled to
-      expect(img.getAttribute('src')).toBe(PREVIEW.url)
+      // As the site drew it or a copy Media made, as the box needs, never resized on the server;
+      // below the hero, so loaded when scrolled to
+      expect(img.getAttribute('src')).toBe(PREVIEW_SRC)
+      expect(img.getAttribute('srcset')).toBe(previewSrcSet(1035))
+      // As wide as its box: w-32, w-36 from lg up
+      expect(img.getAttribute('sizes')).toBe('(min-width: 64rem) 9rem, 8rem')
       expect(img.getAttribute('width')).toBe('800')
       expect(img.getAttribute('height')).toBe('1035')
       expect(img.getAttribute('loading')).toBe('lazy')
