@@ -3,7 +3,7 @@ import type { StaticImageData } from 'next/image'
 import { handleEndpoints, type Field, type Payload } from 'payload'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { isSiteLink } from '@/fields/siteLink'
+import { isSiteLink, LINK_ERROR } from '@/fields/siteLink'
 import { HOME_DEFAULTS } from '@/HomePage/defaults'
 import { HomePage as HomePageConfig } from '@/HomePage/config'
 import type { HomeBuiltInPhotos } from '@/HomePage/data'
@@ -19,9 +19,6 @@ vi.mock('next/cache', () => ({
   revalidatePath: nextCache.revalidatePath,
   revalidateTag: nextCache.revalidateTag,
 }))
-
-const LINK_ERROR =
-  'Start with / for a page on this website (like /about), or https:// for another website.'
 
 // The built-in photos, as src/HomePage/images gives them
 const image = (src: string) => ({ src, width: 1600, height: 1200 }) as StaticImageData
