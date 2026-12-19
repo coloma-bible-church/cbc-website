@@ -94,6 +94,29 @@ describe('the sticky header', () => {
     expect(declsIn(':root', ['@media (width >= 64rem)'])?.['--header-height']).toBe('7rem')
   })
 
+  // Chrome lined up a box taller than the window below the header, the Contact page's map on a
+  // laptop or the footer's on a phone on its side, by its bottom edge, with its top under the header
+  it('says how tall a box can be and still come into view whole below it, outline and all', () => {
+    const rem = (value: string | undefined, pattern: RegExp) => Number(value?.match(pattern)?.[1])
+    const padding = rem(
+      declsIn('html', ['@layer base'])?.['scroll-padding-top'],
+      /^calc\(var\(--header-height\) \+ ([\d.]+)rem\)$/,
+    )
+    const room = rem(
+      declsIn(':root', [])?.['--below-header-height'],
+      /^calc\(100svh - var\(--header-height\) - ([\d.]+)rem\)$/,
+    )
+    // The focus outline, and how far out it's drawn
+    const outline = declsIn(':focus-visible', ['@layer base'])
+    const ring =
+      (parseFloat(outline?.outline ?? '') + parseFloat(outline?.['outline-offset'] ?? '')) / 16
+    expect(ring).toBeGreaterThan(0)
+    // Room for the scroll padding at the top, and the outline at the bottom
+    expect(room).toBeGreaterThanOrEqual(padding + ring)
+    // The utility a box uses (max-h-below-header)
+    expect(css).toMatch(/--spacing-below-header: var\(--below-header-height\);/)
+  })
+
   it('stays at the top of the window, the height the scroll padding clears', () => {
     render(createElement(HeaderClient, { links: [] }))
     const header = screen.getByRole('banner')

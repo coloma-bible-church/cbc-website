@@ -113,6 +113,12 @@
 :root {
   /* The height the header takes at the top of each page, which a hero slides under */
   --header-height: 5rem;
+  /* The most of the window a box the keyboard goes to can take (max-h-below-header) and still come
+     into view whole: the window less the header, the scroll padding under it (html, below) and room
+     for the focus outline at the bottom. Chrome lines up a taller box by its bottom edge, which
+     leaves its top under the header. The smallest window height (svh), so it fits with a phone's
+     browser bars showing. */
+  --below-header-height: calc(100svh - var(--header-height) - 1rem);
   /* Space above and below each band: 48px on a phone, 88px wide */
   --section-space: clamp(3rem, 2.1197rem + 3.7559vw, 5.5rem);
   /* The color of the focus outline; each band sets one that shows on its background */
@@ -243,6 +249,7 @@
   --color-band-foreground: var(--band-fg);
   --color-band-heading: var(--band-heading);
   --spacing-header: var(--header-height);
+  --spacing-below-header: var(--below-header-height);
   --spacing-section: var(--section-space);
 }
 

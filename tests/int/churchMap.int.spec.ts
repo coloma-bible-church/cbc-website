@@ -58,10 +58,21 @@ describe('the church map', () => {
     const html = renderToStaticMarkup(
       createElement(ChurchMap, { addressLines: LINES, 'data-page-map': true } as never),
     )
-    expect(html).toMatch(/^<div class="relative bg-band" data-page-map="true"><noscript><iframe /)
+    expect(html).toMatch(
+      /^<div class="relative max-h-below-header bg-band" data-page-map="true"><noscript><iframe /,
+    )
     expect(html).toContain(`src="${MAP_EMBED_URL.replaceAll('&', '&amp;')}"`)
     expect(html).toContain('loading="lazy"')
     expect(html).toContain('title="Map of Coloma Bible Church, 211 Wilson St, Coloma, MI 49038"')
+  })
+
+  // A taller map was lined up by its bottom edge when the keyboard went to it, with its top under
+  // the header (globals.css' --below-header-height)
+  it('is never taller than fits below the header', () => {
+    const { container } = render(
+      createElement(ChurchMap, { addressLines: LINES, className: 'aspect-[4/3] w-full' }),
+    )
+    expect((container.firstElementChild as HTMLElement).classList).toContain('max-h-below-header')
   })
 
   it('is named from Site settings’ address, not a fixed one', () => {
@@ -104,6 +115,22 @@ describe('the footer’s and the Contact page’s maps', () => {
     expect(directions(footer)?.textContent).toBe(directions(contact)?.textContent)
     expect(directions(footer)?.getAttribute('href')).toBe(mapsUrl(DEFAULT_ADDRESS))
     expect(directions(contact)?.getAttribute('href')).toBe(mapsUrl(DEFAULT_ADDRESS))
+  })
+
+  // The Contact page's on a laptop and the footer's on a phone on its side were taller, and when the
+  // keyboard went to one, its top was under the header
+  it('both fit below the header, with no minimum height that could outgrow it', () => {
+    const { footer, contact } = renderBoth()
+    for (const part of [footer, contact]) {
+      const box = part.querySelector('iframe')?.parentElement
+      expect(box?.classList).toContain('max-h-below-header')
+      const minimums = [...(box?.classList ?? [])].filter((name) => name.includes('min-h-'))
+      for (const name of minimums) expect(name).toContain('var(--below-header-height)')
+    }
+    // The Contact page's, beside the facts from lg, is at least 28rem tall where that fits
+    expect(contact.querySelector('[data-page-map]')?.classList).toContain(
+      'lg:min-h-[min(28rem,var(--below-header-height))]',
+    )
   })
 
   // globals.css hides the footer's map on a page with data-page-map; the footer's own never has it

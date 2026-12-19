@@ -105,7 +105,9 @@ export const ContactDetails: React.FC<{
         {directionsUrl && (
           <ChurchMap
             addressLines={addressLines}
-            className="aspect-[4/3] w-full lg:aspect-auto lg:min-h-[28rem] lg:h-full"
+            // From lg, as tall as the facts beside it and at least 28rem, unless that's more than
+            // fits below the header (ChurchMap)
+            className="aspect-[4/3] w-full lg:aspect-auto lg:min-h-[min(28rem,var(--below-header-height))] lg:h-full"
             // The footer leaves out its own map on a page with this one (globals.css)
             data-page-map
           />
