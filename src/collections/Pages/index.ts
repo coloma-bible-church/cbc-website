@@ -9,11 +9,13 @@ import { blocks, text } from 'payload/shared'
 
 import { editorsOf, hiddenUnlessReader, publishedOrReadersOf, readersOf } from '@/access/byRole'
 import { PAGE_BLOCKS } from '@/blocks'
+import { addressSlug } from '@/fields/addressSlug'
 import { photo } from '@/fields/photo'
 import { capPublicReads } from '@/hooks/capPublicReads'
 import { isBuiltInPageSlug } from '@/utilities/builtInPages'
 import { noteLiveState } from '@/utilities/draftSaves'
 import { generatePreviewPath } from '@/utilities/generatePreviewPath'
+import { keepLinkedPages, keepLinkedPagesOnDelete, noteSaveKind } from './hooks/keepLinkedPages'
 import { revalidateDelete, revalidatePage } from './hooks/revalidatePage'
 
 /** Turns down an address the site already uses for one of its own pages, like /about */
@@ -27,19 +29,18 @@ const validatePageSlug: TextFieldSingleValidation = (value, options) => {
   return text(value, options)
 }
 
+// Labeled Address, with its help shown under it, as on sermons, speakers and series
+const pageAddress = addressSlug({
+  whose: 'the page’s',
+  example: { slug: 'missions', path: '/missions' },
+  madeFrom:
+    'Made from the title until you change it. Once the page is published and linked, changing ' +
+    'this breaks links to the old address.',
+})
+
 const withSlugCheck = (field: Field): Field =>
   field.type === 'text' && field.name === 'slug' && !field.hasMany
-    ? {
-        ...field,
-        label: 'Address',
-        validate: validatePageSlug,
-        admin: {
-          ...field.admin,
-          description:
-            'The end of the page’s web address: “missions” puts it at /missions. Made from the ' +
-            'title until you change it.',
-        },
-      }
+    ? { ...field, validate: validatePageSlug }
     : field
 
 const HEADING_FIRST =
@@ -60,7 +61,9 @@ export const validateLayout: BlocksFieldValidation = (value, options) => {
 /**
  * Extra pages, like About the Pastor or Missions, at their own address (/missions). Each is made
  * of the same sections the site's fixed pages are built from, in any order, after its heading.
- * The home, About, Resources and Contact pages aren't here: each has its own place in the admin.
+ * The home, About, Sermons, Resources and Contact pages aren't here: each has its own place in the
+ * admin. Nothing links to a new page until an editor adds it to the Header's menu links or points
+ * a button at it.
  */
 export const Pages: CollectionConfig<'pages'> = {
   slug: 'pages',
@@ -77,7 +80,9 @@ export const Pages: CollectionConfig<'pages'> = {
     defaultColumns: ['title', 'slug', '_status', 'updatedAt'],
     description:
       'Extra pages, like About the Pastor or Missions, built from sections in any order. The ' +
-      'home, About, Resources and Contact pages have their own places in the menu on the left.',
+      'home, About, Sermons, Resources and Contact pages have their own places in the menu on ' +
+      'the left. Nothing links to a new page until you add it to Header > Menu links or point a ' +
+      'button at it.',
     livePreview: {
       url: ({ data, req }) => generatePreviewPath({ slug: data?.slug, collection: 'pages', req }),
     },
@@ -147,13 +152,20 @@ export const Pages: CollectionConfig<'pages'> = {
         },
       ],
     },
-    slugField({ overrides: (row) => ({ ...row, fields: row.fields.map(withSlugCheck) }) }),
+    slugField({
+      overrides: (row) => {
+        const address = pageAddress(row)
+        return { ...address, fields: address.fields.map(withSlugCheck) }
+      },
+    }),
   ],
   hooks: {
-    beforeOperation: [capPublicReads()],
-    // Notes what the site shows of the page until now, for revalidatePage
-    beforeChange: [noteLiveState],
+    beforeOperation: [capPublicReads(), noteSaveKind],
+    // noteLiveState notes what the site shows of the page until now, which keepLinkedPages and
+    // revalidatePage read, so it comes first
+    beforeChange: [noteLiveState, keepLinkedPages],
     afterChange: [revalidatePage],
+    beforeDelete: [keepLinkedPagesOnDelete],
     afterDelete: [revalidateDelete],
   },
   versions: {
