@@ -213,6 +213,90 @@ describe('the now-playing bar', () => {
     expect(FakeAudio.last.currentTime).toBe(378)
   })
 
+  // Paused, dragged back to the start and closed, it still offered Resume where it was before
+  it('starts from the beginning next time once taken back there and closed', async () => {
+    render(site(card()))
+    playFromCard()
+    fireEvent.click(inBar().getByRole('button', { name: `Pause ${TITLE}` }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 378, 1500]] })
+    // Dragged back to the start, and let go
+    fireEvent.input(slider(), { target: { value: '0' } })
+    fireEvent.change(slider(), { target: { value: '0' } })
+    fireEvent.click(inBar().getByRole('button', { name: 'Close player' }))
+    expect(stored()).toEqual({ v: 1, s: [] })
+    // As if never started: Play and its length, with no Resume or time left
+    expect(inCard().getByRole('button', { name: `Play ${TITLE}` })).toBeTruthy()
+    expect(details()).toBe('25 min')
+
+    // The next visit, too
+    cleanup()
+    vi.resetModules()
+    ui = await load()
+    render(site(card()))
+    expect(inCard().getByRole('button', { name: `Play ${TITLE}` })).toBeTruthy()
+    expect(details()).toBe('25 min')
+  })
+
+  it('starts from the beginning next time once started over and closed a few seconds in', () => {
+    render(site(card()))
+    playFromCard()
+    fireEvent.click(inBar().getByRole('button', { name: 'Start over' }))
+    FakeAudio.last.playTo(4)
+    fireEvent.click(inBar().getByRole('button', { name: 'Close player' }))
+    expect(stored()).toEqual({ v: 1, s: [] })
+    expect(details()).toBe('25 min')
+  })
+
+  it('starts from the beginning next time once the Home key takes it there and the page is left', () => {
+    // The handler this player adds, called directly: earlier tests' players are listening too
+    const onWindow = vi.spyOn(window, 'addEventListener')
+    render(site(card()))
+    playFromCard()
+    fireEvent.click(inBar().getByRole('button', { name: `Pause ${TITLE}` }))
+    tabTo(slider())
+    fireEvent.keyDown(slider(), { key: 'Home' })
+    // The browser moves the slider to its start, and says so with a change event
+    fireEvent.change(slider(), { target: { value: '0' } })
+    expect(FakeAudio.last.currentTime).toBe(0)
+    expect(FakeAudio.last.paused).toBe(true)
+    // Leaving the site, or reloading
+    const pagehide = onWindow.mock.calls.find(([name]) => name === 'pagehide')?.[1] as () => void
+    pagehide()
+    expect(stored()).toEqual({ v: 1, s: [] })
+  })
+
+  it('goes on remembering the place a listen gets back to', () => {
+    render(site(card()))
+    playFromCard()
+    fireEvent.click(inBar().getByRole('button', { name: `Pause ${TITLE}` }))
+    fireEvent.change(slider(), { target: { value: '0' } })
+    FakeAudio.last.fire('seeked')
+    expect(stored()).toEqual({ v: 1, s: [] })
+    FakeAudio.last.play()
+    FakeAudio.last.playTo(42)
+    fireEvent.click(inBar().getByRole('button', { name: 'Close player' }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 42, 1500]] })
+    expect(details()).toBe('24 min left · Resume')
+  })
+
+  it('remembers nothing of a click by mistake, which leaves a finished sermon Played', () => {
+    render(site(card()))
+    playFromCard(4)
+    fireEvent.click(inBar().getByRole('button', { name: 'Close player' }))
+    expect(stored()).toBeNull()
+    expect(details()).toBe('25 min')
+
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ v: 1, s: [[ID, 1500, 1500]] }))
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: STORAGE_KEY }))
+    })
+    expect(details()).toBe('Played')
+    playFromCard(4)
+    fireEvent.click(inBar().getByRole('button', { name: 'Close player' }))
+    expect(stored()).toEqual({ v: 1, s: [[ID, 1500, 1500]] })
+    expect(details()).toBe('Played')
+  })
+
   it('switches to another sermon started anywhere', () => {
     render(
       site(
