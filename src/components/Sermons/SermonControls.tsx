@@ -5,6 +5,7 @@ import { SkipBack15Icon, SkipForward30Icon, StartOverIcon } from '@/components/I
 import { cn } from '@/utilities/ui'
 import { SKIP_BACK, SKIP_FORWARD, seek, skip, startOver, useProgress, type Track } from './player'
 import { clock, positionText } from './progress'
+import { SpeedMenu } from './SpeedMenu'
 
 /** A round button for an icon, faintly filled on hover in the color of its text */
 export const ICON_BUTTON =
@@ -131,7 +132,7 @@ const SeekSlider: React.FC<{ className?: string; track: Track }> = ({ className,
 
 /**
  * The player's controls beside its play button, the same in the now-playing bar and on a sermon's
- * own page: back 15 seconds, forward 30, Start over, and the seek slider. They work any sermon: on
+ * own page: back 15 seconds, forward 30, Start over, the playback speed, and the seek slider. They work any sermon: on
  * one that isn't playing they start it from that place. They lay themselves out by their own width,
  * in one row where there's room and the slider under the buttons where there isn't.
  */
@@ -158,6 +159,7 @@ export const SermonControls: React.FC<{ className?: string; track: Track }> = ({
         <StartOverIcon />
         <span className="sr-only text-sm font-semibold @lg/controls:not-sr-only">Start over</span>
       </button>
+      <SpeedMenu />
       <SeekSlider
         className="basis-full @2xs/controls:ml-2 @2xs/controls:flex-1 @2xs/controls:basis-0"
         track={track}

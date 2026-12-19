@@ -14,6 +14,7 @@ export class FakeAudio extends EventTarget {
   duration = NaN
   currentTime = 0
   playbackRate = 1
+  defaultPlaybackRate = 1
   played: string[] = []
   #src = ''
   constructor() {
@@ -29,7 +30,15 @@ export class FakeAudio extends EventTarget {
     this.#empty()
   }
   #empty() {
-    Object.assign(this, { paused: true, ended: false, error: null, duration: NaN, currentTime: 0 })
+    // Loading a source resets the rate to the default, as the browser's load does
+    Object.assign(this, {
+      paused: true,
+      ended: false,
+      error: null,
+      duration: NaN,
+      currentTime: 0,
+      playbackRate: this.defaultPlaybackRate,
+    })
   }
   removeAttribute(name: string) {
     if (name === 'src') this.#src = ''
