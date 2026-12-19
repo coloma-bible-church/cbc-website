@@ -26,8 +26,8 @@ const nextCache = vi.hoisted(() => ({
 vi.mock('next/cache', () => ({
   revalidateTag: nextCache.revalidateTag,
   unstable_cache: (_fn: unknown, keyParts: string[], options: { tags?: string[] }) => {
-    // The key after the build's id (src/utilities/cache.ts)
-    const key = keyParts.slice(1).join(',')
+    // The global's slug: the key after the build's id (src/utilities/cache.ts), before the depth
+    const key = keyParts[1]
     nextCache.tags.set(key, options.tags ?? [])
     return async () => nextCache.data[key]
   },
