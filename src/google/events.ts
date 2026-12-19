@@ -2,7 +2,7 @@
 // No server code, so pages and client components alike can import it.
 
 import { TIME_ZONE, addDays, fromLocal, localDate } from '@/sermons/services'
-import { clockFromParts, formatClock } from '@/utilities/clock'
+import { clockFromParts, formatTimeOfDay } from '@/utilities/clock'
 
 /** One event from the church's Google Calendar */
 export type CalendarEvent = {
@@ -336,11 +336,8 @@ export function formatShortDay(day: string, now: Date = new Date()): string {
 export const localTime = (date: string | Date): string =>
   format({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(date))
 
-/** "9:45 am" (src/utilities/clock.ts), from a time of day written "09:45" */
-export function formatTimeOfDay(time: string): string {
-  const [hour, minute] = time.split(':').map(Number)
-  return formatClock({ hour, minute })
-}
+/** "9:45 am", from a time of day written "09:45": the one in src/utilities/clock.ts */
+export { formatTimeOfDay }
 
 // The year is written only when the event isn't all this year
 function withYear(event: CalendarEvent, now: Date): Intl.DateTimeFormatOptions {

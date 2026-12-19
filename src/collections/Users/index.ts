@@ -69,8 +69,9 @@ export const Users: CollectionConfig = {
         ],
       },
       admin: {
+        // An admin fills it in for a new account; its owner may change it later
         description:
-          'Your name as the church knows you. GroupMe announcements you post end with it.',
+          'The person’s name as the church knows them. GroupMe announcements they post end with it.',
       },
     },
     {
