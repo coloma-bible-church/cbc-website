@@ -1,6 +1,7 @@
 import type { GlobalConfig, TextFieldSingleValidation } from 'payload'
 import { text } from 'payload/shared'
 
+import { rowLabel } from '@/components/RowLabel/config'
 import { isSiteLink, siteLink } from '@/fields/siteLink'
 import { pdfFile } from '@/fields/pdfFile'
 import { photo } from '@/fields/photo'
@@ -145,10 +146,11 @@ export const AboutPage: GlobalConfig = {
                   // those that match their service's, once no build that needs them is live.
                   name: 'name',
                   type: 'text',
-                  label: 'Name on the About page (optional)',
+                  label: 'Name on the About page',
                   maxLength: 80,
                   admin: {
-                    description: 'Leave empty to use the service’s name in Site settings.',
+                    description:
+                      'Optional. Leave empty to use the service’s name in Site settings.',
                   },
                 },
                 {
@@ -170,7 +172,7 @@ export const AboutPage: GlobalConfig = {
                     description:
                       'One short sentence is shown as a paragraph. Two or three are shown as a ' +
                       'list. Fewer is better.',
-                    components: { RowLabel: '@/AboutPage/RowLabel#LineRowLabel' },
+                    components: { RowLabel: rowLabel({ from: 'text', noun: 'Line' }) },
                   },
                   fields: [
                     {
@@ -223,7 +225,7 @@ export const AboutPage: GlobalConfig = {
               defaultValue: ABOUT_DEFAULTS.beliefs.articles,
               admin: {
                 description: 'Each opens when someone clicks its title. Drag a section to move it.',
-                components: { RowLabel: '@/AboutPage/RowLabel#ArticleRowLabel' },
+                components: { RowLabel: rowLabel({ from: 'title', noun: 'Section' }) },
               },
               fields: [
                 {

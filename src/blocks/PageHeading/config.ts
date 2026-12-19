@@ -13,7 +13,9 @@ export const PageHeading: Block = {
       type: 'text',
       label: 'Heading',
       maxLength: 60,
-      admin: { description: 'A few words in large type. Leave empty to use the page’s title.' },
+      admin: {
+        description: 'Optional. A few words in large type. Leave empty to use the page’s title.',
+      },
     },
     {
       name: 'intro',

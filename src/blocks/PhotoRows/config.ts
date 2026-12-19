@@ -1,5 +1,6 @@
 import type { Block } from 'payload'
 
+import { rowLabel } from '@/components/RowLabel/config'
 import { photo } from '@/fields/photo'
 
 /** Rows of a photo beside a heading and a few lines, like the services on the About page */
@@ -30,7 +31,7 @@ export const PhotoRows: Block = {
       maxRows: 10,
       admin: {
         description: 'People see them in this order. Drag a row to move it.',
-        components: { RowLabel: '@/blocks/RowLabel#HeadingRowLabel' },
+        components: { RowLabel: rowLabel({ from: 'heading', noun: 'Row' }) },
       },
       fields: [
         {
@@ -59,9 +60,9 @@ export const PhotoRows: Block = {
           maxRows: 3,
           admin: {
             description:
-              'One short sentence is shown as a paragraph. Two or three are shown as a list. ' +
-              'Fewer is better.',
-            components: { RowLabel: '@/AboutPage/RowLabel#LineRowLabel' },
+              'Optional. One short sentence is shown as a paragraph. Two or three are shown as ' +
+              'a list. Fewer is better.',
+            components: { RowLabel: rowLabel({ from: 'text', noun: 'Line' }) },
           },
           fields: [
             {
