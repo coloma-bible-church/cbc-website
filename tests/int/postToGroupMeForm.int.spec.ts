@@ -95,6 +95,18 @@ const formIn = (element: ReactElement) => {
 
 const DESCRIPTION = GroupMePosts.admin?.description as string
 
+// What Payload hands the description on each page (renderListViewSlots and renderDocumentSlots in
+// @payloadcms/next), leaving out what every page gets: the list's comes with the posts it shows,
+// and a post's own page has an id once the post is saved
+const ON_LIST = {
+  collectionSlug: 'groupme-posts',
+  description: DESCRIPTION,
+  data: { docs: [], totalDocs: 0, page: 1 },
+  limit: 10,
+}
+const ON_NEW_POST = { collectionSlug: 'groupme-posts', description: DESCRIPTION, id: undefined }
+const ON_POST = { collectionSlug: 'groupme-posts', description: DESCRIPTION, id: 3 }
+
 // Two paragraphs, as an editor might write them
 const PICNIC = 'Church picnic on Sunday.\n\nBring a dish to share. Everyone is welcome!'
 // What every message ends with: 11 characters
@@ -286,14 +298,14 @@ describe('the Post to GroupMe form', () => {
 
   it('is told only whether there’s a bot, never its id', () => {
     vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
-    expect(formIn(PostToGroupMe({ description: DESCRIPTION }))).toEqual({
+    expect(formIn(PostToGroupMe(ON_LIST))).toEqual({
       configured: true,
       staging: false,
     })
 
     for (const value of [undefined, '', '  ']) {
       vi.stubEnv('GROUPME_BOT_ID', value)
-      expect(formIn(PostToGroupMe({ description: DESCRIPTION }))).toEqual({
+      expect(formIn(PostToGroupMe(ON_LIST))).toEqual({
         configured: false,
         staging: false,
       })
@@ -303,7 +315,7 @@ describe('the Post to GroupMe form', () => {
   it('has no bot on the staging site, whatever its settings, and says why', () => {
     vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
     vi.stubEnv('SITE_ENVIRONMENT', 'staging')
-    expect(formIn(PostToGroupMe({ description: DESCRIPTION }))).toEqual({
+    expect(formIn(PostToGroupMe(ON_LIST))).toEqual({
       configured: false,
       staging: true,
     })
@@ -328,17 +340,20 @@ describe('the GroupMe posts’ description', () => {
     expect(GroupMePosts.admin?.components).toEqual({
       Description: '@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe',
     })
-    render(PostToGroupMe({ description: DESCRIPTION }))
+    render(PostToGroupMe(ON_LIST))
     const description = screen.getByText(DESCRIPTION)
     const heading = screen.getByRole('heading', { level: 2, name: 'Post to GroupMe' })
     expect(description.compareDocumentPosition(heading)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 
-  it('is alone on a post’s own page', () => {
+  it('is alone on a post’s own page, a new one’s included', () => {
     vi.stubEnv('GROUPME_BOT_ID', 'test-bot-6f1e2d9c4b')
-    render(PostToGroupMe({ description: DESCRIPTION, id: 3 }))
-    expect(screen.getByText(DESCRIPTION)).toBeTruthy()
-    expect(screen.queryByRole('heading')).toBeNull()
-    expect(screen.queryByLabelText('Announcement')).toBeNull()
+    for (const page of [ON_POST, ON_NEW_POST]) {
+      render(PostToGroupMe(page))
+      expect(screen.getByText(DESCRIPTION)).toBeTruthy()
+      expect(screen.queryByRole('heading')).toBeNull()
+      expect(screen.queryByLabelText('Announcement')).toBeNull()
+      cleanup()
+    }
   })
 })

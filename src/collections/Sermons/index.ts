@@ -56,10 +56,7 @@ const passageNumber = (name: PassageNumber, label: string, max: number): NumberF
     validate,
     admin: {
       width: '15%',
-      components: {
-        Description: '@/fields/ErrorBelow#ErrorBelow',
-        Error: '@/fields/ErrorBelow#NoErrorTooltip',
-      },
+      components: { Field: '@/fields/ErrorBelow#NumberWithErrorBelow' },
     },
   }
 }

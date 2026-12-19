@@ -11,13 +11,9 @@ import { Sermons } from '@/collections/Sermons'
 import { Speakers } from '@/collections/Speakers'
 import { DurationCell } from '@/components/DurationCell'
 import { AddressField } from '@/fields/AddressField'
-import { ErrorBelow, NoErrorTooltip } from '@/fields/ErrorBelow'
 import { PHOTO_CHOICES } from '@/fields/photo'
 import type { Sermon } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
-
-// A field's state in the admin's form
-const form = vi.hoisted(() => ({ field: { showError: false, errorMessage: undefined as unknown } }))
 
 // Payload's admin pieces, as plain markup that shows what they were given
 vi.mock('@payloadcms/ui', async () => {
@@ -28,7 +24,6 @@ vi.mock('@payloadcms/ui', async () => {
     SlugField: ({ field }: { field: { label?: string } }) =>
       h('input', { 'aria-label': field.label }),
     FieldDescription: ({ description }: { description?: string }) => h('p', null, description),
-    useField: () => form.field,
   }
 })
 
@@ -122,26 +117,14 @@ describe('the forms', () => {
     ).toEqual(['Book', 'Start chapter', 'Start verse', 'End chapter', 'End verse'])
   })
 
-  it('show a passage number’s error in full under it, not in a tooltip too narrow for it', () => {
+  it('show a passage number’s error in full under it, tied to its input, not in a tooltip', () => {
     const passages = fieldOf(Sermons.fields, 'passages') as Extract<Field, { type: 'array' }>
-    expect(admin(fieldOf(passages.fields, 'endVerse')).components).toEqual({
-      Description: '@/fields/ErrorBelow#ErrorBelow',
-      Error: '@/fields/ErrorBelow#NoErrorTooltip',
-    })
-    const below = () =>
-      renderToStaticMarkup(createElement(ErrorBelow, { path: 'passages.0.endVerse' }))
-    expect(below()).toBe('')
-    // Before the editor tries to publish, nothing; then the message in full
-    form.field = { showError: false, errorMessage: 'The passage ends before it starts.' }
-    expect(below()).toBe('')
-    form.field = { showError: true, errorMessage: 'The passage ends before it starts.' }
-    // Announced as it appears; its id is the input's (Payload's field-passages__0__endVerse) and
-    // "-error", for the input's aria-describedby
-    expect(below()).toBe(
-      '<p class="field-description" id="field-passages__0__endVerse-error" role="alert" ' +
-        'style="color:var(--theme-error-650)">The passage ends before it starts.</p>',
-    )
-    expect(renderToStaticMarkup(createElement(NoErrorTooltip))).toBe('')
+    // How the field shows it: errorBelow.int.spec.ts
+    for (const name of ['startChapter', 'startVerse', 'endChapter', 'endVerse']) {
+      expect(admin(fieldOf(passages.fields, name)).components).toEqual({
+        Field: '@/fields/ErrorBelow#NumberWithErrorBelow',
+      })
+    }
   })
 
   it('list recordings’ lengths as the player shows them', () => {

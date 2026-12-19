@@ -1,5 +1,5 @@
 import { ViewDescription } from '@payloadcms/ui'
-import type { ViewDescriptionServerProps } from 'payload'
+import type { ListViewServerPropsOnly, ViewDescriptionServerProps } from 'payload'
 import React from 'react'
 
 import { groupMeBotId } from '@/groupme/bot'
@@ -13,14 +13,16 @@ import { PostToGroupMeForm } from './PostToGroupMeForm'
  * whether this is the staging site, where there never is.
  */
 export function PostToGroupMe({
+  data,
   description,
-  id,
-}: Pick<ViewDescriptionServerProps, 'description' | 'id'>) {
+}: Pick<ViewDescriptionServerProps, 'description'> &
+  Partial<Pick<ListViewServerPropsOnly, 'data'>>) {
   return (
     <>
       <ViewDescription description={description} />
-      {/* A post's own page has an id; the list hasn't */}
-      {id === undefined && (
+      {/* Only the list hands its description the posts it shows; a post's own page doesn't. A
+          new post's page has no id either, so the id can't tell it from the list */}
+      {data !== undefined && (
         <PostToGroupMeForm configured={Boolean(groupMeBotId())} staging={isStaging()} />
       )}
     </>
