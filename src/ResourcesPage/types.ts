@@ -13,6 +13,8 @@ export type ResourcesHymn = {
 export type ResourcesBulletin = {
   /** "Sunday, December 13, 2026" */
   title: string
+  /** The Sunday it's for, YYYY-MM-DD (for <time dateTime>) */
+  sunday: string
   /** The PDF: the site's own address for it */
   href: string
   /** Its first page, once the site has made the picture; the PDF icon until then */

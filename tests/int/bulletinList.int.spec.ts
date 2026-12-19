@@ -196,6 +196,11 @@ describe('FeaturedBulletin', () => {
     const links = within(region).getAllByRole('link')
     expect(links).toHaveLength(1)
     expect(links[0].textContent).toContain('Open the PDF for Sunday, December 13, 2026')
+    // Its name as every bulletin's: a time of its Sunday, its month kept with its day
+    const name = region.querySelector('p time')!
+    expect(name.getAttribute('dateTime')).toBe('2026-12-13')
+    expect(name.textContent).toBe('Sunday, December 13, 2026')
+    expect(name.querySelector('.whitespace-nowrap')?.textContent).toBe('December 13,')
     expect(links[0].getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
     const picture = region.querySelector('a[aria-hidden="true"]')!
     expect(picture.getAttribute('href')).toBe('/bulletins/2026-12-13.pdf')
@@ -260,6 +265,9 @@ describe('BulletinList', () => {
       '/bulletins/2026-11-29.pdf',
     ])
     expect(links[0].querySelector('time')?.getAttribute('dateTime')).toBe('2026-12-06')
+    expect(links.map((link) => link.querySelector('time .whitespace-nowrap')?.textContent)).toEqual(
+      ['December 6,', 'November 29,'],
+    )
     // A picture for one with a preview, the icon for one without yet, in the same box
     expect(links[0].querySelector('img')?.getAttribute('alt')).toBe('')
     expect(links[0].querySelector('img')?.getAttribute('src')).toBe(PREVIEW_SRC)
@@ -292,17 +300,43 @@ describe('BulletinLabel', () => {
     expect(container.querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
   })
 
-  it('is the name alone, with no time, where the page doesn’t know the Sunday', () => {
-    render(
-      createElement('a', { href: '/bulletins/2026-12-13.pdf' }, [
-        createElement(BulletinLabel, {
-          key: 'label',
-          bulletin: { title: 'Sunday, December 13, 2026' },
-        }),
-      ]),
+  it('keeps each month with its day where the name wraps, and breaks only after the weekday or the day', () => {
+    for (const [title, sunday, monthDay] of [
+      ['Sunday, December 13, 2026', '2026-12-13', 'December 13,'],
+      ['Sunday, November 1, 2026', '2026-11-01', 'November 1,'],
+      ['Sunday, May 3, 2026', '2026-05-03', 'May 3,'],
+    ]) {
+      const { container, unmount } = render(
+        createElement(BulletinLabel, { bulletin: { title, sunday } }),
+      )
+      const time = container.querySelector('time')!
+      const together = time.querySelectorAll('.whitespace-nowrap')
+      expect(together, title).toHaveLength(1)
+      expect(together[0].textContent, title).toBe(monthDay)
+      // The weekday and the year are outside it, the spaces before and after it with them
+      expect(
+        [...time.childNodes].map((node) => node.textContent),
+        title,
+      ).toEqual([
+        title.slice(0, title.indexOf(monthDay)),
+        monthDay,
+        title.slice(title.indexOf(monthDay) + monthDay.length),
+      ])
+      // The words are as they were, so it reads and is found the same
+      expect(time.textContent, title).toBe(title)
+      unmount()
+    }
+  })
+
+  it('shows a name in any other form as it is, still a time of its Sunday', () => {
+    const { container } = render(
+      createElement(BulletinLabel, {
+        bulletin: { title: 'Easter bulletin', sunday: '2026-04-05' },
+      }),
     )
-    const link = screen.getByRole('link', { name: 'Sunday, December 13, 2026 bulletin (PDF)' })
-    expect(link.querySelector('time')).toBeNull()
+    const time = container.querySelector('time')!
+    expect(time.getAttribute('dateTime')).toBe('2026-04-05')
+    expect(time.innerHTML).toBe('Easter bulletin')
   })
 })
 

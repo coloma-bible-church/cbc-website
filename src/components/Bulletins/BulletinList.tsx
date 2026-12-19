@@ -7,7 +7,7 @@ import { formatFileSize } from '@/components/Sermons/format'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/utilities/ui'
 
-import { BulletinLabel } from './BulletinLabel'
+import { BulletinLabel, BulletinName } from './BulletinLabel'
 
 // How wide each picture is, as its box's classes and the Bulletins page's column make it (rem, as
 // Tailwind's are, so they follow a larger default text size): the featured one is w-48, w-52 from
@@ -59,7 +59,7 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           This week’s bulletin
         </h2>
         <p className="mt-2 text-lg">
-          <time dateTime={bulletin.sunday}>{bulletin.title}</time>
+          <BulletinName bulletin={bulletin} />
         </p>
         <Button asChild className="mt-5">
           <a href={bulletin.url} rel="noopener">

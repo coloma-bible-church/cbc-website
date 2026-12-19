@@ -40,11 +40,10 @@ const bulletins = (
   previews: (typeof PREVIEW | null)[] = [],
 ): ResourcesContent['bulletins'] => ({
   heading: 'Latest Bulletins',
-  bulletins: titles.map((title, i) => ({
-    title,
-    href: `/bulletins/2026-12-${String(13 - 7 * i).padStart(2, '0')}.pdf`,
-    preview: previews[i] ?? null,
-  })),
+  bulletins: titles.map((title, i) => {
+    const sunday = `2026-12-${String(13 - 7 * i).padStart(2, '0')}`
+    return { title, sunday, href: `/bulletins/${sunday}.pdf`, preview: previews[i] ?? null }
+  }),
 })
 
 describe('ResourcesHero', () => {
@@ -153,6 +152,11 @@ describe('BulletinsBand', () => {
       'Sunday, December 6, 2026 bulletin (PDF)',
     ])
     expect(items[0].querySelector('.sr-only')?.textContent).toBe('bulletin (PDF)')
+    // Each name a time of its Sunday, as on the home page and the Bulletins page
+    expect(items.map((a) => a.querySelector('time[datetime]')?.getAttribute('datetime'))).toEqual([
+      '2026-12-13',
+      '2026-12-06',
+    ])
     // The frames' verb, as the home page's View All Sermons
     expect(screen.getByRole('link', { name: 'View All Bulletins' }).getAttribute('href')).toBe(
       '/bulletins',
