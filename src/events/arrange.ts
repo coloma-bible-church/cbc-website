@@ -24,6 +24,7 @@ import {
 } from '@/google/events'
 import { addDays, fromLocal, localDate, weekdayIndex } from '@/utilities/churchTime'
 import { curlyQuotes } from '@/utilities/typography'
+import { serviceKey } from './weekly'
 
 /** How many weeks running make a repeating event a weekly service */
 export const MIN_WEEKS = 3
@@ -303,9 +304,6 @@ export function withinSpan(arranged: ArrangedEvents, { from, to }: Span): Arrang
     notMeeting: arranged.notMeeting.filter(inside),
   }
 }
-
-const serviceKey = ({ title, weekday, time }: WeeklyService) =>
-  JSON.stringify([title, weekday, time])
 
 /**
  * Several months, each arranged on its own (a year's, say), as one: each weekly service once, the

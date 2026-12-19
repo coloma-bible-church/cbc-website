@@ -1,12 +1,14 @@
 // The job that keeps the events pages fast: it reads the calendar snapshot, which every events page
 // shows (./calendarSnapshot.ts), every 5 minutes, so a visitor finds a fresh copy instead of
-// waiting for Google
+// waiting for Google. It also saves the weekly services it read (./weeklyServices.ts), which the
+// home, About and Contact pages show should Google later be out of reach.
 import type { Payload, TaskConfig } from 'payload'
 
 import { clearStuckJobs } from '@/bulletins/snapshot'
 
 import { refreshCalendarSnapshot } from './calendarSnapshot'
 import { calendarConfigured } from './config'
+import { saveWeeklyServices } from './weeklyServices'
 
 /**
  * When Payload queues the refresh: every 5 minutes, which is each call to the jobs endpoint (the
@@ -19,9 +21,11 @@ export const CALENDAR_REFRESH_CRON = '*/5 * * * *'
 export type CalendarRefreshResult = { result: 'not-configured' | 'refreshed' | 'failed' }
 
 /**
- * Reads the whole calendar snapshot from Google, replacing what every events page shows at once.
+ * Reads the whole calendar snapshot from Google, replacing what every events page shows at once,
+ * and after a good read saves the weekly services when they've changed or the copy is a day old.
  * Where the calendar isn't set up, does nothing. A failure is logged once for the run; pages
- * meanwhile keep showing what was read last, as when a page's own read fails.
+ * meanwhile keep showing what was read last, as when a page's own read fails, and the saved copy
+ * stays as it was.
  */
 export async function refreshCalendar(payload: Payload): Promise<CalendarRefreshResult> {
   if (!calendarConfigured()) return { result: 'not-configured' }
@@ -32,6 +36,15 @@ export async function refreshCalendar(payload: Payload): Promise<CalendarRefresh
         `last. ${outcome.error}`,
     )
     return { result: 'failed' }
+  }
+  try {
+    await saveWeeklyServices(payload)
+  } catch (err) {
+    // The read itself went well, and the pages show it: only the copy for a later outage is behind
+    payload.logger.error(
+      'Couldn’t save the church’s weekly services, which the home, About and Contact pages show ' +
+        `when the calendar can’t be read. ${(err as Error).message}`,
+    )
   }
   return { result: 'refreshed' }
 }

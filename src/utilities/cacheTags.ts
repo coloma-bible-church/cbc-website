@@ -39,6 +39,13 @@ export const BULLETINS_TAG = 'bulletins'
  */
 export const MEDIA_TAG = 'media'
 
+/**
+ * The copy of the church's weekly services that the site saves from the calendar
+ * (src/google/weeklyServices.ts), which pages show when Google can't be read. Expired when the
+ * calendar refresh saves a new copy.
+ */
+export const WEEKLY_SERVICES_TAG = 'weekly-services'
+
 /** A global's published copy is cached under this tag (getCachedGlobal, cachedPageGlobal) */
 export const globalTag = (slug: keyof Config['globals']) => `global_${slug}` as const
 

@@ -1,7 +1,19 @@
 // The church calendar's coming events for the site's pages, from the calendar snapshot
-import { type ArrangedEvents, withoutEnded } from '@/events/arrange'
+import { type ArrangedEvents, type Span, withoutEnded } from '@/events/arrange'
 import { DAYS_AHEAD } from './calendar'
 import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
+
+/**
+ * What /events lists: the next DAYS_AHEAD days, from now, as Google would give them if asked now (a
+ * weekly service isn't taken to start next week because this week's date has ended). The home,
+ * About and Contact pages find the weekly services over the same span (./weeklyServices), so they
+ * and /events always agree. A snapshot is at most a day old, and holds all of next year, so it
+ * always holds this span.
+ */
+export const upcomingSpan = (now: Date = new Date()): Span => ({
+  from: now.toISOString(),
+  to: new Date(now.getTime() + DAYS_AHEAD * 86_400_000).toISOString(),
+})
 
 /**
  * The church calendar's coming events for pages: the weekly services, and everything else soonest
@@ -14,12 +26,5 @@ import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
 export async function getUpcomingEvents(now: Date = new Date()): Promise<ArrangedEvents | null> {
   const calendar = await getCalendarSnapshot()
   if (!calendar) return null
-  // From now, as Google would give them if asked now: a weekly service isn't taken to start next
-  // week because this week's date has ended. A snapshot is at most a day old, and holds all of
-  // next year, so it always holds the next 120 days.
-  const span = {
-    from: now.toISOString(),
-    to: new Date(now.getTime() + DAYS_AHEAD * 86_400_000).toISOString(),
-  }
-  return withoutEnded(arrangeSpan(calendar, span), now.getTime())
+  return withoutEnded(arrangeSpan(calendar, upcomingSpan(now)), now.getTime())
 }
