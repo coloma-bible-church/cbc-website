@@ -471,7 +471,7 @@ describe('with Payload', () => {
           { passages: [{ book: 'Ps', startChapter: 23, startVerse: 4 }] },
         ],
         // Re-entered the Wednesday after
-        ['The LORD is my shepherd, continued', '2025-08-13T22:00:00Z', { service: 'other' }],
+        ['The LORD is my shepherd, continued', '2025-08-13T16:00:00Z', { service: 'other' }],
         [
           'Green Pastures',
           '2025-08-17T15:00:00Z',
@@ -484,13 +484,13 @@ describe('with Payload', () => {
         ],
         // The evening two weeks after; the day after that is too late
         ['The Lord Is My Shepherd', '2025-08-24T22:00:00Z', { service: 'evening' }],
-        ['The Lord Is My Shepherd', '2025-08-25T15:00:00Z', { service: 'other' }],
+        ['The Lord Is My Shepherd', '2025-08-25T16:00:00Z', { service: 'other' }],
         // The same recording, years apart
         ['Shared Recording', '2023-03-05T16:00:00Z', { audio }, importContext()],
         // Recordings that may be it uploaded again: listed only for sermons near this one, and
         // not once an editor has said they're different
-        ['Uploaded First', '2025-08-06T22:00:00Z', { service: 'other', audio: uploadedFirst }],
-        ['Uploaded Again', '2025-08-20T22:00:00Z', { service: 'other', audio: uploadedAgain }],
+        ['Uploaded First', '2025-08-06T16:00:00Z', { service: 'other', audio: uploadedFirst }],
+        ['Uploaded Again', '2025-08-20T16:00:00Z', { service: 'other', audio: uploadedAgain }],
         ['A Year Before', '2024-08-11T15:00:00Z', { audio: yearBefore }],
         ['Different Sermon', '2025-08-10T22:00:00Z', { service: 'evening', audio: different }],
       ]
@@ -525,7 +525,7 @@ describe('with Payload', () => {
         ['The Lord Is My Shepherd', ['title']],
       ])
       expect(duplicates[2]).toMatchObject({ published: false })
-      expect(duplicates[4]).toMatchObject({ published: true, date: '2025-08-13T22:00:00.000Z' })
+      expect(duplicates[4]).toMatchObject({ published: true, date: '2025-08-13T16:00:00.000Z' })
     })
 
     it('reads each sermon as last saved, drafts too, and says which ones the site shows', async () => {

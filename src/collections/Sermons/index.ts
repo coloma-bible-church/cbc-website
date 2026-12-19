@@ -25,6 +25,7 @@ import { deriveSermonFields } from './hooks/deriveSermonFields'
 import { forgetSpeakerConfirmation } from './hooks/forgetSpeakerConfirmation'
 import { noteRestoreAsDraft, preventDuplicates } from './hooks/preventDuplicates'
 import { revalidateSermon, revalidateSermonDelete } from './hooks/revalidateSermon'
+import { sermonTime } from './hooks/sermonTime'
 
 // Filled in by deriveSermonFields; kept out of the editor but still queryable
 const derived = { readOnly: true, hidden: true } as const
@@ -169,8 +170,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
           required: true,
           index: true,
           admin: {
-            date: { pickerAppearance: 'dayAndTime' },
-            description: 'When it was preached. The time orders sermons on the same day.',
+            date: { pickerAppearance: 'dayOnly', displayFormat: 'MMMM d, yyyy' },
+            description: 'The day it was preached. Its service sets the time.',
           },
         },
         {
@@ -360,7 +361,8 @@ export const Sermons: CollectionConfig<'sermons'> = {
   ],
   hooks: {
     beforeOperation: [capPublicReads(), noteRestoreAsDraft],
-    beforeValidate: [sermonAddress],
+    // The time first: the address is made from the final date
+    beforeValidate: [sermonTime, sermonAddress],
     // Turning a duplicate away first saves deriving the rest. noteLiveState notes what the site
     // shows of the sermon until now, for revalidateSermon.
     beforeChange: [preventDuplicates, deriveSermonFields, noteLiveState],
