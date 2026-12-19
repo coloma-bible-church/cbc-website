@@ -3,6 +3,8 @@ import os from 'os'
 import path from 'path'
 import { getPayload, type Payload } from 'payload'
 
+import { isLocalDatabase } from '@/utilities/localDatabase'
+
 type TestPayload = { payload: Payload; stop: () => Promise<void> }
 
 /**
@@ -45,7 +47,7 @@ async function startOnPostgres(name: string, server: string): Promise<TestPayloa
   }
   // The tests create and drop databases, so only ever on a server on this computer, never the
   // site's own
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+  if (!isLocalDatabase(server)) {
     throw new Error('TEST_DATABASE_URL must be a PostgreSQL server on this computer (localhost)')
   }
   const slug = name
