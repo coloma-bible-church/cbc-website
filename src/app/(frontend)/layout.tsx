@@ -8,6 +8,7 @@ import { AdminBar } from '@/components/AdminBar'
 import { Footer } from '@/Footer/Component'
 import { Header } from '@/Header/Component'
 import { NowPlaying } from '@/components/Sermons/NowPlaying'
+import { SkipToPlayer } from '@/components/Sermons/SkipToPlayer'
 import { StagingBanner } from '@/components/StagingBanner'
 import { mergeOpenGraph } from '@/utilities/mergeOpenGraph'
 import { SITE_NAME } from '@/utilities/siteName'
@@ -50,6 +51,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         >
           Skip to main content
         </a>
+        <SkipToPlayer />
         <StagingBanner />
         {/* Only while previewing drafts, for its "Exit preview mode". Anywhere else it would only
             ask the server who's signed in (/api/users/me) on every page, for every visitor. */}
