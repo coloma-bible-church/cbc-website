@@ -86,14 +86,12 @@ describe('an optional field', () => {
     // Each shows nothing, or its fallback, when empty: the footer, the Contact page and the
     // structured data leave out a missing phone number or email address
     for (const at of [
-      'site-settings.serviceTimes.shortName',
       'site-settings.phone',
       'site-settings.email',
       'site-settings.contactFormRecipient',
       'contact-page.body.intro',
       'contact-page.body.note',
       'home-page.hero.buttons',
-      'about-page.services.name',
       'about-page.beliefs.fullStatement',
       'sermons-page.latest.intro',
       'sermons-page.archive.intro',

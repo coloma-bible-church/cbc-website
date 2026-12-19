@@ -23,6 +23,7 @@ import * as migration_20261219_165434_tidy_empty_page_drafts from './20261219_16
 import * as migration_20261219_165501 from './20261219_165501'
 import * as migration_20261219_165847_drop_unused_data from './20261219_165847_drop_unused_data'
 import * as migration_20261219_204445_about_services_from_calendar from './20261219_204445_about_services_from_calendar'
+import * as migration_20261219_221957_retire_site_service_times from './20261219_221957_retire_site_service_times'
 
 export const migrations = [
   {
@@ -149,5 +150,10 @@ export const migrations = [
     up: migration_20261219_204445_about_services_from_calendar.up,
     down: migration_20261219_204445_about_services_from_calendar.down,
     name: '20261219_204445_about_services_from_calendar',
+  },
+  {
+    up: migration_20261219_221957_retire_site_service_times.up,
+    down: migration_20261219_221957_retire_site_service_times.down,
+    name: '20261219_221957_retire_site_service_times',
   },
 ]

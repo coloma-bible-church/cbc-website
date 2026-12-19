@@ -23,21 +23,14 @@ export const ABOUT_DEFAULTS = {
       'in community.',
   },
   // Each picks its weekly service on the church's Google Calendar: the event's title there, its day
-  // (0 for Sunday) and its time, as ./serviceRows looks it up. Each also picks Site settings'
-  // default service of the same name by its id (DEFAULT_SERVICE_TIMES in
-  // src/SiteSettings/format.ts), which the site read before the calendar; names as on
-  // colomabible.org/service-times.
+  // (0 for Sunday) and its time, as ./serviceRows looks it up
   services: [
     {
       calendarService: serviceKey({ title: 'Sunday School', weekday: 0, time: '09:45' }),
-      name: 'Sunday School',
-      service: 'sunday-school',
       lines: [{ text: 'Join us for thought-provoking conversation on the week’s Scripture.' }],
     },
     {
       calendarService: serviceKey({ title: 'Morning Worship', weekday: 0, time: '11:00' }),
-      name: 'Sunday Morning Worship',
-      service: 'sunday-morning-worship',
       lines: [
         { text: 'We sing together in praise of our Lord.' },
         { text: 'We pray together, depending on him.' },
@@ -46,8 +39,6 @@ export const ABOUT_DEFAULTS = {
     },
     {
       calendarService: serviceKey({ title: 'Evening Worship', weekday: 0, time: '18:00' }),
-      name: 'Sunday Evening Worship',
-      service: 'sunday-evening-worship',
       lines: [{ text: 'Join us for songs, fellowship and prayer.' }],
     },
     {
@@ -56,8 +47,6 @@ export const ABOUT_DEFAULTS = {
         weekday: 3,
         time: '18:30',
       }),
-      name: 'Wednesday Evening Bible Study and Prayer Meeting',
-      service: 'wednesday-evening',
       lines: [{ text: 'Join us for Bible study and prayer.' }],
     },
   ],

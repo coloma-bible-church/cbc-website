@@ -6,17 +6,10 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { AboutPage as AboutPageConfig } from '@/AboutPage/config'
 import type { AboutBuiltInPhotos } from '@/AboutPage/data'
 import { ABOUT_DEFAULTS } from '@/AboutPage/defaults'
-import {
-  serviceChoice,
-  serviceNote,
-  serviceRowLabel,
-  siteServicesOf,
-} from '@/AboutPage/siteServices'
 import type { WeeklyService } from '@/events/arrange'
 import { serviceKey } from '@/events/weekly'
 import { WEEKLY_SERVICES_KEY } from '@/google/weeklyServices'
 import type { AboutPage, ActivityEntry, Media, User } from '@/payload-types'
-import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
 import { paragraphsOf } from '@/utilities/typography'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -111,17 +104,10 @@ describe('the About page global’s shape and defaults', () => {
     expect(defaultOf('beliefs.articles')).toBe(ABOUT_DEFAULTS.beliefs.articles)
   })
 
-  it('has the four services of Site settings, each picked by its id, with the same names', () => {
-    expect(ABOUT_DEFAULTS.services.map(({ name, service }) => ({ name, service }))).toEqual(
-      DEFAULT_SERVICE_TIMES.map(({ name, id }) => ({ name, service: id })),
+  it('has the church’s four weekly services, each picked on the calendar', () => {
+    expect(ABOUT_DEFAULTS.services.map(({ calendarService }) => calendarService)).toEqual(
+      CALENDAR.map(serviceKey),
     )
-    // What the About page's rows (and the migration that linked them) point at: never changed
-    expect(DEFAULT_SERVICE_TIMES.map(({ id }) => id)).toEqual([
-      'sunday-school',
-      'sunday-morning-worship',
-      'sunday-evening-worship',
-      'wednesday-evening',
-    ])
   })
 
   it('picks each service from the calendar, and no longer asks for a time of its own', () => {
@@ -134,20 +120,12 @@ describe('the About page global’s shape and defaults', () => {
         },
       },
     })
-    // Its Site settings service is no longer needed, so a row can be saved without one; it's
-    // hidden, and the form keeps its value until a later release drops it
-    const service = configField('services.service')
-    expect(service).not.toHaveProperty('required')
-    expect(service).not.toHaveProperty('validate')
-    expect(service).toMatchObject({ type: 'text', admin: { hidden: true } })
+    // Its Site settings service and its own name are gone: the service, and its name, are the
+    // calendar's. Their columns stay in the database until a later release drops them.
+    expect(() => configField('services.service')).toThrow('No field services.service')
+    expect(() => configField('services.name')).toThrow('No field services.name')
     // Its own time is gone: the time is only ever the calendar's
     expect(() => configField('services.time')).toThrow('No field services.time')
-  })
-
-  it('no longer lets a row name its service: the page shows the calendar’s title', () => {
-    const name = configField('services.name')
-    expect(name).toMatchObject({ type: 'text', admin: { hidden: true } })
-    expect(name).not.toHaveProperty('required')
   })
 
   it('needs at least one section in “What we believe”', () => {
@@ -358,8 +336,8 @@ describe('the About page global on a database', () => {
     await publish({ hero: { heading: 'Version A' } })
     expect((await read()).hero?.heading).toBe('Version A')
     // The rest is the defaults, filled in by the admin
-    expect((await read()).services?.map(({ name }) => name)).toEqual(
-      ABOUT_DEFAULTS.services.map(({ name }) => name),
+    expect((await read()).services?.map(({ calendarService }) => calendarService)).toEqual(
+      ABOUT_DEFAULTS.services.map(({ calendarService }) => calendarService),
     )
     expect(nextCache.revalidateTag).toHaveBeenCalledWith('global_about-page', { expire: 0 })
     expect(nextCache.revalidatePath).toHaveBeenCalledWith('/about')
@@ -704,63 +682,5 @@ describe('the sections’ content from plain data', () => {
       heading: 'Looking for a church? We’d love to meet you.',
       button: { label: 'Let’s Talk', href: '/contact' },
     })
-  })
-})
-
-describe('picking a service in the admin', () => {
-  const services = siteServicesOf({ serviceTimes: DEFAULT_SERVICE_TIMES })
-
-  it('lists Site settings’ services with their days and times, leaving out any without a name', () => {
-    expect(services.map(({ id, name, when }) => [id, name, when])).toEqual([
-      ['sunday-school', 'Sunday School', 'Sunday, 9:45\u00a0am'],
-      ['sunday-morning-worship', 'Sunday Morning Worship', 'Sunday, 11:00\u00a0am'],
-      ['sunday-evening-worship', 'Sunday Evening Worship', 'Sunday, 6:00\u00a0pm'],
-      [
-        'wednesday-evening',
-        'Wednesday Evening Bible Study and Prayer Meeting',
-        'Wednesday, 6:30\u00a0pm',
-      ],
-    ])
-    expect(
-      siteServicesOf({ serviceTimes: [{ id: 'a', name: ' ', day: 'sunday', time: '9 am' }] }),
-    ).toEqual([])
-    expect(siteServicesOf(null)).toEqual([])
-  })
-
-  it('says under the list, and in the row’s label, what time the page shows, or what to do', () => {
-    expect(serviceNote(services, 'sunday-school')).toBe(
-      'Time on the site: Sunday, 9:45\u00a0am, from Site settings. To change it, change the service there.',
-    )
-    expect(serviceNote(services, null)).toBe(
-      'Pick the service this row is about. The page shows its day and time from Site settings.',
-    )
-    expect(serviceNote(services, 'gone')).toBe(
-      'This row’s service is no longer in Site settings, so the page shows no time for it, and leaves the row out if it has no name of its own. Pick one from the list.',
-    )
-    expect(serviceNote([], null)).toMatch(/^Site settings has no services yet/)
-
-    expect(serviceRowLabel({ name: 'Sunday School', service: 'sunday-school' }, services)).toBe(
-      'Sunday School: Sunday, 9:45\u00a0am',
-    )
-    expect(serviceRowLabel({ name: 'Prayer', service: null }, services)).toBe(
-      'Prayer: no time, pick its service',
-    )
-    expect(serviceRowLabel({}, services, 2)).toBe('Service 2: no time, pick its service')
-    // A row with no name of its own is labeled as the page names it: by its service
-    expect(serviceRowLabel({ name: ' ', service: 'sunday-school' }, services, 1)).toBe(
-      'Sunday School: Sunday, 9:45\u00a0am',
-    )
-    expect(serviceRowLabel({ name: null, service: 'gone' }, services, 3)).toBe(
-      'Service 3: no time, pick its service',
-    )
-  })
-
-  it('names a row’s service by name, not by id, in the list and when comparing versions', () => {
-    expect(serviceChoice(services, 'sunday-school')).toBe('Sunday School (Sunday, 9:45\u00a0am)')
-    expect(serviceChoice(services, '6b2363451c7f06758396ec39')).toBe(
-      'A service no longer in Site settings',
-    )
-    expect(serviceChoice(services, null)).toBe('')
-    expect(serviceChoice(services, '')).toBe('')
   })
 })

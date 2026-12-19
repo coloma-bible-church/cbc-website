@@ -38,7 +38,6 @@ import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } f
 import { CalendarServiceField as CalendarServiceField_ae91600c13ae962f7e37357b080df37d } from '@/AboutPage/CalendarServiceAdmin'
 import { CalendarServiceDiff as CalendarServiceDiff_ae91600c13ae962f7e37357b080df37d } from '@/AboutPage/CalendarServiceAdmin'
 import { CalendarServiceRowLabel as CalendarServiceRowLabel_ae91600c13ae962f7e37357b080df37d } from '@/AboutPage/CalendarServiceAdmin'
-import { ServiceRowLabel as ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd } from '@/SiteSettings/RowLabel'
 import { AdminStagingBanner as AdminStagingBanner_752cbc4d8718fa7bb0fd846f77b6d1fe } from '@/components/StagingBanner/Admin'
 import { AdminIcon as AdminIcon_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
 import { AdminLogo as AdminLogo_f9c9f7175d475499f9d3342a8b7225c9 } from '@/components/AdminBranding'
@@ -116,7 +115,6 @@ export const importMap = {
     CalendarServiceDiff_ae91600c13ae962f7e37357b080df37d,
   '@/AboutPage/CalendarServiceAdmin#CalendarServiceRowLabel':
     CalendarServiceRowLabel_ae91600c13ae962f7e37357b080df37d,
-  '@/SiteSettings/RowLabel#ServiceRowLabel': ServiceRowLabel_09ed22ee1dbaccee5b656859c40b4abd,
   '@/components/StagingBanner/Admin#AdminStagingBanner':
     AdminStagingBanner_752cbc4d8718fa7bb0fd846f77b6d1fe,
   '@/components/AdminBranding#AdminIcon': AdminIcon_f9c9f7175d475499f9d3342a8b7225c9,

@@ -9,7 +9,11 @@ import {
   namesToEmpty,
   up,
 } from '@/migrations/20261219_132856_about_service_names'
-import { DEFAULT_SERVICE_TIMES } from '@/SiteSettings/format'
+import {
+  addOldServiceColumns,
+  OLD_SITE_SERVICES,
+  saveOldSiteServices,
+} from '../helpers/oldServiceColumns'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -69,7 +73,9 @@ describe('the migration that empties About service names Site settings already g
   })
 })
 
-// On the test's own database: SQLite here, or PostgreSQL in the Tests on PostgreSQL check
+// On the test's own database: SQLite here, or PostgreSQL in the Tests on PostgreSQL check. The code
+// no longer has the columns the migration reads, so the tests add them back
+// (../helpers/oldServiceColumns).
 describe('the migration on a database', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -122,7 +128,7 @@ describe('the migration on a database', () => {
     }
   }
 
-  const [school, morning, evening, wednesday] = DEFAULT_SERVICE_TIMES
+  const [school, morning, evening, wednesday] = OLD_SITE_SERVICES
 
   it('empties the names Site settings’ defaults give, while it was never saved', async () => {
     // Published, then a draft on top: both kinds of version
@@ -133,6 +139,7 @@ describe('the migration on a database', () => {
       draft: true,
       ...quiet,
     })
+    await addOldServiceColumns(db())
     await name({
       [school.id]: ' sunday SCHOOL ',
       [morning.id]: morning.name,
@@ -153,18 +160,17 @@ describe('the migration on a database', () => {
   })
 
   it('compares with the saved services once Site settings is saved', async () => {
-    await payload.updateGlobal({
+    const settings = await payload.updateGlobal({
       slug: 'site-settings',
-      data: {
-        // The morning service renamed; Wednesday's taken out
-        serviceTimes: [
-          { id: school.id, name: school.name, day: 'sunday', time: '9:45 am' },
-          { id: morning.id, name: 'Lord’s Day Worship', day: 'sunday', time: '11:00 am' },
-          { id: evening.id, name: evening.name, day: 'sunday', time: '6:00 pm' },
-        ],
-      },
+      data: { phone: '(269) 468-3411' },
       ...quiet,
     })
+    // The morning service renamed; Wednesday's taken out
+    await saveOldSiteServices(db(), settings.id, [
+      school,
+      { ...morning, name: 'Lord’s Day Worship' },
+      evening,
+    ])
     await name({
       [school.id]: school.name,
       [morning.id]: morning.name,

@@ -2016,11 +2016,6 @@ export interface AboutPage {
      * From the church’s Google Calendar. To change its name, day or time, change the event there.
      */
     calendarService?: string | null;
-    service?: string | null;
-    /**
-     * Optional. Leave empty to use the service’s name in Site settings.
-     */
-    name?: string | null;
     /**
      * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
@@ -2252,24 +2247,6 @@ export interface Header {
 export interface SiteSetting {
   id: number;
   /**
-   * Every regular service or meeting, in the order the website lists them. Drag one to move it. These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here renames it on the About page too, unless the About page gives it its own name. Deleting one takes its time off the About page, and the service too unless the About page gives it its own name, until you pick another there (About page > Services). The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or name there too.
-   */
-  serviceTimes?:
-    | {
-        name: string;
-        /**
-         * Optional. For small spaces, like the service times at the top of the home page. Leave empty to use the name.
-         */
-        shortName?: string | null;
-        day: 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
-        /**
-         * When it starts, like 9:45 am
-         */
-        time: string;
-        id?: string | null;
-      }[]
-    | null;
-  /**
    * Where the church meets. It’s at the bottom of every page, with a link to directions. The maps don’t move with it: if the church moves, ask the webmaster to remake them.
    */
   address: {
@@ -2399,8 +2376,6 @@ export interface AboutPageSelect<T extends boolean = true> {
     | T
     | {
         calendarService?: T;
-        service?: T;
-        name?: T;
         lines?:
           | T
           | {
@@ -2572,15 +2547,6 @@ export interface HeaderSelect<T extends boolean = true> {
  * via the `definition` "site-settings_select".
  */
 export interface SiteSettingsSelect<T extends boolean = true> {
-  serviceTimes?:
-    | T
-    | {
-        name?: T;
-        shortName?: T;
-        day?: T;
-        time?: T;
-        id?: T;
-      };
   address?:
     | T
     | {

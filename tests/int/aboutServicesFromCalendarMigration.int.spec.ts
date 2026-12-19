@@ -14,6 +14,7 @@ import {
   fillCalendarServices,
   up,
 } from '@/migrations/20261219_204445_about_services_from_calendar'
+import { addOldServiceColumns, saveOldSiteServices } from '../helpers/oldServiceColumns'
 import { pgSchema } from '../helpers/pgSchema'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -129,7 +130,9 @@ describe('the migration that points the About page’s services at the calendar'
   })
 })
 
-// On the test's own database: SQLite here, or PostgreSQL in the Tests on PostgreSQL check
+// On the test's own database: SQLite here, or PostgreSQL in the Tests on PostgreSQL check. The code
+// no longer has the columns the migration reads, so the tests add them back
+// (../helpers/oldServiceColumns).
 describe('the migration on a database', () => {
   let payload: Payload
   let stop: () => Promise<void>
@@ -200,6 +203,7 @@ describe('the migration on a database', () => {
       draft: true,
       ...quiet,
     })
+    await addOldServiceColumns(db())
     await unfill()
     await fillCalendarServices(db())
     const result = await keys()
@@ -214,18 +218,17 @@ describe('the migration on a database', () => {
   })
 
   it('reads Site settings once it’s saved, keeps a row’s own name for a gone service, and leaves filled rows alone', async () => {
-    await payload.updateGlobal({
+    const settings = await payload.updateGlobal({
       slug: 'site-settings',
-      data: {
-        // Sunday School renamed and later, the evening service at "6 pm", and Wednesday's deleted
-        serviceTimes: [
-          { id: school.id, name: 'Bible Hour', day: 'sunday', time: '9:30 am' },
-          { id: morning.id, name: morning.name, day: 'sunday', time: '11:00 am' },
-          { id: evening.id, name: evening.name, day: 'sunday', time: '6 pm' },
-        ],
-      },
+      data: { phone: '(269) 468-3411' },
       ...quiet,
     })
+    // Sunday School renamed and later, the evening service at "6 pm", and Wednesday's deleted
+    await saveOldSiteServices(db(), settings.id, [
+      { ...school, name: 'Bible Hour', time: '9:30 am' },
+      morning,
+      { ...evening, time: '6 pm' },
+    ])
     await unfill()
     // Wednesday's row has a name of its own; the published morning row already points somewhere
     await name({ [wednesday.id]: 'Midweek Prayer' })

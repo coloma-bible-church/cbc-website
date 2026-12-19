@@ -149,31 +149,10 @@ export const AboutPage: GlobalConfig = {
                     },
                   },
                 },
-                {
-                  // The id of a row of Site settings' services, which keeps it through a rename
-                  // (./siteServices). No longer needed: the row's service is calendarService now.
-                  // The build before this one reads the column, so it stays until a later release,
-                  // hidden; the form keeps its value as it was.
-                  name: 'service',
-                  type: 'text',
-                  label: 'Service in Site settings',
-                  admin: { hidden: true },
-                },
-                {
-                  // The row's own name, which the page showed instead of its service's. The page
-                  // shows the calendar's title now, so it's hidden, and goes with `service`.
-                  // Rows saved while it was required had names; the migration
-                  // 20261219_132856_about_service_names emptied those that matched their service's
-                  name: 'name',
-                  type: 'text',
-                  label: 'Name on the About page',
-                  maxLength: 80,
-                  admin: {
-                    hidden: true,
-                    description:
-                      'Optional. Leave empty to use the service’s name in Site settings.',
-                  },
-                },
+                // The rows' old `service` (their Site settings service's id) and `name` are gone
+                // from the config, but their columns stay in the database for the build before
+                // this one, which names them whenever it reads the page; a later release drops them
+                // (src/migrations/20261219_221957_retire_site_service_times.ts)
                 {
                   name: 'lines',
                   type: 'array',

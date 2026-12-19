@@ -136,7 +136,7 @@ describe('the lists’ row labels', () => {
     })
   })
 
-  it('leave only the services’ labels, with their day and time, to their own components', () => {
+  it('leave only the About page’s services’ labels, with their day and time, to their own component', () => {
     const others = Object.entries(lists).flatMap(([where, labeled]) =>
       labeled
         .filter(({ options }) => typeof options === 'string')
@@ -144,7 +144,6 @@ describe('the lists’ row labels', () => {
     )
     expect(Object.fromEntries(others)).toEqual({
       'about.services': '@/AboutPage/CalendarServiceAdmin#CalendarServiceRowLabel',
-      'siteSettings.serviceTimes': '@/SiteSettings/RowLabel#ServiceRowLabel',
     })
   })
 
