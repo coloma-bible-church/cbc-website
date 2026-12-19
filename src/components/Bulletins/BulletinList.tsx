@@ -38,7 +38,6 @@ export const FeaturedBulletin: React.FC<{ bulletin: BulletinSummary; className?:
           iconClassName="size-24"
           preload
           preview={bulletin.preview}
-          sizes="13rem"
         />
       </a>
       <div>
@@ -75,12 +74,7 @@ export const BulletinList: React.FC<{ bulletins: BulletinSummary[]; className?: 
       return (
         <li className="text-center" key={bulletin.id}>
           <a className="group flex flex-col items-center gap-3" href={bulletin.url}>
-            <BulletinPage
-              className="w-full"
-              iconClassName="size-20"
-              preview={bulletin.preview}
-              sizes="(min-width: 48rem) 11rem, (min-width: 40rem) 30vw, 45vw"
-            />
+            <BulletinPage className="w-full" iconClassName="size-20" preview={bulletin.preview} />
             <span className="text-base font-semibold text-balance leading-snug group-hover:underline">
               <time dateTime={bulletin.sunday}>{bulletinDate(bulletin.sunday)}</time>
               <span className="sr-only"> bulletin (PDF)</span>

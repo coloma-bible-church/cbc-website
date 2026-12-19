@@ -12,6 +12,12 @@ import { cn } from '@/utilities/ui'
  * so the picture fills it; a page of another shape keeps its own inside it, standing at its foot.
  * Without a picture yet, the PDF icon, in the middle of the same box, so a row of them lines up on
  * what's under them either way. Decorative: the link around it names the PDF.
+ *
+ * The picture is sent as the site drew it, a small WebP 800 pixels wide, not through Next.js'
+ * image optimizer: that fetched it from storage and resized it on the server, for each size a
+ * page asked for, which took over a second a picture after each deploy emptied its cache. Its
+ * address changes with it, so browsers keep it (src/media/fileCache.ts). Loaded as it comes into
+ * view, unless `preload`.
  */
 export const BulletinPage: React.FC<{
   preview?: BulletinPreview | null
@@ -22,11 +28,9 @@ export const BulletinPage: React.FC<{
   className: string
   /** The icon's size, when there's no picture */
   iconClassName?: string
-  /** How wide the page shows at most, for the browser's choice of size (next/image's `sizes`) */
-  sizes: string
   /** Loaded at once, for a page at the top of the screen */
   preload?: boolean
-}> = ({ preview, className, iconClassName, sizes, preload }) => (
+}> = ({ preview, className, iconClassName, preload }) => (
   <span
     // Exactly that shape (min-h-0), so a taller page shrinks to fit rather than stretching the box
     className={cn(
@@ -42,9 +46,8 @@ export const BulletinPage: React.FC<{
         className="block h-auto max-h-full w-auto max-w-full bg-white shadow-[0_2px_8px_rgb(0_0_0/0.2)] ring-1 ring-black/10 transition duration-200 group-hover:-translate-y-0.5 group-hover:shadow-[0_6px_16px_rgb(0_0_0/0.25)] motion-reduce:transition-none motion-reduce:group-hover:translate-y-0"
         height={preview.height}
         preload={preload}
-        quality={75}
-        sizes={sizes}
         src={preview.url}
+        unoptimized
         width={preview.width}
       />
     ) : (

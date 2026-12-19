@@ -39,7 +39,6 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
                   className="w-36"
                   iconClassName="size-20"
                   preview={bulletin.preview}
-                  sizes="9rem"
                 />
                 <span className="text-[0.9375rem] text-balance group-hover:underline">
                   {bulletin.title}
