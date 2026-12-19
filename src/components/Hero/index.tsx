@@ -172,8 +172,10 @@ export const Hero: React.FC<HeroProps> = ({
       {corner && (
         // In a box as wide as the header's 1440px frame, centered as the header's menu is, so it
         // starts where the frame draws it (x 1145 of 1440) and stays beside the menu on a wider
-        // screen rather than drifting to the window's edge
-        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto hidden max-w-[1440px] xl:block">
+        // screen rather than drifting to the window's edge. The box is 90rem, not 1440px, so it
+        // grows with a larger default text size as the xl breakpoint and the menu do; at a fixed
+        // 1440px the menu would run into the service times at 200% text
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto hidden max-w-[90rem] xl:block">
           <div className="pointer-events-auto absolute top-[2.0625rem] left-[79.5%] w-max max-w-[13rem]">
             {aside}
           </div>

@@ -316,7 +316,11 @@ describe('the home page’s header', () => {
   // on a screen wider than the 1440px frame
   it('places the service times in the header’s 1440px frame, beside its menu', () => {
     const { container } = renderHome()
-    const corner = container.querySelector('section > .max-w-\\[1440px\\]')!
+    // 90rem (1440px at the default 16px) so the box scales with the text, as the xl breakpoint
+    // and the menu do; a fixed 1440px let the menu overlap the service times at 200% text
+    const corner = container.querySelector('section > .max-w-\\[90rem\\]')!
+    expect(corner).not.toBeNull()
+    expect(corner.className).not.toMatch(/max-w-\[\d+px\]/)
     expect(corner.className.split(' ')).toEqual(
       expect.arrayContaining(['absolute', 'inset-x-0', 'top-0', 'mx-auto', 'hidden', 'xl:block']),
     )
