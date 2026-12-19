@@ -125,9 +125,7 @@ export const SermonCard: React.FC<{
           {when}
           {/* A recording whose length the site doesn't know shows the time left once it's
               started, as the home page does */}
-          {audioPath && !audio?.duration && (
-            <SermonTimeLeft dot src={audioPath} title={title} />
-          )}
+          {audioPath && !audio?.duration && <SermonTimeLeft dot src={audioPath} title={title} />}
         </p>
         {about.length > 0 && !featured && <p className="mt-0.5 text-sm text-navy/75">{about}</p>}
         {audioPath && !featured && (
