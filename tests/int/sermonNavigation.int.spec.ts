@@ -21,6 +21,7 @@ import {
 import { kebab, sermonSlug, SERVICES, type Service } from '@/sermons/services'
 import { getSermons, SERMONS_PER_PAGE } from '@/sermons/queries'
 import { SERMONS_TAG } from '@/utilities/cacheTags'
+import { breadcrumbTrail, innerPageColumn } from '../helpers/innerPage'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Next.js' data cache, as in sermonQueries.int.spec.ts: one entry per function and arguments, and
@@ -342,6 +343,15 @@ describe('sermon navigation', () => {
       expect(series.metadata.robots).toBeUndefined()
     })
 
+    it('lead back to Sermons, in the wide column the inner pages’ lists share', async () => {
+      const { series, speakers, services } = await indexes()
+      for (const page of [series.default(), speakers.default(), services.default()]) {
+        const markup = await html(page)
+        expect(breadcrumbTrail(markup)).toEqual([['/sermons', 'Sermons']])
+        expect(innerPageColumn(markup)).toBe('wide')
+      }
+    })
+
     it('are linked from the sermon list, whose heading names the page to screen readers', async () => {
       const { default: SermonsPage } = await import('@/app/(frontend)/sermons/page')
       const markup = await html(SermonsPage(searchParams({})))
@@ -581,6 +591,19 @@ describe('sermon navigation', () => {
       expect(await speaker.generateMetadata(pageArgs({ slug: 'nobody' }))).toEqual({})
     })
 
+    // Next.js decodes /sermons/series/%25 to "%", which the pages decoded again, logging a URIError
+    it('are not found, without an error, at an address that can’t be decoded', async () => {
+      const { series, speaker } = await pages()
+      for (const page of [series, speaker]) {
+        expect(await thrown(page.default(pageArgs({ slug: '%' })))).toEqual({
+          digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+        })
+        expect(await page.generateMetadata(pageArgs({ slug: '%' }))).toEqual({})
+      }
+      // Without asking the database
+      expect(find).not.toHaveBeenCalled()
+    })
+
     it('drop empty parameters and the first page from their addresses, like the services’', async () => {
       const { series, speaker, service } = await pages()
       const slug = slugs['Songs of Ascents']
@@ -626,9 +649,13 @@ describe('sermon navigation', () => {
       })
     })
 
-    it('lead back to the lists of series, speakers and services', async () => {
+    it('lead back to the lists of series, speakers and services, in the lists’ wide column', async () => {
       const { series, speaker, service } = await pages()
-      const breadcrumbs = async (page: Promise<ReactNode>) => links(await html(page)).slice(0, 2)
+      const breadcrumbs = async (page: Promise<ReactNode>) => {
+        const markup = await html(page)
+        expect(innerPageColumn(markup)).toBe('wide')
+        return breadcrumbTrail(markup)
+      }
       expect(
         await breadcrumbs(series.default(pageArgs({ slug: slugs['Songs of Ascents'] }))),
       ).toEqual([
@@ -648,6 +675,32 @@ describe('sermon navigation', () => {
 
   describe('a sermon’s page', () => {
     const sermonPage = () => import('@/app/(frontend)/sermons/[slug]/page')
+
+    it('leads back to Sermons and its series, in the narrow column for reading', async () => {
+      const { default: SermonPage, generateMetadata } = await sermonPage()
+      const inSeries = await html(SermonPage(params({ slug: slugs['Born Again'] })))
+      expect(breadcrumbTrail(inSeries)).toEqual([
+        ['/sermons', 'Sermons'],
+        [`/sermons/series/${slugs['The Gospel of John']}`, 'The Gospel of John'],
+      ])
+      expect(innerPageColumn(inSeries)).toBe('narrow')
+      const alone = await html(SermonPage(params({ slug: slugs['God So Loved the World'] })))
+      expect(breadcrumbTrail(alone)).toEqual([['/sermons', 'Sermons']])
+      // At the address the site links to it by
+      expect(await generateMetadata(params({ slug: slugs['Born Again'] }))).toMatchObject({
+        alternates: { canonical: `/sermons/${slugs['Born Again']}` },
+      })
+    })
+
+    // Next.js decodes /sermons/%25 to "%", which the page decoded again, logging a URIError
+    it('is not found, without an error, at an address that can’t be decoded', async () => {
+      const { default: SermonPage, generateMetadata } = await sermonPage()
+      expect(await thrown(SermonPage(params({ slug: '%' })))).toEqual({
+        digest: 'NEXT_HTTP_ERROR_FALLBACK;404',
+      })
+      expect(await generateMetadata(params({ slug: '%' }))).toEqual({})
+      expect(find).not.toHaveBeenCalled()
+    })
 
     it('is titled by its sermon, with the date when another on the site has the same title', async () => {
       const { generateMetadata } = await sermonPage()

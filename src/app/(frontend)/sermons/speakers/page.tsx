@@ -3,10 +3,10 @@ import { permanentRedirect } from 'next/navigation'
 
 import React from 'react'
 
-import { sermonMetadata } from '@/components/Sermons/format'
 import { indexOrder, SermonIndex, sortEntries } from '@/components/Sermons/SermonIndex'
 import { getSermonFacets, withoutEmptyParams, type SearchParams } from '@/sermons/queries'
 import { SPEAKERS_LIST_PATH, speakerPath } from '@/sermons/urls'
+import { pageMetadata } from '@/utilities/pageMetadata'
 
 const TITLE = 'Sermons by speaker'
 
@@ -35,7 +35,7 @@ export default async function SpeakersListPage({ searchParams }: Args = {}) {
   )
 }
 
-export const metadata: Metadata = sermonMetadata({
+export const metadata: Metadata = pageMetadata({
   title: TITLE,
   description: 'The speakers whose sermons you can listen to from Coloma Bible Church.',
   path: SPEAKERS_LIST_PATH,

@@ -8,9 +8,8 @@ import { getEarlierBulletins } from '@/bulletins/queries'
 import { BULLETINS_PATH, bulletinsPath, parseBulletinPage } from '@/bulletins/paths'
 import { BulletinList, FeaturedBulletin } from '@/components/Bulletins/BulletinList'
 import { BulletinPagination } from '@/components/Bulletins/BulletinPagination'
-import { Hero } from '@/components/Hero'
-import { Section } from '@/components/Section'
-import { sermonMetadata } from '@/components/Sermons/format'
+import { InnerPage } from '@/components/InnerPage'
+import { pageMetadata } from '@/utilities/pageMetadata'
 
 type Args = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
@@ -30,49 +29,45 @@ export default async function BulletinsPage({ searchParams }: Args) {
   const rest = results.docs
 
   return (
-    <>
-      <Hero compact heading="Bulletins" innerClassName="mx-auto w-full max-w-[48rem]">
-        <p>The Sunday bulletin from Coloma Bible Church, saved as a PDF each week.</p>
-      </Hero>
+    <InnerPage
+      intro={<p>The Sunday bulletin from Coloma Bible Church, saved as a PDF each week.</p>}
+      title="Bulletins"
+      width="narrow"
+    >
+      {!results.latest && (
+        <p className="text-pretty" role="status">
+          There are no bulletins here yet. Please check back after Sunday morning.
+        </p>
+      )}
 
-      <Section band="off-white" className="pt-12 pb-14" spaced={false}>
-        <div className="mx-auto max-w-[48rem]">
-          {!results.latest && (
-            <p className="text-pretty" role="status">
-              There are no bulletins here yet. Please check back after Sunday morning.
-            </p>
-          )}
+      {featured && <FeaturedBulletin bulletin={featured} className="mb-10" />}
 
-          {featured && <FeaturedBulletin bulletin={featured} className="mb-10" />}
+      {rest.length > 0 && (
+        <section aria-labelledby="earlier-bulletins">
+          <h2 className="mb-6 text-h3 font-semibold" id="earlier-bulletins">
+            {featured ? 'Earlier bulletins' : 'Bulletins'}
+          </h2>
+          <BulletinList bulletins={rest} />
+        </section>
+      )}
 
-          {rest.length > 0 && (
-            <section aria-labelledby="earlier-bulletins">
-              <h2 className="mb-6 text-h3 font-semibold" id="earlier-bulletins">
-                {featured ? 'Earlier bulletins' : 'Bulletins'}
-              </h2>
-              <BulletinList bulletins={rest} />
-            </section>
-          )}
+      {page > 1 && results.docs.length === 0 && results.latest && (
+        <p>
+          There are no more bulletins after page {Math.max(1, results.totalPages)}.{' '}
+          <Link className="underline" href={BULLETINS_PATH}>
+            Back to the first page
+          </Link>
+        </p>
+      )}
 
-          {page > 1 && results.docs.length === 0 && results.latest && (
-            <p>
-              There are no more bulletins after page {Math.max(1, results.totalPages)}.{' '}
-              <Link className="underline" href={BULLETINS_PATH}>
-                Back to the first page
-              </Link>
-            </p>
-          )}
-
-          <BulletinPagination page={results.page} totalPages={Math.max(1, results.totalPages)} />
-        </div>
-      </Section>
-    </>
+      <BulletinPagination page={results.page} totalPages={Math.max(1, results.totalPages)} />
+    </InnerPage>
   )
 }
 
 export async function generateMetadata({ searchParams }: Args): Promise<Metadata> {
   const page = parseBulletinPage((await searchParams).page)
-  return sermonMetadata({
+  return pageMetadata({
     title: page > 1 ? `Bulletins, page ${page}` : 'Bulletins',
     description: 'Read the Sunday bulletin from Coloma Bible Church, saved as a PDF each week.',
     path: bulletinsPath(page),

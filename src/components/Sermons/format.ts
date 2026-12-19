@@ -1,9 +1,5 @@
 import { SERVICES, TIME_ZONE } from '@/sermons/services'
 
-// The site's one metadata helper, under its old name for the pages that still import it from here
-// (bulletins, events, search and the sermon lists) until they use pageMetadata themselves
-export { pageMetadata as sermonMetadata } from '@/utilities/pageMetadata'
-
 const dateFormat = new Intl.DateTimeFormat('en-US', { dateStyle: 'long', timeZone: TIME_ZONE })
 
 /** "October 26, 2026", on the church's calendar */

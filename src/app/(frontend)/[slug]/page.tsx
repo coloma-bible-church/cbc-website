@@ -7,6 +7,7 @@ import React, { cache } from 'react'
 import { RenderBlocks } from '@/blocks/RenderBlocks'
 import { findPage, getPage, getPublishedPages } from '@/collections/Pages/queries'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
+import { decodeSlug } from '@/utilities/decodeSlug'
 import { getPreviewUser } from '@/utilities/drafts'
 import { pageMetadata } from '@/utilities/pageMetadata'
 import { payloadClient } from '@/utilities/payloadClient'
@@ -27,12 +28,12 @@ type Args = {
   }>
 }
 
-// Decoded, for addresses with characters a URL escapes
-const slugOf = async (params: Args['params']) => decodeURIComponent((await params).slug)
-
 // Published pages come from the cache; a signed-in user previewing reads their latest draft. For
-// the page and its metadata, so a draft's preview has its title in the browser's tab too.
-const pageBySlug = cache(async (slug: string) => {
+// the page and its metadata, so a draft's preview has its title in the browser's tab too. From the
+// slug as the address gives it: an address that can't be decoded is no page's.
+const pageBySlug = cache(async (raw: string) => {
+  const slug = decodeSlug(raw)
+  if (slug === null) return null
   const payload = await payloadClient()
   const previewUser = await getPreviewUser(payload)
   return previewUser ? findPage(payload, slug, previewUser) : getPage(slug)
@@ -45,7 +46,7 @@ const pageBySlug = cache(async (slug: string) => {
  */
 export default async function Page({ params }: Args) {
   const { isEnabled: draft } = await draftMode()
-  const page = await pageBySlug(await slugOf(params))
+  const page = await pageBySlug((await params).slug)
   if (!page) notFound()
 
   return (
@@ -59,7 +60,7 @@ export default async function Page({ params }: Args) {
 }
 
 export async function generateMetadata({ params }: Args): Promise<Metadata> {
-  const page = await pageBySlug(await slugOf(params))
+  const page = await pageBySlug((await params).slug)
   if (!page) return {}
 
   const heading = page.layout?.find((block) => block.blockType === 'pageHeading')

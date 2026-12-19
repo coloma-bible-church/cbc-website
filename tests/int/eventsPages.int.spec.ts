@@ -7,11 +7,13 @@ import MonthPage, {
   generateMetadata as monthMetadata,
 } from '@/app/(frontend)/events/[year]/[month]/page'
 import YearPage, { generateMetadata as yearMetadata } from '@/app/(frontend)/events/[year]/page'
+import EventsPage from '@/app/(frontend)/events/page'
 import { BrowseByMonth, UpcomingEvents } from '@/components/Events/EventList'
 import { type ArrangedEvents, arrangeEvents } from '@/events/arrange'
 import type { GoogleEvent } from '@/google/events'
 import { normalizeItems } from '@/google/events'
 import { fromLocal } from '@/sermons/services'
+import { breadcrumbTrail, innerPageColumn } from '../helpers/innerPage'
 
 // The calendar as the pages get it, set per test: no Google, no cache
 const calendar = vi.hoisted(() => ({
@@ -146,6 +148,15 @@ describe('a month’s page', () => {
     expect(markup.match(new RegExp(WEDNESDAY, 'g'))).toHaveLength(2)
   })
 
+  it('leads back to Events and the month’s year, in the inner pages’ narrow column', async () => {
+    const markup = await html(MonthPage(monthArgs('2027', '01')))
+    expect(breadcrumbTrail(markup)).toEqual([
+      ['/events', 'Events'],
+      ['/events/2027', '2027'],
+    ])
+    expect(innerPageColumn(markup)).toBe('narrow')
+  })
+
   it('offers no month before the first year, nor after next year', async () => {
     const first = links(await html(MonthPage(monthArgs('2026', '01')))).map(([href]) => href)
     expect(first).toContain('/events/2026/02')
@@ -224,6 +235,12 @@ describe('a year’s page', () => {
     expect(markup).toMatch(/January<\/a><\/h2><p[^>]*>No events<\/p>/)
   })
 
+  it('leads back to Events, in the inner pages’ narrow column', async () => {
+    const markup = await html(YearPage(yearArgs('2027')))
+    expect(breadcrumbTrail(markup)).toEqual([['/events', 'Events']])
+    expect(innerPageColumn(markup)).toBe('narrow')
+  })
+
   it('links to the years either side, within the calendar’s years', async () => {
     const first = links(await html(YearPage(yearArgs('2026')))).map(([href]) => href)
     expect(first).toContain('/events/2027')
@@ -245,6 +262,14 @@ describe('a year’s page', () => {
 })
 
 describe('the coming events on /events', () => {
+  it('are on an inner page with no trail above its heading, in the same narrow column', async () => {
+    calendar.getUpcomingEvents.mockResolvedValue(december())
+    const markup = await html(EventsPage())
+    expect(markup).toMatch(/<h1[^>]*>Events<\/h1>/)
+    expect(markup).not.toContain('Breadcrumb')
+    expect(innerPageColumn(markup)).toBe('narrow')
+  })
+
   it('calls out a canceled date in the next few weeks, then the weekly services and the rest by month', async () => {
     calendar.getUpcomingEvents.mockResolvedValue(december())
     const markup = await html(createElement(UpcomingEvents))
