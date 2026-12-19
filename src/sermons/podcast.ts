@@ -3,6 +3,7 @@ import type { FieldHook, Payload } from 'payload'
 import type { Sermon, SermonAudio } from '@/payload-types'
 import { curlyQuotes } from '@/utilities/typography'
 
+import { NEWEST_FIRST } from './order'
 import type { PodcastConfig } from './podcastConfig'
 import { recordingDate } from './recordingDate'
 import { localDate } from './services'
@@ -79,7 +80,7 @@ export async function findPodcastEpisodes(
     depth: 1,
     page,
     limit,
-    sort: '-date',
+    sort: NEWEST_FIRST,
     where: {
       and: [{ _status: { equals: 'published' } }, { audio: { exists: true } }],
     },

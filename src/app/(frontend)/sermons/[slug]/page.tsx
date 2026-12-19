@@ -20,6 +20,7 @@ import {
 import { SermonPlayer } from '@/components/Sermons/SermonPlayer'
 import type { Sermon } from '@/payload-types'
 import { formatPassage } from '@/sermons/bible'
+import { NEWEST_FIRST } from '@/sermons/order'
 import { getSermon, getSermonDraft, getSermonTitles, sermonListPath } from '@/sermons/queries'
 import { SERMONS_CRUMB, seriesPath, sermonPath, servicePath, speakerPath } from '@/sermons/urls'
 import { decodeSlug } from '@/utilities/decodeSlug'
@@ -44,7 +45,7 @@ export async function generateStaticParams() {
     select: {
       slug: true,
     },
-    sort: '-date',
+    sort: NEWEST_FIRST,
   })
 
   return sermons.docs.map(({ slug }) => ({ slug }))

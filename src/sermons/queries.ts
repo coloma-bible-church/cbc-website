@@ -17,6 +17,7 @@ import {
   type BookCode,
   type Passage,
 } from './bible'
+import { NEWEST_FIRST, OLDEST_FIRST } from './order'
 import { normalizeSearchText } from './searchText'
 import { SERVICES, type Service } from './services'
 import { cached } from '@/utilities/cache'
@@ -288,13 +289,6 @@ const listSelect = {
   series: true,
   audio: true,
 } as const
-
-// By date, then by id (the order they were entered in), each the same way round. Sermons with the
-// same date and time, such as Sunday School classes or Other sermons on one day, then keep one
-// order: a page boundary between them never shows one twice and another not at all, and the latest
-// sermon is always the same one.
-const NEWEST_FIRST = ['-date', '-id']
-const OLDEST_FIRST = ['date', 'id']
 
 const listOptions = {
   collection: 'sermons',

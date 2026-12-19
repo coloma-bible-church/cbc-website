@@ -2,6 +2,7 @@
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { findPodcastEpisodes } from '@/sermons/podcast'
 import { findLatestSermon, findSermons, parseSermonQuery } from '@/sermons/queries'
 import { sermonSlug } from '@/sermons/services'
 import { startTestPayload } from '../helpers/testPayload'
@@ -14,14 +15,17 @@ vi.mock('next/cache', () => ({
 }))
 
 // Sunday School and Other may have several sermons a day, all timed alike. Without a second sort
-// key the database may give them in any order, and in a different one for each page.
+// key of our own, Payload breaks the tie by createdAt, which can repeat and needn't follow the order
+// they were entered in, so a page boundary between them could show one twice and another not at all.
 describe('sermons with the same date', () => {
   let payload: Payload
   let stop: () => Promise<void>
   const context = { disableRevalidate: true }
   // Four classes the same Sunday at 9:45, entered in this order, and one the week before
   const SUNDAY = '2026-03-08T13:45:00.000Z'
+  const WEEK_BEFORE = '2026-03-01T14:45:00.000Z'
   const classes = ['Genesis', 'Exodus', 'Leviticus', 'Numbers']
+  const newest = [...classes].reverse()
   const titles = async (params: Record<string, string>, limit: number) =>
     (await findSermons(payload, parseSermonQuery(params), {}, limit)).docs.map(({ title }) => title)
 
@@ -62,8 +66,22 @@ describe('sermons with the same date', () => {
         },
         context,
       })
-    await sermon('Creation', '2026-03-01T14:45:00.000Z')
+    await sermon('Creation', WEEK_BEFORE)
     for (const title of classes) await sermon(title, SUNDAY)
+    // Give the four createdAt times the other way round, so only the id can put them in the order
+    // they were entered
+    const created = Date.parse('2026-03-09T00:00:00.000Z')
+    for (const [i, title] of classes.entries()) {
+      const { docs } = await payload.find({
+        collection: 'sermons',
+        where: { title: { equals: title } },
+      })
+      await payload.db.updateOne({
+        collection: 'sermons',
+        id: docs[0].id,
+        data: { createdAt: new Date(created - i * 1000).toISOString() },
+      })
+    }
   })
 
   afterAll(async () => {
@@ -71,7 +89,6 @@ describe('sermons with the same date', () => {
   })
 
   it('lists them newest first by when they were entered, the same way on every page', async () => {
-    const newest = [...classes].reverse()
     expect(await titles({}, 10)).toEqual([...newest, 'Creation'])
     // Two at a time, so a page boundary falls between them
     expect([
@@ -94,5 +111,24 @@ describe('sermons with the same date', () => {
     for (let i = 0; i < 3; i++) {
       expect(await findLatestSermon(payload)).toMatchObject({ title: 'Numbers' })
     }
+  })
+
+  it('pages the podcast feed in the same order', async () => {
+    const page = async (n: number) =>
+      (await findPodcastEpisodes(payload, { page: n, limit: 2 })).episodes.map(({ title }) => title)
+    expect([...(await page(1)), ...(await page(2)), ...(await page(3))]).toEqual([
+      ...newest,
+      'Creation',
+    ])
+  })
+
+  it('prebuilds the newest sermon pages in the same order, so a tie at the cut-off is decided alike', async () => {
+    const { generateStaticParams } = await import('@/app/(frontend)/sermons/[slug]/page')
+    expect(await generateStaticParams()).toEqual(
+      [
+        ...newest.map((title) => sermonSlug(SUNDAY, title)),
+        sermonSlug(WEEK_BEFORE, 'Creation'),
+      ].map((slug) => ({ slug })),
+    )
   })
 })
