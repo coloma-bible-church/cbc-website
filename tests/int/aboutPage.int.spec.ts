@@ -59,6 +59,15 @@ const defaultOf = (path: string) => {
   return 'defaultValue' in field ? field.defaultValue : undefined
 }
 
+describe('the About page’s Why we exist', () => {
+  it('says the words also show on the home page', () => {
+    const field = configField('why.text')
+    expect((field as { admin?: { description?: string } }).admin?.description).toContain(
+      'home page',
+    )
+  })
+})
+
 const sentences = (text: string) => (text.match(/[.?!](\s|$)/g) ?? []).length
 
 describe('the About page global’s shape and defaults', () => {

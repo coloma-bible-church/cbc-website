@@ -74,8 +74,8 @@ export const AboutPage: GlobalConfig = {
                   defaultValue: ABOUT_DEFAULTS.why.text,
                   admin: {
                     description:
-                      'The words in the navy band, beside the big WHY. A blank line starts a new ' +
-                      'paragraph.',
+                      'The words in the navy band, beside the big WHY. They also appear in the navy band on ' +
+                      'the home page. A blank line starts a new paragraph.',
                   },
                 },
               ],
