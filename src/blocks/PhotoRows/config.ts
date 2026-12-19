@@ -47,8 +47,8 @@ export const PhotoRows: Block = {
           maxLength: 80,
           admin: {
             description:
-              'Optional. A short line under the heading, in the same type: a time, like 9:45 am, ' +
-              'or a role.',
+              'Optional. A short line under the heading, like a role or when it meets. For a ' +
+              'regular service, use its time from Site settings: the About page’s Services show it.',
           },
         },
         {

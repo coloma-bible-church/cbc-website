@@ -1,12 +1,21 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ContactDetails } from '@/ContactPage/components/ContactDetails'
 import { ContactHero } from '@/ContactPage/components/ContactHero'
 import type { ContactContent } from '@/ContactPage/types'
+import { FakeIntersectionObserver } from '../helpers/fakeIntersectionObserver'
 
-afterEach(cleanup)
+beforeEach(() => {
+  FakeIntersectionObserver.made = []
+  vi.stubGlobal('IntersectionObserver', FakeIntersectionObserver)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const facts: ContactContent['facts'] = {
   addressLines: ['211 Wilson St', 'Coloma, MI 49038'],
@@ -14,25 +23,29 @@ const facts: ContactContent['facts'] = {
   phone: '(269) 468-3411',
   telHref: 'tel:+12694683411',
   email: 'info@colomabible.org',
-  services: [{ name: 'Sunday School', day: 'Sunday', time: '9:45 am' }],
+  services: [{ name: 'Sunday School', when: 'Sunday, 9:45 am' }],
 }
 
-const details = (overrides: Partial<Parameters<typeof ContactDetails>[0]> = {}) =>
-  render(
+/** The section, scrolled through, so its map has loaded (tests/int/churchMap.int.spec.ts) */
+const details = (overrides: Partial<Parameters<typeof ContactDetails>[0]> = {}) => {
+  const rendered = render(
     createElement(ContactDetails, { intro: ['Hello.'], note: ['Call us.'], facts, ...overrides }),
   )
+  FakeIntersectionObserver.scrollThrough()
+  return rendered
+}
 
 describe('ContactHero', () => {
   it('has the one h1 and no links', () => {
     render(
       createElement(ContactHero, {
         hero: {
-          heading: 'Contact Us',
+          heading: 'Contact',
           photo: { image: { src: '/t.jpg', width: 1200, height: 900 }, alt: '' },
         },
       }),
     )
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Contact Us')
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Contact')
     expect(screen.queryAllByRole('link')).toHaveLength(0)
   })
 })
@@ -54,13 +67,24 @@ describe('ContactDetails', () => {
     expect(screen.getByText('Sunday, 9:45 am')).toBeTruthy()
   })
 
-  it('has a lazy, titled map, and the note in its own box', () => {
+  it('has a lazy map named with the address, and the note in its own box', () => {
     const { container } = details()
     const map = container.querySelector('iframe')!
     expect(map.getAttribute('loading')).toBe('lazy')
-    expect(map.getAttribute('title')).toMatch(/Map of Coloma Bible Church/)
+    expect(map.getAttribute('title')).toBe(
+      'Map of Coloma Bible Church, 211 Wilson St, Coloma, MI 49038',
+    )
     expect(map.getAttribute('src')).toMatch(/^https:\/\/www\.google\.com\/maps\/embed/)
     expect(screen.getByTestId('contact-note').textContent).toBe('Call us.')
+  })
+
+  // globals.css hides the footer's map on a page with one marked data-page-map
+  it('marks its map as the page’s own, so the footer leaves its map out', () => {
+    const { container } = details()
+    const box = container.querySelector('[data-page-map]')
+    expect(box?.querySelector('iframe')).toBeTruthy()
+    expect(box?.classList).toContain('aspect-[4/3]')
+    expect(box?.classList).toContain('lg:min-h-[28rem]')
   })
 
   it('leaves out what is empty: no note box, no phone, no map without an address', () => {

@@ -45,6 +45,14 @@ export const validateZip: TextFieldSingleValidation = (value, options) => {
 }
 
 /**
+ * The Events pages' weekly services are the calendar's repeating events (src/google), not these:
+ * until one feeds the other, editors are told to change both
+ */
+const EVENTS_SERVICES_NOTE =
+  'The Events pages’ Every week box comes from the church’s Google Calendar, so change a time or ' +
+  'name there too.'
+
+/**
  * Facts about the church that appear in more than one place on the site, so they're changed once:
  * the service times, the address, the phone number and the email address. A new site starts with
  * today's (from https://www.colomabible.org); editors change them in the admin.
@@ -54,8 +62,12 @@ export const SiteSettings: GlobalConfig = {
   label: 'Site settings',
   admin: {
     hidden: hiddenUnlessReader('site-settings'),
+    // Site settings has no drafts: a save is live at once
     description:
-      'The church’s service times, address, phone number and email address. Change them here and the home page, the About page, the Contact page and the footer change too.',
+      'The church’s service times, address, phone number and email address. Change them here and ' +
+      'the home page, the About page, the Contact page and the footer change too. ' +
+      EVENTS_SERVICES_NOTE +
+      ' Saving changes the website at once.',
   },
   access: {
     read: () => true,
@@ -71,8 +83,12 @@ export const SiteSettings: GlobalConfig = {
       maxRows: 12,
       admin: {
         description:
-          'Every regular service or meeting, in the order the website lists them. Drag one to move it. ' +
-          'These times show on the home page, the About page and the Contact page. Each service on the About page picks one of these, so renaming one here keeps it there; deleting one takes its time off the About page until you pick another there (About page > Services).',
+          'Every regular service or meeting, in the order the website lists them. Drag one to ' +
+          'move it. These times show on the home page, the About page and the Contact page. ' +
+          'Each service on the About page picks one of these, so renaming one here renames it on ' +
+          'the About page too, unless the About page gives it its own name; deleting one takes ' +
+          'its time off the About page until you pick another there (About page > Services). ' +
+          EVENTS_SERVICES_NOTE,
         components: {
           RowLabel: '@/SiteSettings/RowLabel#ServiceRowLabel',
         },
@@ -133,7 +149,8 @@ export const SiteSettings: GlobalConfig = {
       label: 'Address',
       admin: {
         description:
-          'Where the church meets. It’s at the bottom of every page, with a link to directions.',
+          'Where the church meets. It’s at the bottom of every page, with a link to directions. ' +
+          'The maps don’t move with it: if the church moves, ask the webmaster to remake them.',
       },
       fields: [
         {

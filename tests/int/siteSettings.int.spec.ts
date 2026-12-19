@@ -2,7 +2,9 @@
 import type { Payload } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { PhotoRows } from '@/blocks/PhotoRows/config'
 import type { User } from '@/payload-types'
+import { SiteSettings } from '@/SiteSettings/config'
 import {
   addressLines,
   formatAddress,
@@ -62,15 +64,62 @@ describe('short names', () => {
       'Sun. Morning',
     )
     expect(serviceShortName({ name: 'Prayer Meeting' })).toBe('Prayer Meeting')
-    // A default service saved before short names existed gets the default's
+    // As the field's help says, whatever the service is called: the services saved before short
+    // names existed got the defaults' from the migration that added them
     expect(serviceShortName({ name: 'Sunday Evening Worship', shortName: null })).toBe(
-      'Sun. Evening',
+      'Sunday Evening Worship',
     )
     expect(serviceShortName({ name: 'Sunday Evening Worship', shortName: 'Evening' })).toBe(
       'Evening',
     )
     expect(serviceShortName({ name: ' Prayer Meeting ', shortName: '  ' })).toBe('Prayer Meeting')
     expect(serviceShortName({ name: null, shortName: null })).toBe('')
+  })
+})
+
+describe('Site settings in the admin', () => {
+  const field = (name: string) => {
+    const found = SiteSettings.fields.find((f) => 'name' in f && f.name === name)
+    return String((found?.admin as { description?: string } | undefined)?.description)
+  }
+  const EVENTS =
+    'The Events pages’ Every week box comes from the church’s Google Calendar, so change a time ' +
+    'or name there too.'
+
+  it('says the Events pages’ weekly services are changed in Google Calendar too', () => {
+    expect(String(SiteSettings.admin?.description)).toContain(EVENTS)
+    expect(field('serviceTimes')).toContain(EVENTS)
+  })
+
+  // Site settings has no drafts
+  it('says a save goes live at once', () => {
+    expect(SiteSettings.versions).toBeUndefined()
+    expect(String(SiteSettings.admin?.description)).toMatch(/Saving changes the website at once\.$/)
+  })
+
+  it('says renaming a service renames it on the About page, unless that gives its own name', () => {
+    expect(field('serviceTimes')).toContain(
+      'renaming one here renames it on the About page too, unless the About page gives it its ' +
+        'own name',
+    )
+  })
+
+  // A service's time is kept here, once; a Photo rows block in Pages points here rather than
+  // inviting it typed again
+  it('is where the Photo rows block sends an editor for a service’s time', () => {
+    const rows = PhotoRows.fields.find((f) => 'name' in f && f.name === 'rows')
+    const detail =
+      rows && 'fields' in rows ? rows.fields.find((f) => 'name' in f && f.name === 'detail') : null
+    const help = String((detail?.admin as { description?: string } | undefined)?.description)
+    expect(help).toContain('For a regular service, use its time from Site settings')
+    expect(help).not.toMatch(/9:45/)
+  })
+
+  // The maps are Google's embed of where the church is today (src/components/ChurchMap)
+  it('says the maps don’t move with the address', () => {
+    expect(field('address')).toContain(
+      'The maps don’t move with it: if the church moves, ask the webmaster to remake them.',
+    )
   })
 })
 

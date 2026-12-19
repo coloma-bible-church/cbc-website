@@ -20,7 +20,7 @@ export default async function ContactRoute({ searchParams }: Args) {
 export async function generateMetadata(): Promise<Metadata> {
   const { meta } = withContactDefaults(await getContactPage())
   return pageMetadata({
-    title: 'Contact Us',
+    title: 'Contact',
     description: meta?.description?.trim() || CONTACT_DESCRIPTION,
     path: '/contact',
     image: meta?.image,

@@ -3,14 +3,7 @@
 import type { Payload, TypedUser } from 'payload'
 
 import type { ContactPage, SiteSetting } from '@/payload-types'
-import {
-  addressLines,
-  dayName,
-  formatTime,
-  mapsUrl,
-  telHref,
-  type Address,
-} from '@/SiteSettings/format'
+import { addressLines, mapsUrl, serviceWhen, telHref, type Address } from '@/SiteSettings/format'
 import { getCachedGlobal } from '@/utilities/getGlobals'
 import { mediaPhoto, paragraphsOf, type Photo } from '@/utilities/mediaPhoto'
 import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
@@ -57,8 +50,8 @@ export function toContactFacts(
     phone,
     telHref: telHref(phone),
     email: settings?.email?.trim() ?? '',
-    services: (settings?.serviceTimes ?? []).flatMap(({ name, day, time }) =>
-      name?.trim() ? [{ name: name.trim(), day: dayName(day) ?? '', time: formatTime(time) }] : [],
+    services: (settings?.serviceTimes ?? []).flatMap((service) =>
+      service.name?.trim() ? [{ name: service.name.trim(), when: serviceWhen(service) }] : [],
     ),
   }
 }
