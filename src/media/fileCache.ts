@@ -7,6 +7,9 @@
 // address. Browsers may keep those for a year without asking again, and so may Next.js' image
 // optimizer, which reads them the same way. Payload's plain address for a file, without one, may
 // show another picture tomorrow, so browsers check back after 5 minutes, as for a bulletin's PDF.
+// Both are `public` because anyone may read Media (its read access): should some items ever be
+// kept from visitors, Payload's own access check still runs first and its refusal gets no header,
+// but what a signed-in editor is sent would then need `private`.
 // Bulletins' own files (/api/bulletins/file/…) and their PDF addresses keep their own headers.
 import type { Endpoint, PayloadHandler } from 'payload'
 

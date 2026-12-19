@@ -91,6 +91,27 @@ describe('a Media file', () => {
     expect(Buffer.from(await res.arrayBuffer())).toEqual(png)
   })
 
+  it('gets a new address when an editor replaces it, so no browser goes on showing the old one', async () => {
+    const photo = await addPhoto()
+    const other = await sharp({
+      create: { width: 40, height: 30, channels: 3, background: '#1a3049' },
+    })
+      .png()
+      .toBuffer()
+    // A new file of the same name, as an editor would choose
+    const replaced = await payload.update({
+      collection: 'media',
+      id: photo.id,
+      data: {},
+      file: { data: other, mimetype: 'image/png', name: 'photo.png', size: other.length },
+    })
+    const address = getMediaUrl(replaced.url, replaced.updatedAt)
+    expect(address).not.toBe(getMediaUrl(photo.url, photo.updatedAt))
+    const res = await get(address)
+    expect(res.headers.get('cache-control')).toBe(VERSIONED_CACHE)
+    expect(Buffer.from(await res.arrayBuffer())).toEqual(other)
+  })
+
   it('is checked again after 5 minutes at an address without its version', async () => {
     const photo = await addPhoto()
     for (const query of ['', '?', '?download', '?2026-12-13', '?v=2026-12-15T02%3A29%3A50.884Z']) {
@@ -119,6 +140,30 @@ describe('a Media file', () => {
     const res = await get('/api/media/file/gone.png?2026-12-15T02%3A29%3A50.884Z')
     expect(res.ok).toBe(false)
     expect(res.headers.get('cache-control')).toBeNull()
+  })
+
+  it('is still sent only as Media’s read access allows, and one it refuses isn’t kept', async () => {
+    // Anyone may read Media today, so every file is public. Were some items kept from visitors,
+    // Payload's own access check still runs first, and its refusal is answered as Payload answers.
+    const shown = await addPhoto()
+    const kept = await payload.create({
+      collection: 'media',
+      data: { alt: 'Not for visitors' },
+      file: { data: png, mimetype: 'image/png', name: 'kept.png', size: png.length },
+    })
+    const access = payload.collections.media.config.access
+    const read = access.read
+    access.read = () => ({ alt: { equals: 'A photo' } })
+    try {
+      const refused = await get(getMediaUrl(kept.url, kept.updatedAt))
+      expect(refused.status).toBe(403)
+      expect(refused.headers.get('cache-control')).toBeNull()
+      const allowed = await get(getMediaUrl(shown.url, shown.updatedAt))
+      expect(allowed.status).toBe(200)
+      expect(allowed.headers.get('cache-control')).toBe(VERSIONED_CACHE)
+    } finally {
+      access.read = read
+    }
   })
 })
 
