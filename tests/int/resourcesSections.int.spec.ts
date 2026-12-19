@@ -118,7 +118,10 @@ describe('HymnsBand', () => {
   it('says so when there are no hymns', () => {
     render(createElement(HymnsBand, { content: hymns([]) }))
     expect(screen.getByRole('heading', { level: 2 })).toBeTruthy()
-    expect(screen.getByText('New hymns will be listed here.')).toBeTruthy()
+    // Balanced, as on Home, so a phone never leaves one word alone on the last line
+    expect(screen.getByText('New hymns will be listed here.').className.split(' ')).toContain(
+      'text-balance',
+    )
   })
 
   it.each([1, 2, 3])('has exactly %i cards for that many hymns, centered', (n) => {
@@ -189,7 +192,11 @@ describe('BulletinsBand', () => {
 
   it('has the quiet line and the button with none', () => {
     render(createElement(BulletinsBand, { content: bulletins([]) }))
-    expect(screen.getByText('The newest bulletin will be here after Sunday morning.')).toBeTruthy()
+    expect(
+      screen
+        .getByText('The newest bulletin will be here after Sunday morning.')
+        .className.split(' '),
+    ).toContain('text-balance')
     expect(screen.getAllByRole('link')).toHaveLength(1)
     expect(screen.getByRole('link', { name: 'See All Bulletins' })).toBeTruthy()
   })

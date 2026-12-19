@@ -291,6 +291,34 @@ describe('the coming events on /events', () => {
       ['/events/2027', 'All of 2027'],
     ])
   })
+
+  // On a phone, "All of 2027" and "Subscribe in Apple Calendar or Outlook" each dropped to a line
+  // of their own. Now both rows are one LinkRow: the label, then the links as one list, which
+  // moves under the label whole and wraps a link at a time.
+  it('puts its links in one list after the label, as Follow the calendar does', async () => {
+    vi.stubEnv('GOOGLE_CALENDAR_ID', 'abc123@group.calendar.google.com')
+    const { SubscribeLinks } = await import('@/components/Events/SubscribeLinks')
+    const follow = await html(createElement(SubscribeLinks))
+    vi.unstubAllEnvs()
+    const browse = await html(createElement(BrowseByMonth))
+
+    const row = (markup: string, tag: string, label: string, count: number) => {
+      const match = markup.match(
+        new RegExp(
+          `^<${tag} [^>]*class="([^"]*)"[^>]*><span class="font-semibold">${label}</span>` +
+            `<ul class="([^"]*)">((?:<li><a [^>]*>[^<]*</a></li>)+)</ul></${tag}>$`,
+        ),
+      )
+      expect(match, markup).toBeTruthy()
+      expect(match![3].match(/<li>/g)).toHaveLength(count)
+      return [match![1], match![2]]
+    }
+    const browseClasses = row(browse, 'nav', 'Browse by month:', 3)
+    expect(browseClasses).toEqual(row(follow, 'div', 'Follow the calendar:', 2))
+    expect(browseClasses[0].split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-wrap']))
+    expect(browseClasses[1].split(' ')).toEqual(expect.arrayContaining(['flex', 'flex-wrap']))
+    expect(browse).toContain('aria-label="Browse the calendar by month"')
+  })
 })
 
 describe('the weeks not meeting', () => {

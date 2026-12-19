@@ -13,21 +13,37 @@ import { FilterPanel } from './FilterPanel'
 import { SearchForm } from './SearchForm'
 
 // The design's fields: a thin navy outline, square-ish, 44px tall on a phone and 28–30px on a desktop.
-// Native selects, so the form works without JavaScript.
+// Native selects, so the form works without JavaScript. Their words are 16px until lg, text boxes'
+// too (md:text-base wins over Input's own md:text-sm), so the Chapter box and the Year dropdown
+// beside it match on a tablet, and an iPad doesn't zoom in on the box being typed in.
 const fieldClass =
-  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none lg:h-7 lg:text-sm'
+  'h-11 w-full min-w-0 rounded-[3px] border border-navy bg-transparent px-3 py-1 text-base text-navy shadow-none md:text-base lg:h-7 lg:text-sm'
 const row2Class = 'lg:h-[1.875rem]'
 
 /**
  * A native dropdown with the design's thin chevron in place of the browser's own arrow, so it looks
  * the same in every browser. The chevron lets clicks through to the dropdown under it.
+ *
+ * Its words start 13px in, as in a text box (the border and px-3), and sit at the same height:
+ * a text box centers its words by the font's own height whatever the line height, so the dropdown
+ * gets that height too (leading-[normal]). With the field's 20px line height its words drew a
+ * pixel higher than the Chapter box's in the 30px row. It has no top or bottom padding either
+ * (py-0; its height is set): the 28px row's py-1 left it less room than its line, so it stopped
+ * centering its words and drew them a pixel below the search box's at some page positions.
  */
 const Select: React.FC<React.SelectHTMLAttributes<HTMLSelectElement>> = ({
   className,
   ...props
 }) => (
   <div className="relative">
-    <select className={cn(fieldClass, 'block appearance-none pr-8 lg:h-7', className)} {...props} />
+    <select
+      className={cn(
+        fieldClass,
+        'block appearance-none py-0 pr-8 leading-[normal] lg:h-7',
+        className,
+      )}
+      {...props}
+    />
     <ChevronDownIcon className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 lg:right-2" />
   </div>
 )

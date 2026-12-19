@@ -129,6 +129,32 @@ describe('the footer', () => {
     expect(css).toMatch(/:root:has\(\[data-page-map\]\) \.footer-map \{\s*display: none;/)
   })
 
+  // With the map hidden, its 15.5rem column stayed, and the address ended 271px short of the
+  // footer's right edge on the Contact page, beside an empty space
+  it('closes up the map’s column on a page with its own map', () => {
+    renderFooter()
+    const map = screen.getByRole('contentinfo').querySelector('.footer-map')
+    const grid = map?.parentElement
+    expect(grid?.classList).toContain('footer-grid')
+    expect(grid?.classList).toContain('@4xl:grid-cols-[minmax(0,1fr)_15.5rem]')
+    expect(grid?.contains(screen.getByRole('contentinfo').querySelector('address'))).toBe(true)
+    const css = readFileSync(path.resolve(process.cwd(), 'src/app/(frontend)/globals.css'), 'utf8')
+    expect(css).toMatch(
+      /:root:has\(\[data-page-map\]\) \.footer-grid \{\s*grid-template-columns: minmax\(0, 1fr\);/,
+    )
+  })
+
+  // Its bottom was 8px past the row's (-mb-2), so Get directions, the last line under the map,
+  // sat between the address and the phone number, level with neither
+  it('ends the address at the row’s bottom, so the phone number shares a line with Get directions', () => {
+    renderFooter()
+    const address = screen.getByRole('contentinfo').querySelector('address')
+    expect(address?.classList).toContain('@4xl:self-end')
+    expect([...(address?.classList ?? [])].filter((name) => /(^|:)-?m[by]?-/.test(name))).toEqual(
+      [],
+    )
+  })
+
   it('has the navy logo going home, and the year', () => {
     renderFooter()
     const home = screen.getByRole('link', { name: 'Coloma Bible Church home' })

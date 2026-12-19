@@ -49,7 +49,9 @@ export const BulletinsBand: React.FC<{ content: ResourcesContent['bulletins'] }>
           ))}
         </ul>
       ) : (
-        <p className="mt-8 text-body">The newest bulletin will be here after Sunday morning.</p>
+        <p className="mt-8 text-body text-balance">
+          The newest bulletin will be here after Sunday morning.
+        </p>
       )}
       <div className="mt-10">
         <Button asChild className="max-sm:min-h-7 max-sm:px-4" variant="light">

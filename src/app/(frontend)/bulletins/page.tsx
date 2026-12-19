@@ -38,7 +38,7 @@ export default async function BulletinsPage({ searchParams }: Args) {
       <Section band="off-white" className="pt-12 pb-14" spaced={false}>
         <div className="mx-auto max-w-[48rem]">
           {!results.latest && (
-            <p role="status">
+            <p className="text-pretty" role="status">
               There are no bulletins here yet. Please check back after Sunday morning.
             </p>
           )}

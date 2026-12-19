@@ -25,7 +25,8 @@ export const Accordion: React.FC<AccordionProps> = ({
   className,
 }) => (
   <details className={cn('group max-w-[39.5625rem]', className)} open={defaultOpen}>
-    <summary className="flex min-h-[4.125rem] cursor-pointer list-none items-center gap-[2.125rem] bg-navy px-[1.125rem] py-3 text-lead font-medium text-white [&::-webkit-details-marker]:hidden">
+    {/* The words start 62px after the plus's left edge, as with the design's 28px plus and 34px gap */}
+    <summary className="flex min-h-[4.125rem] cursor-pointer list-none items-center gap-[2.1875rem] bg-navy px-[1.125rem] py-3 text-lead font-medium text-white [&::-webkit-details-marker]:hidden">
       <PlusIcon className="group-open:hidden" />
       <MinusIcon className="hidden group-open:block" />
       <span>{title}</span>

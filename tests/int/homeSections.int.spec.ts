@@ -151,6 +151,13 @@ describe('WhatToExpect', () => {
     expect(within(region).getByAltText('A congregation singing from hymnals')).toBeTruthy()
   })
 
+  // Centered on a phone, so its lines are balanced (text-balance), as the panels' lines are: at
+  // 390px "Hearing God’s Word read, preached and taught" left "taught" alone on its last line
+  it('balances the list’s lines', () => {
+    render(createElement(WhatToExpect, { content: expectation }))
+    expect(screen.getByRole('list').className.split(' ')).toContain('text-balance')
+  })
+
   it('leaves out the list and the button when the editors cleared them', () => {
     render(
       createElement(WhatToExpect, {
@@ -247,12 +254,15 @@ describe('BottomPanels', () => {
       expect(link.getAttribute('href')).toBe('/bulletins')
     })
 
+    // Its lines balanced (text-balance), as each panel's and band's line saying what will be there,
+    // so a narrow panel never leaves one word alone on the last line
     it('says so, with no link, before the first bulletin', () => {
       renderPanels({ bulletin: { heading: 'This Week’s Bulletin', bulletin: null } })
       const region = screen.getByRole('region', { name: 'This Week’s Bulletin' })
-      expect(
-        within(region).getByText('The newest bulletin will be here after Sunday morning.'),
-      ).toBeTruthy()
+      const line = within(region).getByText(
+        'The newest bulletin will be here after Sunday morning.',
+      )
+      expect(line.className.split(' ')).toContain('text-balance')
       expect(within(region).queryByRole('link')).toBeNull()
     })
   })
@@ -293,9 +303,8 @@ describe('BottomPanels', () => {
     it('says so when there are no sermons, and keeps the button', () => {
       renderPanels({ sermon: { heading: 'Most Recent Sermon', sermon: null } })
       const region = screen.getByRole('region', { name: 'Most Recent Sermon' })
-      expect(
-        within(region).getByText('Sermons will be listed here once they’re published.'),
-      ).toBeTruthy()
+      const line = within(region).getByText('Sermons will be listed here once they’re published.')
+      expect(line.className.split(' ')).toContain('text-balance')
       expect(within(region).getByRole('link', { name: 'View All Sermons' })).toBeTruthy()
     })
   })
@@ -334,7 +343,9 @@ describe('BottomPanels', () => {
 
     it('says so when there are none', () => {
       render(createElement(HymnsPanel, hymnsProps([])))
-      expect(screen.getByText('New hymns will be listed here.')).toBeTruthy()
+      expect(screen.getByText('New hymns will be listed here.').className.split(' ')).toContain(
+        'text-balance',
+      )
     })
   })
 })
