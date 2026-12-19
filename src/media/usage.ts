@@ -342,8 +342,8 @@ async function collectionVersions(
 
 /**
  * Every field, in every collection's documents and every global, that has the Media item `id`
- * chosen, as published or in the latest draft. Older versions don't count, so restoring one may
- * bring back an item deleted since.
+ * chosen, as published or in the latest draft. Older versions don't count: deleting the item
+ * empties their field (the database sets its link to Media to null).
  */
 export async function mediaUsage(req: PayloadRequest, id: number | string): Promise<MediaPlace[]> {
   const { config } = req.payload
