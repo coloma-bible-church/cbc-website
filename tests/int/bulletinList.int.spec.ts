@@ -195,7 +195,7 @@ describe('FeaturedBulletin', () => {
     // The picture opens the PDF too, but isn't announced or tabbed to a second time
     const links = within(region).getAllByRole('link')
     expect(links).toHaveLength(1)
-    expect(links[0].textContent).toContain('Open the PDF for Sunday, December 13, 2026')
+    expect(links[0].textContent).toContain('Open the PDF: Sunday, December 13, 2026 bulletin')
     // Its name as every bulletin's: a time of its Sunday, its month kept with its day
     const name = region.querySelector('p time')!
     expect(name.getAttribute('dateTime')).toBe('2026-12-13')
@@ -211,7 +211,7 @@ describe('FeaturedBulletin', () => {
       expect(link.getAttribute('rel')).toBe('noopener noreferrer')
     }
     expect(links[0].textContent).toBe(
-      'Open the PDF for Sunday, December 13, 2026 (245 KB) (opens in a new tab)',
+      'Open the PDF: Sunday, December 13, 2026 bulletin (245 KB) (opens in a new tab)',
     )
     expect(picture.querySelector('img')?.getAttribute('alt')).toBe('')
     // At the top of the page, so not left until it's scrolled to
