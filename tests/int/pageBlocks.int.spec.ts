@@ -46,11 +46,11 @@ describe('a page’s heading', () => {
   })
 
   it('lies under the header, over its photo or plain navy, short or tall', () => {
-    const { container } = draw([{ ...heading, photo: photo(1), size: 'tall' }])
+    const { container } = draw([{ ...heading, photo: photo(1, 'Children at camp'), size: 'tall' }])
     const hero = container.querySelector('section')!
     expect(hero.hasAttribute('data-header-overlay')).toBe(true)
     expect(hero.className).toContain('min-h-hero')
-    // The photo is decoration: the heading says what the page is
+    // The photo is decoration, whatever its alt text in Media: the heading says what the page is
     expect(hero.querySelector('img')?.getAttribute('alt')).toBe('')
     expect(hero.querySelector('.mix-blend-multiply')).toBeTruthy()
     cleanup()

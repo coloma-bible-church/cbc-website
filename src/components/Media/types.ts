@@ -6,6 +6,8 @@ import type { Media as MediaType } from '@/payload-types'
 export interface Props {
   alt?: string
   className?: string
+  /** Decoration only: an empty alt, whatever the Media item's alt text says (a hero's photo) */
+  decorative?: boolean
   fill?: boolean // for NextImage only
   htmlElement?: ElementType | null
   pictureClassName?: string
