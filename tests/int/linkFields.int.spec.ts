@@ -96,25 +96,43 @@ describe('links', () => {
       } as never,
     })
 
-  /** A rich text field's link form, as Payload put the editor together */
-  const linkForm = (field: Field | undefined) => {
+  type LinkFeature = {
+    sanitizedServerFeatureProps?: { fields?: Field[] }
+    clientFeatureProps?: { defaultLinkURL?: string }
+  }
+
+  /** A rich text field's links, as Payload put the editor together */
+  const linkFeatureOf = (field: Field | undefined) => {
     const editor = (field as { editor?: { editorConfig?: unknown } } | undefined)?.editor
-    const features = (
-      editor?.editorConfig as {
-        resolvedFeatureMap: Map<string, { sanitizedServerFeatureProps?: { fields?: Field[] } }>
-      }
-    ).resolvedFeatureMap
-    const fields = features.get('link')?.sanitizedServerFeatureProps?.fields ?? []
+    const features = (editor?.editorConfig as { resolvedFeatureMap: Map<string, LinkFeature> })
+      .resolvedFeatureMap
+    return features.get('link')
+  }
+
+  /** A rich text field's link form */
+  const linkForm = (field: Field | undefined) => {
+    const fields = linkFeatureOf(field)?.sanitizedServerFeatureProps?.fields ?? []
     return (name: string) => fields.find((f) => 'name' in f && f.name === name) as TextField
   }
 
-  it('in a Pages Text section go only where a button can, in a menu link’s fields', () => {
+  /** A Pages Text section's rich text */
+  const textSectionText = () => {
     const pages = payload.config.collections.find(({ slug }) => slug === 'pages')!
     const layout = fieldNamed(pages.fields, 'layout')
     const textBlock = (layout as { blocks: { slug: string; fields: Field[] }[] }).blocks.find(
       ({ slug }) => slug === 'text',
     )!
-    const form = linkForm(textBlock.fields[0])
+    return textBlock.fields[0]
+  }
+
+  /** A sermon's outline */
+  const sermonOutline = () => {
+    const sermons = payload.config.collections.find(({ slug }) => slug === 'sermons')!
+    return fieldNamed(sermons.fields, 'outline')
+  }
+
+  it('in a Pages Text section go only where a button can, in a menu link’s fields', () => {
+    const form = linkForm(textSectionText())
     expect(form('url')).toMatchObject({ label: 'Goes to', required: true })
     expect(form('url').validate).toBe(validateSiteLink)
     expect(form('url').admin?.description).toBe(
@@ -125,11 +143,16 @@ describe('links', () => {
     expect(form('newTab')).toMatchObject({ type: 'checkbox', label: 'Open in a new tab' })
 
     // Nothing else lost its link: a sermon's outline still has one, which takes any address
-    const sermons = payload.config.collections.find(({ slug }) => slug === 'sermons')!
-    const outline = linkForm(fieldNamed(sermons.fields, 'outline'))
+    const outline = linkForm(sermonOutline())
     expect(outline('url')).toMatchObject({ label: 'Goes to', required: true })
     expect(outline('url').validate).not.toBe(validateSiteLink)
     expect(outline('text')).toMatchObject({ label: 'Words on the link' })
+  })
+
+  it('open with “Goes to” empty, as a button’s does, not with Payload’s “https://”', () => {
+    // Typing /about after "https://" would make "https:///about"
+    expect(linkFeatureOf(textSectionText())?.clientFeatureProps?.defaultLinkURL).toBe('')
+    expect(linkFeatureOf(sermonOutline())?.clientFeatureProps?.defaultLinkURL).toBe('')
   })
 
   it('in a Pages Text section are turned down when a button’s would be, saying which', async () => {

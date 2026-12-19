@@ -18,10 +18,14 @@ import { goesToField, isSiteLink, LINK_ERROR, LINK_WORDS_LABEL, newTabField } fr
  * as a button's is: Pages' Text sections use it, with validateLinks. Otherwise any address is kept,
  * even one Payload's own check would turn down, because the links already in sermon outlines came
  * from the old site as they were.
+ *
+ * A new link's "Goes to" opens empty, as a button's does. Payload fills it with "https://" unless
+ * the field's default is some text, and "/about" typed after that would be "https:///about".
  */
 export function linkFeature({ strict }: { strict: boolean }) {
   const anyAddress: TextFieldSingleValidation = (value, options) => text(value, options)
-  const url = strict ? goesToField() : { ...goesToField(), validate: anyAddress }
+  const goesTo = goesToField({ defaultValue: '' })
+  const url = strict ? goesTo : { ...goesTo, validate: anyAddress }
   return LinkFeature({
     enabledCollections: [],
     fields: ({ defaultFields }) =>
