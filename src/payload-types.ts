@@ -244,12 +244,18 @@ export interface PageHeadingBlock {
   blockType: 'pageHeading';
 }
 /**
+ * Photos and PDFs for the website. Everything here is public: anyone can find and download it, linked or not, so never upload anything private (directories, giving records, names and addresses).
+ *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
   id: number;
+  /**
+   * Needed for a photo; a PDF can leave it empty. What the photo shows, for people who can’t see it: one plain sentence, like “Children coloring at a long table in the fellowship hall.” Don’t start with “Photo of”.
+   */
   alt?: string | null;
+  bulletinPreview?: boolean | null;
   caption?: {
     root: {
       type: string;
@@ -1430,6 +1436,7 @@ export interface TextBlockSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
+  bulletinPreview?: T;
   caption?: T;
   prefix?: T;
   _objectKey?: T;

@@ -94,7 +94,7 @@ describe('the Home page global', () => {
       expect(field).toMatchObject({
         type: 'upload',
         relationTo: 'media',
-        filterOptions: { mimeType: { contains: 'image' } },
+        filterOptions: { and: expect.arrayContaining([{ mimeType: { contains: 'image' } }]) },
       })
       expect((field.admin as { description?: string }).description).toMatch(/Alt text in Media\.$/)
     }

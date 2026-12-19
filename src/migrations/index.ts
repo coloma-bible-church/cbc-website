@@ -16,6 +16,7 @@ import * as migration_20261219_033128_composable_roles from './20261219_033128_c
 import * as migration_20261219_033138_editors_keep_their_access from './20261219_033138_editors_keep_their_access'
 import * as migration_20261219_043229_drop_template_tables from './20261219_043229_drop_template_tables'
 import * as migration_20261219_082651_contact_heading_default from './20261219_082651_contact_heading_default'
+import * as migration_20261219_082723_media_bulletin_preview from './20261219_082723_media_bulletin_preview'
 
 export const migrations = [
   {
@@ -107,5 +108,10 @@ export const migrations = [
     up: migration_20261219_082651_contact_heading_default.up,
     down: migration_20261219_082651_contact_heading_default.down,
     name: '20261219_082651_contact_heading_default',
+  },
+  {
+    up: migration_20261219_082723_media_bulletin_preview.up,
+    down: migration_20261219_082723_media_bulletin_preview.down,
+    name: '20261219_082723_media_bulletin_preview',
   },
 ]
