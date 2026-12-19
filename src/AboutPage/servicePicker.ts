@@ -1,8 +1,8 @@
 // What the admin says about each row of About page > Services: the weekly service it picked on the
 // church's Google Calendar (its `calendarService`, a key written by serviceKey in
 // src/events/weekly.ts), looked up as the pages look it up (./serviceRows). The list to pick from,
-// the warnings and errors under it, the row's label and the version diff's words are all here, in
-// one place. No server code, so the admin's parts in the browser, the checks on the server
+// the warnings under it, the row's label and the version diff's words are all here, in one place.
+// No server code, so the admin's parts in the browser, the save's hook on the server
 // (./servicePickerChecks) and the tests all use the same words.
 import type { OptionObject } from 'payload'
 
@@ -27,14 +27,20 @@ export const SERVICE_PICKER_HELP =
 /** In the list before a service is picked */
 export const SERVICE_PICKER_PLACEHOLDER = 'Pick a service'
 
-/** Why a row's service stops the About page being published, and what to do */
-export const SERVICE_ERRORS = {
-  none: 'Pick the service this row is about, from the church’s Google Calendar.',
+/**
+ * Why the pages leave a row out, and what to do. A warning, never a refusal: the page can still be
+ * published, without the row.
+ */
+export const SERVICE_PROBLEMS = {
+  none:
+    'No service is picked, so the page leaves this row out. Pick the service this row is about, ' +
+    'from the church’s Google Calendar.',
   gone:
     'This service is no longer on the church’s Google Calendar, so the page leaves this row out. ' +
     'Pick another, or delete the row.',
   repeat: (line: string) =>
-    `Another row already shows ${line}. Pick a different service, or delete this row.`,
+    `Another row already shows ${line}, so the page leaves this row out. Pick a different ` +
+    'service, or delete this row.',
 }
 
 /** Under each row while the website has never read the calendar (a new database, Google down) */
@@ -101,23 +107,23 @@ export function serviceOptions(
   return options
 }
 
-/** What stops the page being published with this row, if anything (SERVICE_ERRORS) */
+/** Why the pages leave this row out, if they do (SERVICE_PROBLEMS) */
 export function serviceProblem(row: ServiceRow | undefined): string | undefined {
   switch (row?.status) {
     case 'unpicked':
-      return SERVICE_ERRORS.none
+      return SERVICE_PROBLEMS.none
     case 'gone':
-      return SERVICE_ERRORS.gone
+      return SERVICE_PROBLEMS.gone
     case 'repeat':
-      return SERVICE_ERRORS.repeat(serviceLine(row.service))
+      return SERVICE_PROBLEMS.repeat(serviceLine(row.service))
     default:
       return undefined
   }
 }
 
 /**
- * The warnings under a row's service, which never stop a save: what the calendar calls it now,
- * and where the list came from when it isn't the calendar itself
+ * The other warnings under a row's service: what the calendar calls it now, and where the list
+ * came from when it isn't the calendar itself
  */
 export function serviceWarnings(row: ServiceRow | undefined, weekly: WeeklyServices): string[] {
   const warnings: string[] = []

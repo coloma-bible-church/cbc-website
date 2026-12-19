@@ -8,7 +8,7 @@ import { photo } from '@/fields/photo'
 import { heroPhoto, metaTab, pageGlobalBase } from '@/utilities/pageGlobal'
 import { ABOUT_DEFAULTS, ABOUT_DESCRIPTION } from './defaults'
 import { SERVICE_PICKER_HELP, SERVICES_TAB_DESCRIPTION } from './servicePicker'
-import { followCalendarServices, validateCalendarService } from './servicePickerChecks'
+import { followCalendarServices } from './servicePickerChecks'
 
 const ADDRESS_ERROR = 'Start with https://, like https://example.org/constitution.'
 
@@ -138,8 +138,8 @@ export const AboutPage: GlobalConfig = {
                   name: 'calendarService',
                   type: 'text',
                   label: 'Service',
-                  // Publishing needs one the calendar has, once anything has been read from it
-                  validate: validateCalendarService,
+                  // Not required: a row with no service, or one the calendar no longer has, is
+                  // left out of the pages, and the picker warns of it (./servicePicker)
                   admin: {
                     description: SERVICE_PICKER_HELP,
                     components: {

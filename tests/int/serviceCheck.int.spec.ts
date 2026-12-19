@@ -154,10 +154,63 @@ describe('serviceCheck', () => {
     ])
   })
 
-  it('skips the comparisons it has no data for', () => {
+  it('skips the comparisons it has no data for, and says so', () => {
     const check = serviceCheck(input({ rows: null, sermonLabels: null }))
     expect(check.state).toBe('ok')
     expect(check.notes).toEqual([])
+    expect(check.summary).toBe(
+      'The calendar has 4 weekly services: ' +
+        'Sunday School\u00a0·\u00a0Sun\u00a09:45\u00a0am; Morning Worship\u00a0·\u00a0Sun\u00a011:00\u00a0am; ' +
+        'Evening Worship\u00a0·\u00a0Sun\u00a06:00\u00a0pm; ' +
+        'Bible Study and Prayer Meeting\u00a0·\u00a0Wed\u00a06:30\u00a0pm. Which of them the ' +
+        'home, About and Contact pages show wasn’t checked, as the About page couldn’t be read.',
+    )
+    expect(check.summary).not.toMatch(/: \.|0 weekly/)
+  })
+
+  it('notes About rows with no service picked, which the pages leave out', () => {
+    const one = serviceCheck(input({ rows: [row(school), {}, row(evening), row(study)] }))
+    expect(one.state).toBe('attention')
+    expect(one.notes).toEqual([
+      'About page > Services has a row with no service picked, so the About, home and Contact ' +
+        'pages leave it out. Pick its service, or delete the row.',
+    ])
+    // Every row unpicked: attention, never "ok" with an empty list
+    const all = serviceCheck(input({ rows: [{}, { calendarService: null }], sermonLabels: [] }))
+    expect(all.state).toBe('attention')
+    expect(all.notes).toEqual([
+      'About page > Services has 2 rows with no service picked, so the About, home and Contact ' +
+        'pages leave them out. Pick their services, or delete the rows.',
+    ])
+  })
+
+  it('notes a service picked in more than one About row, once', () => {
+    const check = serviceCheck(
+      input({ rows: [row(school), row(morning), row(morning), row(evening), row(morning)] }),
+    )
+    expect(check.state).toBe('attention')
+    expect(check.notes).toEqual([
+      'About page > Services has “Morning Worship\u00a0·\u00a0Sun\u00a011:00\u00a0am” in more ' +
+        'than one row, so the About, home and Contact pages show it for the first only. Pick a ' +
+        'different service for the others, or delete them.',
+    ])
+    // The study meets every week but has no row: information only
+    expect(check.info).toHaveLength(1)
+  })
+
+  it('notes a gone service once, however many rows picked it', () => {
+    const check = serviceCheck(
+      input({
+        weekly: { services: [school, morning, study], source: 'calendar' },
+        rows: [row(school), row(morning), row(evening), row(study), row(evening)],
+        sermonLabels: [],
+      }),
+    )
+    expect(check.notes).toEqual([
+      'About page > Services has “Evening Worship”, which is no longer a weekly event on the ' +
+        'calendar, so the About, home and Contact pages leave it out. Pick another service ' +
+        'for that row, or delete it.',
+    ])
   })
 
   it('notes an About page with no rows', () => {

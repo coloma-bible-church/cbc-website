@@ -460,7 +460,7 @@ export interface PhotoRowsBlock {
   rows: {
     heading: string;
     /**
-     * Optional. A short line under the heading, like a role or when it meets. For a regular service, use its time from Site settings: the About page’s Services show it.
+     * Optional. A short line under the heading, like a role. For a regular service, leave it empty and link to the About page’s Services, whose times follow the church’s Google Calendar.
      */
     detail?: string | null;
     /**
@@ -1892,7 +1892,7 @@ export interface PayloadMigrationsSelect<T extends boolean = true> {
   createdAt?: T;
 }
 /**
- * What the home page says, and its photos. The service times come from Site settings. The bulletin, the newest sermon and the newest hymns appear by themselves. To go back to an older version, restore one marked Previously Published.
+ * What the home page says, and its photos. The service times come from the About page’s Services, with their names and times from the church’s Google Calendar. The bulletin, the newest sermon and the newest hymns appear by themselves. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "home-page".
@@ -1966,7 +1966,7 @@ export interface HomePage {
   };
   meta?: {
     /**
-     * Optional. What search results and shared links show under the page’s title. Leave empty to use one made from the address and service times in Site settings.
+     * Optional. What search results and shared links show under the page’s title. Leave empty to use one made from the address in Site settings and the service times from the church’s calendar.
      */
     description?: string | null;
     /**
@@ -1979,7 +1979,7 @@ export interface HomePage {
   createdAt?: string | null;
 }
 /**
- * What the About page says, with its photos. The services’ days and times, and the church’s address and phone number at the bottom of the page, come from Site settings. To go back to an older version, restore one marked Previously Published.
+ * What the About page says, with its photos. The services’ names, days and times come from the church’s Google Calendar. The church’s address and phone number at the bottom of the page come from Site settings. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "about-page".
@@ -2012,6 +2012,9 @@ export interface AboutPage {
    * Drag a row to move it.
    */
   services: {
+    /**
+     * From the church’s Google Calendar. To change its name, day or time, change the event there.
+     */
     calendarService?: string | null;
     service?: string | null;
     /**
@@ -2172,7 +2175,7 @@ export interface ResourcesPage {
   createdAt?: string | null;
 }
 /**
- * What the Contact page says, and its photo. The address, phone number, email address and service times come from Site settings (in the left menu), so they’re the same as on the home page. To go back to an older version, restore one marked Previously Published.
+ * What the Contact page says, and its photo. The address, phone number and email address come from Site settings (in the left menu). The service times come from the About page’s Services, with their names and times from the church’s Google Calendar. To go back to an older version, restore one marked Previously Published.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "contact-page".

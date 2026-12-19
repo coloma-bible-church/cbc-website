@@ -1,12 +1,12 @@
 // @vitest-environment node
 // About page > Services in the admin: each row picks a weekly service from the church's Google
-// Calendar (src/AboutPage/servicePicker.ts), with warnings under it, errors that stop a publish,
-// rows that follow a rename or a time change on every save (servicePickerChecks.ts), and labels
-// that read as the page does
+// Calendar (src/AboutPage/servicePicker.ts), with warnings under it that never stop a save or a
+// publish, rows that follow a rename or a time change on every save (servicePickerChecks.ts), and
+// labels that read as the page does
 import type { Field, Payload, PayloadRequest, Tab } from 'payload'
 import { createElement, type ReactNode } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { CalendarServiceSelect } from '@/AboutPage/CalendarServiceSelect'
 import { AboutPage } from '@/AboutPage/config'
@@ -18,8 +18,8 @@ import {
   pickedText,
   readOn,
   resolvePickedRows,
-  SERVICE_ERRORS,
   SERVICE_PICKER_HELP,
+  SERVICE_PROBLEMS,
   serviceOptions,
   serviceProblem,
   serviceRowLabel,
@@ -27,7 +27,7 @@ import {
   serviceWarnings,
   savedCopyWarning,
 } from '@/AboutPage/servicePicker'
-import { followCalendarServices, validateCalendarService } from '@/AboutPage/servicePickerChecks'
+import { followCalendarServices } from '@/AboutPage/servicePickerChecks'
 import { PhotoRows } from '@/blocks/PhotoRows/config'
 import { ContactPage } from '@/ContactPage/config'
 import type { WeeklyService } from '@/events/arrange'
@@ -52,7 +52,6 @@ vi.mock('@/google/weeklyServices', async (original) => ({
 const form = vi.hoisted(() => ({
   fields: {} as Record<string, { value?: unknown; rows?: unknown[] }>,
   path: 'services.0.calendarService',
-  showError: false,
 }))
 
 // Payload's admin pieces, as plain markup that shows what they were given
@@ -63,7 +62,7 @@ vi.mock('@payloadcms/ui', async () => {
       disabled: false,
       path: potentiallyStalePath,
       setValue: () => {},
-      showError: form.showError,
+      showError: false,
       value: form.fields[potentiallyStalePath]?.value,
     }),
     useFormFields: <T>(selector: (context: [typeof form.fields, () => void]) => T) =>
@@ -217,19 +216,20 @@ describe('what a row’s pick says under it', () => {
     )
   })
 
-  it('names what would stop the page being published: none picked, gone, or picked twice', () => {
+  it('warns that the page leaves the row out: none picked, gone, or picked twice', () => {
     const weekly = read([SCHOOL, MORNING, WEDNESDAY])
     const rows = rowsFor([KEYS[0], null, KEYS[2], KEYS[0]], weekly)
     expect(rows.map(({ status }) => status)).toEqual(['found', 'unpicked', 'gone', 'repeat'])
     expect(rows.map(serviceProblem).map(plain)).toEqual([
       '',
-      'Pick the service this row is about, from the church’s Google Calendar.',
+      'No service is picked, so the page leaves this row out. Pick the service this row is ' +
+        'about, from the church’s Google Calendar.',
       'This service is no longer on the church’s Google Calendar, so the page leaves this row ' +
         'out. Pick another, or delete the row.',
-      'Another row already shows Sunday School · Sun 9:45 am. Pick a different service, or ' +
-        'delete this row.',
+      'Another row already shows Sunday School · Sun 9:45 am, so the page leaves this row out. ' +
+        'Pick a different service, or delete this row.',
     ])
-    expect(SERVICE_ERRORS.none).toBe(plain(serviceProblem(rows[1])))
+    expect(SERVICE_PROBLEMS.none).toBe(plain(serviceProblem(rows[1])))
   })
 })
 
@@ -276,13 +276,12 @@ describe('a row’s service when comparing versions', () => {
 })
 
 /** A row of the form: its service, by key */
-const setForm = (keys: (string | null)[], path: string, showError = false) => {
+const setForm = (keys: (string | null)[], path: string) => {
   form.fields = {
     services: { rows: keys.map(() => ({})), value: keys.length },
     ...Object.fromEntries(keys.map((value, i) => [`services.${i}.calendarService`, { value }])),
   }
   form.path = path
-  form.showError = showError
 }
 
 const field = {
@@ -328,22 +327,28 @@ describe('the service picker in the form', () => {
       warning: '',
       help: 'From the church’s Google Calendar. To change its name, day or time, change the event there.',
       placeholder: 'Pick a service',
-      required: 'true',
+      // Never required: a row with no service is left out of the pages, with a warning
+      required: 'false',
     })
   })
 
-  it('warns of a pick another row already has as soon as it’s made, until a publish shows it', () => {
+  it('warns of a pick another row already has as soon as it’s made', () => {
     setForm([KEYS[0], KEYS[0]], 'services.1.calendarService')
     expect(select(read(CALENDAR)).warning).toBe(
-      'Another row already shows Sunday School · Sun 9:45 am. Pick a different service, or ' +
-        'delete this row.',
+      'Another row already shows Sunday School · Sun 9:45 am, so the page leaves this row out. ' +
+        'Pick a different service, or delete this row.',
     )
     // The first row is the one the page shows
     setForm([KEYS[0], KEYS[0]], 'services.0.calendarService')
     expect(select(read(CALENDAR)).warning).toBe('')
-    // Once a publish has shown the error on the field, it isn't said twice
-    setForm([KEYS[0], KEYS[0]], 'services.1.calendarService', true)
-    expect(select(read(CALENDAR)).warning).toBe('')
+  })
+
+  it('warns of a row with no service, which the page leaves out', () => {
+    setForm([KEYS[0], null], 'services.1.calendarService')
+    expect(select(read(CALENDAR))).toMatchObject({
+      warning: plain(SERVICE_PROBLEMS.none),
+      required: 'false',
+    })
   })
 
   it('says what the calendar calls the service now, and where an old list came from', () => {
@@ -378,83 +383,10 @@ describe('the service picker in the form', () => {
   })
 })
 
-/** A request of its own: each reads the calendar once */
+/** A request of its own */
 const req = () => ({ payload: { logger: { error: vi.fn() } } }) as unknown as PayloadRequest
 const rowsOf = (keys: (string | null)[]) =>
   keys.map((calendarService, i) => ({ id: `row-${i}`, calendarService }))
-
-/** What publishing says of row `index`, as Payload checks it on a save */
-const check = async (keys: (string | null)[], index: number) => {
-  const services = rowsOf(keys)
-  return validateCalendarService(keys[index], {
-    data: { services },
-    path: ['services', String(index), 'calendarService'],
-    req: req(),
-    siblingData: { ...services[index] },
-  } as never)
-}
-
-describe('publishing the About page', () => {
-  beforeEach(() => {
-    calendar.read = async () => read([SCHOOL, MORNING, WEDNESDAY])
-  })
-
-  it('needs every row to have a service the calendar has, each once', async () => {
-    const keys = [KEYS[0], null, KEYS[2], KEYS[0], KEYS[1]]
-    expect(await Promise.all(keys.map((_, i) => check(keys, i)))).toEqual([
-      true,
-      SERVICE_ERRORS.none,
-      SERVICE_ERRORS.gone,
-      SERVICE_ERRORS.repeat('Sunday School\u00a0·\u00a0Sun\u00a09:45\u00a0am'),
-      true,
-    ])
-  })
-
-  it('finds the row while the form is open, by the row itself or its id', async () => {
-    const services = rowsOf([KEYS[0], KEYS[0]])
-    const args = { data: { services }, req: req() } as const
-    expect(
-      await validateCalendarService(KEYS[0], { ...args, siblingData: services[1] } as never),
-    ).toBe(SERVICE_ERRORS.repeat('Sunday School\u00a0·\u00a0Sun\u00a09:45\u00a0am'))
-    expect(
-      await validateCalendarService(KEYS[0], {
-        ...args,
-        siblingData: { ...services[0] },
-      } as never),
-    ).toBe(true)
-    // A row it can't place is checked on its own
-    expect(
-      await validateCalendarService(KEYS[2], { data: {}, req: req(), siblingData: {} } as never),
-    ).toBe(SERVICE_ERRORS.gone)
-  })
-
-  it('passes every row while nothing has been read from the calendar, or can be', async () => {
-    calendar.read = async () => NOTHING
-    expect(await check([null, KEYS[2]], 0)).toBe(true)
-    expect(await check([null, KEYS[2]], 1)).toBe(true)
-    calendar.read = async () => {
-      throw new Error('database down')
-    }
-    expect(await check([null], 0)).toBe(true)
-  })
-
-  it('reads the calendar once for every row of one save', async () => {
-    const reads = vi.fn(async () => read(CALENDAR))
-    calendar.read = reads
-    const one = req()
-    const services = rowsOf(KEYS)
-    for (const [index, row] of services.entries()) {
-      await validateCalendarService(row.calendarService, {
-        data: { services },
-        path: ['services', String(index), 'calendarService'],
-        req: one,
-        siblingData: row,
-      } as never)
-    }
-    await followCalendarServices({ req: one, value: services } as never)
-    expect(reads).toHaveBeenCalledTimes(1)
-  })
-})
 
 describe('saving the About page', () => {
   const follow = async (keys: (string | null)[]) =>
@@ -527,22 +459,19 @@ describe('About page > Services on a database', () => {
     expect(await saved()).toEqual([KEYS[0], key(LORDS_DAY), KEYS[2], KEYS[3]])
   })
 
-  it('won’t publish a row the calendar no longer has, saying which and what to do', async () => {
-    calendar.read = async () => read([SCHOOL, MORNING, WEDNESDAY])
-    const refused = await publish(KEYS).catch((error: unknown) => error)
-    expect(refused).toMatchObject({
-      data: {
-        errors: [{ message: SERVICE_ERRORS.gone, path: 'services.2.calendarService' }],
-      },
-    })
-    // A draft is kept as it is: the editor fixes it before publishing
-    await payload.updateGlobal({
-      slug: 'about-page',
-      draft: true,
-      data: { services: services(KEYS) },
-      context: { disableRevalidate: true },
-    })
-    expect(await saved(true)).toEqual(KEYS)
+  it('publishes rows the page leaves out, with only a warning: gone, none picked, repeated', async () => {
+    const weekly = read([SCHOOL, MORNING, WEDNESDAY])
+    calendar.read = async () => weekly
+    const keys = [KEYS[0], KEYS[2], null, KEYS[0]]
+    await publish(keys)
+    expect(await saved()).toEqual(keys)
+    // The page shows only the first row; the picker warns of each of the others
+    expect(resolvePickedRows(keys, weekly).map(serviceProblem)).toEqual([
+      undefined,
+      SERVICE_PROBLEMS.gone,
+      SERVICE_PROBLEMS.none,
+      SERVICE_PROBLEMS.repeat('Sunday School\u00a0·\u00a0Sun\u00a09:45\u00a0am'),
+    ])
   })
 
   it('publishes as it is when the website has never read the calendar', async () => {
@@ -592,7 +521,6 @@ describe('the admin’s words about the service times', () => {
     expect(list.fields[0]).toMatchObject({
       name: 'calendarService',
       label: 'Service',
-      validate: validateCalendarService,
       admin: { description: SERVICE_PICKER_HELP },
     })
     expect(AboutPage.admin?.description).toMatch(

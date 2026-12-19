@@ -43,6 +43,14 @@ const titles = (services: readonly WeeklyService[]) => [
 const listed = (items: string[]) =>
   items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`
 
+// "4 weekly services", "1 weekly service" or "no weekly services"
+const counted = ({ length }: readonly WeeklyService[]) =>
+  !length ? 'no weekly services' : length === 1 ? '1 weekly service' : `${length} weekly services`
+
+// ": Sunday School · Sun 9:45 am; …", or nothing when there are none
+const lines = (services: readonly WeeklyService[]) =>
+  services.length ? `: ${services.map(serviceLine).join('; ')}` : ''
+
 const when = new Intl.DateTimeFormat('en-US', {
   weekday: 'long',
   month: 'long',
@@ -94,6 +102,29 @@ export function serviceCheck({
         )
       }
     }
+    // The pages leave out a row with no service, and a later row that repeats an earlier one's
+    const unpicked = resolved.filter((row) => row.status === 'unpicked').length
+    if (unpicked === 1) {
+      notes.push(
+        'About page > Services has a row with no service picked, so the About, home and Contact ' +
+          'pages leave it out. Pick its service, or delete the row.',
+      )
+    } else if (unpicked > 1) {
+      notes.push(
+        `About page > Services has ${unpicked} rows with no service picked, so the About, home ` +
+          'and Contact pages leave them out. Pick their services, or delete the rows.',
+      )
+    }
+    const repeated = new Set(
+      resolved.flatMap((row) => (row.status === 'repeat' ? [row.service] : [])),
+    )
+    for (const service of repeated) {
+      notes.push(
+        `About page > Services has “${serviceLine(service)}” in more than one row, so the About, ` +
+          'home and Contact pages show it for the first only. Pick a different service for the ' +
+          'others, or delete them.',
+      )
+    }
     if (!rows.length && services.length) {
       notes.push(
         'About page > Services has no rows, so the home, About and Contact pages show no ' +
@@ -139,15 +170,17 @@ export function serviceCheck({
     return {
       state: 'attention',
       summary: 'These need fixing so the pages show the right services.',
-      notes,
+      // Two rows that picked the same gone service say so once
+      notes: [...new Set(notes)],
       info,
     }
   }
   return {
     state: 'ok',
-    summary:
-      `The home, About and Contact pages show ${shown.length === 1 ? '1 weekly service' : `${shown.length} weekly services`} ` +
-      `from the calendar: ${shown.map(serviceLine).join('; ')}.`,
+    summary: rows
+      ? `The home, About and Contact pages show ${counted(shown)} from the calendar${lines(shown)}.`
+      : `The calendar has ${counted(services)}${lines(services)}. Which of them the home, About ` +
+        'and Contact pages show wasn’t checked, as the About page couldn’t be read.',
     notes,
     info,
   }

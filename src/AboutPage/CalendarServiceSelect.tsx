@@ -35,10 +35,9 @@ export function useServiceKeys(arrayPath: string): (string | null)[] {
 /**
  * The list an About service row picks its weekly service from, written as the pages write them
  * ("Morning Worship · Sun 11:00 am"), keeping the service's key. Under it, as soon as a pick is
- * made: what would stop the page being published (until a publish shows it as the field's error),
- * what the calendar calls the service now, and where the list came from when the calendar can't
- * be read. `weekly` is what the website read of the calendar as the form opened
- * (./CalendarServiceAdmin).
+ * made, warnings that never stop a save: why the pages leave the row out, if they do, what the
+ * calendar calls the service now, and where the list came from when the calendar can't be read.
+ * `weekly` is what the website read of the calendar as the form opened (./CalendarServiceAdmin).
  */
 export const CalendarServiceSelect: React.FC<TextFieldClientProps & { weekly: WeeklyServices }> = ({
   field,
@@ -57,8 +56,7 @@ export const CalendarServiceSelect: React.FC<TextFieldClientProps & { weekly: We
   // This row's pick as the field has it, beside the others'
   const picks = inList ? keys.map((key, at) => (at === index ? (value ?? null) : key)) : [value]
   const row = resolvePickedRows(picks, weekly)[inList ? index : 0]
-  const problem = showError ? undefined : serviceProblem(row)
-  const notes = [problem, ...serviceWarnings(row, weekly)].filter(Boolean).join(' ')
+  const notes = [serviceProblem(row), ...serviceWarnings(row, weekly)].filter(Boolean).join(' ')
   return (
     <SelectInput
       AfterInput={<FieldWarning message={notes || undefined} />}
@@ -73,8 +71,6 @@ export const CalendarServiceSelect: React.FC<TextFieldClientProps & { weekly: We
       path={path}
       placeholder={SERVICE_PICKER_PLACEHOLDER}
       readOnly={readOnly || disabled}
-      // Needed once there's a list to pick from (validateCalendarService)
-      required={weekly.source !== 'none'}
       showError={showError}
       value={value ?? undefined}
     />
