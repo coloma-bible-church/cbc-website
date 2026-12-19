@@ -142,8 +142,8 @@ export const AboutPage: GlobalConfig = {
                   },
                 },
                 {
-                  // Rows saved while it was required keep their names. A later release empties
-                  // those that match their service's, once no build that needs them is live.
+                  // Rows saved while it was required had names; the migration
+                  // 20261219_132856_about_service_names emptied those that matched their service's
                   name: 'name',
                   type: 'text',
                   label: 'Name on the About page',
