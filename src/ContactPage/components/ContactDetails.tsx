@@ -31,7 +31,7 @@ export const ContactDetails: React.FC<{
   const hasAddress = addressLines.length > 0
 
   return (
-    <Section aria-label="How to reach us" band="off-white" className="scroll-mt-20" id="contact">
+    <Section aria-label="How to reach us" band="off-white" id="contact">
       {(intro.length > 0 || note.length > 0) && (
         <div className="mb-10 max-w-[42.25rem] lg:mb-14">
           {intro.map((text, index) => (

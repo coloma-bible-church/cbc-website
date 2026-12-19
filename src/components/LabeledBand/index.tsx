@@ -49,7 +49,7 @@ export const LabeledBand: React.FC<LabeledBandProps> = ({
   <Section
     aria-labelledby={`${id}-heading`}
     band={band}
-    className={cn('scroll-mt-20 py-12 lg:py-[3.125rem]', className)}
+    className={cn('py-12 lg:py-[3.125rem]', className)}
     contained={false}
     id={id}
     spaced={false}

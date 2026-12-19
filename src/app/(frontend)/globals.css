@@ -254,6 +254,10 @@
   html {
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
+    /* Whatever the keyboard goes to, and wherever a link to #somewhere lands, scrolls clear of the
+       header, which stays at the top as the page scrolls, with room for the focus outline (3px, 3px
+       out). Don't add a scroll-mt-* for the header too: the two add up. */
+    scroll-padding-top: calc(var(--header-height) + 0.5rem);
   }
 
   body {
@@ -335,6 +339,47 @@
   --focus-ring: #ffffff;
 }
 
+/*
+ * Windows' high contrast mode draws the page in the theme's colors but leaves the logo, an image,
+ * as it is: the navy one was lost on a black theme, and the white one, over a hero, on a white
+ * theme. The header gets the theme's background, a line under it where the pill's shadow was (the
+ * theme takes shadows away), and the logo that shows on it: navy on a light theme, white on a dark
+ * one (below). The second selector is the hero's, above, which would win otherwise.
+ *
+ * A logo on its own (Logo's data-logo), with no other to swap to, is drawn black on a light theme
+ * (the menu's white one) and white on a dark one (the footer's navy one).
+ */
+@media (forced-colors: active) {
+  .site-header,
+  :root:has([data-header-overlay]) .site-header[data-scrolled='false'] {
+    background: Canvas;
+    --header-white-logo: 0;
+  }
+
+  .site-header {
+    border-bottom: 1px solid CanvasText;
+  }
+
+  img[data-logo='white'] {
+    filter: brightness(0);
+  }
+}
+
+@media (forced-colors: active) and (prefers-color-scheme: dark) {
+  .site-header,
+  :root:has([data-header-overlay]) .site-header[data-scrolled='false'] {
+    --header-white-logo: 1;
+  }
+
+  img[data-logo='white'] {
+    filter: none;
+  }
+
+  img[data-logo='navy'] {
+    filter: brightness(0) invert(1);
+  }
+}
+
 /* Until the page has loaded (data-animate, set by src/Header), the header changes at once, without
    fading or shrinking: a page reloaded halfway down starts as the pill (src/Header/scrollState.ts) */
 .site-header:not([data-animate]),
@@ -354,13 +399,16 @@
 
 /*
  * The sermon player's seek slider (src/components/Sermons/SermonControls.tsx), a native range input:
- * a thin track in the text's color, faint, filled in the orange as far as it's played (--played,
+ * a thin track in the text's color, softened, filled in the orange as far as it's played (--played,
  * which the input sets), with an orange thumb. Each browser draws a slider's parts its own way, so
  * each is styled. The input is 24px tall, so it's easy to grab; the outline shows on focus as on
  * anything else (:focus-visible, above), but inside it (below).
  */
 .seek-slider {
-  --track: color-mix(in srgb, currentColor 25%, transparent);
+  /* At 60%, the track is at least 3:1 on its background, as a control's parts need: about 3.9:1 for
+     navy on the player's white (3.8:1 on off-white), and 5.8:1 for white on the navy now-playing
+     bar. At 25% it was 1.6:1 and 2.2:1, too faint to see where the track ends. */
+  --track: color-mix(in srgb, currentColor 60%, transparent);
   appearance: none;
   height: 1.5rem;
   /* So the thumb stays inside its focus outline (below), even at either end */
