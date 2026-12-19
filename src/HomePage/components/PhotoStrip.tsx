@@ -3,6 +3,7 @@ import React from 'react'
 import { PhotoImage } from '@/components/PhotoImage'
 import type { Photo } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
+import { ScrollRow } from './ScrollRow'
 
 /**
  * How wide each photo is drawn, for the browser to fetch a copy at least that wide: a little wider
@@ -21,14 +22,11 @@ export const PhotoStrip: React.FC<{ photos: Photo[] }> = ({ photos }) => {
   if (shown.length === 0) return null
   return (
     <div className="band-off-white bg-white py-5 lg:py-6">
-      <div
-        aria-label="Photos"
+      <ScrollRow
+        label="Photos"
         className={cn(
           'flex snap-x snap-mandatory justify-center-safe gap-4 overflow-x-auto px-2 [scroll-padding-inline:0.5rem] [--gap:1rem] md:snap-none md:overflow-visible md:px-4 lg:gap-(--gap) lg:px-[1.8125rem] lg:[--gap:2.375rem]',
         )}
-        role="region"
-        // Only a row that overflows a phone's width needs the keyboard to scroll it
-        tabIndex={shown.length > 2 ? 0 : undefined}
       >
         {shown.map((photo, index) => (
           <div
@@ -38,7 +36,7 @@ export const PhotoStrip: React.FC<{ photos: Photo[] }> = ({ photos }) => {
             <PhotoImage photo={photo} sizes={PHOTO_SIZES} />
           </div>
         ))}
-      </div>
+      </ScrollRow>
     </div>
   )
 }

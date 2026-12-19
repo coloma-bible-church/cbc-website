@@ -1,0 +1,50 @@
+@import '@payloadcms/ui/scss';
+
+// One box per role, wrapping rather than clipping, with room for larger text and spacing
+.roles-field {
+  border: 0;
+  margin: 0 0 base(1);
+  min-width: 0;
+  padding: 0;
+
+  &__legend {
+    color: var(--theme-text);
+    font-weight: 600;
+    margin: 0 0 base(0.4);
+    padding: 0;
+  }
+
+  &__options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: base(0.25) base(1);
+  }
+
+  // The whole row is the target, at least 24px square (44px at a glance on touch screens)
+  &__option {
+    align-items: center;
+    cursor: pointer;
+    display: inline-flex;
+    gap: base(0.4);
+    min-height: 44px;
+    overflow-wrap: anywhere;
+
+    & input {
+      accent-color: var(--theme-elevation-800);
+      flex: none;
+      height: 24px;
+      margin: 0;
+      width: 24px;
+    }
+
+    & input:disabled,
+    & input:disabled + span {
+      cursor: not-allowed;
+    }
+
+    & input:focus-visible {
+      outline: 2px solid var(--theme-text);
+      outline-offset: 2px;
+    }
+  }
+}

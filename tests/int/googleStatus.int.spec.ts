@@ -290,3 +290,18 @@ describe('when the weekly snapshot is taken', () => {
     expect(Bulletins.admin?.description).toContain(`Every Sunday ${SNAPSHOT_WINDOW} the website`)
   })
 })
+
+describe('the check above the list of bulletins', () => {
+  it('is a section headed under the list’s h1, for screen readers’ heading navigation', async () => {
+    const { GoogleStatus } = await import('@/collections/Bulletins/GoogleStatus')
+    const payload = {
+      find: () => Promise.reject(new Error('No database here')),
+    } as unknown as Payload
+    const user = { id: 1, roles: ['office'], collection: 'users' } as never
+    const html = renderToStaticMarkup((await GoogleStatus({ payload, user }))!)
+    expect(html).toMatch(/^<section aria-labelledby="google-status-heading" [^>]*>/)
+    expect(html).toContain(
+      '<h2 class="google-status__heading" id="google-status-heading">Weekly bulletin and Google</h2>',
+    )
+  })
+})

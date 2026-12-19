@@ -57,7 +57,7 @@ export async function RecentActivity({
   const { globals } = payload.config
   return (
     <section className={baseClass}>
-      <h3 className={`${baseClass}__heading`}>Recent activity</h3>
+      <h2 className={`${baseClass}__heading`}>Recent activity</h2>
       {entries.length ? (
         <ol className={`${baseClass}__list`}>
           {entries.map((entry) => {

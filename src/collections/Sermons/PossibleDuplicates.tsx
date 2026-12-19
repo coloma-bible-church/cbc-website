@@ -75,7 +75,7 @@ export function PossibleDuplicates() {
       </div>
       {count > 0 && (
         <div className={baseClass}>
-          <h3 className={`${baseClass}__heading`}>Possible duplicates</h3>
+          <h2 className={`${baseClass}__heading`}>Possible duplicates</h2>
           <ul className={`${baseClass}__list`}>
             {duplicates.map((sermon) => (
               <li key={sermon.id}>

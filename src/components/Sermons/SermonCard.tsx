@@ -1,5 +1,5 @@
 import Link from '@/components/Link'
-import React, { Fragment } from 'react'
+import React from 'react'
 
 import type { SermonListItem } from '@/sermons/queries'
 import {
@@ -12,26 +12,11 @@ import {
 } from '@/sermons/urls'
 import { curlyQuotes } from '@/utilities/typography'
 import { cn } from '@/utilities/ui'
+import { dotted } from './Dot'
 import { DownloadAudioLink } from './DownloadAudioLink'
 import { formatSermonDay, serviceLabel } from './format'
 import { SermonPlayButton } from './SermonPlayButton'
 import { SermonTimeLeft } from './SermonTimeLeft'
-
-/**
- * Joins the parts of a line with a dot that screen readers skip. A narrow line breaks after a dot,
- * never before one, and never before the last part, so it can't end up alone on a line ("45 min").
- */
-export const dotted = (parts: React.ReactNode[]) => {
-  const shown = parts.filter(Boolean)
-  return shown.map((part, index) => (
-    <Fragment key={index}>
-      {index > 0 && (
-        <span aria-hidden="true">{index === shown.length - 1 ? '\u00a0·\u00a0' : '\u00a0· '}</span>
-      )}
-      {part}
-    </Fragment>
-  ))
-}
 
 /**
  * How a card looks: `list` in the sermon lists; `featured`, the Sermons page's "Latest Sermon" on
@@ -76,7 +61,11 @@ export const SermonCard: React.FC<{
     </time>,
     // "Other" isn't shown, so it isn't linked either
     service && serviceLabel(service) && (
-      <Link key="service" className="whitespace-nowrap hover:underline" href={servicePath(service)}>
+      <Link
+        key="service"
+        className="whitespace-nowrap underline hover:no-underline"
+        href={servicePath(service)}
+      >
         {serviceLabel(service)}
       </Link>
     ),
@@ -102,7 +91,7 @@ export const SermonCard: React.FC<{
   const about = dotted([
     sermon.passageLabel,
     series && (
-      <Link key="series" className="hover:underline" href={seriesPath(series)}>
+      <Link key="series" className="underline hover:no-underline" href={seriesPath(series)}>
         {curlyQuotes(series.title)}
       </Link>
     ),
