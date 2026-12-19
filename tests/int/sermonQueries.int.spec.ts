@@ -12,6 +12,7 @@ import {
   type MockInstance,
 } from 'vitest'
 
+import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon, User } from '@/payload-types'
 import type { Passage } from '@/sermons/bible'
 import { kebab, sermonSlug } from '@/sermons/services'
@@ -452,7 +453,7 @@ describe('findSermons paging', () => {
       draft: false,
       overrideAccess: false,
       pagination: false,
-      sort: '-date',
+      sort: ['-date', '-id'],
       where: { and: [{ chapterKeys: { equals: 43003 } }] },
     })
     expect(find.mock.calls[1][0]).toMatchObject({
@@ -471,8 +472,8 @@ describe('findSermons paging', () => {
     const { payload, find } = fakePayload(sermons)
     await search(payload, { q: 'John 3:16', sort: 'oldest' })
     expect(find).toHaveBeenCalledTimes(2)
-    expect(find.mock.calls[0][0]).toMatchObject({ pagination: false, sort: 'date' })
-    expect(find.mock.calls[1][0]).toMatchObject({ depth: 1, sort: 'date' })
+    expect(find.mock.calls[0][0]).toMatchObject({ pagination: false, sort: ['date', 'id'] })
+    expect(find.mock.calls[1][0]).toMatchObject({ depth: 1, sort: ['date', 'id'] })
   })
 
   it("doesn't fetch a page past the end", async () => {
@@ -495,13 +496,13 @@ describe('findSermons paging', () => {
         limit: 20,
         overrideAccess: false,
         page: 2,
-        sort: '-date',
+        sort: ['-date', '-id'],
         where: { and: [{ bookKeys: { equals: 43 } }, { speaker: { equals: 5 } }] },
       },
     ])
 
     await search(payload, { speaker: 'pat', sort: 'oldest' })
-    expect(find.mock.calls[1]).toMatchObject([{ page: 1, sort: 'date' }])
+    expect(find.mock.calls[1]).toMatchObject([{ page: 1, sort: ['date', 'id'] }])
   })
 
   it('finds nothing for an unknown speaker or series, without asking the database', async () => {
@@ -671,7 +672,8 @@ describe('sermon queries on a database', () => {
   let facets: SermonFacets
   const slugs: Record<string, string> = {}
   const ids: Record<string, number> = {}
-  const context = { disableRevalidate: true }
+  // The times as given: one is off its service's time, as a sermon timed by hand before can be
+  const context = { disableRevalidate: true, [KEEP_SERMON_TIME]: true }
   // Drafts are only read for a signed-in user
   let editor: User
 

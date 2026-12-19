@@ -1,4 +1,4 @@
-import type { StaticImageData } from 'next/image'
+import type { BuiltInPhoto } from '@/utilities/mediaPhoto'
 
 import coffee from './community-coffee.jpg'
 import bibleStudy from './community-bible-study.jpg'
@@ -7,19 +7,11 @@ import pews from './community-pews.jpg'
 import hero from './hero.jpg'
 import whatToExpect from './what-to-expect.jpg'
 
-export type HomePhoto = {
-  image: StaticImageData
-  /** Empty means decorative. */
-  alt: string
-  /** CSS object-position, used when the photo is cropped to fit. */
-  position: string
-}
-
 /** Built-in photos, used until an editor chooses their own. Credits are in credits.ts. */
 export const HOME_PHOTOS: {
-  hero: HomePhoto
-  whatToExpect: HomePhoto
-  community: [HomePhoto, HomePhoto, HomePhoto, HomePhoto]
+  hero: BuiltInPhoto
+  whatToExpect: BuiltInPhoto
+  community: [BuiltInPhoto, BuiltInPhoto, BuiltInPhoto, BuiltInPhoto]
 } = {
   hero: { image: hero, alt: '', position: '50% 55%' },
   whatToExpect: {

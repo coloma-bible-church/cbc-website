@@ -1,9 +1,8 @@
 import React from 'react'
 
-import { cn } from '@/utilities/ui'
-
+import { PhotoImage } from '@/components/PhotoImage'
 import type { Photo } from '@/utilities/mediaPhoto'
-import { PhotoImage } from './PhotoImage'
+import { cn } from '@/utilities/ui'
 
 /**
  * How wide each photo is drawn, for the browser to fetch a copy at least that wide: a little wider

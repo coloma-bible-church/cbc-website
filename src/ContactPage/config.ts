@@ -53,19 +53,20 @@ export const ContactPage: GlobalConfig = {
               defaultValue: CONTACT_DEFAULTS.body.intro,
               admin: {
                 description:
-                  'A sentence or two welcoming people. A blank line starts a new paragraph.',
+                  'Optional. A sentence or two welcoming people. A blank line starts a new ' +
+                  'paragraph.',
               },
             },
             {
               name: 'note',
               type: 'textarea',
-              label: 'Note (optional)',
+              label: 'Note',
               maxLength: 300,
               defaultValue: CONTACT_DEFAULTS.body.note,
               admin: {
                 description:
-                  'Shown in a highlighted box under the introduction, for something people ' +
-                  'should notice, like how to reach the pastor. Leave empty to show no box.',
+                  'Optional. Shown in a highlighted box under the introduction, for something ' +
+                  'people should notice, like how to reach the pastor. Leave empty to show no box.',
               },
             },
           ],

@@ -1,10 +1,9 @@
 import React from 'react'
 
+import { ButtonLink } from '@/components/ButtonLink'
+import { toLink } from '@/components/ButtonLink/toLink'
 import { CtaBand } from '@/components/CtaBand'
-import { ButtonLink } from '@/HomePage/components/ButtonLink'
 import type { InvitationBlock as InvitationFields } from '@/payload-types'
-
-import { toLink } from '../links'
 
 /** The navy band with a heading and one button, as at the bottom of the About page */
 export const InvitationBlock: React.FC<{ block: InvitationFields; id: string }> = ({

@@ -3,10 +3,9 @@
 // ever see this, never Payload, except the newest sermon, which is passed as the sermon lists have
 // it (SermonListItem) so SermonCard draws it the same way as the Sermons page's Latest Sermon.
 import type { BulletinPreview } from '@/bulletins/queries'
+import type { ButtonLinkData } from '@/components/ButtonLink/toLink'
 import type { SermonListItem } from '@/sermons/queries'
 import type { Photo } from '@/utilities/mediaPhoto'
-
-export type HomeLink = { label: string; href: string }
 
 /** "Sun. Morning", "11:00 am" */
 export type HomeServiceTime = { name: string; time: string }
@@ -34,14 +33,14 @@ export type HomeSermon = SermonListItem | null
 export type HomeHymn = { title: string; youtubeUrl?: string }
 
 export type HomeContent = {
-  hero: { heading: string; photo: Photo; buttons: HomeLink[] }
+  hero: { heading: string; photo: Photo; buttons: ButtonLinkData[] }
   serviceTimes: HomeServiceTime[]
   mission: string
   whatToExpect: {
     heading: string
     intro: string
     items: string[]
-    button?: HomeLink
+    button?: ButtonLinkData
     photo: Photo
   }
   community: { heading: string; text: string; photos: Photo[] }

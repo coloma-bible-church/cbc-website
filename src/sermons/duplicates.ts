@@ -1,8 +1,8 @@
 import type { PayloadRequest, Where } from 'payload'
 
 import type { Sermon, SermonAudio } from '@/payload-types'
+import { addDays, fromLocal, fullDate, localDate } from '@/utilities/churchTime'
 import { passageRange, type Passage } from './bible'
-import { addDays, fromLocal, localDate, TIME_ZONE } from './services'
 
 // Spotting sermons entered twice. The old site had some: two entries sharing one recording, one
 // sermon uploaded as two files, one re-entered on the Wednesday after. The sermon editor warns
@@ -57,11 +57,9 @@ export const localDays = (first: string, last: string) => ({
   less_than: fromLocal(addDays(last, 1), '00:00').toISOString(),
 })
 
-const fullDate = new Intl.DateTimeFormat('en-US', { dateStyle: 'full', timeZone: TIME_ZONE })
-
 /** “Grace” (Sunday, January 7, 2024): a sermon as an error message names it */
 export const describeSermon = ({ title, date }: Pick<Sermon, 'title' | 'date'>) =>
-  `“${title}” (${fullDate.format(new Date(date))})`
+  `“${title}” (${fullDate(date)})`
 
 const NUMBER = String.raw`(?:\d+|[ivx]+|one|two|three|four|five|six|seven|eight|nine|ten)`
 const PART = new RegExp(String.raw`\b(?:part|pt)\.?\s*${NUMBER}\b`, 'g')

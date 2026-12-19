@@ -3,9 +3,7 @@
  * values in the admin, and what visitors see before the first publish. No Payload here, so the
  * frontend and the tests can use it.
  */
-
-/** A button: the words on it, and the address it goes to */
-export type SiteLinkValue = { label: string; url: string }
+import type { SiteLinkValue } from '@/components/ButtonLink/toLink'
 
 export const HOME_DEFAULTS = {
   hero: {

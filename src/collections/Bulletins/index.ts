@@ -1,6 +1,4 @@
 import type {
-  CollectionAfterChangeHook,
-  CollectionAfterDeleteHook,
   CollectionBeforeChangeHook,
   CollectionBeforeOperationHook,
   CollectionConfig,
@@ -10,7 +8,6 @@ import type {
   FieldHook,
 } from 'payload'
 
-import { revalidateTag } from 'next/cache'
 import path from 'path'
 import { date } from 'payload/shared'
 import { fileURLToPath } from 'url'
@@ -30,7 +27,7 @@ import {
 } from '../../bulletins/sunday'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import type { Bulletin } from '../../payload-types'
-import { BULLETINS_TAG } from '../../utilities/cacheTags'
+import { BULLETINS_TAG, expireTags } from '../../utilities/cacheTags'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -141,19 +138,8 @@ const PREVIEW_STATE_FIELDS: Field[] = [
   },
 ]
 
-const revalidateBulletins: CollectionAfterChangeHook<Bulletin> = ({ doc, req: { context } }) => {
-  if (!context.disableRevalidate) revalidateTag(BULLETINS_TAG, { expire: 0 })
-  return doc
-}
-
-const revalidateDeletedBulletin: CollectionAfterDeleteHook<Bulletin> = ({
-  doc,
-  req: { context },
-}) => {
-  // Gone at once, not on the next visit but one
-  if (!context.disableRevalidate) revalidateTag(BULLETINS_TAG, { expire: 0 })
-  return doc
-}
+// A bulletin saved shows, and one deleted is gone, at once: not on the next visit but one
+const revalidateBulletins = expireTags(BULLETINS_TAG)
 
 /**
  * The weekly bulletin, as a PDF for each Sunday. The live bulletin is a Google Doc the church
@@ -252,7 +238,7 @@ export const Bulletins: CollectionConfig<'bulletins'> = {
     beforeOperation: [capPublicReads(), nameTheFile],
     beforeChange: [deriveFields, markPreviewDue],
     afterChange: [revalidateBulletins, schedulePreview],
-    afterDelete: [revalidateDeletedBulletin, deletePreview],
+    afterDelete: [revalidateBulletins, deletePreview],
   },
   upload: {
     mimeTypes: ['application/pdf'],

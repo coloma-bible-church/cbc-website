@@ -1,4 +1,4 @@
-// Photos and paragraphs as the fixed pages' sections take them. No Payload here.
+// Photos as the pages' sections take them: from Media, or built into the site. No Payload here.
 import type { StaticImageData } from 'next/image'
 
 import type { Media } from '@/payload-types'
@@ -12,6 +12,23 @@ export type Photo = {
   position?: string
 }
 
+/** A photo built into the site (each page's images/index.ts), used until an editor chooses one */
+export type BuiltInPhoto = {
+  image: StaticImageData
+  /** What it shows; empty means decorative */
+  alt: string
+  /** Where to crop it to fit, as CSS object-position: "50% 30%" */
+  position: string
+}
+
+/** Where a built-in photo came from (each page's images/credits.ts, keyed by file name) */
+export type PhotoCredit = {
+  photographer: string
+  pageUrl: string
+  license: string
+  downloaded: string
+}
+
 /** "50% 30%": where a photo's focal point is, for object-position */
 export const focalPoint = (media: Media) =>
   media.focalX != null && media.focalY != null ? `${media.focalX}% ${media.focalY}%` : undefined
@@ -22,10 +39,3 @@ export function mediaPhoto(value: number | Media | null | undefined): Photo | un
   if (value.mimeType && !value.mimeType.startsWith('image/')) return undefined
   return { media: value, alt: value.alt?.trim() ?? '', position: focalPoint(value) }
 }
-
-/** A blank line starts a new paragraph */
-export const paragraphsOf = (text: string | null | undefined): string[] =>
-  (text ?? '')
-    .split(/\n\s*\n/)
-    .map((paragraph) => paragraph.replace(/\s*\n\s*/g, ' ').trim())
-    .filter(Boolean)

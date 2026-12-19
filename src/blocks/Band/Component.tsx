@@ -1,9 +1,9 @@
 import React from 'react'
 
 import { LABELED_COLUMN, LabeledBand } from '@/components/LabeledBand'
+import { Paragraphs } from '@/components/Paragraphs'
 import { Section } from '@/components/Section'
 import type { BandBlock as BandFields } from '@/payload-types'
-import { paragraphsOf } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
 
 // The words as the About page's WHY and WHO bands have them. On orange they're bold, so white on
@@ -22,11 +22,7 @@ export const BandBlock: React.FC<{ block: BandFields; id: string }> = ({ block, 
   const label = block.label?.trim()
   const heading = block.heading?.trim()
   const words = (
-    <div className={cn('max-w-[42.25rem] space-y-4', TEXT_CLASS[block.color])}>
-      {paragraphsOf(block.text).map((paragraph, index) => (
-        <p key={index}>{paragraph}</p>
-      ))}
-    </div>
+    <Paragraphs className={cn('max-w-[42.25rem]', TEXT_CLASS[block.color])} text={block.text} />
   )
 
   if (label) {

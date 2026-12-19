@@ -2,9 +2,9 @@ import React from 'react'
 
 import { Accordion } from '@/components/Accordion'
 import { LABELED_COLUMN } from '@/components/LabeledBand'
+import { Paragraphs } from '@/components/Paragraphs'
 import { Section } from '@/components/Section'
 import type { QuestionsBlock as QuestionsFields } from '@/payload-types'
-import { paragraphsOf } from '@/utilities/mediaPhoto'
 
 /** Questions that each open to show their answer, on light gray, as What we believe on About */
 export const QuestionsBlock: React.FC<{ block: QuestionsFields; id: string }> = ({ block, id }) => {
@@ -28,9 +28,8 @@ export const QuestionsBlock: React.FC<{ block: QuestionsFields; id: string }> = 
         <div className="space-y-[0.6875rem] lg:space-y-[1.1875rem]">
           {(block.items ?? []).map((item, index) => (
             <Accordion key={item.id ?? index} title={item.title}>
-              {paragraphsOf(item.text).map((paragraph, i) => (
-                <p key={i}>{paragraph}</p>
-              ))}
+              {/* The Accordion's line height for its paragraphs, which here are a level down */}
+              <Paragraphs className="leading-[1.6]" text={item.text} />
             </Accordion>
           ))}
         </div>

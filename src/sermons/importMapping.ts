@@ -6,6 +6,7 @@ import type { RequestContext } from 'payload'
 
 import { ACTIVITY_ACTOR } from '@/activity/context'
 import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplicates'
+import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon } from '@/payload-types'
 import { findBook, type Passage } from './bible'
 import { recordingDate } from './recordingDate'
@@ -284,7 +285,8 @@ export function unusedRecordings(
 /**
  * The context the import writes with. Revalidation needs Next.js; the site picks up imported
  * sermons when it's next built or revalidated. The duplicate checks would turn away the old site's
- * duplicates, which the import keeps so editors can see and settle them. The activity log names it.
+ * duplicates, which the import keeps so editors can see and settle them. Its dates are kept as
+ * sermonDates times them, a minute apart where several share a service. The activity log names it.
  *
  * A new one for each write: a Local API call given no req uses the context object it's passed as
  * its own, and the write's hooks note things in it, which a later write given the same object
@@ -293,6 +295,7 @@ export function unusedRecordings(
 export const importContext = (): RequestContext => ({
   disableRevalidate: true,
   [SKIP_DUPLICATE_CHECKS]: true,
+  [KEEP_SERMON_TIME]: true,
   [ACTIVITY_ACTOR]: 'the sermon import',
 })
 

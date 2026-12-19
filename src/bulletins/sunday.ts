@@ -1,7 +1,16 @@
 // Which Sunday a bulletin is for, and when the weekly snapshot is taken, always in Coloma's time.
 // The server runs in UTC, so nothing here uses the computer's own time zone.
 
-import { TIME_ZONE, addDays, fromLocal, localDate } from '@/sermons/services'
+import {
+  TIME_ZONE,
+  WEEKDAYS,
+  addDays,
+  dayOf,
+  fromLocal,
+  fullDate,
+  localDate,
+  weekdayIndex,
+} from '@/utilities/churchTime'
 import { formatTimeOfDay } from '@/utilities/clock'
 
 /**
@@ -22,8 +31,6 @@ export const SNAPSHOT_UNTIL = '12:00'
  */
 export const SNAPSHOT_WINDOW = `between ${formatTimeOfDay(SNAPSHOT_FROM)} and ${formatTimeOfDay(SNAPSHOT_UNTIL)}`
 
-const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-
 /** The stored value for a Sunday given as YYYY-MM-DD: noon in Coloma, as an ISO time */
 export function sundayValue(day: string): string {
   return fromLocal(day, SUNDAY_TIME).toISOString()
@@ -33,10 +40,7 @@ export function sundayValue(day: string): string {
  * The calendar day, YYYY-MM-DD, a stored or picked date is on in Coloma. A bare YYYY-MM-DD is
  * that day. Payload's date picker sends noon UTC of the day picked, which is the same day here.
  */
-export function sundayDay(value: Date | string): string {
-  if (typeof value === 'string' && DAY_PATTERN.test(value)) return value
-  return localDate(value)
-}
+export const sundayDay = (value: Date | string): string => dayOf(value)
 
 /** The whole of a day in Coloma, for finding a stored Sunday whatever its time */
 export function dayRange(day: string): { from: string; to: string } {
@@ -46,22 +50,11 @@ export function dayRange(day: string): { from: string; to: string } {
   }
 }
 
-const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'long', timeZone: 'UTC' })
-const titleFormat = new Intl.DateTimeFormat('en-US', {
-  weekday: 'long',
-  month: 'long',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: 'UTC',
-})
-// A YYYY-MM-DD as an instant on that UTC day, to format the day itself
-const asUTC = (day: string) => new Date(`${day}T12:00:00Z`)
-
 /** The day of the week of a YYYY-MM-DD: "Sunday" */
-export const weekdayOf = (day: string): string => weekdayFormat.format(asUTC(day))
+export const weekdayOf = (day: string): string => WEEKDAYS[weekdayIndex(day)]
 
 /** What a bulletin is called: "Sunday, December 13, 2026" */
-export const bulletinTitle = (day: string): string => titleFormat.format(asUTC(day))
+export const bulletinTitle = (day: string): string => fullDate(day)
 
 /**
  * The name a bulletin's PDF is saved under: 2026-12-13-bulletin.pdf. Not ending in the date:
@@ -95,7 +88,7 @@ export function snapshotSunday(now: Date): string | null {
  */
 export function lastSnapshotSunday(now: Date): string {
   const today = localDate(now)
-  const daysSinceSunday = asUTC(today).getUTCDay()
+  const daysSinceSunday = weekdayIndex(today)
   if (daysSinceSunday === 0 && clockFormat.format(now) >= SNAPSHOT_UNTIL) return today
   return addDays(today, -(daysSinceSunday || 7))
 }

@@ -137,6 +137,8 @@ export const Media: CollectionConfig = {
     pasteURL: { allowList: [] },
     adminThumbnail: 'thumbnail',
     focalPoint: true,
+    // The copies pages choose from are listed in src/media/publicUrl.ts (SAME_SHAPE). Photos
+    // stored before a copy was added get it from scripts/regenerate-media-copies.ts.
     imageSizes: [
       {
         name: 'thumbnail',
@@ -156,8 +158,19 @@ export const Media: CollectionConfig = {
         width: 900,
       },
       {
+        // For a photo across a phone (about 400 CSS pixels, at 2.6 to 3 screen pixels each), which
+        // took the 1400 copy before
+        name: 'w1200',
+        width: 1200,
+      },
+      {
         name: 'large',
         width: 1400,
+      },
+      {
+        // For a photo across a 1440-pixel-wide screen, which took the 1920 copy before
+        name: 'w1600',
+        width: 1600,
       },
       {
         name: 'xlarge',

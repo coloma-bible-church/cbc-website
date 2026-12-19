@@ -3,16 +3,16 @@ import { draftMode } from 'next/headers'
 import { getPayload } from 'payload'
 import React from 'react'
 
+import { ButtonLink } from '@/components/ButtonLink'
 import { CtaBand } from '@/components/CtaBand'
 import { LabeledBand } from '@/components/LabeledBand'
 import { LivePreviewListener } from '@/components/LivePreviewListener'
 import { Paragraphs } from '@/components/Paragraphs'
-import { ButtonLink } from '@/HomePage/components/ButtonLink'
+import { PhotoRows } from '@/components/PhotoRows'
 import { getPreviewUser } from '@/utilities/drafts'
 
 import { AboutHero } from './components/AboutHero'
 import { BeliefsBand } from './components/BeliefsBand'
-import { ServiceRows } from './components/ServiceRows'
 import { getAboutContent } from './data'
 import { ABOUT_PHOTOS } from './images'
 import type { AboutContent } from './types'
@@ -34,7 +34,8 @@ export const AboutSections: React.FC<{ content: AboutContent }> = ({ content }) 
         text={content.who}
       />
     </LabeledBand>
-    <ServiceRows services={content.services} />
+    {/* SERVICES: a row for each regular service, with its photo; /about#services comes here */}
+    <PhotoRows heading="Services" id="services" rows={content.services} />
     <BeliefsBand beliefs={content.beliefs} constitution={content.constitution} />
     <CtaBand heading={content.cta.heading}>
       {/* As wide as the Read Our Constitution buttons, as designed */}

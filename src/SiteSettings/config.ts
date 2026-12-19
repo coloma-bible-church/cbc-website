@@ -114,8 +114,8 @@ export const SiteSettings: GlobalConfig = {
               admin: {
                 placeholder: 'Sun. Morning',
                 description:
-                  'For small spaces, like the service times at the top of the home page. Leave ' +
-                  'empty to use the name.',
+                  'Optional. For small spaces, like the service times at the top of the home ' +
+                  'page. Leave empty to use the name.',
                 width: '25%',
               },
             },
@@ -211,7 +211,8 @@ export const SiteSettings: GlobalConfig = {
           defaultValue: DEFAULT_PHONE,
           validate: validatePhone,
           admin: {
-            description: 'Shown as you write it. On a phone, tapping it calls the church.',
+            description:
+              'Optional. Shown as you write it. On a phone, tapping it calls the church.',
             width: '50%',
           },
         },
@@ -221,7 +222,7 @@ export const SiteSettings: GlobalConfig = {
           label: 'Email address',
           defaultValue: DEFAULT_EMAIL,
           admin: {
-            description: 'Where visitors can write to the church.',
+            description: 'Optional. Where visitors can write to the church.',
             width: '50%',
           },
         },
@@ -237,9 +238,9 @@ export const SiteSettings: GlobalConfig = {
       access: { read: adminsFieldLevel, update: adminsFieldLevel },
       admin: {
         description:
-          'The one email address that each message sent from the Contact page’s form is ' +
-          `emailed to. Leave empty to use ${DEFAULT_MESSAGE_RECIPIENT}. Every message is also ` +
-          'kept under Messages. Only admins see this.',
+          'Optional. The one email address that each message sent from the Contact page’s ' +
+          `form is emailed to. Leave empty to use ${DEFAULT_MESSAGE_RECIPIENT}. Every message ` +
+          'is also kept under Messages. Only admins see this.',
       },
     },
   ],

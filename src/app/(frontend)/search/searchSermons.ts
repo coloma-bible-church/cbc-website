@@ -1,6 +1,5 @@
 import type { Payload } from 'payload'
 
-import { normalizeSearchText } from '@/collections/Sermons/hooks/deriveSermonFields'
 import {
   findSermons,
   getSermonFacets,
@@ -10,6 +9,7 @@ import {
   type SermonQuery,
   type SermonResults,
 } from '@/sermons/queries'
+import { normalizeSearchText } from '@/sermons/searchText'
 
 // The site search shows the best few of each; the sermon list has the rest, newest first. The
 // sermons fill two columns on a desktop (SermonList), so an even number of them.

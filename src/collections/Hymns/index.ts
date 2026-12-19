@@ -63,7 +63,7 @@ export const Hymns: CollectionConfig<'hymns'> = {
     {
       name: 'youtubeUrl',
       type: 'text',
-      label: 'YouTube link (optional)',
+      label: 'YouTube link',
       validate: validateYouTubeUrl,
       hooks: {
         beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
@@ -71,8 +71,8 @@ export const Hymns: CollectionConfig<'hymns'> = {
       admin: {
         placeholder: 'https://www.youtube.com/watch?v=…',
         description:
-          'A recording of the hymn on YouTube. Leave empty if there isn’t one: the title then ' +
-          'shows without a link.',
+          'Optional. A recording of the hymn on YouTube. Leave empty if there isn’t one: the ' +
+          'title then shows without a link.',
       },
     },
     {

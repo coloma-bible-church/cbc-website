@@ -5,7 +5,7 @@ import React, { useEffect, useRef, useState } from 'react'
 
 import { canEdit } from '@/access/roles'
 import type { User } from '@/payload-types'
-import { TIME_ZONE } from '@/sermons/services'
+import { shortDate } from '@/utilities/churchTime'
 
 import './index.scss'
 
@@ -19,13 +19,6 @@ type Mismatch = {
   soundsLike: string
   score: number
 }
-
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: TIME_ZONE,
-})
 
 const baseClass = 'voice-check'
 
@@ -116,8 +109,7 @@ function SpeakerCheck() {
                 <a href={formatAdminURL({ adminRoute, path: `/collections/sermons/${m.id}` })}>
                   {m.title}
                 </a>{' '}
-                ({dateFormat.format(new Date(m.date))}): given as {m.speaker}, sounds like{' '}
-                {m.soundsLike}
+                ({shortDate(m.date)}): given as {m.speaker}, sounds like {m.soundsLike}
                 <Button
                   buttonStyle="pill"
                   className={`${baseClass}__confirm`}

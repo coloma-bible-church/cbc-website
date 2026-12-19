@@ -3,7 +3,7 @@
 import type { Payload, TypedUser } from 'payload'
 
 import { getLatestBulletin, type BulletinSummary } from '@/bulletins/queries'
-import { bulletinTitle } from '@/bulletins/sunday'
+import { toLink, toLinks } from '@/components/ButtonLink/toLink'
 import { getNewestHymns, type NewHymn } from '@/hymns/queries'
 import { isYouTubeUrl } from '@/hymns/youtube'
 import type { HomePage, SiteSetting } from '@/payload-types'
@@ -15,7 +15,7 @@ import { cachedPageGlobal, findPageGlobal } from '@/utilities/pageGlobal'
 import { payloadClient } from '@/utilities/payloadClient'
 import { curlyQuotes } from '@/utilities/typography'
 import { HOME_DEFAULTS } from './defaults'
-import type { HomeBulletin, HomeContent, HomeHymn, HomeLink, HomeServiceTime } from './types'
+import type { HomeBulletin, HomeContent, HomeHymn, HomeServiceTime } from './types'
 
 /** The Home page global's own fields, as saved or as on a new site */
 export type HomePageFields = Pick<
@@ -64,12 +64,6 @@ export function withHomeDefaults(doc: Partial<HomePage> | null | undefined): Hom
   }
 }
 
-/** The links an editor filled in; a half-written one in a draft is left out */
-const links = (rows: { label?: string | null; url?: string | null }[] | null | undefined) =>
-  (rows ?? []).flatMap(({ label, url }): HomeLink[] =>
-    label?.trim() && url?.trim() ? [{ label: label.trim(), href: url.trim() }] : [],
-  )
-
 /** Site settings' services, in their order: short names and times as the home page shows them */
 export function homeServiceTimes(settings: Partial<SiteSetting> | null | undefined) {
   return (settings?.serviceTimes ?? []).flatMap((service): HomeServiceTime[] => {
@@ -82,7 +76,7 @@ export function homeServiceTimes(settings: Partial<SiteSetting> | null | undefin
 export function toHomeBulletin(bulletin: BulletinSummary | null | undefined): HomeBulletin {
   if (!bulletin?.url) return null
   return {
-    title: bulletin.title || bulletinTitle(bulletin.sunday),
+    title: bulletin.title,
     sunday: bulletin.sunday,
     href: bulletin.url,
     filesize: bulletin.filesize,
@@ -114,13 +108,13 @@ export function toHomeContent({
   photos: HomeBuiltInPhotos
 }): HomeContent {
   const { hero, whatToExpect, community, panels } = home
-  const [button] = links(whatToExpect?.button ? [whatToExpect.button] : [])
+  const button = toLink(whatToExpect?.button)
   const chosen = (community?.photos ?? []).flatMap((value) => mediaPhoto(value) ?? [])
   return {
     hero: {
       heading: hero?.heading ?? '',
       photo: mediaPhoto(hero?.photo) ?? photos.hero,
-      buttons: links(hero?.buttons),
+      buttons: toLinks(hero?.buttons),
     },
     serviceTimes: homeServiceTimes(settings),
     mission: home.mission ?? '',

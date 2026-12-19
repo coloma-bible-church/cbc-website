@@ -3,7 +3,7 @@ import { Button, useConfig, useDocumentInfo, useField, useFormFields } from '@pa
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
-import { TIME_ZONE } from '@/sermons/services'
+import { shortDate } from '@/utilities/churchTime'
 
 import './VoiceSuggestions.scss'
 
@@ -21,13 +21,6 @@ type Answer = Heard | { status: 'unheard'; reason?: string } | { status: 'none' 
 
 const baseClass = 'voice-suggestions'
 const LABEL: Record<Strength, string> = { strong: 'strong match', possible: 'possible match' }
-
-const dateFormat = new Intl.DateTimeFormat('en-US', {
-  month: 'short',
-  day: 'numeric',
-  year: 'numeric',
-  timeZone: TIME_ZONE,
-})
 
 const idOf = (value: unknown) =>
   value && typeof value === 'object' && 'id' in value
@@ -153,7 +146,7 @@ export function VoiceSuggestions() {
           <p className={`${baseClass}__line`}>
             {settled
               ? `${settled.by} confirmed the speaker${
-                  settled.at ? ` on ${dateFormat.format(new Date(settled.at))}` : ''
+                  settled.at ? ` on ${shortDate(settled.at)}` : ''
                 }, though the recording sounds like:`
               : doubt
                 ? 'This recording doesn’t sound like the speaker chosen. It sounds like:'

@@ -3,14 +3,17 @@ import React from 'react'
 
 import { Button, type ButtonProps } from '@/components/ui/button'
 
-import type { HomeLink } from '../types'
+import type { ButtonLinkData } from './toLink'
+
+export type { ButtonLinkData }
 
 /**
  * A button that goes to a page on this site (/about#services) or another address (https://…,
- * mailto:, tel:), as the editors typed it in "Goes to"
+ * mailto:, tel:), as the editors typed it in "Goes to". Another address opens in the same tab,
+ * without telling it which page the visitor came from.
  */
 export const ButtonLink: React.FC<{
-  link: HomeLink
+  link: ButtonLinkData
   variant?: ButtonProps['variant']
   className?: string
 }> = ({ link, variant, className }) => {
@@ -20,7 +23,7 @@ export const ButtonLink: React.FC<{
       {onSite ? (
         <Link href={link.href}>{link.label}</Link>
       ) : (
-        <a href={link.href} {...(link.href.startsWith('http') ? { rel: 'noopener' } : {})}>
+        <a href={link.href} rel="noopener noreferrer">
           {link.label}
         </a>
       )}

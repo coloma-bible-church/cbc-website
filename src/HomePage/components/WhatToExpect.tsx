@@ -1,20 +1,14 @@
 import React from 'react'
 
+import { ButtonLink } from '@/components/ButtonLink'
 import { Paragraphs } from '@/components/Paragraphs'
 import { Split } from '@/components/Split'
 
 import type { HomeContent } from '../types'
-import { ButtonLink } from './ButtonLink'
 
 /** A photo beside what a visit is like: a short list, and a button to what the church believes */
 export const WhatToExpect: React.FC<{ content: HomeContent['whatToExpect'] }> = ({ content }) => (
-  <Split
-    alt={content.photo.alt}
-    aria-labelledby="what-to-expect"
-    image={content.photo.image}
-    media={content.photo.media}
-    position={content.photo.position}
-  >
+  <Split aria-labelledby="what-to-expect" photo={content.photo}>
     <h2 className="text-h1 font-heading font-semibold text-band-heading" id="what-to-expect">
       {content.heading}
     </h2>

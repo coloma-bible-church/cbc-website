@@ -1,16 +1,22 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { createElement } from 'react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+// The About page's sections come from its page module, which also reads the page; only the
+// sections are drawn here
+vi.mock('@payload-config', () => ({ default: Promise.resolve({}) }))
+vi.mock('next/headers', () => ({ draftMode: async () => ({ isEnabled: false }) }))
+
+import { AboutSections } from '@/AboutPage/Component'
 import { AboutHero } from '@/AboutPage/components/AboutHero'
 import { BeliefsBand } from '@/AboutPage/components/BeliefsBand'
 import { ConstitutionButton } from '@/AboutPage/components/ConstitutionButton'
-import { ServiceRows } from '@/AboutPage/components/ServiceRows'
 import type { AboutContent } from '@/AboutPage/types'
 import type { Photo } from '@/utilities/mediaPhoto'
 import { Accordion } from '@/components/Accordion'
 import { CtaBand } from '@/components/CtaBand'
 import { LabeledBand } from '@/components/LabeledBand'
+import { PhotoRows } from '@/components/PhotoRows'
 
 afterEach(cleanup)
 
@@ -114,17 +120,19 @@ describe('the labeled bands', () => {
 })
 
 describe('the services', () => {
+  // As the About page draws them
+  const servicesBand = (rows: AboutContent['services']) =>
+    createElement(PhotoRows, { heading: 'Services', id: 'services', rows })
+
   it('has an h3 for each, in order, with its day and time', () => {
-    render(createElement(ServiceRows, { services }))
+    render(servicesBand(services))
     const names = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
     expect(names).toEqual(services.map((s) => s.name))
     for (const service of services) expect(screen.getByText(service.when)).toBeTruthy()
   })
 
   it('leaves out the day and time of a service that has none', () => {
-    const { container } = render(
-      createElement(ServiceRows, { services: [{ ...services[0], when: '' }] }),
-    )
+    const { container } = render(servicesBand([{ ...services[0], when: '' }]))
     const heading = screen.getByRole('heading', { level: 3, name: 'Sunday School' })
     // Straight to its line: no empty line where the time was
     expect(heading.nextElementSibling?.textContent).toBe('One line.')
@@ -132,7 +140,7 @@ describe('the services', () => {
   })
 
   it('shows one line as a paragraph and two or more as a list', () => {
-    render(createElement(ServiceRows, { services }))
+    render(servicesBand(services))
     expect(screen.getByText('One line.').tagName).toBe('P')
     const lists = screen.getAllByRole('list').filter((list) => list.tagName === 'UL')
     // The rows themselves are a list, and so are the two services with several lines
@@ -140,8 +148,20 @@ describe('the services', () => {
     expect(bulleted.map((list) => within(list).getAllByRole('listitem').length)).toEqual([3, 2])
   })
 
-  it('is the #services anchor, named by its heading', () => {
-    const { container } = render(createElement(ServiceRows, { services }))
+  it('is the #services anchor on the About page, named by its heading', () => {
+    const { container } = render(
+      createElement(AboutSections, {
+        content: {
+          hero: { heading: 'About Our Church', photo: photo() },
+          constitution: null,
+          why: '',
+          who: '',
+          services,
+          beliefs,
+          cta: { heading: '', button: null },
+        },
+      }),
+    )
     const section = container.querySelector('#services')!
     expect(section.tagName).toBe('SECTION')
     expect(section.getAttribute('aria-labelledby')).toBe('services-heading')

@@ -8,7 +8,7 @@ import { revalidatePath, revalidateTag } from 'next/cache'
 
 import type { Sermon } from '../../../payload-types'
 import { sermonPath } from '../../../sermons/urls'
-import { SERMONS_TAG, VOICES_TAG } from '../../../utilities/cacheTags'
+import { expireTags, SERMONS_TAG, VOICES_TAG } from '../../../utilities/cacheTags'
 import { liveBefore, savedOnlyADraft } from '../../../utilities/draftSaves'
 import { buildSearchText } from './deriveSermonFields'
 
@@ -62,21 +62,9 @@ export const revalidateSermonDelete: CollectionAfterDeleteHook<Sermon> = ({
   return doc
 }
 
-// Speakers and series appear in sermon lists and filters
-export const revalidateSermonLists = ({
-  doc,
-  req: { context },
-}: {
-  doc: unknown
-  req: { context: Record<string, unknown> }
-}) => {
-  if (!context.disableRevalidate) {
-    revalidateTag(SERMONS_TAG, { expire: 0 })
-    // Speakers' names, and recordings, are part of what the voices cache holds
-    expireVoices()
-  }
-  return doc
-}
+// Speakers and series appear in sermon lists and filters. Speakers' names, and recordings, are part
+// of what the voices cache holds.
+export const revalidateSermonLists = expireTags(SERMONS_TAG, VOICES_TAG)
 
 // How many of a sermon's latest versions a rename reads at a time; each comes with its outline
 const VERSION_PAGE = 50

@@ -4,10 +4,9 @@
  * frontend and the tests can use it. Photos aren't here: until an editor chooses one, the page
  * uses the built-in photos (./images).
  */
-import { BELIEFS_ARTICLES } from './beliefs'
+import type { SiteLinkValue } from '@/components/ButtonLink/toLink'
 
-/** A button: the words on it, and the address it goes to */
-export type SiteLinkValue = { label: string; url: string }
+import { BELIEFS_ARTICLES } from './beliefs'
 
 export const ABOUT_DEFAULTS = {
   hero: { heading: 'About Our Church' },

@@ -1,15 +1,4 @@
-import type { GlobalAfterChangeHook } from 'payload'
+import { expireTags, globalTag } from '@/utilities/cacheTags'
 
-import { revalidateTag } from 'next/cache'
-
-import { globalTag } from '@/utilities/cacheTags'
-
-export const revalidateHeader: GlobalAfterChangeHook = ({ doc, req: { payload, context } }) => {
-  if (!context.disableRevalidate) {
-    payload.logger.info(`Revalidating header`)
-
-    revalidateTag(globalTag('header'), { expire: 0 })
-  }
-
-  return doc
-}
+/** The header's links show in every page's header and footer */
+export const revalidateHeader = expireTags(globalTag('header'))

@@ -224,7 +224,7 @@ export interface Page {
  */
 export interface PageHeadingBlock {
   /**
-   * A few words in large type. Leave empty to use the page’s title.
+   * Optional. A few words in large type. Leave empty to use the page’s title.
    */
   heading?: string | null;
   /**
@@ -318,7 +318,23 @@ export interface Media {
       filesize?: number | null;
       filename?: string | null;
     };
+    w1200?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
     large?: {
+      url?: string | null;
+      width?: number | null;
+      height?: number | null;
+      mimeType?: string | null;
+      filesize?: number | null;
+      filename?: string | null;
+    };
+    w1600?: {
       url?: string | null;
       width?: number | null;
       height?: number | null;
@@ -414,7 +430,7 @@ export interface PhotoAndTextBlock {
    */
   text: string;
   /**
-   * Optional: one button under the words.
+   * Optional. One button under the words.
    */
   buttons?:
     | {
@@ -449,7 +465,7 @@ export interface PhotoRowsBlock {
      */
     detail?: string | null;
     /**
-     * One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
+     * Optional. One short sentence is shown as a paragraph. Two or three are shown as a list. Fewer is better.
      */
     lines?:
       | {
@@ -579,7 +595,7 @@ export interface Sermon {
    */
   title: string;
   /**
-   * When it was preached. The time orders sermons on the same day.
+   * The day it was preached. Its service sets the time.
    */
   date: string;
   service?: ('sunday-school' | 'morning' | 'evening' | 'other') | null;
@@ -958,7 +974,7 @@ export interface Hymn {
   id: number;
   title: string;
   /**
-   * A recording of the hymn on YouTube. Leave empty if there isn’t one: the title then shows without a link.
+   * Optional. A recording of the hymn on YouTube. Leave empty if there isn’t one: the title then shows without a link.
    */
   youtubeUrl?: string | null;
   /**
@@ -1495,7 +1511,27 @@ export interface MediaSelect<T extends boolean = true> {
               filesize?: T;
               filename?: T;
             };
+        w1200?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
         large?:
+          | T
+          | {
+              url?: T;
+              width?: T;
+              height?: T;
+              mimeType?: T;
+              filesize?: T;
+              filename?: T;
+            };
+        w1600?:
           | T
           | {
               url?: T;
@@ -1860,7 +1896,7 @@ export interface HomePage {
      */
     photo?: (number | null) | Media;
     /**
-     * Up to two, under the heading. Drag a button to move it.
+     * Optional. Up to two, under the heading. Drag a button to move it.
      */
     buttons?:
       | {
@@ -1968,7 +2004,7 @@ export interface AboutPage {
   services: {
     service: string;
     /**
-     * Leave empty to use the service’s name in Site settings.
+     * Optional. Leave empty to use the service’s name in Site settings.
      */
     name?: string | null;
     time?: string | null;
@@ -2062,14 +2098,14 @@ export interface SermonsPage {
   latest: {
     heading: string;
     /**
-     * A sentence under the heading. A blank line starts a new paragraph. Leave empty to show none.
+     * Optional. A sentence under the heading. A blank line starts a new paragraph. Leave empty to show none.
      */
     intro?: string | null;
   };
   archive: {
     heading: string;
     /**
-     * A sentence or two under the heading, above the “Browse by” links. A blank line starts a new paragraph. Leave empty to show none.
+     * Optional. A sentence or two under the heading, above the “Browse by” links. A blank line starts a new paragraph. Leave empty to show none.
      */
     intro?: string | null;
   };
@@ -2145,11 +2181,11 @@ export interface ContactPage {
   };
   body?: {
     /**
-     * A sentence or two welcoming people. A blank line starts a new paragraph.
+     * Optional. A sentence or two welcoming people. A blank line starts a new paragraph.
      */
     intro?: string | null;
     /**
-     * Shown in a highlighted box under the introduction, for something people should notice, like how to reach the pastor. Leave empty to show no box.
+     * Optional. Shown in a highlighted box under the introduction, for something people should notice, like how to reach the pastor. Leave empty to show no box.
      */
     note?: string | null;
   };
@@ -2233,7 +2269,7 @@ export interface SiteSetting {
     | {
         name: string;
         /**
-         * For small spaces, like the service times at the top of the home page. Leave empty to use the name.
+         * Optional. For small spaces, like the service times at the top of the home page. Leave empty to use the name.
          */
         shortName?: string | null;
         day: 'sunday' | 'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday';
@@ -2254,15 +2290,15 @@ export interface SiteSetting {
     zip: string;
   };
   /**
-   * Shown as you write it. On a phone, tapping it calls the church.
+   * Optional. Shown as you write it. On a phone, tapping it calls the church.
    */
   phone?: string | null;
   /**
-   * Where visitors can write to the church.
+   * Optional. Where visitors can write to the church.
    */
   email?: string | null;
   /**
-   * The one email address that each message sent from the Contact page’s form is emailed to. Leave empty to use info@colomabible.org. Every message is also kept under Messages. Only admins see this.
+   * Optional. The one email address that each message sent from the Contact page’s form is emailed to. Leave empty to use info@colomabible.org. Every message is also kept under Messages. Only admins see this.
    */
   contactFormRecipient?: string | null;
   updatedAt?: string | null;
