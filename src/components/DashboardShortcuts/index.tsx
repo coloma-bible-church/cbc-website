@@ -55,7 +55,7 @@ export function DashboardShortcuts({
 
   return (
     <section className={baseClass}>
-      <h3 className={`${baseClass}__heading`}>Common tasks</h3>
+      <h2 className={`${baseClass}__heading`}>Common tasks</h2>
       {!shortcuts.length && (
         <p className={`${baseClass}__read-only`}>
           You can read everything in the menu, drafts included, but not change it. To see a draft as

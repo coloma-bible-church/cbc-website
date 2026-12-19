@@ -18,7 +18,7 @@ export async function UsedIn({ id, req, data }: UIFieldServerProps) {
   const blocking = places.filter((place) => !place.remade)
   return (
     <div className={`field-type ${baseClass}`}>
-      <h3 className={`${baseClass}__heading`}>Used in</h3>
+      <h2 className={`${baseClass}__heading`}>Used in</h2>
       {places.length ? (
         <ul className={`${baseClass}__list`}>
           {places.map((place) => (

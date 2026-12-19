@@ -35,7 +35,8 @@ export const GroupMePosts: CollectionConfig<'groupme-posts'> = {
       'Announcements posted to the church’s GroupMe group from here, and how each went. The ' +
       'website only posts: it never sees what anyone else writes in the group.',
     components: {
-      beforeList: ['@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe'],
+      // The description, and in the list the form, after the page's heading and before the search
+      Description: '@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe',
     },
   },
   fields: [

@@ -22,8 +22,7 @@ import { FolderTableCell as FolderTableCell_f9c02e79a4aed9a3924487c0cd4cafb1 } f
 import { FolderField as FolderField_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
 import { FutureDateWarning as FutureDateWarning_8ef850bf42c8360fd47ae436fb6794bb } from '@/fields/FieldWarning'
 import { VoiceSuggestions as VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8 } from '@/collections/Sermons/VoiceSuggestions'
-import { ErrorBelow as ErrorBelow_b102a948f0f69682ac44ce6762683e56 } from '@/fields/ErrorBelow'
-import { NoErrorTooltip as NoErrorTooltip_b102a948f0f69682ac44ce6762683e56 } from '@/fields/ErrorBelow'
+import { NumberWithErrorBelow as NumberWithErrorBelow_b102a948f0f69682ac44ce6762683e56 } from '@/fields/ErrorBelow'
 import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0 } from '@/collections/Sermons/PossibleDuplicates'
 import { OldSiteRecordLink as OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543 } from '@/collections/OldSiteRecordLink'
 import { SermonsUsingRecording as SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde } from '@/collections/SermonsUsingRecording'
@@ -90,8 +89,7 @@ export const importMap = {
   '@/fields/FieldWarning#FutureDateWarning': FutureDateWarning_8ef850bf42c8360fd47ae436fb6794bb,
   '@/collections/Sermons/VoiceSuggestions#VoiceSuggestions':
     VoiceSuggestions_a0353f3fe50d5ae4124ff39cf35b0cb8,
-  '@/fields/ErrorBelow#ErrorBelow': ErrorBelow_b102a948f0f69682ac44ce6762683e56,
-  '@/fields/ErrorBelow#NoErrorTooltip': NoErrorTooltip_b102a948f0f69682ac44ce6762683e56,
+  '@/fields/ErrorBelow#NumberWithErrorBelow': NumberWithErrorBelow_b102a948f0f69682ac44ce6762683e56,
   '@/collections/Sermons/PossibleDuplicates#PossibleDuplicates':
     PossibleDuplicates_a94c50dcc0750760f801fd3c4618cdf0,
   '@/collections/OldSiteRecordLink#OldSiteRecordLink':

@@ -91,9 +91,9 @@ function SpeakerCheck() {
   if (!mismatches.length && !status) return null
   return (
     <section className={baseClass}>
-      <h3 className={`${baseClass}__heading`} ref={heading} tabIndex={-1}>
+      <h2 className={`${baseClass}__heading`} ref={heading} tabIndex={-1}>
         Speaker check
-      </h3>
+      </h2>
       {mismatches.length > 0 && (
         <>
           <p className={`${baseClass}__help`}>
