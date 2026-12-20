@@ -82,8 +82,14 @@ const google = vi.fn<typeof fetch>(async (input) => {
     ],
   })
 })
+// Where each read from Google's calendar started. Only those count: fetch is this mock for the
+// whole test, so anything else fetched meanwhile (a request still settling from the test before,
+// say) mustn't look like a read
 const asked = () =>
-  google.mock.calls.map(([input]) => new URL(String(input)).searchParams.get('timeMin'))
+  google.mock.calls
+    .map(([input]) => new URL(String(input)))
+    .filter((url) => url.href.startsWith('https://www.googleapis.com/calendar/'))
+    .map((url) => url.searchParams.get('timeMin'))
 
 let payload: Payload
 let stop: () => Promise<void>
@@ -137,13 +143,13 @@ describe('the calendar refresh', () => {
         expect(await getMonthEvents(key), key).not.toBeNull()
       }
     }
-    expect(google).not.toHaveBeenCalled()
+    expect(asked()).toEqual([])
   })
 
   it('does nothing where the calendar isn’t set up', async () => {
     vi.stubEnv('GOOGLE_CALENDAR_API_KEY', '')
     await expect(refreshCalendar(payload)).resolves.toEqual({ result: 'not-configured' })
-    expect(google).not.toHaveBeenCalled()
+    expect(asked()).toEqual([])
   })
 
   it('logs one line for a run Google fails, without the key, and pages keep the last read', async () => {
@@ -284,9 +290,9 @@ describe('the calendar refresh job', () => {
     await payload.db.deleteMany({ collection: 'payload-jobs', where: {} })
     await payload.jobs.queue({ task: 'refreshCalendar', input: {} })
     await payload.jobs.run()
-    expect(google).toHaveBeenCalledTimes(2)
+    expect(asked()).toHaveLength(2)
     google.mockClear()
     expect(await getUpcomingEvents()).not.toBeNull()
-    expect(google).not.toHaveBeenCalled()
+    expect(asked()).toEqual([])
   })
 })
