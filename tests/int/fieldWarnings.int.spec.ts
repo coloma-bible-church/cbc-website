@@ -179,11 +179,76 @@ describe('the warnings in the admin', () => {
       const help = (field.admin as { description: string }).description
       expect(help, where).toMatch(/^Optional\. A wide photo.*, at least 1600 pixels across\. /)
     }
+    // Each field's band: the short one on Sermons, Resources and Contact, Height's on Pages
+    const band = (where: string) =>
+      (
+        afterInput(warned.find((found) => found.where === where)!.field)[0] as {
+          clientProps?: { band: string }
+        }
+      ).clientProps?.band ?? 'full'
+    expect(Object.fromEntries(warned.map(({ where }) => [where, band(where)]))).toEqual({
+      'about-page: hero.photo': 'full',
+      'contact-page: hero.photo': 'short',
+      'home-page: hero.photo': 'full',
+      'pages: layout.pageHeading.photo': 'heading',
+      'resources-page: hero.photo': 'short',
+      'sermons-page: hero.photo': 'short',
+    })
     // No help still asks for the old size
     for (const { where, field } of fields) {
       const help = (field.admin as { description?: unknown } | undefined)?.description
       if (typeof help === 'string') expect(help, where).not.toMatch(/2000 pixels/)
     }
+  })
+
+  describe('the focal point sentence', () => {
+    const SENTENCE =
+      'The site keeps the photo’s focal point in view; set it in Media under Edit Image.'
+
+    it('ends the help of every photo field the site shows cropped, and no other', () => {
+      const cropped = fields
+        .filter(({ field }) => {
+          const help = (field.admin as { description?: unknown } | undefined)?.description
+          return typeof help === 'string' && help.endsWith(SENTENCE)
+        })
+        .map(({ where }) => where)
+        .sort()
+      expect(cropped).toEqual(
+        [
+          'about-page: services.photo',
+          'about-page: hero.photo',
+          'contact-page: hero.photo',
+          'home-page: community.photos',
+          'home-page: hero.photo',
+          'home-page: whatToExpect.photo',
+          'pages: layout.pageHeading.photo',
+          'pages: layout.photoAndText.photo',
+          'pages: layout.photoRows.rows.photo',
+          'resources-page: hero.photo',
+          'series: image',
+          'sermons-page: hero.photo',
+          'speakers: photo',
+        ].sort(),
+      )
+      for (const { where, field } of fields) {
+        const help = (field.admin as { description?: unknown } | undefined)?.description
+        if (typeof help === 'string' && help.endsWith(SENTENCE)) {
+          expect(help, where).toMatch(/^(Optional\. )?[A-Z]/)
+          expect(help, where).not.toMatch(/focal point so the important part/)
+        }
+      }
+    })
+
+    it('keeps the Optional start of the fields that have it', () => {
+      for (const where of ['home-page: whatToExpect.photo', 'about-page: hero.photo']) {
+        const help = (
+          fields.find((found) => found.where === where)!.field.admin as {
+            description: string
+          }
+        ).description
+        expect(help, where).toMatch(/^Optional\. /)
+      }
+    })
   })
 })
 

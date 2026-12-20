@@ -3,6 +3,8 @@ import { useConfig, useFormFields } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
+import { HeroCropPreview } from './HeroCropPreview'
+import type { HeroBand, PreviewPhoto } from './heroCrop'
 import { isAfterToday, widePhotoWarning } from './warnings'
 
 import './FieldWarning.scss'
@@ -45,11 +47,12 @@ export function FutureDateWarning({ path, message }: { path: string; message: st
   return <FieldWarning message={isAfterToday(value) ? message : undefined} />
 }
 
-type PhotoSize = { width?: number | null; height?: number | null }
+// Each photo's details, once looked up: choosing it again, or the field being drawn again, shows its
+// warning and preview at once rather than after another lookup
+const photos = new Map<string, PreviewPhoto>()
 
-// Each photo's size, once looked up: choosing it again, or the field being drawn again, shows its
-// warning at once rather than after another lookup
-const photoSizes = new Map<string, PhotoSize>()
+/** The fields of a Media item the warning and the preview need */
+const PHOTO_SELECT = ['width', 'height', 'focalX', 'focalY', 'url', 'updatedAt', 'sizes']
 
 /** The id of the photo an upload field holds: its id, or the photo itself once it's populated */
 const photoId = (value: unknown): string | undefined => {
@@ -59,10 +62,11 @@ const photoId = (value: unknown): string | undefined => {
 }
 
 /**
- * A hero photo field's afterInput (withWidePhotoWarning): looks up the size of the photo chosen and
- * says what's wrong with it for the wide band at the top of the page, if anything
+ * The photo an upload field holds, looked up in Media (GET /api/media/<id>), once: the one place
+ * the admin asks for a chosen photo's details. Undefined while it's being looked up, when none is
+ * chosen, or when the lookup fails: what's built on it is only a hint.
  */
-export function WidePhotoWarning({ path }: { path: string }) {
+function useChosenPhoto(path: string): PreviewPhoto | undefined {
   const id = photoId(useFormFields(([fields]) => fields[path]?.value))
   const {
     config: {
@@ -70,23 +74,20 @@ export function WidePhotoWarning({ path }: { path: string }) {
       serverURL,
     },
   } = useConfig()
-  const [looked, setLooked] = useState<{ id: string; size: PhotoSize }>()
-  const size = id === undefined ? undefined : looked?.id === id ? looked.size : photoSizes.get(id)
+  const [looked, setLooked] = useState<{ id: string; photo: PreviewPhoto }>()
+  const photo = id === undefined ? undefined : looked?.id === id ? looked.photo : photos.get(id)
 
   useEffect(() => {
-    if (id === undefined || photoSizes.has(id)) return
+    if (id === undefined || photos.has(id)) return
     const controller = new AbortController()
     const url = formatAdminURL({ apiRoute, serverURL, path: `/media/${encodeURIComponent(id)}` })
-    fetch(`${url}?depth=0&select[width]=true&select[height]=true`, {
-      credentials: 'include',
-      signal: controller.signal,
-    })
-      .then((res) => (res.ok ? (res.json() as Promise<PhotoSize>) : undefined))
+    const select = PHOTO_SELECT.map((name) => `select[${name}]=true`).join('&')
+    fetch(`${url}?depth=0&${select}`, { credentials: 'include', signal: controller.signal })
+      .then((res) => (res.ok ? (res.json() as Promise<PreviewPhoto>) : undefined))
       .then((doc) => {
         if (!doc) return
-        const found = { width: doc.width, height: doc.height }
-        photoSizes.set(id, found)
-        setLooked({ id, size: found })
+        photos.set(id, doc)
+        setLooked({ id, photo: doc })
       })
       .catch(() => {
         // Another photo chosen meanwhile, or offline: the warning is only a hint
@@ -94,5 +95,29 @@ export function WidePhotoWarning({ path }: { path: string }) {
     return () => controller.abort()
   }, [apiRoute, id, serverURL])
 
-  return <FieldWarning message={size ? widePhotoWarning(size) : undefined} />
+  return photo
+}
+
+/**
+ * A hero photo field's afterInput (withWidePhotoWarning): looks up the photo chosen, says what's
+ * wrong with it for the wide band at the top of the page, if anything, and shows how that band
+ * crops it on a phone and on a computer (HeroCropPreview).
+ */
+export function WidePhotoWarning({
+  path,
+  band = 'full',
+}: {
+  path: string
+  band?: HeroBand | 'heading'
+}) {
+  const photo = useChosenPhoto(path)
+  // A page heading's band depends on its Height, the field beside the photo
+  const size = useFormFields(([fields]) => fields[path.replace(/[^.]*$/, 'size')]?.value)
+  const shape: HeroBand = band === 'heading' ? (size === 'tall' ? 'full' : 'compact') : band
+  return (
+    <>
+      <FieldWarning message={photo ? widePhotoWarning(photo) : undefined} />
+      {photo ? <HeroCropPreview band={shape} photo={photo} /> : null}
+    </>
+  )
 }

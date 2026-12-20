@@ -180,6 +180,7 @@ export const AboutPage: GlobalConfig = {
                 photo({
                   name: 'photo',
                   label: 'Photo',
+                  cropped: true,
                   description:
                     'Optional. About 2 wide by 1 tall looks best. Leave empty to use the ' +
                     'built-in photo.',

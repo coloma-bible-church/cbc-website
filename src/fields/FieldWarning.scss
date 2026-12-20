@@ -28,3 +28,50 @@
     stroke-linejoin: round;
   }
 }
+
+// The crop preview under a hero photo: the band as a phone and a computer draw it, side by side,
+// wrapping under each other in a narrow column. The frame's edge is a border, which high contrast
+// mode keeps.
+.hero-crop-preview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: base(0.5) base(1);
+  align-items: flex-start;
+  margin-top: base(0.5);
+
+  &__item {
+    display: flex;
+    flex-direction: column;
+    gap: base(0.25);
+  }
+
+  &__item--phone {
+    width: 11rem;
+  }
+
+  &__item--computer {
+    width: 19rem;
+  }
+
+  &__label {
+    margin: 0;
+  }
+
+  &__note {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  &__frame {
+    overflow: hidden;
+    border: 1px solid var(--theme-elevation-300);
+    border-radius: var(--style-radius-s);
+    background: var(--theme-elevation-100);
+  }
+
+  &__image {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}

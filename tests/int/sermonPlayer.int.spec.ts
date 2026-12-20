@@ -181,7 +181,12 @@ describe('the sermon player', () => {
     expect(await hydrate(element, html)).toEqual([])
     expect(document.querySelector('audio')).toBeNull()
     expect(onPage().getByRole('button', { name: 'Play Grace' })).toBeTruthy()
-    for (const name of ['Back 15 seconds', 'Forward 30 seconds', 'Start over']) {
+    for (const name of [
+      'Back 15 seconds',
+      'Forward 30 seconds',
+      'Start over',
+      'Playback speed, 1×',
+    ]) {
       expect(onPage().getByRole('button', { name })).toBeTruthy()
     }
     expect(slider().getAttribute('aria-valuetext')).toBe('0:00 of 45:00')
@@ -433,7 +438,13 @@ describe('the sermon player', () => {
     const names = [...onPage().getAllByRole('button')].map(
       (button) => button.getAttribute('aria-label') ?? button.textContent,
     )
-    expect(names).toEqual(['Play Grace', 'Back 15 seconds', 'Forward 30 seconds', 'Start over'])
+    expect(names).toEqual([
+      'Play Grace',
+      'Back 15 seconds',
+      'Forward 30 seconds',
+      'Start over',
+      'Playback speed, 1×',
+    ])
     for (const control of [...onPage().getAllByRole('button'), slider()]) {
       expect(control.tagName).toMatch(/^(BUTTON|INPUT)$/)
       expect(control.getAttribute('tabindex')).toBeNull()
