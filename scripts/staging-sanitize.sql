@@ -37,8 +37,9 @@
 -- sorted here before the staging site can take a copy (tests/int/stagingSanitize.int.spec.ts checks the lists
 -- against src/migrations). A table or column that's newer than the dump (merged since the last nightly backup) is
 -- skipped: it has nothing in it yet. A table the migrations have dropped since the dump was made (the website
--- template's, which drop_template_tables dropped, or the old Footer's, which drop_unused_data dropped) stops it
--- as one it doesn't know: run "Back up database" for a newer dump. Last, it checks that what it took out is gone.
+-- template's, which drop_template_tables dropped, the old Footer's, which drop_unused_data dropped, or Site
+-- settings' old service times, which drop_leftover_columns dropped) stops it as one it doesn't know: run "Back up
+-- database" for a newer dump. Last, it checks that what it took out is gone.
 \set ON_ERROR_STOP on
 begin;
 
@@ -126,7 +127,6 @@ declare
     'sermons_page',
     'sermons_passages',
     'site_settings',
-    'site_settings_service_times',
     'speakers',
     'users',
     'users_roles'

@@ -33,9 +33,8 @@ export const validateZip: TextFieldSingleValidation = (value, options) => {
  * Facts about the church that appear in more than one place on the site, so they're changed once:
  * the address, the phone number and the email address. A new site starts with today's (from
  * https://www.colomabible.org); editors change them in the admin. The service times come from the
- * church's Google Calendar instead (src/google/weeklyServices.ts). Its old service times' table
- * stays in the database for the build before this one, which reads it, until a later release
- * drops it (src/migrations/20261219_221957_retire_site_service_times.ts).
+ * church's Google Calendar instead (src/google/weeklyServices.ts). Its old service times' table is
+ * gone from the database too (src/migrations/20261219_232234_drop_leftover_columns.ts).
  */
 export const SiteSettings: GlobalConfig = {
   slug: 'site-settings',
