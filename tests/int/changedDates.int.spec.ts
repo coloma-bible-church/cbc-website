@@ -11,6 +11,7 @@ import { ServiceTimeList } from '@/components/ServiceTimes'
 import { arrangeEvents, changeOf, combineMonths, withinSpan } from '@/events/arrange'
 import { newPlace } from '@/events/location'
 import type { CalendarSnapshot } from '@/google/calendar'
+import { arrangeSpan } from '@/google/calendarSnapshot'
 import type { CalendarEvent } from '@/google/events'
 import { getUpcomingEvents } from '@/google/upcomingEvents'
 import { getWeeklyServices, saveWeeklyServices } from '@/google/weeklyServices'
@@ -235,14 +236,13 @@ describe('a moved date', () => {
   })
 
   it('is in the notes of both months it’s moved between, and once in the year', () => {
-    const { events } = calendar({ 'wednesday_2026-12-30': { day: '2027-01-01' } })
-    const items = { events, cancellations: [] }
+    const all = calendar({ 'wednesday_2026-12-30': { day: '2027-01-01' } })
     const month = (from: string, to: string) => {
       const span = {
         from: fromLocal(from, '00:00').toISOString(),
         to: fromLocal(to, '00:00').toISOString(),
       }
-      return withinSpan(arrangeEvents(items, span), span)
+      return withinSpan(arrangeSpan(all, span), span)
     }
     const months = [month('2026-12-01', '2027-01-01'), month('2027-01-01', '2027-02-01')]
     expect(months.map(({ changes }) => changes.length)).toEqual([1, 1])
