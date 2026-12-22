@@ -39,27 +39,35 @@ afterEach(() => {
 })
 
 describe('robots.txt', () => {
-  it.each(['https://app-heedy36tgrl2q.azurewebsites.net', 'https://App-X.AzureWebsites.net/'])(
-    'disallows everything, and lists no sitemaps, for a build on %s',
+  it.each([
+    'https://preview.colomabible.org',
+    'https://staging.colomabible.org',
+    'https://app-heedy36tgrl2q.azurewebsites.net',
+    'https://App-X.AzureWebsites.net/',
+    'http://localhost:3000',
+    'https://colomabible.org.example.com',
+    'https://notcolomabible.org',
+    'https://new.colomabible.org',
+    'not an address',
+  ])('disallows everything, and lists no sitemaps, for a build on %s', async (serverUrl) => {
+    expect(await robotsTxtFor(serverUrl)).toBe('User-agent: *\nDisallow: /\n')
+  })
+
+  // Launch: setting SITE_URL to either of these and redeploying is all it takes
+  it.each(['https://colomabible.org', 'https://www.colomabible.org'])(
+    'keeps only the admin out, and links the sitemaps, for a build on %s',
     async (serverUrl) => {
-      expect(await robotsTxtFor(serverUrl)).toBe('User-agent: *\nDisallow: /\n')
+      const config = loadSitemapConfig(serverUrl)
+
+      expect(await robotsTxtFor(serverUrl)).toBe(generatedRobotsTxt)
+      expect(config.siteUrl).toBe(serverUrl)
+      expect(config.robotsTxtOptions?.policies).toEqual([{ userAgent: '*', disallow: '/admin/*' }])
+      expect(config.robotsTxtOptions?.additionalSitemaps).toEqual([
+        `${serverUrl}/pages-sitemap.xml`,
+        `${serverUrl}/sermons-sitemap.xml`,
+      ])
     },
   )
-
-  it.each([
-    'https://colomabible.org',
-    'http://localhost:3000',
-    'https://azurewebsites.net.example.com',
-  ])('keeps only the admin out for a build on %s', async (serverUrl) => {
-    const config = loadSitemapConfig(serverUrl)
-
-    expect(await robotsTxtFor(serverUrl)).toBe(generatedRobotsTxt)
-    expect(config.robotsTxtOptions?.policies).toEqual([{ userAgent: '*', disallow: '/admin/*' }])
-    expect(config.robotsTxtOptions?.additionalSitemaps).toEqual([
-      `${serverUrl}/pages-sitemap.xml`,
-      `${serverUrl}/sermons-sitemap.xml`,
-    ])
-  })
 })
 
 describe('robots.txt on the staging site', () => {
