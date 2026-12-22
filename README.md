@@ -4,7 +4,7 @@ This is the source code for Coloma Bible Church's upcoming website.
 
 Design work is in progress at https://www.figma.com/design/2IT4Lc1iTPImJCnFQwWJWo/
 
-The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**, hidden from search engines until it moves to colomabible.org.
+The current build is deployed at **<https://preview.colomabible.org>**, hidden from search engines until it moves to colomabible.org.
 
 It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16. It started from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website), whose posts, form builder, redirects and layout blocks have since given way to the church's own pages and sections (see [Pages in `docs/OPERATIONS.md`](docs/OPERATIONS.md#pages)).
 

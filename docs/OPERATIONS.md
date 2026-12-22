@@ -172,7 +172,7 @@ or, in the Azure portal, open `logic-jobs-heedy36tgrl2q` and choose **Disable**.
 
 ## Staging
 
-The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at `https://app-staging-<unique>.azurewebsites.net` (the address is in each "Deploy to staging" run's summary), every page says it's the staging site, and search engines are kept away.
+The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at <https://staging.colomabible.org>, every page says it's the staging site, and search engines are kept away.
 
 - **What it is.** Everything in the `rg-cbc-website-staging` resource group, made by the same [`main.bicep`](../main.bicep) as the live site, with `siteEnvironment=staging`: a B1 web app (`app-staging-<unique>`), a Burstable B1ms PostgreSQL server (`pg-staging-<unique>`) of its own, its own media and recordings storage accounts, its own secrets, and a jobs timer, so scheduled publishing works there too. It has none of the live site's alerts, backup account, backup check or log archive: it's refreshed from the live site's backups instead.
 - **Who signs in.** The live site's editors and admins, with their own accounts, which a refresh copies without their passwords: each sets one there with **Forgot password?** (see [Signing in](#signing-in)). Two test accounts are there too, for the deploy's own check and for testers.
@@ -191,7 +191,7 @@ Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/d
 
 It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address (assembled by the ref's own [`scripts/assemble-release.sh`](../scripts/assemble-release.sh), or `main`'s for a ref from before it), gives the [test accounts](#test-accounts) their passwords, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s. When the ref is `main`, it also checks that the test admin can sign in; no other ref is sent a test account's password.
 
-A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. It also sends email as the live site would, with the staging site's identity: password resets without "[Staging]", and forms' emails, which the refresh's placeholder addresses keep from reaching anyone on staff. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
+A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, not from `staging.colomabible.org`, and the run warns about it. It also sends email as the live site would, with the staging site's identity: password resets without "[Staging]", and forms' emails, which the refresh's placeholder addresses keep from reaching anyone on staff. Merge `main` into it before deploying it.
 
 **If a run fails, start a new one** with the same command, not **Re-run failed jobs**: the build holds the staging site’s draft-mode and Server Actions keys, so each run deletes it as it ends, and a re-run of the deploy alone finds no build (“Artifact not found for name: staging-webapp”). A run whose data refresh already finished needs no `refresh_data=true` again.
 
@@ -293,9 +293,9 @@ pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address> -St
 
 It gives the staging identity the live site's permission, limited the same way to `no-reply@colomabible.org`, and checks it can't send as anyone else. It changes nothing for the live site. Exchange can take up to two hours to let the first email through. Run it again if the staging site is ever taken down and set up again, which gives its web app a new identity.
 
-### A domain of its own (optional)
+### Its address
 
-To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
+It has `staging.colomabible.org` since December 22, 2026. If the staging site is ever taken down and set up again, it starts at its `azurewebsites.net` address; to give it this one:
 
 1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), and a `TXT` record `asuid.staging` with the web app's verification id, which this prints: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`. Leave the `CNAME` DNS only for good: Azure can issue and renew the certificate only if it points straight at the web app.
 2. Add the name and a free certificate managed by App Service (the B1 plan includes it), which can take 10 minutes:
@@ -322,11 +322,11 @@ Then remove the drill identity's read access to the backups' `voice-models` cont
 
 ## The live site's domain
 
-The live site is `app-<unique>.azurewebsites.net` until the `SITE_URL` variable gives it another address. Search engines are let in only at `colomabible.org` and `www.colomabible.org` ([`search-hosts.json`](../search-hosts.json)), so the preview address stays out by itself. After either change below, the `azurewebsites.net` address still works, stays out of search engines, and accepts sign-ins, but emails link to the new address.
+The live site is at <https://preview.colomabible.org> until launch, as the `SITE_URL` variable says; without that variable it would be at `app-<unique>.azurewebsites.net`. Search engines are let in only at `colomabible.org` and `www.colomabible.org` ([`search-hosts.json`](../search-hosts.json)), so the preview address stays out by itself. The `azurewebsites.net` address still works too, stays out of search engines and accepts sign-ins, but emails link to the `SITE_URL` one.
 
 ### The preview address
 
-The [staging steps](#a-domain-of-its-own-optional), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, run `scripts/add-domain.sh`, and once it says the address works, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
+Done on December 22, 2026. To set it up again, for a rebuilt site: the [staging steps](#its-address), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, run `scripts/add-domain.sh`, and once it says the address works, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
 
 ### Launch day
 
@@ -754,7 +754,7 @@ The admin suggests who preached a sermon from its recording's voice, with Speech
 
 The feed is at `/podcast.xml`, with every published sermon that has a recording, Sunday School included, whatever its date: the same sermons the site's lists show, so one dated ahead is in both as soon as it's published (see the Date warning under [Sermons](#sermons)). It's ready to submit to Apple Podcasts (Podcasts Connect) and Spotify (Spotify for Creators), but only after both of these:
 
-1. **The site is on `colomabible.org`.** Directories remember the feed's address, so `feedUrl` in [`src/sermons/podcastConfig.ts`](../src/sermons/podcastConfig.ts) is fixed to `https://colomabible.org/podcast.xml`. Don't submit the `azurewebsites.net` address.
+1. **The site is on `colomabible.org`.** Directories remember the feed's address, so `feedUrl` in [`src/sermons/podcastConfig.ts`](../src/sermons/podcastConfig.ts) is fixed to `https://colomabible.org/podcast.xml`. Don't submit the `preview.colomabible.org` or `azurewebsites.net` address.
 2. **There's artwork:** a square JPEG or PNG between 1400 and 3000 pixels. Put it under `public/` and set `image` in `podcastConfig.ts`. Give each new version a new file name, because podcast apps cache artwork by its address.
 
 Apple and Spotify send ownership codes to the owner address in `podcastConfig.ts` (`webmaster@colomabible.org`), which is public in the feed.
