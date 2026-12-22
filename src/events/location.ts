@@ -90,26 +90,55 @@ function oneSlip(a: string, b: string): boolean {
     (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2))
   )
 }
-const sameName = (a: string, b: string) => a === b || oneSlip(a, b)
+// The words of one or two letters, which tell one room or shelter from another ("A" from "B")
+const shortWords = (text: string) =>
+  words(text)
+    .filter((word) => word.length <= 2)
+    .join(' ')
+// One name, spelled the same or with a slip that isn't in a short word
+function sameName(a: string, b: string): boolean {
+  const [x, y] = [squash(a), squash(b)]
+  return x === y || (shortWords(a) === shortWords(b) && oneSlip(x, y))
+}
+
+// Words that only say where the church is, besides its address's own: none of them names a room
+const ADDRESS_WORDS = [
+  'cbc',
+  'mi',
+  'mich',
+  'michigan',
+  'of',
+  'states',
+  'street',
+  'united',
+  'us',
+  'usa',
+]
+const DIRECTION = '(?:n|s|e|w|north|south|east|west)'
 
 /**
  * The room a location names at the church ('' for none), or null if it isn't the church: it has
- * neither the church's name nor the number and street of its address. The room is what's left
- * once those and the town are taken out.
+ * neither the church's name nor the number and street of its address, a direction between them or
+ * not. The room is what's left once those and the words of the address are taken out; as on the
+ * Events pages' list, only what's before the number can name one.
  */
 function churchRoom(location: string, address?: Address | null): string | null {
   const [number, street] = words(address?.street ?? '')
-  const atStreet = street && new RegExp(`\\b${number}\\W+${street}\\b.*$`, 'i')
-  const named = new RegExp(CHURCH_NAME.source, 'i').test(location)
-  if (!named && !(atStreet && atStreet.test(location))) return null
+  const atStreet = street
+    ? new RegExp(`\\b${number}\\W+(?:${DIRECTION}\\b\\W*)?${street}\\b`, 'i').exec(location)
+    : null
+  if (!atStreet && !new RegExp(CHURCH_NAME.source, 'i').test(location)) return null
   const { city, state, zip } = address ?? {}
-  const town = [city, state, zip, `${state} ${zip}`, 'USA', 'United States'].map((part) =>
-    squash(part ?? ''),
-  )
-  const rooms = location
+  const filler = new Set([
+    ...ADDRESS_WORDS,
+    ...words([address?.street, city, state, zip].join(' ')),
+  ])
+  const rooms = (atStreet ? location.slice(0, atStreet.index) : location)
+    // A ZIP code's last four digits
+    .replace(/(\d{5})-\d{4}\b/g, '$1')
     .split(/[,;\n|]|\s[–—-]\s/)
-    .map((part) => roomName(atStreet ? part.replace(atStreet, '') : part))
-    .filter((part) => part && !town.includes(squash(part)))
+    .map(roomName)
+    .filter((part) => words(part).some((word) => !filler.has(word)))
   return rooms[0] ?? ''
 }
 
@@ -132,10 +161,13 @@ function whereIs(location: string | undefined, address?: Address | null): Where 
 }
 
 function samePlace(a: Where, b: Where): boolean {
-  if (a.kind === 'church') return b.kind === 'church' && sameName(squash(a.room), squash(b.room))
+  // A room typed without the church's name or street reads as a place of that name
+  if (a.kind === 'church' && b.kind === 'place') return sameName(a.room, b.name)
+  if (a.kind === 'place' && b.kind === 'church') return sameName(a.name, b.room)
+  if (a.kind === 'church') return b.kind === 'church' && sameName(a.room, b.room)
   if (a.kind === 'web' || b.kind !== 'place') return a.kind === b.kind
   const [full, other] = [squash(a.full), squash(b.full)]
-  return full.includes(other) || other.includes(full) || sameName(squash(a.name), squash(b.name))
+  return full.includes(other) || other.includes(full) || sameName(a.name, b.name)
 }
 
 // The place most of the dates have; the earliest wins a tie

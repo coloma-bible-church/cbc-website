@@ -47,6 +47,12 @@ export type WeeklyService = {
   /** Its last day when that's within the span */
   through?: string
   /**
+   * When its last meeting begins (an ISO time; for an all-day one, when its day is over), if a move
+   * made that later than usual: set only for the pages that list service times
+   * (src/google/weeklyServices.ts)
+   */
+  until?: string
+  /**
    * What's different about its next date or dates (nextChanges): set only by getWeeklyServices
    * (src/google/weeklyServices.ts), for the pages that list service times
    */
@@ -238,7 +244,7 @@ function asShown(event: CalendarEvent): CalendarEvent {
 export type PlaceContext = {
   /** Site settings' address: the church's, however it's written */
   address?: Address
-  /** Every date read, beyond the span, to find a series' usual place by */
+  /** Every date read, beyond the span, to find a service's usual place by */
   allDates?: CalendarEvent[]
 }
 
@@ -250,20 +256,12 @@ export function arrangeEvents(
 ): ArrangedEvents {
   const events = read.map(asShown)
   // Each series' title, from the dates it meets: a deleted date has none of its own
-  const seriesDates = new Map<string, CalendarEvent[]>()
-  for (const event of events) {
-    if (!event.occurrence || event.canceled) continue
-    const id = event.occurrence.seriesId
-    seriesDates.set(id, [...(seriesDates.get(id) ?? []), event])
-  }
-  const seriesTitle = new Map([...seriesDates].map(([id, dates]) => [id, usualTitle(dates)]))
-
+  const seriesTitle = titlesBySeries(events)
   const listed: CalendarEvent[] = []
   const slots = new Map<string, Slot>()
   const slotFor = (seriesId: string, originalStart: string) => {
-    const { day, time } = due(originalStart)
-    const title = seriesTitle.get(seriesId)
-    const key = JSON.stringify([title ?? { seriesId }, weekdayIndex(day), time])
+    const { time } = due(originalStart)
+    const key = slotKey(seriesId, originalStart, seriesTitle.get(seriesId))
     let slot = slots.get(key)
     if (!slot) slots.set(key, (slot = { time, events: [], cancellations: [], hidden: [] }))
     return slot
@@ -282,15 +280,7 @@ export function arrangeEvents(
   for (const { seriesId, originalStart } of hidden)
     slotFor(seriesId, originalStart).hidden.push(originalStart)
 
-  // Each series' places as usual: from all of its dates that were read, so every page finds the
-  // same, however narrow its span
-  const seriesPlaces = new Map<string, (string | undefined)[]>()
-  for (const { occurrence, canceled, location } of allDates) {
-    if (!occurrence || canceled) continue
-    const places = seriesPlaces.get(occurrence.seriesId)
-    if (places) places.push(location && curlyQuotes(location))
-    else seriesPlaces.set(occurrence.seriesId, [location && curlyQuotes(location)])
-  }
+  const usualPlaces = placesByService(allDates)
 
   const weekly: WeeklyService[] = []
   const changes: CalendarEvent[] = []
@@ -305,15 +295,8 @@ export function arrangeEvents(
     weekly.push(service.summary)
     const { title } = service.summary
     const length = eventEndsAt(service.usual) - eventStartsAt(service.usual)
-    // The places of a series with only a few dates (the end of one that was split, say) say little:
-    // then the service's
-    const slotPlaces = slot.events.filter((event) => !event.canceled).map((e) => e.location)
-    const usualPlaces = (seriesId: string) => {
-      const places = seriesPlaces.get(seriesId) ?? []
-      return places.length < MIN_WEEKS ? slotPlaces : places
-    }
     for (const event of slot.events) {
-      const { seriesId, originalStart } = event.occurrence!
+      const { originalStart } = event.occurrence!
       const allDay = originalStart.length === 10
       const usualEnd = new Date(
         eventStartsAt({ start: originalStart, allDay }) + length,
@@ -325,7 +308,9 @@ export function arrangeEvents(
         continue
       }
       const movedFrom = moved(event) ? { movedFrom: originalStart } : undefined
-      const place = newPlace(event.location, usualPlaces(seriesId), address)
+      const place = event.location
+        ? newPlace(event.location, usualPlaces(event.occurrence!), address)
+        : undefined
       // Otherwise, unless it has its own title (a special Sunday, say), it's the service as usual,
       // which "Every …" already says
       if (movedFrom || place || event.title !== title) listed.push({ ...event, ...movedFrom })
@@ -348,6 +333,67 @@ export function arrangeEvents(
 
   weekly.sort((a, b) => a.weekday - b.weekday || (a.time ?? '').localeCompare(b.time ?? ''))
   return { weekly, events: listed.sort(byStart), changes: changes.sort(byStart) }
+}
+
+// The title each series has on most of the dates it meets
+function titlesBySeries(events: CalendarEvent[]): Map<string, string> {
+  const dates = new Map<string, CalendarEvent[]>()
+  for (const event of events) {
+    if (!event.occurrence || event.canceled) continue
+    const id = event.occurrence.seriesId
+    const series = dates.get(id)
+    if (series) series.push(event)
+    else dates.set(id, [event])
+  }
+  return new Map([...dates].map(([id, series]) => [id, usualTitle(series)]))
+}
+
+// One weekly service: series with the same title, day and time count as one
+function slotKey(seriesId: string, originalStart: string, title: string | undefined): string {
+  const { day, time } = due(originalStart)
+  return JSON.stringify([title ?? { seriesId }, weekdayIndex(day), time])
+}
+
+// How far either side of a date its service's usual place is judged by
+const USUAL_PLACE_WEEKS = 26
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+
+/**
+ * The locations to find a date's usual place by: those of its service's dates within half a year
+ * of it, from all that were read, so every page finds the same, however narrow its span. A few
+ * weeks elsewhere (July in the park) are so outnumbered, while a move for good ("This and following
+ * events") is the usual place from its first week.
+ */
+function placesByService(allDates: CalendarEvent[]) {
+  // Only their titles and places are read, so only those get curly quotes
+  const dates = allDates
+    .filter((event) => event.occurrence && !event.canceled)
+    .map(({ location, title, ...event }) => ({
+      ...event,
+      title: curlyQuotes(title),
+      location: location && curlyQuotes(location),
+    }))
+  const titles = titlesBySeries(dates)
+  const keyOf = ({ seriesId, originalStart }: Occurrence) =>
+    slotKey(seriesId, originalStart, titles.get(seriesId))
+  const dueMs = ({ originalStart }: Occurrence) =>
+    eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
+  const services = new Map<string, { at: number; location?: string }[]>()
+  for (const { occurrence, location } of dates) {
+    const key = keyOf(occurrence!)
+    let service = services.get(key)
+    if (!service) services.set(key, (service = []))
+    service.push({ at: dueMs(occurrence!), location })
+  }
+  return (occurrence: Occurrence) => {
+    const at = dueMs(occurrence)
+    return (
+      (services.get(keyOf(occurrence)) ?? [])
+        // In whole weeks: a change of the clocks between them makes an hour's difference
+        .filter((date) => Math.round(Math.abs(date.at - at) / WEEK_MS) <= USUAL_PLACE_WEEKS)
+        .map((date) => date.location)
+    )
+  }
 }
 
 type Service = { summary: WeeklyService; usual: CalendarEvent }

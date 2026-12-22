@@ -190,6 +190,33 @@ describe('a moved date', () => {
     ])
   })
 
+  it.each([
+    ['later that day', { time: '20:00' }, '2026-12-30', 'Wednesday, December 30 moved to 8:00 pm'],
+    [
+      'to a later time the next day',
+      { day: '2026-12-31', time: '20:00' },
+      '2026-12-31',
+      'Wednesday, December 30 moved to Thursday, December 31, 8:00 pm',
+    ],
+  ])(
+    'keeps a stopping service until its last date, moved %s, begins',
+    async (_, edit, day, note) => {
+      const all = calendar({ 'wednesday_2026-12-30': edit })
+      all.events = all.events.filter(
+        ({ occurrence }) =>
+          occurrence!.seriesId !== 'wednesday' || occurrence!.originalStart < '2027-01-01',
+      )
+      snapshot.current = all
+      expect(await notesAt(day, '19:00')).toEqual([note])
+      expect((await getWeeklyServices()).services).toHaveLength(3)
+      await saveWeeklyServices(payload as never)
+      snapshot.current = null
+      expect(await notesAt(day, '19:59')).toEqual([note])
+      await notesAt(day, '20:00')
+      expect((await getWeeklyServices()).services).toHaveLength(2)
+    },
+  )
+
   it('keeps to the clock when the clocks change', async () => {
     snapshot.current = calendar({ 'wednesday_2027-03-17': { day: '2027-03-18' } })
     expect(await notesAt('2027-03-10', '19:29')).toEqual([])
@@ -253,8 +280,62 @@ describe('a date at another place', () => {
     '211 Wilson St, Coloma, MI 49038',
     '211 Wilson Street, Coloma',
     'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038, USA',
+    'Coloma Bible Church, 211 Wilson Street, Coloma, Michigan 49038',
+    '211 Wilson St, Coloma, Michigan 49038, United States',
+    'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038-1234',
+    'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038, US',
+    'Coloma Bible Church, 211 Wilson St., Coloma MI',
+    'Coloma Bible Church, 211 N Wilson St, Coloma, MI 49038',
+    '211 N. Wilson St, Coloma',
+    'Coloma Bible Church, Wilson Street, Coloma, MI',
+    'Coloma Bible Church, Coloma, Michigan',
+    'Coloma Bible Church (CBC)',
+    'Coloma Bible Church of Coloma',
   ])('isn’t the church written as “%s”', (location) => {
     expect(newPlace(location, [undefined, undefined], DEFAULT_ADDRESS)).toBeUndefined()
+    const usual = 'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038'
+    expect(newPlace(location, [usual, usual], DEFAULT_ADDRESS)).toBeUndefined()
+  })
+
+  it.each([
+    ['Coloma Bible Church Sanctuary', 'Sanctuary'],
+    ['Fellowship Hall, 211 Wilson St', 'Fellowship Hall'],
+    ['Gym', 'Coloma Bible Church Gym'],
+  ])('takes “%s” and “%s” for one room, whichever is usual', (one, other) => {
+    expect(newPlace(one, [other, other, other], DEFAULT_ADDRESS)).toBeUndefined()
+    expect(newPlace(other, [one, one, one], DEFAULT_ADDRESS)).toBeUndefined()
+  })
+
+  it.each([
+    ['Coloma Bible Church Classroom A', 'Coloma Bible Church Classroom B', 'Classroom B'],
+    ['Hagar Park Shelter A', 'Hagar Park Shelter B', 'Hagar Park Shelter B'],
+  ])('tells “%s” from “%s”', (usual, location, name) => {
+    expect(newPlace(location, [usual, usual, usual], DEFAULT_ADDRESS)?.name).toBe(name)
+  })
+
+  it('counts the whole service’s dates: a few weeks elsewhere are noted, a move for good isn’t', () => {
+    const span = {
+      from: fromLocal('2027-06-01', '00:00').toISOString(),
+      to: fromLocal('2027-09-01', '00:00').toISOString(),
+    }
+    // As “This and following events” splits a series: a new one from a Sunday on
+    const part = (id: string, first: string, weeks: number, location?: string) =>
+      series(id, 'Morning Worship', first, weeks, '11:00').map((event) => ({ ...event, location }))
+    const placed = (events: CalendarEvent[]) =>
+      arrangeEvents({ events, cancellations: [] }, span).changes.map(
+        ({ newPlace }) => newPlace?.name,
+      )
+    const july = [
+      ...part('before', '2027-01-03', 26),
+      ...part('july', '2027-07-04', 4, 'Hagar Park'),
+      ...part('after', '2027-08-01', 22),
+    ]
+    expect(placed(july)).toEqual(Array(4).fill('Hagar Park'))
+    const forGood = [
+      ...part('before', '2027-01-03', 26),
+      ...part('after', '2027-07-04', 30, 'Hagar Park'),
+    ]
+    expect(placed(forGood)).toEqual([])
   })
 
   it('is a room at the church when the usual dates name none, or another', () => {

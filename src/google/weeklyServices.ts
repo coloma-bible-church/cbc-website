@@ -23,7 +23,7 @@ import { currentServices, serviceKey } from '@/events/weekly'
 import { cached } from '@/utilities/cache'
 import { WEEKLY_SERVICES_TAG } from '@/utilities/cacheTags'
 import { payloadClient } from '@/utilities/payloadClient'
-import { localDate, localTime, weekdayIndex } from '@/utilities/churchTime'
+import { addDays, fromLocal, localDate, localTime, weekdayIndex } from '@/utilities/churchTime'
 import type { Address } from '@/SiteSettings/format'
 import type { CalendarSnapshot } from './calendar'
 import { type CalendarEvent, eventStartDay } from './events'
@@ -77,18 +77,31 @@ export type WeeklyServices = {
 // /events lists date by date once fewer than MIN_WEEKS dates are left.
 const LOOK_BACK_MS = MIN_WEEKS * 7 * 24 * 60 * 60 * 1000
 
-// The last day to go by for whether a service is still meeting: the day its last date was moved
-// to, when that's later
-function lastDay({ title, weekday, time, through }: WeeklyService, changes: CalendarEvent[]) {
-  if (!through) return through
-  const last = changes.find((event) => {
-    if (!event.movedFrom || event.canceled || event.title !== title) return false
-    const due = event.movedFrom.length === 10 ? event.movedFrom : localDate(event.movedFrom)
-    const at = event.movedFrom.length === 10 ? null : localTime(event.movedFrom)
-    return due === through && weekdayIndex(due) === weekday && at === time
-  })
-  const moved = last && eventStartDay(last)
-  return moved && moved > through ? moved : through
+// A service that stops, with a date moved to later than its last usual time: it's still meeting
+// until that date begins (`until`), on the day it's moved to
+function withMoves(service: WeeklyService, changes: CalendarEvent[]): WeeklyService {
+  const { title, weekday, time, through } = service
+  if (!through) return service
+  // When a date on a day begins: an all-day one counts until its day is over
+  const begins = (day: string, at: string | null) =>
+    fromLocal(at ? day : addDays(day, 1), at ?? '00:00').getTime()
+  let last = { day: through, at: begins(through, time) }
+  for (const event of changes) {
+    if (!event.movedFrom || event.canceled || event.title !== title) continue
+    const allDay = event.movedFrom.length === 10
+    const due = allDay ? event.movedFrom : localDate(event.movedFrom)
+    if (weekdayIndex(due) !== weekday || (allDay ? null : localTime(event.movedFrom)) !== time) {
+      continue
+    }
+    const at = event.allDay ? begins(event.start, null) : Date.parse(event.start)
+    if (at > last.at) last = { day: eventStartDay(event), at }
+  }
+  if (last.at === begins(through, time)) return service
+  return {
+    ...service,
+    through: last.day > through ? last.day : through,
+    until: new Date(last.at).toISOString(),
+  }
 }
 
 /**
@@ -106,9 +119,7 @@ function weeklyOver(
   const read = { from: new Date(now.getTime() - LOOK_BACK_MS).toISOString(), to: span.to }
   const { weekly, changes, events } = arrangeSpan(calendar, read, address)
   // So a service whose last date was moved later is still meeting until then
-  const lasting = weekly.map((service) =>
-    service.through ? { ...service, through: lastDay(service, changes) } : service,
-  )
+  const lasting = weekly.map((service) => withMoves(service, changes))
   return withinSpan({ weekly: lasting, changes, events }, span)
 }
 
@@ -181,7 +192,9 @@ export const getWeeklyServices = cache(async (): Promise<WeeklyServices> => {
 const sameCopy = (a: SavedWeeklyServices, b: SavedWeeklyServices) => {
   const written = ({ services, changes = [] }: SavedWeeklyServices) =>
     JSON.stringify([
-      services.map((service) => [serviceKey(service), service.from, service.through]).sort(),
+      services
+        .map((service) => [serviceKey(service), service.from, service.through, service.until])
+        .sort(),
       changes
         .map(({ title, start, end, canceled, movedFrom, usualEnd, newPlace }) =>
           JSON.stringify([title, start, end, canceled, movedFrom, usualEnd, newPlace]),
