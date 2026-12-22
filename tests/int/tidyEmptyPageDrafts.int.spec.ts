@@ -24,21 +24,57 @@ afterAll(async () => {
 
 const DAY = 24 * 60 * 60 * 1000
 
-/** Makes a draft, then backdates it, since Payload sets updatedAt itself */
-async function draft(title: string | undefined, ageMs: number): Promise<number | string> {
+/** Backdates a page and its versions, since Payload sets updatedAt itself */
+async function backdate(id: number | string, ageMs: number): Promise<void> {
+  const when = new Date(Date.now() - ageMs).toISOString()
+  await payload.db.updateOne({
+    collection: 'pages',
+    id,
+    data: { updatedAt: when },
+    returning: false,
+  })
+  const { docs } = await payload.findVersions({
+    collection: 'pages',
+    where: { parent: { equals: id } },
+    overrideAccess: true,
+    pagination: false,
+    depth: 0,
+  })
+  for (const version of docs) {
+    await payload.db.updateVersion({
+      collection: 'pages',
+      id: version.id,
+      versionData: {
+        ...version,
+        updatedAt: when,
+        version: { ...version.version, updatedAt: when },
+      } as never,
+    })
+  }
+}
+
+/** A draft as Create New makes it, changed by later saves of the draft, then left for a while */
+async function draft(
+  { title, later = [] }: { title?: string; later?: { data: object; autosave?: boolean }[] },
+  ageMs: number,
+): Promise<number | string> {
   const page = await payload.create({
     collection: 'pages',
     draft: true,
     overrideAccess: true,
     data: { title: title as string },
   })
-  const when = new Date(Date.now() - ageMs).toISOString()
-  await payload.db.updateOne({
-    collection: 'pages',
-    id: page.id,
-    data: { updatedAt: when },
-    returning: false,
-  })
+  for (const { data, autosave } of later) {
+    await payload.update({
+      collection: 'pages',
+      id: page.id,
+      draft: true,
+      autosave,
+      overrideAccess: true,
+      data: data as never,
+    })
+  }
+  await backdate(page.id, ageMs)
   return page.id
 }
 
@@ -54,9 +90,9 @@ const exists = async (id: number | string) =>
 
 describe('tidying empty Pages drafts', () => {
   it('deletes an old untitled draft, leaves no activity entry, and keeps everything else', async () => {
-    const oldEmpty = await draft(undefined, 2 * DAY)
-    const recentEmpty = await draft(undefined, DAY / 2)
-    const titledOld = await draft('Missions', 3 * DAY)
+    const oldEmpty = await draft({}, 2 * DAY)
+    const recentEmpty = await draft({}, DAY / 2)
+    const titledOld = await draft({ title: 'Missions' }, 3 * DAY)
     const activityBefore = (await payload.count({ collection: 'activity' })).totalDocs
 
     // Published once, then unpublished and emptied: it has a published version, so it stays
@@ -76,12 +112,7 @@ describe('tidying empty Pages drafts', () => {
       overrideAccess: true,
       data: { title: '' },
     })
-    await payload.db.updateOne({
-      collection: 'pages',
-      id: wasPublished.id,
-      data: { updatedAt: new Date(Date.now() - 5 * DAY).toISOString() },
-      returning: false,
-    })
+    await backdate(wasPublished.id, 5 * DAY)
     const activityMid = (await payload.count({ collection: 'activity' })).totalDocs
 
     const result = await tidyEmptyPageDrafts(payload)
@@ -94,6 +125,28 @@ describe('tidying empty Pages drafts', () => {
     // The deletion added nothing to the log
     expect((await payload.count({ collection: 'activity' })).totalDocs).toBe(activityMid)
     expect(activityMid).toBeGreaterThanOrEqual(activityBefore)
+  })
+
+  // The page's own row stays as Create New made it: only its versions have what was written since
+  it('keeps an old draft someone wrote in, however it was saved', async () => {
+    const kept = {
+      'a title, saved as a draft': [{ data: { title: 'Missions' } }],
+      'a title, autosaved': [{ data: { title: 'Missions' }, autosave: true }],
+      'words in its heading, and no title': [
+        { data: { layout: [{ blockType: 'pageHeading', heading: 'Missions' }] }, autosave: true },
+      ],
+      'a second section, and no title': [
+        { data: { layout: [{ blockType: 'pageHeading' }, { blockType: 'text' }] } },
+      ],
+      'words for search engines, and no title': [
+        { data: { meta: { description: 'Who we support' } } },
+      ],
+    }
+    for (const [what, later] of Object.entries(kept)) {
+      const id = await draft({ later }, 10 * DAY)
+      await expect(tidyEmptyPageDrafts(payload), what).resolves.toEqual({ deleted: 0 })
+      expect(await exists(id), what).toBe(true)
+    }
   })
 
   it('finds nothing to do a second time', async () => {
