@@ -1,4 +1,6 @@
-// Makes the copies Media added after a photo was stored: the 1200- and 1600-pixel copies
+// Makes a photo's copies exactly as Payload makes them (makeCopy), for two jobs: the sharing and
+// square crops made again when a photo's focal point moves (src/media/focalPoint.ts), and the copies
+// Media added after a photo was stored: the 1200- and 1600-pixel copies
 // (src/collections/Media.ts), added in December 2026. Payload makes every copy of a photo
 // uploaded since; scripts/regenerate-media-copies.ts runs this for the photos stored before.
 //
@@ -119,11 +121,13 @@ export type MadeCopy = {
 /**
  * The copy `width` pixels wide of a picture stored as `filename`, made as Payload makes it of a new
  * upload with that focal point (in percent; Payload's default is the middle). That's
- * payload/dist/uploads/image-resizing/createImageSizes.js for a size with a width alone: given a
- * focal point, as a new upload always is, it scales the picture to the copy's width (or to its
- * height, if rounding makes that the tighter fit) and cuts the copy's size out around the focal
- * point, which can trim a row or column of pixels. Followed step for step, so the copy is the same
- * file, byte for byte.
+ * payload/dist/uploads/image-resizing/createImageSizes.js: given a focal point, as a new upload
+ * always is, it scales the picture to the copy's width (or to its height, if that's the tighter
+ * fit) and cuts the copy's size out around the focal point. A size with a width alone keeps the
+ * picture's shape, so that trims a row or column of pixels at most; one with a `height` too (the
+ * sharing and square crops) shows only the part around the focal point. Followed step for step, so
+ * the copy is the same file, byte for byte. (For a `height` of the picture's own shape, Payload
+ * resizes another way, and the focal point changes nothing: don't ask for one.)
  */
 export async function makeCopy(
   original: Buffer,
@@ -132,6 +136,7 @@ export async function makeCopy(
     mimeType,
     size,
     width,
+    height: fixedHeight,
     focalX = 50,
     focalY = 50,
   }: {
@@ -139,6 +144,7 @@ export async function makeCopy(
     mimeType: string
     size: SizeName
     width: number
+    height?: number
     focalX?: number
     focalY?: number
   },
@@ -156,7 +162,7 @@ export async function makeCopy(
   const frameHeight = (height: number) => (meta.pages ? height / meta.pages : height)
 
   const shape = across / down
-  const height = Math.round(width / shape)
+  const height = fixedHeight ?? Math.round(width / shape)
   const byHeight = width / height < shape
   let image = base.clone().resize({
     fastShrinkOnLoad: false,

@@ -14,6 +14,7 @@ import { capPublicReads } from '../hooks/capPublicReads'
 import { cleanUploadedPhoto } from '../hooks/cleanUploadedPhoto'
 import { altIsNeeded } from '../media/altText'
 import { mediaFileEndpoint } from '../media/fileCache'
+import { remakeCropsAfterFocalChange, saveFocalPointAlone } from '../media/focalPoint'
 import { keepWhatIsUsed } from '../media/usage'
 import { expireTags, MEDIA_TAG } from '../utilities/cacheTags'
 import { MENU_GROUPS } from '../utilities/adminMenu'
@@ -100,13 +101,14 @@ export const Media: CollectionConfig = {
     },
   ],
   hooks: {
-    // A photo loses its location and camera data, and is kept as WebP, before it's stored
-    beforeOperation: [capPublicReads(), cleanUploadedPhoto],
+    // A photo loses its location and camera data, and is kept as WebP, before it's stored. A save
+    // that only moves the focal point doesn't process the photo at all (../media/focalPoint).
+    beforeOperation: [capPublicReads(), cleanUploadedPhoto, saveFocalPointAlone],
     // Every cache that holds a photo filled in is kept under MEDIA_TAG too: the Home, About,
     // Sermons, Contact and Resources pages (cachedPageGlobal), the pages in Pages (getPage), bulletin
     // previews, and series' and speakers' own pages (getSeries, getSpeaker). Sermon lists and the
     // voice references hold none, so a photo upload or a bulletin preview leaves them be.
-    afterChange: [revalidateMedia],
+    afterChange: [revalidateMedia, remakeCropsAfterFocalChange],
     // Not while a page, speaker, series or anything else has it chosen
     beforeDelete: [keepWhatIsUsed],
     afterDelete: [revalidateMedia],
