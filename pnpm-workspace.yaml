@@ -10,9 +10,8 @@ allowBuilds:
 # until those packages' own dependencies move past them. Remove each once `pnpm audit` no longer needs
 # it. One written `a>b` patches only the copy of b that a depends on.
 overrides:
-  undici: ^7.30.1 # GHSA-2m5v-pch6-74hx and others; Payload 3.92 moves to it too
+  undici: ^7.30.4 # GHSA-v75p-g438-v7rr and others; Payload 3.97 still pins 7.30.1
   dompurify: ^3.4.17 # GHSA-cg2g-xh64-v4q7 and others, in the admin's code editor
-  fast-uri: ^3.1.9
   # GHSA-c8p4-j97h-3vg8, GHSA-834v-8h66-3h79. Payload's rich text pins Lexical 0.50, whose
   # @lexical/headless asks for happy-dom 20 (for its withDOM helper, which nothing here calls). Remove
   # once Payload is on Lexical 0.53 or later, which asks for ^21.0.4 itself.
