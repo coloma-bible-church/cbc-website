@@ -716,7 +716,7 @@ describe('sermon navigation', () => {
       const speaker = `/sermons/speakers/${slugs['Andrew Adams']}`
       expect(markup).toContain(
         `<a class="underline hover:no-underline" href="${speaker}">Andrew Adams</a>` +
-          '<span class="sr-only">,</span><span aria-hidden="true">\u00a0·</span>\u00a0<time',
+          '<span class="sr-only">,</span><span aria-hidden="true">\u00a0·</span> <time',
       )
       // The player's place, which links to it (#listen) bring into view below the header, by the
       // page's own scroll padding alone
