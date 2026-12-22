@@ -26,13 +26,13 @@ chmod +x "$ffmpeg"
 run() { "$ffmpeg" -hide_banner -nostdin -loglevel error "$@"; }
 trim='atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS'
 run -f lavfi -i anoisesrc=d=2:r=44100:a=0.1 \
-  -af "$trim,highpass=f=70,afftdn=nr=12:nf=-50,dynaudnorm=f=500:g=15:p=0.9:m=8,acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6,ebur128=framelog=quiet:peak=true" \
+  -af "$trim,aformat=channel_layouts=mono|stereo,highpass=f=70,afftdn=nr=12:nf=-50,dynaudnorm=f=500:g=15:p=0.9:m=8,acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6,ebur128=framelog=quiet:peak=true" \
   -c:a flac -compression_level 0 -sample_fmt s16 -f flac "$tmp/check.flac"
 run -format_whitelist flac -i "$tmp/check.flac" \
-  -af 'volume=10dB,alimiter=limit=0.7943:attack=5:release=50:level=false' \
+  -af 'volume=10dB,aresample=96000,alimiter=limit=0.7943:attack=5:release=50:level=false' \
   -c:a libmp3lame -b:a 96k -f mp3 "$tmp/check.mp3"
 run -format_whitelist mp3,mov -i "$tmp/check.mp3" \
-  -af "asplit[kept][whole];[kept]ebur128=framelog=quiet,anullsink;[whole]highpass=f=70,asetnsamples=n=4410:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=-" \
+  -af "asplit[kept][whole];[kept]aformat=channel_layouts=mono|stereo,ebur128=framelog=quiet,anullsink;[whole]highpass=f=70,asetnsamples=n=4410:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=-" \
   -f null - > "$tmp/levels.txt"
 grep -q Peak_level "$tmp/levels.txt"
 echo "FFmpeg is at $ffmpeg"

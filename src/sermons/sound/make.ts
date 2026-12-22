@@ -84,12 +84,14 @@ export async function listenTo(
   const { format } = await parseFile(from, { duration: true, skipCovers: true }).catch((cause) => {
     throw new PlainError(UNREADABLE, { cause })
   })
-  if (!format.sampleRate) throw new PlainError(UNREADABLE)
+  // music-metadata gives 0 for a rate past what it can read, such as a 96 kHz M4A, which FFmpeg
+  // reads well. A file that's no recording at all is still refused, by FFmpeg.
+  const sampleRate = format.sampleRate || 48000
 
   // Every window of the whole recording: when it starts, and its peak
   const windows: { at: number; peak: number }[] = []
   let now = 0
-  const stderr = await runFfmpeg(listenArgs(from, trim, format.sampleRate), {
+  const stderr = await runFfmpeg(listenArgs(from, trim, sampleRate), {
     signal,
     onLine: (line) => {
       const { at, peak } = parseWindowLine(line)
@@ -122,7 +124,7 @@ export async function listenTo(
     noiseFloor: floor,
     waveform: waveformOf(windows.map(({ peak }) => peak)),
     steps: stepsFor({ noiseFloor: floor }),
-    settings: mp3Settings(format),
+    settings: mp3Settings({ ...format, sampleRate }),
   }
 }
 

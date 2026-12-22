@@ -54,6 +54,14 @@ describe('the Done line', () => {
     )
   })
 
+  it('doesn’t claim that a copy still quieter than podcasts matches them', () => {
+    const quiet = { ...cleaned, loudnessBefore: -23.3, loudnessAfter: -36.5, noiseReduced: false }
+    expect(doneLine(quiet)).toBe(
+      'Still quieter than other podcasts, because it has some very loud moments. Quiet parts brought up.',
+    )
+    expect(doneLine({ ...quiet, loudnessAfter: -20.5 })).toMatch(/to match other podcasts/)
+  })
+
   it.each([
     ['65-2900', 'Starts at 1:05 and ends at 48:20.'],
     ['65-', 'Starts at 1:05.'],
@@ -70,25 +78,38 @@ describe('the Done line', () => {
 })
 
 describe('the status line', () => {
+  it('says when a try that was cut short starts again', () => {
+    const cleaning = { due: true, nextTryAt: '2026-12-22T21:57:00Z' }
+    for (const anotherRunning of [false, true]) {
+      expect(say({ cleaning }, anotherRunning)).toBe(
+        'Waiting to be cleaned up. It starts again soon after 4:57\u00a0pm. You don’t need to wait to publish: the website plays the original until then.',
+      )
+    }
+    expect(say({ cleaning, cleaned })).toContain('new start and end. It starts again soon after')
+    expect(say({ cleaning: { ...cleaning, nextTryAt: later(-1) } })).toContain(
+      'It usually starts within 5 minutes',
+    )
+  })
+
   it('says a copy is waiting, or waiting its turn', () => {
     expect(say({ cleaning: { due: true } })).toBe(
-      'Waiting to be cleaned up. It usually starts right away and takes 5 to 15 minutes. You don’t need to wait to publish: the website plays the original until then.',
+      'Waiting to be cleaned up. It usually starts within 5 minutes and takes a few minutes. You don’t need to wait to publish: the website plays the original until then.',
     )
     expect(say({ cleaning: { due: true }, cleaned })).toBe(
-      'Waiting to be made again with the new start and end. It usually starts right away and takes 5 to 15 minutes. The website plays the last copy until then.',
+      'Waiting to be made again with the new start and end. It usually starts within 5 minutes and takes a few minutes. The website plays the last copy until then.',
     )
     expect(say({ cleaning: { due: true } }, true)).toBe(
-      'Waiting for another recording to finish. This one starts within 5 minutes after that, and usually takes 5 to 15 minutes. You don’t need to wait to publish: the website plays the original until then.',
+      'Waiting for another recording to finish. They’re done one at a time, newest first. You don’t need to wait to publish: the website plays the original until then.',
     )
     expect(say({ cleaning: { due: true }, cleaned }, true)).toBe(
-      'Waiting for another recording to finish. This one starts within 5 minutes after that, and usually takes 5 to 15 minutes. The website plays the last copy until then.',
+      'Waiting for another recording to finish. They’re done one at a time, newest first. The website plays the last copy until then.',
     )
   })
 
   it('says a copy is being made', () => {
     const cleaning = { due: true, runningUntil: later(5) }
     expect(say({ cleaning })).toBe(
-      'Being cleaned up now. It usually takes 5 to 15 minutes. The website plays the original until it’s done.',
+      'Being cleaned up now. It usually takes a few minutes. The website plays the original until it’s done.',
     )
     expect(say({ cleaning, cleaned })).toContain('The website plays the last copy until it’s done.')
   })
@@ -100,7 +121,7 @@ describe('the status line', () => {
       nextTryAt: '2026-12-22T20:40:00Z',
     }
     expect(say({ cleaning })).toBe(
-      'Couldn’t be cleaned up. The file couldn’t be read as a recording. The website plays the original, and tries again by itself at 3:40\u00a0pm.',
+      'Couldn’t be cleaned up. The file couldn’t be read as a recording. The website plays the original, and tries again by itself soon after 3:40\u00a0pm.',
     )
     expect(say({ cleaning, cleaned })).toContain('The website plays the last copy, and tries again')
     expect(say({ cleaning: { ...cleaning, nextTryAt: later(-1) } })).toContain('within 5 minutes.')

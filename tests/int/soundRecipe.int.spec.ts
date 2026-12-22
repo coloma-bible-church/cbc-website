@@ -30,7 +30,8 @@ const INPUT = input('in.mp3')
 // What every recording gets, whatever else it does
 const EVENED =
   'dynaudnorm=f=500:g=15:p=0.9:m=8,acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6'
-const LIMITER = 'alimiter=limit=0.7943:attack=5:release=50:level=false'
+const MIX = 'aformat=channel_layouts=mono|stereo'
+const LIMITER = 'aresample=96000,alimiter=limit=0.7943:attack=5:release=50:level=false'
 const FLAC = '-c:a flac -compression_level 0 -sample_fmt s16'
 
 // What ebur128 says at the end, after everything else on stderr
@@ -113,7 +114,7 @@ describe('the picture of a recording', () => {
 describe('FFmpeg’s arguments', () => {
   it('listen to the recording: the loudness of what’s kept, and the peaks of it all', () => {
     expect(listenArgs('in.mp3', {}, 44100).join(' ')).toBe(
-      `${INPUT} -map 0:a:0 -af asplit[kept][whole];[kept]ebur128=framelog=quiet,anullsink;` +
+      `${INPUT} -map 0:a:0 -af asplit[kept][whole];[kept]${MIX},ebur128=framelog=quiet,anullsink;` +
         '[whole]highpass=f=70,asetnsamples=n=4410:p=0,' +
         'astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,' +
         'ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=- -f null -',
@@ -123,7 +124,7 @@ describe('FFmpeg’s arguments', () => {
 
   it('clean it, keeping the sound, and measure that', () => {
     expect(cleanArgs('in.mp3', 'kept.flac', {}, QUIET, MONO).join(' ')).toBe(
-      `${INPUT} -progress pipe:1 -map 0:a:0 -af highpass=f=70,${EVENED},` +
+      `${INPUT} -progress pipe:1 -map 0:a:0 -af ${MIX},highpass=f=70,${EVENED},` +
         `ebur128=framelog=quiet:peak=true ${FLAC} -ac 1 -ar 44100 -f flac kept.flac`,
     )
   })
@@ -148,7 +149,7 @@ describe('FFmpeg’s arguments', () => {
     expect(
       cleanArgs('in.mp3', 'kept.flac', trim, { reduceNoise: true }, stereo).join(' '),
     ).toContain(
-      '-af atrim=start=65:end=2900,asetpts=PTS-STARTPTS,highpass=f=70,afftdn=nr=12:nf=-50,' +
+      `-af atrim=start=65:end=2900,asetpts=PTS-STARTPTS,${MIX},highpass=f=70,afftdn=nr=12:nf=-50,` +
         `${EVENED},ebur128=framelog=quiet:peak=true ${FLAC} -ac 2 -ar 48000 `,
     )
     expect(makeArgs('kept.flac', 'out.mp3', stereo, -2).join(' ')).toContain(
@@ -159,7 +160,7 @@ describe('FFmpeg’s arguments', () => {
   it('cut only the end asked for, and nothing from the picture', () => {
     const filter = (trim: Parameters<typeof listenArgs>[1]) =>
       listenArgs('in.mp3', trim, 44100).find((arg) => arg.includes('ebur128'))
-    const cut = 'asetpts=PTS-STARTPTS,ebur128=framelog=quiet,anullsink;[whole]highpass=f=70,'
+    const cut = `asetpts=PTS-STARTPTS,${MIX},ebur128=framelog=quiet,anullsink;[whole]highpass=f=70,`
     expect(filter({ start: 65.5 })).toContain(`[kept]atrim=start=65.5,${cut}`)
     expect(filter({ end: 2900 })).toContain(`[kept]atrim=end=2900,${cut}`)
     expect(filter({})).not.toContain('atrim')

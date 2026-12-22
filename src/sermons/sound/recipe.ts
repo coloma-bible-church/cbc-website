@@ -6,7 +6,7 @@ import type { Trim } from './inUse'
  * Raised whenever a change here would make a different copy. Every copy says which it was made
  * with (soundKey), so the batch (scripts/clean-up-recordings.ts) then makes them all again.
  */
-export const RECIPE = 2
+export const RECIPE = 3
 
 /** Noise is reduced only where the pauses are louder than this, in dB */
 export const NOISY_ABOVE = -60
@@ -16,6 +16,9 @@ const PAUSES = 0.05
 /** A window at or below this, in dB, is digital silence, which says nothing about the room */
 const DIGITAL_SILENCE = -100
 
+// The copy has at most two channels, so anything with more is mixed down before it's measured or
+// cleaned: otherwise the gain would be worked out from the wrong sound
+const MIX_DOWN = 'aformat=channel_layouts=mono|stereo'
 const RUMBLE_CUT = 'highpass=f=70'
 const NOISE_REDUCTION = 'afftdn=nr=12:nf=-50'
 // Every word has to be heard wherever people listen, so every recording gets both of these: quiet
@@ -25,6 +28,11 @@ const COMPRESSION = 'acompressor=threshold=-32dB:ratio=4:attack=15:release=250:k
 
 /** As loud as podcasts are, in LUFS: -16, or -19 for one channel, which players play through two */
 const target = (channels: number) => (channels === 1 ? -19 : -16)
+/**
+ * The limiter only sees samples, so it's run this many times a second: at the recording's own rate
+ * a sharp clap or click peaks between them and gets past it
+ */
+const LIMITER_RATE = 96000
 /** What the last step's limiter and the MP3 encoder take away, in dB, so it's added beforehand */
 const TAKEN_AWAY = 0.3
 /**
@@ -104,7 +112,7 @@ function trimFilter({ start, end }: Trim): string {
 }
 
 const chain = ({ reduceNoise }: Steps) =>
-  [RUMBLE_CUT, ...(reduceNoise ? [NOISE_REDUCTION] : []), LEVELING, COMPRESSION].join(',')
+  [MIX_DOWN, RUMBLE_CUT, ...(reduceNoise ? [NOISE_REDUCTION] : []), LEVELING, COMPRESSION].join(',')
 
 // Steps 2 and on say on stdout how far they are (parseProgressLine)
 const SAY_PROGRESS = ['-progress', 'pipe:1']
@@ -122,7 +130,7 @@ export const listenArgs = (from: string, trim: Trim, sampleRate: number): string
   '-map',
   '0:a:0',
   '-af',
-  `asplit[kept][whole];[kept]${trimFilter(trim)}ebur128=framelog=quiet,anullsink;` +
+  `asplit[kept][whole];[kept]${trimFilter(trim)}${MIX_DOWN},ebur128=framelog=quiet,anullsink;` +
     `[whole]${RUMBLE_CUT},asetnsamples=n=${Math.round(sampleRate * WINDOW_SECONDS)}:p=0,` +
     'astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,' +
     'ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=-',
@@ -191,7 +199,7 @@ export const makeArgs = (
   '-map_metadata',
   '0',
   '-af',
-  `volume=${gain}dB,alimiter=limit=${(10 ** (CEILING / 20)).toFixed(4)}:attack=5:release=50:level=false`,
+  `volume=${gain}dB,aresample=${LIMITER_RATE},alimiter=limit=${(10 ** (CEILING / 20)).toFixed(4)}:attack=5:release=50:level=false`,
   '-c:a',
   'libmp3lame',
   '-b:a',

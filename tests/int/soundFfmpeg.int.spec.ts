@@ -159,16 +159,34 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     expect(existsSync(at('tagged-copy.mp3.flac'))).toBe(true)
   })
 
+  /** The highest a file gets between its samples too, in dBTP */
+  const truePeak = async (file: string) =>
+    parseMeasured(
+      await runFfmpeg([
+        ...['-hide_banner', '-nostdin', '-i', file],
+        ...['-af', 'ebur128=framelog=quiet:peak=true', '-f', 'null', '-'],
+      ]),
+    ).truePeak
+
   it('never lets a peak near full volume, however sharp', async () => {
     // A click far above the rest, which the gain would otherwise raise past full volume
     const from = await record('clicks.mp3', { loud: 'if(lt(mod(t,5),0.002),0.9,0.02)' })
     const copy = await makeCleanedCopy(from, at('clicks-copy.mp3'), {})
     expect(copy.loudnessAfter).toBeLessThan(-18)
-    const said = await runFfmpeg([
-      ...['-hide_banner', '-nostdin', '-i', at('clicks-copy.mp3')],
-      ...['-af', 'ebur128=framelog=quiet:peak=true', '-f', 'null', '-'],
+    expect(await truePeak(at('clicks-copy.mp3'))).toBeLessThanOrEqual(-1)
+  })
+
+  it('holds a clap’s peaks between the samples down too', async () => {
+    // Ten milliseconds of noise at full volume every five seconds, over something like speech
+    const source =
+      "aevalsrc='if(lt(mod(t+2.3,5),0.01),random(1)*2-1,0.03*sin(2*PI*300*t)*gt(mod(t,2),0.5))':" +
+      's=44100:d=20'
+    await runFfmpeg([
+      ...['-hide_banner', '-nostdin', '-f', 'lavfi', '-i', source],
+      ...['-ac', '1', '-c:a', 'libmp3lame', '-b:a', '128k', at('claps.mp3')],
     ])
-    expect(parseMeasured(said).truePeak).toBeLessThanOrEqual(-1)
+    await makeCleanedCopy(at('claps.mp3'), at('claps-copy.mp3'), {})
+    expect(await truePeak(at('claps-copy.mp3'))).toBeLessThanOrEqual(-1)
   })
 
   it('cuts the ends off where an editor says', async () => {
@@ -196,6 +214,23 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     expect(copy.duration).toBe(20)
     const { format } = await parseFile(at('phone-copy.mp3'))
     expect(format).toMatchObject({ container: 'MPEG', numberOfChannels: 1, sampleRate: 44100 })
+  })
+
+  it('cleans up a 96 kHz M4A, whose rate music-metadata can’t read', async () => {
+    const from = await record('studio.m4a', { output: ['-ar', '96000', '-c:a', 'aac'] })
+    const copy = await makeCleanedCopy(from, at('studio-copy.mp3'), {})
+    expect(copy.duration).toBe(20)
+    const { format } = await parseFile(at('studio-copy.mp3'))
+    expect(format).toMatchObject({ container: 'MPEG', sampleRate: 48000 })
+  })
+
+  it('brings more than two channels to the same loudness as two', async () => {
+    const from = await record('surround.m4a', {
+      output: ['-af', 'pan=5.1|c0=c0|c1=c0|c2=c0|c3=c0|c4=c0|c5=c0', '-c:a', 'aac'],
+    })
+    const copy = await makeCleanedCopy(from, at('surround-copy.mp3'), {})
+    expect(Math.abs(copy.loudnessAfter - -16)).toBeLessThan(1)
+    expect((await parseFile(at('surround-copy.mp3'))).format.numberOfChannels).toBe(2)
   })
 
   it('says in plain words why it can’t', async () => {

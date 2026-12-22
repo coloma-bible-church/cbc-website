@@ -32,6 +32,12 @@ export function copyTrim(madeFrom: string | null | undefined): Trim {
   return { ...(start && { start }), ...(end && { end }) }
 }
 
+/**
+ * A copy quieter than this, in LUFS, was held back by its loudest moments (./recipe): 2 under what
+ * one channel is made
+ */
+const STILL_QUIET = -21
+
 /** What was done to make a copy, in plain words */
 export function doneLine({
   loudnessBefore: before,
@@ -42,9 +48,11 @@ export function doneLine({
   const parts: string[] = []
   if (before != null && after != null) {
     parts.push(
-      Math.abs(after - before) <= 0.5
-        ? 'Already as loud as other podcasts.'
-        : `Made ${after > before ? 'louder' : 'quieter'}, to match other podcasts.`,
+      after < STILL_QUIET
+        ? 'Still quieter than other podcasts, because it has some very loud moments.'
+        : Math.abs(after - before) <= 0.5
+          ? 'Already as loud as other podcasts.'
+          : `Made ${after > before ? 'louder' : 'quieter'}, to match other podcasts.`,
     )
   }
   parts.push('Quiet parts brought up.')
@@ -65,6 +73,8 @@ export function loudnessLine({
   return `Loudness: ${before.toFixed(1)} before, ${Math.round(after)} now (LUFS).`
 }
 
+const TAKES = 'takes a few minutes'
+
 /** The line saying what was done to a saved recording, or what's happening to it */
 export function statusLine(
   recording: Recording,
@@ -74,26 +84,32 @@ export function statusLine(
   const ticked = Boolean(sound?.useOriginal)
   const copy = cleaned?.file ? 'last copy' : undefined
   const plays = (otherwise: string) => (ticked ? TICKED : otherwise)
+  // When the next try is, if it has to wait for one: the timer gets to it soon after
+  const next = cleaning?.nextTryAt
+  const later =
+    next && Date.parse(next) > now ? `soon after ${formatTimeOfDay(localTime(next))}` : undefined
 
   switch (soundState(recording, now)) {
     case 'waiting': {
-      // A save starts the work at once; the next in line is taken up by the 5-minute timer
-      const wait = anotherRunning
-        ? 'Waiting for another recording to finish. This one starts within 5 minutes after that, and usually takes 5 to 15 minutes.'
-        : `${copy ? 'Waiting to be made again with the new start and end.' : 'Waiting to be cleaned up.'} It usually starts right away and takes 5 to 15 minutes.`
+      const first = copy
+        ? 'Waiting to be made again with the new start and end.'
+        : 'Waiting to be cleaned up.'
+      // A try that was cut short waits its turn. Otherwise a save starts the work at once, and the
+      // 5-minute timer takes up what's next in line.
+      const wait = later
+        ? `${first} It starts again ${later}.`
+        : anotherRunning
+          ? 'Waiting for another recording to finish. They’re done one at a time, newest first.'
+          : `${first} It usually starts within 5 minutes and ${TAKES}.`
       if (copy) return `${wait} ${plays('The website plays the last copy until then.')}`
       return `${wait} You don’t need to wait to publish${ticked ? `. ${TICKED}` : ': the website plays the original until then.'}`
     }
     case 'running':
-      return `Being cleaned up now. It usually takes 5 to 15 minutes. ${plays(
+      return `Being cleaned up now. It usually ${TAKES}. ${plays(
         `The website plays the ${copy ?? 'original'} until it’s done.`,
       )}`
     case 'failed': {
-      const next = cleaning?.nextTryAt
-      const again =
-        next && Date.parse(next) > now
-          ? `at ${formatTimeOfDay(localTime(next))}`
-          : 'within 5 minutes'
+      const again = later ?? 'within 5 minutes'
       const rest = ticked
         ? `${TICKED} It tries again by itself ${again}.`
         : `The website plays the ${copy ?? 'original'}, and tries again by itself ${again}.`

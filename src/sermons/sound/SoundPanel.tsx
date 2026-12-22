@@ -465,7 +465,6 @@ function Controls({
     // it there
     const outside = at < (kept.start ?? 0) || at >= (kept.end ?? Infinity)
     if (outside && !jumped.current) seek(kept.start ?? 0)
-    jumped.current = false
     element.play()?.catch(() => setPlaying(undefined))
   }
 
@@ -600,6 +599,7 @@ function Controls({
       <div className={`${baseClass}__player`}>
         <audio
           key={src}
+          onEnded={() => (jumped.current = false)}
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
             if (!saved.duration && Number.isFinite(element.duration)) {
@@ -615,6 +615,8 @@ function Controls({
             // Stops where a visitor's copy would, to hear the cut
             if (!copy && kept.end !== undefined && last.current < kept.end && now >= kept.end) {
               element.pause()
+              // Played out, so the next Play starts over
+              jumped.current = false
             }
             last.current = now
             setPosition(now)

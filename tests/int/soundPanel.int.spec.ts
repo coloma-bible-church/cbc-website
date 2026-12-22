@@ -330,6 +330,37 @@ describe('the Sound panel', () => {
     expect(pause).not.toHaveBeenCalled()
   })
 
+  it.each([
+    ['before the Start', 110, 100],
+    ['after the End', 350, 2500],
+  ])('keeps a place chosen %s through a pause', (_, x, chosen) => {
+    open(recording({ sound: { startAt: 600, endAt: 2000 }, cleaned: null }))
+    loaded()
+    const element = player()
+    Object.defineProperty(element, 'readyState', { value: 1 })
+    vi.spyOn(element, 'play').mockImplementation(async () => {
+      fireEvent.play(element)
+    })
+    vi.spyOn(element, 'pause').mockImplementation(() => {
+      fireEvent.pause(element)
+    })
+    tap(x)
+    fireEvent.click(button('Play'))
+    element.currentTime = chosen + 2
+    fireEvent.timeUpdate(element)
+    fireEvent.click(button('Pause'))
+    fireEvent.click(button('Play'))
+    expect(element.currentTime).toBe(chosen + 2)
+
+    // Once it has played out, Play starts over from the Start
+    element.currentTime = 2710
+    fireEvent.timeUpdate(element)
+    fireEvent.ended(element)
+    fireEvent.pause(element)
+    fireEvent.click(button('Play'))
+    expect(element.currentTime).toBe(600)
+  })
+
   it('is read-only for a reviewer, who can still listen and jump', () => {
     open(recording(), { readOnly: true })
     expect(box('Start at').disabled).toBe(true)
