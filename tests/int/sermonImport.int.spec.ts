@@ -1693,7 +1693,7 @@ describe('with Payload', () => {
     })
     const doc = await create(d)
     await takeOff(doc.id)
-    // As OPERATIONS.md tells editors to, to remove it completely
+    // As docs/EMERGENCY.md says to, to remove it completely
     await payload.delete({ collection: 'sermon-audio', id: audio.id, ...asImport() })
     const versions = (await versionsOf(doc.id)).length
 

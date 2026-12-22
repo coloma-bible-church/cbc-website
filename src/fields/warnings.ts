@@ -39,7 +39,7 @@ export const futureDateWarning = (message: string): CustomComponent => ({
 
 /**
  * The narrowest photo that fills the wide band at the top of a page: the band takes the 1600
- * copy on a 1440-pixel-wide screen (see "How pages show photos" in docs/OPERATIONS.md)
+ * copy on a 1440-pixel-wide screen (src/media/publicUrl.ts)
  */
 export const HERO_PHOTO_MIN_WIDTH = 1600
 

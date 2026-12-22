@@ -3,7 +3,7 @@ name: Restore drill
 # Proves every month that the backups bring the site back: builds a disposable copy of the site from
 # main.bicep in its own resource group, restores the newest database dump and the media into it,
 # checks that it works (signing in included) and that the backups have every file the database
-# names, then deletes it all. docs/OPERATIONS.md ("The restore drill") has the details.
+# names, then deletes it all.
 #
 # The jobs that sign in to Azure (plan, drill, cleanup) run no third-party JavaScript: GitHub's
 # OIDC token for main is also trusted by the deploy identity. The site is built in a job that can't
@@ -51,7 +51,7 @@ jobs:
           CLIENT_ID: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
         run: |
           if [ -z "$CLIENT_ID" ] || [ -z "$DRILL_RG" ] || [ -z "$BACKUP_ACCOUNT" ]; then
-            echo "::error::The restore drill isn't set up yet: run scripts/setup-azure.sh (see docs/OPERATIONS.md, \"The restore drill\")"
+            echo "::error::The restore drill isn't set up yet: run scripts/setup-azure.sh"
             exit 1
           fi
           case "$DRILL_RG" in *-drill) ;; *) echo "::error::$DRILL_RG isn't a drill resource group"; exit 1 ;; esac

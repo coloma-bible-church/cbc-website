@@ -6,6 +6,8 @@ name: Deploy to staging
 #
 #   gh workflow run "Deploy to staging" --ref main -f ref=<branch, tag or commit> [-f refresh_data=true]
 #
+# With -f backup=daily/<name>.dump too, the data is an older backup's: for finding something deleted since.
+#
 # Only main may use the GitHub environment "staging", so this file, the scripts and main.bicep always come from
 # main; only the site's code comes from the ref. Each job that signs in to Azure has only its own part:
 #   - infra and deploy sign in as id-cbc-website-staging, through the staging environment: it manages the
@@ -30,6 +32,10 @@ on:
         description: First replace the staging site's data with the newest production backup's, people's details taken out
         type: boolean
         default: false
+      backup:
+        description: With refresh_data, an older backup to use instead of the newest, like daily/2026-12-20T0817Z.dump
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -289,16 +295,21 @@ jobs:
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
           subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-      - name: Take people's details out of the newest dump, on this runner
+      - name: Take people's details out of the backup, on this runner
         id: dump
+        env:
+          BACKUP: ${{ inputs.backup }}
         run: |
           set -euo pipefail
-          name=$(az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
-            --prefix daily/ --num-results '*' --query "sort_by(@, &properties.creationTime)[-1].name" -o tsv)
-          case "$name" in
-            *.dump) ;;
-            *) echo "::error::There's no database dump in $BACKUP_ACCOUNT/database/daily/"; exit 1 ;;
-          esac
+          name=$BACKUP
+          if [ -z "$name" ]; then
+            name=$(az storage blob list --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \
+              --prefix daily/ --num-results '*' --query "sort_by(@, &properties.creationTime)[-1].name" -o tsv)
+          fi
+          if [[ ! $name =~ ^(daily|monthly)/[A-Za-z0-9._-]+\.dump$ ]]; then
+            echo "::error::\"$name\" isn't a database backup in $BACKUP_ACCOUNT, like daily/2026-12-20T0817Z.dump"
+            exit 1
+          fi
           dir=$RUNNER_TEMP/pg
           mkdir -p "$dir"
           az storage blob download --account-name "$BACKUP_ACCOUNT" --auth-mode login -c database \

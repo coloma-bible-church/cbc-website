@@ -72,6 +72,8 @@ jobs:
         run: bash scripts/test-preflight.sh
       - name: Test the zip deploy's retries
         run: bash scripts/test-zip-deploy.sh
+      - name: Test the scripts an admin runs
+        run: bash scripts/test-site-scripts.sh
       - name: Test the warm-up after a deploy
         run: bash scripts/test-warm-site.sh
       - name: Tests
@@ -81,7 +83,7 @@ jobs:
           DATABASE_URL: file:${{ runner.temp }}/test.db
 
   # The site runs on PostgreSQL in production, whose tables are made only from the migrations in
-  # src/migrations ("Changing the database's tables" in docs/OPERATIONS.md). The checks above
+  # src/migrations (src/migrations/README.md). The checks above
   # test on SQLite; this runs the tests on PostgreSQL too, alongside them, so it adds no time.
   tests-postgres:
     name: Tests on PostgreSQL
@@ -127,8 +129,8 @@ jobs:
             if [ -n "$changes" ]; then
               echo "$changes"
               echo "::error::The code's database tables differ from src/migrations$1. Run" \
-                "pnpm payload migrate:create <name>, review it and commit it: see \"Changing the" \
-                "database's tables\" in docs/OPERATIONS.md."
+                "pnpm payload migrate:create <name>, review it and commit it: see" \
+                "src/migrations/README.md."
               exit 1
             fi
           }
@@ -147,6 +149,11 @@ jobs:
         run: bash scripts/pg.sh psql -X -q -v ON_ERROR_STOP=1 < scripts/staging-sanitize.sql
         env:
           PG_URL: postgres://postgres:test-only@localhost:5432/migrations
+      # What an emergency would depend on (restore-database.yml), on a made-up backup
+      - name: Test restoring a backup
+        run: bash scripts/test-restore-database.sh
+        env:
+          PG: postgres://postgres:test-only@localhost:5432
       - name: Tests
         run: pnpm test:int
 

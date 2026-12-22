@@ -56,7 +56,8 @@
  *                           downloading. Recordings with no local copy are left without one.
  *   --overwrite             Put the old site's values back over sermons imported before, editors'
  *                           changes and unpublished drafts included. Never publishes or
- *                           unpublishes one.
+ *                           unpublishes one. Never for the site itself, where speakers, dates and
+ *                           recordings have been corrected since (scripts/run-on-site.sh refuses).
  *   --delay MS              Pause between database writes (default 250), to leave room for the
  *                           website. Busy responses are retried anyway.
  *

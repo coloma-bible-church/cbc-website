@@ -97,7 +97,7 @@ const deriveFields: CollectionBeforeChangeHook<Bulletin> = ({
   // Only the website itself says a PDF came from the weekly snapshot (through the Local API). A PDF
   // uploaded in the admin, or through the REST API, is an editor's, and so is a snapshot whose file
   // an editor replaced. The one exception: an admin adding a Sunday restored from the Doc's version
-  // history (the one-time backfill, docs/OPERATIONS.md) may say so.
+  // history (done once, for the Sundays before there were snapshots) may say so.
   if (req.payloadAPI !== 'local') {
     const restored = operation === 'create' && data.source === 'history' && isAdmin(req.user)
     const newFile = operation === 'create' || Boolean(req.file)

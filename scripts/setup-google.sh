@@ -18,7 +18,7 @@
 # on ("Permission 'iam.workloadIdentityPools.create' denied", even for the owner): wait, then run it again.
 #
 # Afterwards, share the bulletin Doc with the service account's address as a Viewer (never its folder),
-# and the calendar with "See all event details". Docs/OPERATIONS.md, "Google", says more.
+# and the calendar with "See all event details" (docs/OPERATIONS.md, "Google").
 set -euo pipefail
 
 RG=${RG:-rg-cbc-website}
@@ -115,6 +115,6 @@ run gh variable set GOOGLE_WORKLOAD_PROVIDER --repo "$REPO" \
 run gh variable set GOOGLE_SERVICE_ACCOUNT --repo "$REPO" --body "$sa"
 
 echo
-echo "Done. Now share, as described in docs/OPERATIONS.md:"
+echo "Done. Now share:"
 echo "  - the bulletin Doc with $sa as a Viewer, with Notify people unticked (the Doc only, never its folder)"
 echo "  - the calendar with $sa, with See all event details"

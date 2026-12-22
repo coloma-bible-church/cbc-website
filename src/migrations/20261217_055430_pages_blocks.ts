@@ -5,7 +5,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * addresses. Only adds: the build before still runs while this does (in the deploy's preflight),
  * and is what a failed deploy goes back to, so nothing it reads is removed. The template's tables
  * and columns, which this build no longer uses, go in a later migration, drop_template_tables,
- * once this build is live (docs/OPERATIONS.md, "Changing the database's tables").
+ * once this build is live (src/migrations/README.md).
  */
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`

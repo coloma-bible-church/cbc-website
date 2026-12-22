@@ -205,9 +205,9 @@ describe('user roles', () => {
   })
 })
 
-// What each role may do with each collection and global, as docs/OPERATIONS.md ("Accounts and
-// roles") says: e, add, change, delete and publish; a, add only; r, read in the admin, drafts and
-// earlier versions included. Admins may do everything. Anyone else may only do what visitors may.
+// What each role may do with each collection and global: e, add, change, delete and publish; a, add
+// only; r, read in the admin, drafts and earlier versions included. Admins may do everything. Anyone
+// else may only do what visitors may.
 const PAGE_GLOBALS = ['home-page', 'about-page', 'sermons-page', 'resources-page', 'contact-page']
 const PAGES = [...PAGE_GLOBALS, 'pages', 'media', 'payload-folders', 'header', 'site-settings']
 const SERMONS = ['sermons', 'sermon-audio', 'speakers', 'series']

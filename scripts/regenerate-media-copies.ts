@@ -7,6 +7,9 @@
  *
  *   pnpm payload run scripts/regenerate-media-copies.ts -- [options]
  *
+ * On the site: scripts/run-on-site.sh staging scripts/regenerate-media-copies.ts --dry-run, then
+ * without --dry-run, then live. Pages offer the new copies within an hour.
+ *
  * Payload loads .env, but variables that are already set win: DATABASE_URL picks the database,
  * and AZURE_STORAGE_CONNECTION_STRING (with AZURE_STORAGE_CONTAINER_NAME if it isn't 'media') the
  * storage, as on the site. Without a connection string, the files are Media's folder, public/media,
