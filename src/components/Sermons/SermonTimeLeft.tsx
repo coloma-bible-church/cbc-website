@@ -39,6 +39,9 @@ export const SermonTimeLeft: React.FC<{
   return (
     <>
       {dot && <Dot />}
+      {/* With Resume it's long, so a narrow line may break before it, even after a Dot that keeps
+          a length with the part before */}
+      {progress.status === 'started' && <wbr />}
       <span className="whitespace-nowrap">
         {text}
         {progress.status === 'started' && (

@@ -1,10 +1,11 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { act, cleanup, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { Dot, dotted } from '@/components/Sermons/Dot'
 import { SermonCard } from '@/components/Sermons/SermonCard'
 import { SermonIndexList } from '@/components/Sermons/SermonIndex'
+import type { SermonAudio } from '@/payload-types'
 import type { SermonListItem } from '@/sermons/queries'
 
 const NBSP = '\u00a0'
@@ -27,11 +28,31 @@ const line = (parts: string[]) =>
 describe('a line of parts joined by dots, as the sermon lists show', () => {
   afterEach(cleanup)
 
-  it('breaks after a dot, but never before the last part', () => {
+  it('breaks after a dot, but never before a short last part', () => {
     // A space after each dot but the last, where a narrow line may break; none before a dot
     expect(shown(line(['Sunday, October 25, 2026', 'Evening Worship', '45 min']))).toBe(
       `Sunday, October 25, 2026${NBSP}· Evening Worship${NBSP}·${NBSP}45 min`,
     )
+  })
+
+  // Was: with no length, the whole details line of a sermon card was one unbreakable run, and a
+  // 320px phone scrolled sideways
+  it('may break before a long last part', () => {
+    expect(shown(line(['Sunday, November 15, 2026', 'Morning Worship']))).toBe(
+      `Sunday, November 15, 2026${NBSP}· Morning Worship`,
+    )
+    // Its words read through elements, as the card's service link has them
+    const { container } = render(
+      createElement(
+        'p',
+        null,
+        ...dotted([
+          'Isaiah 53',
+          createElement('a', { href: '/', key: 'series' }, 'The Gospel of John'),
+        ]),
+      ),
+    )
+    expect(shown(container.querySelector('p')!)).toBe(`Isaiah 53${NBSP}· The Gospel of John`)
   })
 
   it('leaves out empty parts', () => {
@@ -109,5 +130,24 @@ describe('a sermon card’s details', () => {
     const [when, about] = [...document.querySelectorAll('[data-sermon-card] p')].slice(1)
     expect(heard(when)).toBe('Sunday, December 6, 2026, Morning Worship, 43 min')
     expect(heard(about)).toBe('Isaiah 53, Isaiah')
+  })
+
+  // "18 min left · Resume" kept with the service before it was wider than a 320px phone's card
+  it('may break before the time left once it offers Resume', () => {
+    localStorage.setItem(
+      'cbc-sermon-progress',
+      JSON.stringify({
+        v: 1,
+        s: [[sermon.audio && (sermon.audio as SermonAudio).publicId, 1500, 2580]],
+      }),
+    )
+    render(createElement(SermonCard, { sermon }))
+    // As when another tab saves it, which the card hears once it's on the page
+    act(() => {
+      window.dispatchEvent(new StorageEvent('storage', { key: 'cbc-sermon-progress' }))
+    })
+    const resume = screen.getByText('Resume')
+    expect(resume.parentElement!.previousElementSibling?.tagName).toBe('WBR')
+    localStorage.clear()
   })
 })
