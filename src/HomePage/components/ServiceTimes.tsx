@@ -19,7 +19,12 @@ export const ServiceTimes: React.FC<{ times: ServiceTime[]; className?: string }
       {/* Manrope SemiBold, as the frame draws it, not the headings' Poppins */}
       <h2 className="font-sans font-semibold">Service Times</h2>
       {/* A little room between services, so a title that wraps still reads as one */}
-      <ServiceTimeList className="mt-1 grid gap-1" services={times} />
+      <ServiceTimeList
+        className="mt-1 grid gap-1"
+        // White like the rest, on the photo; centered with the lines above it on a narrow screen
+        noteClassName="justify-center xl:justify-start"
+        services={times}
+      />
     </div>
   )
 }

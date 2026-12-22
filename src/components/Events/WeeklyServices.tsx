@@ -1,17 +1,16 @@
-import { CalendarX2 } from 'lucide-react'
 import React from 'react'
 
 import type { WeeklyService } from '@/events/arrange'
 import {
   type CalendarEvent,
   eventStartDay,
-  formatDay,
   formatShortDay,
   formatTimeOfDay,
   localTime,
 } from '@/google/events'
 import { WEEKDAYS, weekdayIndex } from '@/utilities/churchTime'
 import { cn } from '@/utilities/ui'
+import { NotMeetingNote } from './NotMeetingNote'
 
 // "through March 21", when a service stops within what's shown. When one began isn't said: a
 // series' first date is when someone put it on the calendar, not when the church began meeting.
@@ -25,10 +24,6 @@ const serviceText = (service: WeeklyService, now: Date | undefined, shared: bool
 }
 
 type NotMeeting = { day: string; titles: string[] }
-
-// "Wednesday, December 23", with a no-break space keeping the month with its day: a narrow screen
-// may wrap after the weekday, but never leaves "December" at the end of a line and "23" on the next
-const dayUnbroken = (day: string, now?: Date) => formatDay(day, now).replace(/ (\d)/, '\u00a0$1')
 
 // A canceled date's place in its day, to tell it from a service of the same title at another time
 const timeOf = (event: CalendarEvent) => (event.allDay ? null : localTime(event.start))
@@ -92,16 +87,13 @@ export const WeeklyServices: React.FC<{
                 {day.map((service) => serviceText(service, now, shared)).join(', ')}
               </p>
               {notMeetingDays(weekday, day, notMeeting).map(({ day: date, titles }) => (
-                <p
-                  className="mt-1 flex items-start gap-2 font-semibold text-accent-hover"
+                <NotMeetingNote
+                  className="mt-1 text-accent-hover"
+                  day={date}
                   key={date}
-                >
-                  <CalendarX2 aria-hidden="true" className="mt-[0.3em] size-4 shrink-0" />
-                  <span>
-                    Not meeting <time dateTime={date}>{dayUnbroken(date, now)}</time>
-                    {titles.length > 0 && `: ${titles.join(', ')}`}
-                  </span>
-                </p>
+                  now={now}
+                  titles={titles}
+                />
               ))}
             </li>
           )
