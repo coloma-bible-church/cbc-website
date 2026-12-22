@@ -2,7 +2,7 @@
 // Cleaning up a few seconds of made-up sound with the real FFmpeg: the one FFMPEG_PATH names, or
 // the computer's own. Skipped where there's none.
 import { spawnSync } from 'child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs'
 import { parseFile } from 'music-metadata'
 import os from 'os'
 import path from 'path'
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FfmpegError, ffmpegPath, runFfmpeg } from '@/sermons/sound/ffmpeg'
 import { listenTo, makeCleanedCopy, PlainError } from '@/sermons/sound/make'
-import { parseWindowLine } from '@/sermons/sound/recipe'
+import { parseMeasured, parseWindowLine } from '@/sermons/sound/recipe'
 
 // A few seconds each, but FFmpeg gives way to everything else, the other test files included
 vi.setConfig({ testTimeout: 300_000 })
@@ -132,10 +132,10 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     const early = said.indexOf('picture')
     const percents = said.filter((each) => each !== 'picture')
     expect(percents).toEqual([...percents].sort((a, b) => a - b))
-    expect(said.slice(0, early)).toContain(5)
-    expect(Math.max(...percents.slice(0, early))).toBe(5)
-    // Then each of the longer steps: the measuring ends at 45, or a little before on one this short
-    expect(percents.some((percent) => percent >= 40 && percent <= 45)).toBe(true)
+    expect(said.slice(0, early)).toContain(7)
+    expect(Math.max(...percents.slice(0, early))).toBe(7)
+    // Then each of the longer steps: the cleaning ends at 54, or a little before on one this short
+    expect(percents.some((percent) => percent >= 45 && percent <= 54)).toBe(true)
     expect(percents.at(-1)).toBe(100)
 
     expect(waveform).toHaveLength(600)
@@ -147,6 +147,28 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     const kept = await listenTo(from, { start: 30 })
     expect(kept.loudness).toBe(copy.loudnessBefore)
     expect(kept.waveform).toEqual(waveform)
+  })
+
+  it('keeps the title and artist, and keeps the cleaned sound only beside the copy', async () => {
+    const from = await record('tagged.mp3', {
+      output: ['-metadata', 'title=Psalm 1', '-metadata', 'artist=A. Speaker', '-ac', '1'],
+    })
+    await makeCleanedCopy(from, at('tagged-copy.mp3'), {})
+    const { common } = await parseFile(at('tagged-copy.mp3'))
+    expect(common).toMatchObject({ title: 'Psalm 1', artist: 'A. Speaker' })
+    expect(existsSync(at('tagged-copy.mp3.flac'))).toBe(true)
+  })
+
+  it('never lets a peak near full volume, however sharp', async () => {
+    // A click far above the rest, which the gain would otherwise raise past full volume
+    const from = await record('clicks.mp3', { loud: 'if(lt(mod(t,5),0.002),0.9,0.02)' })
+    const copy = await makeCleanedCopy(from, at('clicks-copy.mp3'), {})
+    expect(copy.loudnessAfter).toBeLessThan(-18)
+    const said = await runFfmpeg([
+      ...['-hide_banner', '-nostdin', '-i', at('clicks-copy.mp3')],
+      ...['-af', 'ebur128=framelog=quiet:peak=true', '-f', 'null', '-'],
+    ])
+    expect(parseMeasured(said).truePeak).toBeLessThanOrEqual(-1)
   })
 
   it('cuts the ends off where an editor says', async () => {

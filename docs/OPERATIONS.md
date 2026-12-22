@@ -759,15 +759,16 @@ The admin suggests who preached a sermon from its recording's voice, with Speech
 
 Recordings arrive much quieter than other podcasts, so the website makes a second, cleaned-up file of each and plays that. The original is always kept, untouched; the speaker suggestions, the duplicate check and the backups use it.
 
-- **When.** Saving a new recording, a replaced file or a new trim asks for a copy, and the site starts on it at once, one recording at a time. It usually takes 5 to 15 minutes. Publishing never waits: the site, the download and the podcast play the original (or the last copy) until the new one is ready.
+- **When.** Saving a new recording, a replaced file or a new trim asks for a copy, and the site starts on it at once, one recording at a time. It usually takes a few minutes. Publishing never waits: the site, the download and the podcast play the original (or the last copy) until the new one is ready.
 - **What's done to it:**
   - A low-rumble cut (below 70 Hz).
   - Light noise reduction, only where the pauses are louder than -60 dB.
   - Leveling and light compression, always, so quiet speech can be heard.
-  - Loudness to -19 LUFS for one channel, -16 for two, with peaks at most -1.5 dBTP.
+  - Loudness to -19 LUFS for one channel, -16 for two, by turning the whole recording up or down, with a limiter that keeps the peaks under -1 dBTP. A recording whose peaks would have to be held back more than 12 dB stays quieter than that instead.
   - An MP3 with the original's channels and sample rate, at least its bitrate and at least 96 kbps (128 for two channels).
 - **In the admin,** the recording's page (**Sound**) says what was done, or that it's waiting or running (with a progress bar) or failed, and why. Its track has **Start** and **End** calipers to cut off the ends of the copy, and one play button that says whether it's playing the copy or the original; clicking or dragging elsewhere on the track, or the arrow keys on its **Play position**, moves where it plays from. **Use the original** makes the site play the upload, whole. A trim that would leave under 10 seconds, or that's past the end, is ignored.
 - **Where the files are.** In the same `sermons` container as the originals, as `cleaned/<random id>.mp3` (locally, `public/sermon-audio/cleaned/`). A replaced copy is deleted after a day. They add about 35 GB for the old archive, about $2 a month with the backups.
+- **How it works.** FFmpeg listens to the recording, cleans it once into a temporary FLAC file (about 2 MB a minute for one channel), makes the MP3 from that, then measures the finished MP3.
 - **If it stops or fails.** A deploy or restart stops it halfway; the jobs timer starts it again about 10 minutes after it began (longer if it had already failed or been stopped). A failure is noted on the recording and tried again after 10 minutes, then 20, 40 and so on, up to once a day. One try is stopped after 90 minutes. Nothing can stay "running": the claim on a recording lapses 5 minutes after its worker stops renewing it. Details are in the [logs](#logs).
 - **To change what's done,** change [`src/sermons/sound/recipe.ts`](../src/sermons/sound/recipe.ts), raise `RECIPE` there, deploy, and run the batch below, which makes every copy again. The site doesn't do that by itself.
 
@@ -778,7 +779,7 @@ Recordings arrive much quieter than other podcasts, so the website makes a secon
 - It takes them newest first and several at once, and prints a line for each. It's safe to stop (**Ctrl+C**) and run again: it skips what's done, and makes again any copy that's gone from storage. A failure is left for the next run.
 - `--dry-run` listens to each and says what it would do, writing nothing. `--limit N` takes only the first N. `--recording ID` does just that one, even if it's done (the number is in its address in the admin). `--jobs N` sets how many at once (two fewer than the computer's threads, at most 8, unless given).
 - It refuses to start if the database and the storage aren't the same site's.
-- All 969 take about 8 to 10 hours with 8 at once, so keep the computer awake. About 30 GB comes down from Azure and 35 GB goes up.
+- All 969 take about 3 to 5 hours with 8 at once, so keep the computer awake. About 30 GB comes down from Azure and 35 GB goes up.
 - Pages show the new copies within an hour, or at once after a deploy. The `/sermons/audio/…` addresses use them at once.
 
 In Git Bash, from the repository's root, on `main` after the release is deployed, with `pnpm install` done. **Staging first:**

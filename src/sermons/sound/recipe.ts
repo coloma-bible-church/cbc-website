@@ -6,7 +6,7 @@ import type { Trim } from './inUse'
  * Raised whenever a change here would make a different copy. Every copy says which it was made
  * with (soundKey), so the batch (scripts/clean-up-recordings.ts) then makes them all again.
  */
-export const RECIPE = 1
+export const RECIPE = 2
 
 /** Noise is reduced only where the pauses are louder than this, in dB */
 export const NOISY_ABOVE = -60
@@ -20,8 +20,26 @@ const RUMBLE_CUT = 'highpass=f=70'
 const NOISE_REDUCTION = 'afftdn=nr=12:nf=-50'
 // Every word has to be heard wherever people listen, so every recording gets both of these: quiet
 // stretches brought up, then the quiet words within them
-const LEVELING = 'dynaudnorm=f=500:g=31:p=0.9:m=8'
-const COMPRESSION = 'acompressor=threshold=-28dB:ratio=3:attack=15:release=250:knee=6'
+const LEVELING = 'dynaudnorm=f=500:g=15:p=0.9:m=8'
+const COMPRESSION = 'acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6'
+
+/** As loud as podcasts are, in LUFS: -16, or -19 for one channel, which players play through two */
+const target = (channels: number) => (channels === 1 ? -19 : -16)
+/** What the last step's limiter and the MP3 encoder take away, in dB, so it's added beforehand */
+const TAKEN_AWAY = 0.3
+/**
+ * The highest the limiter lets a sample be, in dB, which leaves room under -1 dBTP for what the MP3
+ * encoder adds
+ */
+const CEILING = -2
+/**
+ * The most the limiter is asked to hold a peak back, in dB. A recording whose peaks would need more
+ * (one very loud bang in a faint recording, say) is left quieter than the target rather than
+ * squashed.
+ */
+const MOST_HELD_BACK = 12
+/** ebur128 says this, in LUFS, when there was nothing to hear */
+const NOTHING_HEARD = -70
 
 /** Which of the optional steps a recording needs */
 export type Steps = { reduceNoise: boolean }
@@ -59,9 +77,10 @@ export function mp3Settings({
   return { channels, rate, kbps: Math.min(MP3_KBPS.find((kbps) => kbps >= wanted) ?? 320, most) }
 }
 
-// Every command starts like this. The whitelist lets FFmpeg open only MP3 and M4A files: a file
-// that's really a playlist could otherwise have it open other files or addresses.
-const inputArgs = (from: string) => [
+// Every command starts like this. The whitelist lets FFmpeg open only MP3 and M4A files (and, in the
+// last step, the FLAC it wrote itself): a file that's really a playlist could otherwise have it open
+// other files or addresses.
+const inputArgs = (from: string, formats = 'mp3,mov') => [
   '-hide_banner',
   '-nostdin',
   '-nostats',
@@ -70,7 +89,7 @@ const inputArgs = (from: string) => [
   '-filter_threads',
   '1',
   '-format_whitelist',
-  'mp3,mov',
+  formats,
   '-i',
   from,
 ]
@@ -87,10 +106,7 @@ function trimFilter({ start, end }: Trim): string {
 const chain = ({ reduceNoise }: Steps) =>
   [RUMBLE_CUT, ...(reduceNoise ? [NOISE_REDUCTION] : []), LEVELING, COMPRESSION].join(',')
 
-/** As loud as podcasts are: -16 LUFS, or -19 for one channel, which players play through two */
-const loudnorm = (channels: number) => `loudnorm=I=${channels === 1 ? -19 : -16}:TP=-1.5:LRA=7`
-
-// Steps 2 and 3 say on stdout how far they are (parseProgressLine)
+// Steps 2 and on say on stdout how far they are (parseProgressLine)
 const SAY_PROGRESS = ['-progress', 'pipe:1']
 
 /** How long each window is whose peak the first step prints */
@@ -115,47 +131,67 @@ export const listenArgs = (from: string, trim: Trim, sampleRate: number): string
   '-',
 ]
 
-/** Step 2: measures what the third step starts from (parseLoudnorm) */
-export const measureArgs = (
+/**
+ * Step 2: cleans the recording once, keeps that sound as a FLAC file at `to`, with the copy's
+ * channels and sample rate, and measures it (parseMeasured). Cover art is left out, and the title
+ * and artist kept.
+ */
+export const cleanArgs = (
   from: string,
+  to: string,
   trim: Trim,
   steps: Steps,
-  { channels }: Pick<Mp3Settings, 'channels'>,
+  { channels, rate }: Mp3Settings,
 ): string[] => [
   ...inputArgs(from),
   ...SAY_PROGRESS,
   '-map',
   '0:a:0',
   '-af',
-  `${trimFilter(trim)}${chain(steps)},${loudnorm(channels)}:print_format=json`,
+  `${trimFilter(trim)}${chain(steps)},ebur128=framelog=quiet:peak=true`,
+  '-c:a',
+  'flac',
+  '-compression_level',
+  '0',
+  '-sample_fmt',
+  's16',
+  '-ac',
+  String(channels),
+  '-ar',
+  String(rate),
   '-f',
-  'null',
-  '-',
+  'flac',
+  to,
 ]
 
+/** How much louder, in dB, the last step makes what the second step measured */
+export function gainFor(
+  { loudness, truePeak }: Measured,
+  { channels }: Pick<Mp3Settings, 'channels'>,
+): number {
+  const wanted = target(channels) - loudness + TAKEN_AWAY
+  // To the hundredth, never as 1e-7
+  return Math.round(Math.min(wanted, CEILING - truePeak + MOST_HELD_BACK) * 100) / 100
+}
+
 /**
- * Step 3: makes the copy. aresample is needed: loudnorm raises the sample rate to 192,000 where it
- * has to hold peaks down. Cover art is left out, and the title and artist kept.
+ * Step 3: makes the copy from the second step's file: louder or quieter by `gain` (gainFor), with a
+ * limiter holding the peaks down. level=false, or the limiter turns its output up by itself.
  */
 export const makeArgs = (
   from: string,
   to: string,
-  trim: Trim,
-  steps: Steps,
   { channels, rate, kbps }: Mp3Settings,
-  measured: Loudnorm,
+  gain: number,
 ): string[] => [
-  ...inputArgs(from),
+  ...inputArgs(from, 'flac'),
   ...SAY_PROGRESS,
   '-map',
   '0:a:0',
   '-map_metadata',
   '0',
   '-af',
-  `${trimFilter(trim)}${chain(steps)},${loudnorm(channels)}` +
-    `:measured_I=${measured.input_i}:measured_TP=${measured.input_tp}` +
-    `:measured_LRA=${measured.input_lra}:measured_thresh=${measured.input_thresh}` +
-    `:offset=${measured.target_offset}:print_format=json,aresample=${rate}`,
+  `volume=${gain}dB,alimiter=limit=${(10 ** (CEILING / 20)).toFixed(4)}:attack=5:release=50:level=false`,
   '-c:a',
   'libmp3lame',
   '-b:a',
@@ -171,6 +207,19 @@ export const makeArgs = (
   to,
 ]
 
+/** Then: how loud the finished copy is (parseLoudness) */
+export const checkArgs = (copy: string): string[] => [
+  ...inputArgs(copy),
+  ...SAY_PROGRESS,
+  '-map',
+  '0:a:0',
+  '-af',
+  'ebur128=framelog=quiet',
+  '-f',
+  'null',
+  '-',
+]
+
 /** One line of what the first step prints on stdout: when a window starts, or its peak, in dB */
 export function parseWindowLine(line: string): { at?: number; peak?: number } {
   const [, at] = /\bpts_time:(\S+)/.exec(line) ?? []
@@ -179,7 +228,7 @@ export function parseWindowLine(line: string): { at?: number; peak?: number } {
   return peak ? { peak: peak === '-inf' ? -Infinity : Number(peak) } : {}
 }
 
-/** One line of what the second and third steps print on stdout: how many seconds are done */
+/** One line of what the later steps print on stdout: how many seconds are done */
 export function parseProgressLine(line: string): number | undefined {
   const [, microseconds] = /^out_time_us=(\d+)$/.exec(line) ?? []
   return microseconds ? Number(microseconds) / 1e6 : undefined
@@ -214,39 +263,25 @@ export function noiseFloor(peaks: number[]): number | undefined {
   return heard[Math.floor(heard.length * PAUSES)]
 }
 
-/** The first step's loudness, in LUFS, from ebur128's closing summary */
-export function parseLoudness(stderr: string): number {
+/** A number from ebur128's closing summary, the last on stderr; "-inf" is nothing at all */
+function summed(stderr: string, pattern: RegExp): number {
   const summary = stderr.slice(stderr.lastIndexOf('Integrated loudness:'))
-  const [, loudness] = /\bI:\s+(\S+) LUFS/.exec(summary) ?? []
-  if (!loudness) throw new Error('FFmpeg didn’t say how loud the recording is')
-  return Number(loudness)
+  const [, said] = pattern.exec(summary) ?? []
+  const value = said === '-inf' ? -Infinity : Number(said)
+  if (Number.isNaN(value)) throw new Error('FFmpeg didn’t say how loud the recording is')
+  return value
 }
 
-const LOUDNORM_KEYS = [
-  'input_i',
-  'input_tp',
-  'input_lra',
-  'input_thresh',
-  'output_i',
-  'target_offset',
-] as const
+/** The loudness, in LUFS, from ebur128's closing summary */
+export const parseLoudness = (stderr: string): number => summed(stderr, /\bI:\s+(\S+) LUFS/)
 
-/** What loudnorm measured, as it wrote it: the third step gives it the second step's back */
-export type Loudnorm = Record<(typeof LOUDNORM_KEYS)[number], string>
+/** What the second step measured of the cleaned sound: LUFS, and its highest true peak in dBTP */
+export type Measured = { loudness: number; truePeak: number }
 
-/** loudnorm's JSON, the last thing in braces on stderr */
-export function parseLoudnorm(stderr: string): Loudnorm {
-  let said: Partial<Record<string, unknown>> = {}
-  try {
-    said = JSON.parse(stderr.slice(stderr.lastIndexOf('{'), stderr.lastIndexOf('}') + 1))
-  } catch {
-    // Said below
-  }
-  if (!LOUDNORM_KEYS.every((key) => typeof said[key] === 'string')) {
-    throw new Error('FFmpeg didn’t say what it measured')
-  }
-  return Object.fromEntries(LOUDNORM_KEYS.map((key) => [key, said[key]])) as Loudnorm
-}
+export const parseMeasured = (stderr: string): Measured => ({
+  loudness: parseLoudness(stderr),
+  truePeak: summed(stderr, /\bPeak:\s+(\S+) dBFS/),
+})
 
-/** Whether there was nothing to hear: loudnorm then measures "-inf" */
-export const isSilent = ({ input_i }: Loudnorm) => !Number.isFinite(Number(input_i))
+/** Whether there was nothing to hear */
+export const isSilent = ({ loudness }: Measured) => loudness <= NOTHING_HEARD

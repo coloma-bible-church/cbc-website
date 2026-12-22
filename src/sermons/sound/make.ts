@@ -1,5 +1,5 @@
 // Makes a recording's cleaned-up copy, from one file on this computer to another: FFmpeg listens
-// to it, measures it, then makes the copy (./recipe). ./cleanUp does the rest.
+// to it, cleans it, then makes the copy (./recipe). ./cleanUp does the rest.
 import { stat } from 'fs/promises'
 import { parseFile } from 'music-metadata'
 
@@ -8,15 +8,17 @@ import { clock } from '@/components/Sermons/progress'
 import { FfmpegError, runFfmpeg } from './ffmpeg'
 import type { Trim } from './inUse'
 import {
+  checkArgs,
+  cleanArgs,
+  gainFor,
   isSilent,
   listenArgs,
   makeArgs,
-  measureArgs,
   mp3Settings,
   type Mp3Settings,
   noiseFloor,
   parseLoudness,
-  parseLoudnorm,
+  parseMeasured,
   parseProgressLine,
   parseWindowLine,
   type Steps,
@@ -55,9 +57,10 @@ export type MadeCopy = {
 }
 
 // How much of the time each step takes, in percent, on a 45-minute sermon
-const LISTENING = 5
-const MEASURING = 40
-const MAKING = 55
+const LISTENING = 7
+const CLEANING = 47
+const MAKING = 37
+const CHECKING = 9
 
 // nice's own exit codes for a program it can't start, which say nothing about the recording
 const NOT_STARTED = [126, 127]
@@ -124,7 +127,8 @@ export async function listenTo(
 }
 
 /**
- * Makes the cleaned-up copy of the recording at `from`, as `to`, and says what was done. Fails with
+ * Makes the cleaned-up copy of the recording at `from`, as `to`, and says what was done. The cleaned
+ * sound is kept beside `to` on the way, so `to` belongs in a temporary folder. Fails with
  * a PlainError where an editor can be told why, and with the signal's reason when it aborts.
  */
 export async function makeCleanedCopy(
@@ -155,18 +159,24 @@ export async function makeCleanedCopy(
     if (done !== undefined) say(done / seconds)
   }
 
-  const measured = parseLoudnorm(
-    await runFfmpeg(measureArgs(from, trim, steps, settings), {
+  const cleaned = `${to}.flac`
+  const measured = parseMeasured(
+    await runFfmpeg(cleanArgs(from, cleaned, trim, steps, settings), {
       signal,
-      onLine: follow(during(LISTENING, MEASURING)),
+      onLine: follow(during(LISTENING, CLEANING)),
     }),
   )
   if (isSilent(measured)) throw new PlainError('There’s no sound in it.')
 
-  const made = parseLoudnorm(
-    await runFfmpeg(makeArgs(from, to, trim, steps, settings, measured), {
+  await runFfmpeg(makeArgs(cleaned, to, settings, gainFor(measured, settings)), {
+    signal,
+    onLine: follow(during(LISTENING + CLEANING, MAKING)),
+  })
+  // Of the finished file, so it's what listeners get
+  const loudnessAfter = parseLoudness(
+    await runFfmpeg(checkArgs(to), {
       signal,
-      onLine: follow(during(LISTENING + MEASURING, MAKING)),
+      onLine: follow(during(LISTENING + CLEANING + MAKING, CHECKING)),
     }),
   )
   const { duration = 0 } = (await parseFile(to, { duration: true })).format
@@ -177,7 +187,7 @@ export async function makeCleanedCopy(
     filesize: (await stat(to)).size,
     duration: Math.round(duration),
     loudnessBefore: loudness,
-    loudnessAfter: Number(made.output_i),
+    loudnessAfter,
     noiseReduced: steps.reduceNoise,
   }
 }
