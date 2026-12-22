@@ -249,6 +249,10 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
       name: 'sound',
       label: 'Sound',
       type: 'group',
+      admin: {
+        // Draws all three, with what was done to make the copy
+        components: { Field: '@/sermons/sound/SoundPanel#SoundPanel' },
+      },
       fields: [
         {
           name: 'startAt',
