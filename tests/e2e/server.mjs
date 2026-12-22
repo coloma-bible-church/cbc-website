@@ -13,8 +13,11 @@ const release = process.env.E2E_RELEASE && path.resolve(process.env.E2E_RELEASE)
 const scratch = path.join(os.tmpdir(), 'cbc-e2e')
 rmSync(scratch, { recursive: true, force: true })
 mkdirSync(scratch)
-// What an earlier run's site cached from its database
-rmSync(path.join(release || '.', '.next/cache/fetch-cache'), { recursive: true, force: true })
+// What an earlier run's site cached: what it read from its database, and the sizes it made of
+// photos, which would hide a photo that has since gone missing
+for (const cache of ['fetch-cache', 'images']) {
+  rmSync(path.join(release || '.', '.next/cache', cache), { recursive: true, force: true })
+}
 
 const env = {
   ...process.env,

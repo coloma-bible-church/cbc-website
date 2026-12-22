@@ -172,7 +172,12 @@ test.describe('without JavaScript', () => {
       const response = await page.goto(path)
       expect(response?.status()).toBe(404)
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      await expect(page).toHaveTitle('Page not found | Coloma Bible Church')
       await expect(page.locator('h1')).toHaveText('Page not found')
+      // Styled, between the site's header and footer
+      await expect(page.locator('h1')).toHaveCSS('font-weight', '600')
+      await expect(page.getByRole('navigation', { name: 'Main' })).toBeAttached()
+      await expect(page.getByRole('contentinfo')).toContainText('All Rights Reserved')
       await expect(page.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/')
       await expect(page.getByRole('search', { name: 'Search the site' })).toBeAttached()
     })

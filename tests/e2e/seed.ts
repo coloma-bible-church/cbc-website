@@ -11,8 +11,9 @@ import { samplePdf } from '../../src/bulletins/preview/samplePdf.js'
 import config from '../../src/payload.config.js'
 
 // Only server.mjs's scratch database: never one with real content
-if (!process.env.DATABASE_URL?.startsWith('file:')) {
-  throw new Error('The browser tests’ seed runs only on a SQLite file')
+const database = process.env.DATABASE_URL
+if (!database?.startsWith('file:') || !database.includes('cbc-e2e')) {
+  throw new Error('The browser tests’ seed runs only on their own scratch database')
 }
 
 // An earlier run's uploads, which Payload would otherwise number around
