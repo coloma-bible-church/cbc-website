@@ -164,6 +164,17 @@ describe('a moved date', () => {
     ])
   })
 
+  it.each([
+    ['2026-12-23', '2026-12-31'],
+    ['2026-12-02', '2027-01-08'],
+  ])('from %s to %s, weeks later, leaves the service weekly on every page', async (from, to) => {
+    snapshot.current = calendar({ [`wednesday_${from}`]: { day: to } })
+    expect(await notesAt(to, '09:00')).toHaveLength(1)
+    const upcoming = (await getUpcomingEvents())!
+    expect(upcoming.weekly).toHaveLength(3)
+    expect(upcoming.changes).toHaveLength(1)
+  })
+
   it('that’s also marked Canceled says only that the usual day is off', async () => {
     snapshot.current = calendar({
       'wednesday_2026-12-30': { day: '2026-12-31', canceled: true },

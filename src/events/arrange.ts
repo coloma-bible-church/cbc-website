@@ -387,8 +387,17 @@ type Service = { summary: WeeklyService; usual: CalendarEvent }
 
 // The slot as a weekly service, if its dates are one week after another and it meets on some
 function weeklyService(slot: Slot, span: Span): Service | undefined {
+  // A date moved here from outside the span is no week of the run: counted, it would leave a gap,
+  // and the whole service would be listed date by date
+  const dueWithin = (event: CalendarEvent) => {
+    const start = dueAt(event.occurrence!.originalStart)
+    const end = start + eventEndsAt(event) - eventStartsAt(event)
+    return start < Date.parse(span.to) && end > Date.parse(span.from)
+  }
   const starts = [
-    ...slot.events.map((event) => event.occurrence!.originalStart),
+    ...slot.events
+      .filter((event) => !moved(event) || dueWithin(event))
+      .map((event) => event.occurrence!.originalStart),
     ...slot.cancellations.map(({ originalStart }) => originalStart),
     ...slot.hidden,
   ]
