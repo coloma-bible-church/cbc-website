@@ -7,8 +7,7 @@ import { findPossibleDuplicates } from '@/sermons/duplicates'
 
 const isId = (value: unknown): value is number | string =>
   (typeof value === 'number' && Number.isSafeInteger(value)) ||
-  // SQLite's numbers, or MongoDB's ObjectIds
-  (typeof value === 'string' && /^(\d{1,15}|[\da-f]{24})$/i.test(value))
+  (typeof value === 'string' && /^\d{1,15}$/.test(value))
 
 const text = (value: unknown, max: number) =>
   typeof value === 'string' ? value.slice(0, max) : undefined

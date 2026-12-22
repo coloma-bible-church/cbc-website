@@ -763,7 +763,7 @@ Episode links in the feed, and the download link under each sermon's player, go 
 
 ### Importing the old archive
 
-[`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, unless `--overwrite` is given.
+[`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, apart from linking a recording one is missing.
 
 To bring over sermons added to the old site since the last run, take a fresh export (below) and run it with that alone, pointing `DATABASE_URL` and the `AZURE_AUDIO_*` settings at the site, with the database opened to your computer (and closed after) as in [PostgreSQL](#postgresql):
 
@@ -771,7 +771,7 @@ To bring over sermons added to the old site since the last run, take a fresh exp
 pnpm payload run scripts/import-sermons.ts -- --old-site cms-old-site.json --dry-run
 ```
 
-Then again without `--dry-run`. Don't pass `--overwrite`: sermons have been corrected on this site since they were imported (speakers, dates, recordings), and it would put the old site's values back.
+Then again without `--dry-run`.
 
 - Run it with `--dry-run` first and read the warnings. They point out what the old site leaves unclear, such as two sermons sharing a recording. Settle them by editing the lists at the top of [`src/sermons/importMapping.ts`](../src/sermons/importMapping.ts).
 - To delete an imported sermon for good, add its **Id on the old site** (shown in the sermon's sidebar) to `SKIP_LEGACY_IDS` in `importMapping.ts` first. Otherwise the next run creates it again.
