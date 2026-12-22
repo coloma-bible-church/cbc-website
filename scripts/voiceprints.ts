@@ -14,7 +14,6 @@ import configPromise from '@payload-config'
 import { getPayload } from 'payload'
 import { parseArgs } from 'util'
 
-import { isThrottled } from '@/sermons/importMapping'
 import { VOICE_MODEL } from '@/sermons/voice/model'
 import { voiceOfRecording } from '@/sermons/voice/recordings'
 import { SLICING } from '@/sermons/voice/voiceprint'
@@ -60,19 +59,11 @@ try {
   const failed: string[] = []
   const unheard: string[] = []
   for (const [i, recording] of todo.entries()) {
-    for (let attempt = 1; ; attempt++) {
-      try {
-        const { error } = await voiceOfRecording(payload, recording)
-        if (error) unheard.push(`${recording.filename}: ${error}`)
-        break
-      } catch (err) {
-        if (isThrottled(err) && attempt < 8) {
-          await sleep(Math.min(30_000, 500 * 2 ** attempt))
-          continue
-        }
-        failed.push(`${recording.filename}: ${err instanceof Error ? err.message : String(err)}`)
-        break
-      }
+    try {
+      const { error } = await voiceOfRecording(payload, recording)
+      if (error) unheard.push(`${recording.filename}: ${error}`)
+    } catch (err) {
+      failed.push(`${recording.filename}: ${err instanceof Error ? err.message : String(err)}`)
     }
     if ((i + 1) % 25 === 0) console.log(`  ${i + 1} of ${todo.length}`)
     await sleep(delay)
