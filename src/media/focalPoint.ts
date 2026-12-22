@@ -20,6 +20,7 @@ import type {
 import type { Media } from '@/payload-types'
 import { afterResponse } from '@/utilities/afterResponse'
 
+import { holdCaching } from './fileCache'
 import { makeCopy, mediaStore } from './regenerateCopies'
 
 type UploadEdits = {
@@ -134,11 +135,19 @@ async function remakeCrops(payload: Payload, id: number, req?: PayloadRequest) {
 
     if ((await read())?.updatedAt !== item.updatedAt) continue
     for (const copy of copies) await store.write(keyOf(copy.filename), copy.data, copy.mimeType)
+    // Every size naming a file written: a photo shaped nearly like the sharing crop has one file
+    // for it and the 1200-pixel copy
+    const written = new Map(copies.map((copy) => [copy.filename, copy.filesize]))
+    const filesizes = Object.entries(item.sizes ?? {}).flatMap(([name, size]) =>
+      size?.filename && written.has(size.filename)
+        ? [[name, { filesize: written.get(size.filename) }]]
+        : [],
+    )
     await payload.db.updateOne({
       collection: 'media',
       id,
       data: {
-        sizes: Object.fromEntries(copies.map((copy) => [copy.size, { filesize: copy.filesize }])),
+        sizes: Object.fromEntries(filesizes),
         // Kept as the save left it (the database adapter would set it to now)
         updatedAt: null,
       },
@@ -183,8 +192,17 @@ export const remakeCropsAfterFocalChange: CollectionAfterChangeHook<Media> = ({
   if (operation !== 'update' || req.file) return doc
   if (doc.focalX === previousDoc?.focalX && doc.focalY === previousDoc?.focalY) return doc
   const { payload } = req
+  // The save has given the files a new version already, so an address with it mustn't be kept
+  // before they're written
+  const release = holdCaching(
+    (payload.collections.media.config.upload.imageSizes ?? []).flatMap((size) => {
+      const name = doc.sizes?.[size.name as keyof NonNullable<Media['sizes']>]?.filename
+      return size.width && size.height && name ? [name] : []
+    }),
+  )
+  const remake = (during?: PayloadRequest) => remakeInTurn(payload, doc.id, during).finally(release)
   // After the response in a request
-  if (afterResponse(() => remakeInTurn(payload, doc.id))) return doc
+  if (afterResponse(() => remake())) return doc
   // Outside one (a script, the tests), now, and reading what this save's transaction holds
-  return remakeInTurn(payload, doc.id, req).then(() => doc)
+  return remake(req).then(() => doc)
 }

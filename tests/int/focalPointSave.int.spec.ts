@@ -8,6 +8,7 @@ import { handleEndpoints, type Payload } from 'payload'
 import sharp from 'sharp'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { PENDING_CACHE, VERSIONED_CACHE } from '@/media/fileCache'
 import { cropsNothing } from '@/media/focalPoint'
 import type { Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
@@ -62,11 +63,11 @@ const PLAIN = ['thumbnail', 'small', 'medium', 'w1200', 'large', 'w1600', 'xlarg
 const CROPS = ['square', 'og'] as const
 
 /** A picture whose every part differs, so each focal point gives different crops */
-async function picture() {
+async function picture(width = 2400, height = 1800) {
   return sharp({
     create: {
-      width: 2400,
-      height: 1800,
+      width,
+      height,
       channels: 3,
       background: '#86a3b8',
       noise: { type: 'gaussian', mean: 120, sigma: 40 },
@@ -136,6 +137,19 @@ const runLater = async () => {
   for (const task of later.splice(0)) await task()
 }
 
+/** How long a browser may keep the file at its versioned address */
+async function cacheOf(item: Media, filename?: string | null) {
+  const res = await handleEndpoints({
+    config: payload.config,
+    request: new Request(
+      `http://localhost/api/media/file/${filename}?${encodeURIComponent(item.updatedAt)}`,
+    ),
+  })
+  expect(res.status).toBe(200)
+  await res.arrayBuffer()
+  return res.headers.get('Cache-Control')
+}
+
 describe('a save from Edit Image that only moves the focal point', () => {
   it('saves it without processing the photo, then remakes the two crops', async () => {
     const item = await add(await picture(), 'image/jpeg', 'hall.jpg')
@@ -166,6 +180,37 @@ describe('a save from Edit Image that only moves the focal point', () => {
       filename: item.sizes!.og!.filename,
       filesize: expected.og.length,
     })
+  })
+
+  it('has browsers check back for the crops until they’re written', async () => {
+    const item = await add(await picture(), 'image/jpeg', 'hall.jpg')
+    await editImage(item, { x: 90, y: 10 })
+    const saved = await editImage(item, { x: 5, y: 95 })
+    for (const name of CROPS) {
+      expect(await cacheOf(saved, saved.sizes![name]!.filename), name).toBe(PENDING_CACHE)
+    }
+    expect(await cacheOf(saved, saved.sizes!.small!.filename)).toBe(VERSIONED_CACHE)
+
+    const [first, second] = later.splice(0)
+    await first()
+    // The second save's crops are still to come
+    expect(await cacheOf(saved, saved.sizes!.og!.filename)).toBe(PENDING_CACHE)
+    await second()
+    for (const name of CROPS) {
+      expect(await cacheOf(saved, saved.sizes![name]!.filename), name).toBe(VERSIONED_CACHE)
+    }
+  })
+
+  it('records the new size of the 1200 copy when it is the sharing crop’s file', async () => {
+    const item = await add(await picture(2401, 1260), 'image/jpeg', 'wide.jpg')
+    const { filename } = item.sizes!.og!
+    expect(item.sizes!.w1200!.filename).toBe(filename)
+    await editImage(item, { x: 100, y: 10 })
+    await runLater()
+    const after = await find(item.id)
+    const { length } = stored(filename)
+    expect(after.sizes!.og!.filesize).toBe(length)
+    expect(after.sizes!.w1200!.filesize).toBe(length)
   })
 
   it('ends with the crops for the last of two quick saves', async () => {
