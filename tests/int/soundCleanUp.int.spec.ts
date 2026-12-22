@@ -220,6 +220,20 @@ describe('a save', () => {
     expect(revalidateTag.mock.calls).toEqual([['sermons', { expire: 0 }]])
   })
 
+  it('shows someone signed in the copy’s name, which taking a recording down needs', async () => {
+    const { id } = await upload()
+    await cleanUpRecording(payload, id)
+    // As /api/sermon-audio/<number> answers, though no published sermon has the recording
+    const seen = await payload.findByID({
+      collection: 'sermon-audio',
+      id,
+      depth: 0,
+      overrideAccess: false,
+      user: { id: 1, collection: 'users', roles: ['admin'] } as never,
+    })
+    expect(copies()).toEqual([seen.cleaned?.file])
+  })
+
   it('in a script or an import leaves the work to the timer', async () => {
     const { id } = await upload()
     expect((await read(id)).cleaning).toMatchObject({ due: true, tries: 0 })

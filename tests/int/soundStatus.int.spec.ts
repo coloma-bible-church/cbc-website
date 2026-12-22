@@ -168,7 +168,9 @@ describe('the warnings about a trim', () => {
     const saved = { sound: {}, cleaned }
     const save = 'Save to make the copy again with these times. The website plays the last copy'
     expect(unsavedWarning({ startAt: 65 }, saved, 2710)).toBe(`${save} until it’s ready.`)
-    expect(unsavedWarning({ startAt: 65 }, {}, 2710)).toContain('plays the original until')
+    expect(unsavedWarning({ startAt: 65 }, {}, 2710)).toBe(
+      'Save to make the copy with these times. The website plays the original until it’s ready.',
+    )
     expect(unsavedWarning({}, saved, 2710)).toBeUndefined()
     expect(unsavedWarning({ startAt: 65, useOriginal: true }, saved, 2710)).toBeUndefined()
     expect(unsavedWarning({ startAt: 65 }, { sound: {}, cleaned: trimmed }, 2710)).toBeUndefined()

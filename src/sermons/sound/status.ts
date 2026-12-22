@@ -165,7 +165,6 @@ export function unsavedWarning(
   if (sameTrim(chosen, trimOf(saved, length))) return undefined
   // Going back to the times the copy was made with needs nothing made
   if (cleaned?.file && sameTrim(chosen, copyTrim(cleaned.madeFrom))) return undefined
-  return `Save to make the copy again with these times. The website plays the ${
-    cleaned?.file ? 'last copy' : 'original'
-  } until it’s ready.`
+  const [again, plays] = cleaned?.file ? ['again ', 'last copy'] : ['', 'original']
+  return `Save to make the copy ${again}with these times. The website plays the ${plays} until it’s ready.`
 }
