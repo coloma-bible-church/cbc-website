@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tests scripts/run-on-site.sh and scripts/rotate-secrets.sh with stand-ins for `az`, `gh`, `pnpm` and `curl` (the
-# deploy workflow's checks job): a data script gets the site's database and storage and nothing else, and the
+# deploy workflow's checks job): a data script gets the site's database, storage and secret and nothing else, and the
 # database is closed after it, also when it fails; and every key is replaced, none is shown, and a dry run changes
 # nothing.
 set -euo pipefail
@@ -13,7 +13,7 @@ cat >"$t/bin/az" <<'SH'
 case "$*" in
   'webapp list '*) echo app-test ;;
   'webapp config appsettings list '*)
-    printf '%s\t%s\n' DATABASE_URL postgres://u:p@db/cbc AZURE_STORAGE_CONNECTION_STRING 'AccountKey=a/b==;x=y' GROUPME_BOT_ID bot ;;
+    printf '%s\t%s\n' DATABASE_URL postgres://u:p@db/cbc PAYLOAD_SECRET s3cret AZURE_STORAGE_CONNECTION_STRING 'AccountKey=a/b==;x=y' GROUPME_BOT_ID bot ;;
   'storage account list '*) printf '%s\n' sttest staudtest stbaktest streltest ;;
   'postgres flexible-server firewall-rule create '*) case "$*" in *192.0.2.1*) echo close ;; *) echo open ;; esac >>"$T/did" ;;
   'storage account keys renew '*) echo "renew $8 ${10}" >>"$T/did" ;;
@@ -22,7 +22,7 @@ esac
 SH
 cat >"$t/bin/pnpm" <<'SH'
 #!/usr/bin/env bash
-echo "$DATABASE_URL $AZURE_STORAGE_CONNECTION_STRING ${GROUPME_BOT_ID:-no bot}: $*" >>"$T/did"
+echo "$DATABASE_URL $PAYLOAD_SECRET $AZURE_STORAGE_CONNECTION_STRING ${GROUPME_BOT_ID:-no bot}: $*" >>"$T/did"
 exit "${FAIL:-0}"
 SH
 cat >"$t/bin/gh" <<'SH'
@@ -54,9 +54,9 @@ did() {
   fi
 }
 
-unset GROUPME_BOT_ID
+unset GROUPME_BOT_ID PAYLOAD_SECRET
 ran='open
-postgres://u:p@db/cbc AccountKey=a/b==;x=y no bot: payload run scripts/voiceprints.ts -- --limit 5
+postgres://u:p@db/cbc s3cret AccountKey=a/b==;x=y no bot: payload run scripts/voiceprints.ts -- --limit 5
 close'
 try 0 run-on-site.sh staging scripts/voiceprints.ts --limit 5
 did "$ran"

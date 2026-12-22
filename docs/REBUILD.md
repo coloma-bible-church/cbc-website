@@ -4,11 +4,12 @@ For when the Azure resource group or subscription is lost, or the site moves to 
 
 You need to be an Owner of the Azure subscription and an admin of this repository on GitHub, with Node.js, and the tools and the clone from [Before you start](EMERGENCY.md#before-you-start).
 
-1. **Build the site, empty.** This makes everything in Azure, sets GitHub's secrets, and deploys. It's safe to run again if it stops.
+1. **Build the site, empty.** This makes everything in Azure, sets GitHub's secrets, and deploys. It's safe to run again if it stops. First make GitHub forget the old address, or the new site is checked there and the deploy fails (step 5 sets it again):
    ```bash
+   gh variable delete SITE_URL
    scripts/setup-azure.sh --alert-email webmaster@colomabible.org
    ```
-   If the deploy stops with `PublicAccessNotPermitted`, choose **Re-run failed jobs** on its page: Azure needed a few minutes. In another resource group (`--resource-group <name>`) or subscription, everything has a new name. List them:
+   If the deploy stops with `PublicAccessNotPermitted`, Azure needed a few minutes: wait, and run the script again. (It must finish, since its last steps add the delete locks.) In another resource group (`--resource-group <name>`) or subscription, everything has a new name. List them:
    ```bash
    az resource list -g rg-cbc-website --query "[].name" -o tsv
    ```
@@ -23,9 +24,9 @@ You need to be an Owner of the Azure subscription and an admin of this repositor
    gh workflow run "Restore the database" -f backup=daily/<name>.dump
    ```
 
-3. **Restore the files.** With [AzCopy](https://learn.microsoft.com/azure/storage/common/storage-use-azcopy-v10), copy three containers from the old backup account: `media` to the new `st…` account, and `sermons` and `voice-models` to the new `staud…` account. Each `<sas>` is a link's key, made in the Azure portal on that container under **Shared access tokens**: Read and List on the old one; Read, Add, Create, Write and List on the new.
+3. **Restore the files.** With [AzCopy](https://learn.microsoft.com/azure/storage/common/storage-use-azcopy-v10), copy three containers from the old backup account: `media` to the new `st…` account, and `sermons` and `voice-models` to the new `staud…` account. `<old sas>` and `<new sas>` are keys made in the Azure portal, on that container under **Shared access tokens**: Read and List on the old one; Read, Add, Create, Write and List on the new.
    ```bash
-   azcopy copy "https://<old backup account>.blob.core.windows.net/media/*?<sas>" "https://<new account>.blob.core.windows.net/media?<sas>" --recursive
+   azcopy copy "https://<old backup account>.blob.core.windows.net/media/*?<old sas>" "https://<new account>.blob.core.windows.net/media?<new sas>" --recursive
    ```
 
 4. **Let it send email and read Google.** The new site has a new identity, so run both again. Each says at the top who must be signed in.

@@ -32,7 +32,7 @@ gh workflow run "Deploy to staging" -f ref=<branch> -f refresh_data=true   # wit
 
 It takes about 15 minutes. If a run fails, start a new one the same way, not with **Re-run failed jobs**.
 
-- **Deploy only code you've read.** It runs with staging's database, which has everyone's name, email address and roles.
+- **Deploy only code you've read.** It runs with staging's database, which has everyone's name, email address and roles, and it can send email as `no-reply@colomabible.org`.
 - **To sign in,** use your own email address and choose **Forgot password?**, after each refresh. A refresh copies no passwords, messages or activity. There are also two test accounts, whose passwords are in `~/.cbc-website/staging-accounts.txt` on the computer that set staging up. For new ones: `scripts/setup-staging.sh --new-passwords`, then deploy to staging.
 - **Switched off there:** GroupMe, the bulletin Doc, search engines, and all email but password resets.
 - After merging a change that removes tables, run "Back up database" before the next refresh.
@@ -96,7 +96,7 @@ All of them take 3 to 5 hours. It's safe to stop with **Ctrl+C** and run again: 
 
 ## Bringing sermons from the old site
 
-1. Sign in to the old site's admin, open the browser's console (**F12**), paste in all of [`scripts/export-old-site.js`](../scripts/export-old-site.js), and press **Enter**. After a few minutes it downloads `cms-old-site.json`.
+1. Sign in to the old site's admin, open the browser's console (**F12**), paste in all of [`scripts/export-old-site.js`](../scripts/export-old-site.js), and press **Enter**. After a few minutes it downloads `cms-old-site.json`: move that into the repository's folder.
 2. See what it would add, and read the warnings. Then run it again without `--dry-run`.
    ```bash
    scripts/run-on-site.sh live scripts/import-sermons.ts --old-site cms-old-site.json --dry-run

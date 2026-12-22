@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Runs one of the scripts that work on the site's own data (import-sermons.ts, clean-up-recordings.ts, voiceprints.ts,
 # set-speakers.ts, regenerate-media-copies.ts) from your computer, on the staging site or the live one. It opens that site's
-# database to your computer, gives the script the site's database and storage, and closes the database again,
+# database to your computer, gives the script the site's database, storage and secret, and closes the database again,
 # also when the script fails or you stop it with Ctrl+C.
 #
 #   scripts/run-on-site.sh staging|live <script> [the script's own options]
@@ -32,10 +32,10 @@ app=$(az webapp list -g "$rg" --query "[0].name" -o tsv | tr -d '\r')
 settings=$(az webapp config appsettings list -g "$rg" -n "$app" --query "[].[name,value]" -o tsv | tr -d '\r')
 trap 'bash "$here/pg-firewall.sh" close "$rg" admin' EXIT
 bash "$here/pg-firewall.sh" open "$rg" admin
-# Only where its data is: nothing a script could send email or post to GroupMe with. In the environment, not on
-# a command line, where other programs could read the keys.
+# Only where its data is, and the secret Payload won't start without: nothing to post to GroupMe with. In the
+# environment, not on a command line, where other programs could read the keys.
 while IFS=$'\t' read -r name value; do
-  case "$name" in DATABASE_URL | AZURE_*) export "$name=$value" ;; esac
+  case "$name" in DATABASE_URL | PAYLOAD_SECRET | AZURE_*) export "$name=$value" ;; esac
 done <<<"$settings"
 echo "Running $script on $app"
 pnpm payload run "$script" -- "$@"
