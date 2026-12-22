@@ -340,7 +340,8 @@ jobs:
           in_folder='.[] | select(. != null and . != "") | if $p == "" then . else "\($p)/\(.)" end'
           files() { # <table>
             sql -c "select to_jsonb(t) from public.$1 t" | jq -r "$folder
-              | ([.filename] + [to_entries[] | select(.key | test(\"^sizes_.+_filename$\")) | .value]) | $in_folder"
+              | (([.filename] + [to_entries[] | select(.key | test(\"^sizes_.+_filename$\")) | .value]) | $in_folder),
+                (.cleaned_file // empty)"
           }
           { files media; files bulletins; } | sort -u > "$RUNNER_TEMP/named-media.txt"
           files sermon_audio | sort -u > "$RUNNER_TEMP/named-sermons.txt"
