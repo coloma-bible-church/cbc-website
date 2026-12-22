@@ -14,14 +14,11 @@ import {
   audioHistory,
   audioUse,
   audioWarning,
-  changedFields,
   checkAudioRecord,
   cleanText,
   existingSermonWrite,
   idRanges,
   importContext,
-  isThrottled,
-  keepsDeletedIds,
   mapPassage,
   mapPassages,
   mergeSeries,
@@ -798,42 +795,6 @@ describe('planImport with shared recordings and unclear services', () => {
   })
 })
 
-describe('changedFields', () => {
-  const data: SermonData = {
-    title: 'Raised to Life, Reconciled to God',
-    date: '2024-04-28T22:00:00.000Z',
-    service: 'evening',
-    speaker: 3,
-    series: null,
-    passages: [{ book: 'Eph', startChapter: 2, startVerse: 1, endChapter: null, endVerse: 22 }],
-    audio: 7,
-    description: null,
-    outline: null,
-    legacyId: 751,
-  }
-
-  it('sees a saved sermon as unchanged however the database returns it', () => {
-    const saved = {
-      ...data,
-      date: '2024-04-28T22:00:00Z',
-      speaker: { id: 3, name: 'William Brown' },
-      passages: [{ id: 'abc', book: 'Eph', startChapter: 2, startVerse: 1, endVerse: 22 }],
-      description: '',
-    } as unknown as Partial<Sermon>
-    expect(changedFields(saved, data)).toEqual([])
-  })
-
-  it('lists the fields that differ, but never the status', () => {
-    const saved = {
-      ...data,
-      title: 'Raised to Life',
-      passages: [],
-      _status: 'draft',
-    } as Partial<Sermon>
-    expect(changedFields(saved, data)).toEqual(['title', 'passages'])
-  })
-})
-
 describe('re-runs and failures', () => {
   const saved: SavedSermon = {
     title: 'Raised to Life, Reconciled to God',
@@ -909,50 +870,28 @@ describe('re-runs and failures', () => {
   // Its versions as findVersions returns them
   const saves = (...versions: Partial<LatestVersion>[]): SermonVersion[] =>
     versions.map((v) => ({ version: { ...version, ...v } }))
-  // Whether the database keeps a deleted recording's id in the versions that had it
-  const MONGODB = { keepsDeletedIds: true }
-  const SQLITE = { keepsDeletedIds: false }
-
   it('reads from a sermon’s versions whether it has ever had a recording', () => {
-    // Created without one (its copy failed), and edited since
-    expect(audioHistory(saves({}), 10, MONGODB)).toEqual(never)
-    expect(
-      audioHistory(saves({}, { title: 'Raised to Life' }, { _status: 'draft' }), 10, MONGODB),
-    ).toEqual(never)
+    // Created without one (its copy failed), and not saved since
+    expect(audioHistory(saves({}), 10)).toEqual(never)
     // Created with one that an editor took off, or given one by an earlier run and had it taken off,
     // in whatever order they come back
-    for (const db of [MONGODB, SQLITE]) {
-      expect(audioHistory(saves({ audio: 7 }, {}), 10, db)).toEqual(removed)
-      expect(audioHistory(saves({ title: 'B' }, { audio: 7 }, {}), 10, db)).toEqual(removed)
-    }
+    expect(audioHistory(saves({ audio: 7 }, {}), 10)).toEqual(removed)
+    expect(audioHistory(saves({ title: 'B' }, { audio: 7 }, {}), 10)).toEqual(removed)
     // With the ids of the recordings it had, however they're returned
-    expect(
-      audioHistory(saves({ audio: 5 }, { audio: { id: 7 } }, { audio: 5 }), 10, MONGODB),
-    ).toEqual({ kind: 'removed', audio: ['5', '7'] })
-    // MongoDB keeps the id of a recording that was deleted under Sermon audio
-    expect(audioHistory(saves({ audio: '6650c0ffee' }, {}), 10, MONGODB)).toEqual({
+    expect(audioHistory(saves({ audio: 5 }, { audio: { id: 7 } }, { audio: 5 }), 10)).toEqual({
       kind: 'removed',
-      audio: ['6650c0ffee'],
+      audio: ['5', '7'],
     })
-    expect(keepsDeletedIds('mongoose')).toBe(true)
   })
 
-  it('can’t tell when versions are missing, or SQLite may have cleared a removal', () => {
-    for (const db of [MONGODB, SQLITE]) {
-      // A failed save left none
-      expect(audioHistory([], 10, db)).toMatchObject({
-        kind: 'unknown',
-        reason: /no saved version/,
-      })
-      // Payload has pruned the oldest, or may have
-      const ten = saves(...Array.from({ length: 10 }, (_, i) => ({ title: `Edit ${i}` })))
-      expect(audioHistory(ten, 10, db)).toMatchObject({ kind: 'unknown', reason: /10 versions/ })
-      // Only the one the import created it with
-      expect(audioHistory(saves({}), 10, db)).toEqual(never)
-    }
-    // SQLite clears a deleted recording from every version, so once the sermon has been saved
+  it('can’t tell when versions are missing, or a removal may have been cleared', () => {
+    // A failed save left none
+    expect(audioHistory([], 10)).toMatchObject({ kind: 'unknown', reason: /no saved version/ })
+    // Payload has pruned the oldest, or may have
+    const ten = saves(...Array.from({ length: 10 }, (_, i) => ({ title: `Edit ${i}` })))
+    expect(audioHistory(ten, 10)).toMatchObject({ kind: 'unknown', reason: /10 versions/ })
+    // Deleting a recording clears it from every version, so once the sermon has been saved
     // again, a removal saved with any other change, or none, looks like no recording at all
-    expect(keepsDeletedIds('sqlite')).toBe(false)
     for (const edits of [
       [{}],
       [{ description: 'Edited' }],
@@ -960,18 +899,16 @@ describe('re-runs and failures', () => {
       [{ title: 'A draft', _status: 'draft' as const }, {}],
     ]) {
       const versions = saves({}, ...edits)
-      expect(audioHistory(versions, 10, SQLITE), JSON.stringify(edits)).toMatchObject({
+      expect(audioHistory(versions, 10), JSON.stringify(edits)).toMatchObject({
         kind: 'unknown',
         reason: /changed since the import created it/,
       })
-      expect(audioHistory(versions, 10, MONGODB)).toEqual(never)
     }
     // Unpublishing rewrites the version in place, which moves only its updatedAt
     const created = { createdAt: '2026-10-27T10:00:00.000Z', updatedAt: '2026-10-27T10:00:00.000Z' }
     const unpublished = [{ ...saves({ _status: 'draft' })[0], ...created, updatedAt: '2026-10-28' }]
-    expect(audioHistory(unpublished, 10, SQLITE)).toMatchObject({ kind: 'unknown' })
-    expect(audioHistory(unpublished, 10, MONGODB)).toEqual(never)
-    expect(audioHistory([{ ...saves({})[0], ...created }], 10, SQLITE)).toEqual(never)
+    expect(audioHistory(unpublished, 10)).toMatchObject({ kind: 'unknown' })
+    expect(audioHistory([{ ...saves({})[0], ...created }], 10)).toEqual(never)
   })
 
   it('decides what each sermon does with its planned recording', () => {
@@ -979,14 +916,13 @@ describe('re-runs and failures', () => {
       existing: SavedSermon | undefined,
       latest: LatestVersion | undefined,
       history?: AudioHistory,
-      overwrite = false,
-    ) => audioUse(existing, latest, { docId: 7, history, overwrite })
+    ) => audioUse(existing, latest, { docId: 7, history })
     expect(use(undefined, undefined)).toBe('create')
     expect(use({ ...saved, audio: 7 }, { ...version, audio: 7 })).toBe('keep')
     // An editor linked it in a draft
     expect(use(saved, { ...version, audio: 7, _status: 'draft' })).toBe('keep')
     expect(use(saved, version, never)).toBe('link')
-    // Another recording, or one deleted under Sermon audio that MongoDB still has the id of
+    // Another recording
     expect(use({ ...saved, audio: 5 }, { ...version, audio: 5 }, never)).toBe('other')
     expect(use(saved, version, removed)).toBe('removed')
     expect(use(saved, version, unknown)).toBe('unknown')
@@ -997,9 +933,6 @@ describe('re-runs and failures', () => {
     )
     // A removal outranks a draft: publishing it wouldn't get the recording back
     expect(use(saved, { ...version, _status: 'draft' }, removed)).toBe('removed')
-    // --overwrite puts it back whatever happened to it
-    expect(use(saved, version, removed, true)).toBe('link')
-    expect(use({ ...saved, audio: 5 }, { ...version, audio: 5 }, undefined, true)).toBe('link')
     // Without a document yet, nothing can have it
     expect(audioUse(saved, version, { history: never })).toBe('link')
     expect(audioUse({ ...saved, audio: 5 }, version, { history: never })).toBe('other')
@@ -1055,7 +988,7 @@ describe('re-runs and failures', () => {
         '11-29-2020-replacement.mp3 off it too. Upload 11-29-2020-replacement.mp3 in the admin ' +
         `if the sermon should have it, or ${settle}.`,
     )
-    // One MongoDB still has the id of, deleted under Sermon audio since
+    // One whose document is gone, deleted under Sermon audio since its versions were read
     expect(
       warning('5-23-2021-a-m.mp3', 'removed', { kind: 'removed', audio: ['6650c0ffee'] })?.message,
     ).toMatch(/^a recording since deleted under Sermon audio was taken off .* Link 5-23-2021/)
@@ -1096,15 +1029,15 @@ describe('re-runs and failures', () => {
 
   it('links the recording a sermon was created without, and sends nothing else', () => {
     const link: SermonWrite = { action: 'link-audio', data: { audio: 7 } }
-    expect(existingSermonWrite(saved, version, planned, false, never)).toEqual(link)
-    // The old site's other values wait for --overwrite
+    expect(existingSermonWrite(saved, version, planned, never)).toEqual(link)
+    // The old site's other values are ignored
     expect(
-      existingSermonWrite(saved, version, { ...planned, title: 'Raised to Life' }, false, never),
+      existingSermonWrite(saved, version, { ...planned, title: 'Raised to Life' }, never),
     ).toEqual(link)
     // An unpublished sermon nobody has edited since the import gets it too
     const unpublished = { ...saved, _status: 'draft' as const }
     expect(
-      existingSermonWrite(unpublished, { ...version, _status: 'draft' }, planned, false, never),
+      existingSermonWrite(unpublished, { ...version, _status: 'draft' }, planned, never),
     ).toEqual(link)
   })
 
@@ -1112,27 +1045,24 @@ describe('re-runs and failures', () => {
     const none: SermonWrite = { action: 'none' }
     // Its own, or one an editor linked in a draft
     expect(
-      existingSermonWrite({ ...saved, audio: 5 }, { ...version, audio: 5 }, planned, false, never),
+      existingSermonWrite({ ...saved, audio: 5 }, { ...version, audio: 5 }, planned, never),
     ).toEqual(none)
     expect(
-      existingSermonWrite(saved, { ...version, audio: 5, _status: 'draft' }, planned, false, never),
+      existingSermonWrite(saved, { ...version, audio: 5, _status: 'draft' }, planned, never),
     ).toEqual(none)
     // AUDIO_OVERRIDES says none, the old site has none, or its copy failed again
-    expect(existingSermonWrite(saved, version, { ...planned, audio: null }, false, never)).toEqual(
-      none,
-    )
+    expect(existingSermonWrite(saved, version, { ...planned, audio: null }, never)).toEqual(none)
   })
 
   it('never puts back a recording someone took off, or one it can’t be sure about', () => {
     const none: SermonWrite = { action: 'none' }
-    expect(existingSermonWrite(saved, version, planned, false, removed)).toEqual(none)
-    expect(existingSermonWrite(saved, version, planned, false, unknown)).toEqual(none)
+    expect(existingSermonWrite(saved, version, planned, removed)).toEqual(none)
+    expect(existingSermonWrite(saved, version, planned, unknown)).toEqual(none)
     expect(existingSermonWrite(saved, version, planned)).toEqual(none)
     // Nor when it saves a version that's behind
-    expect(existingSermonWrite(saved, undefined, planned, false, removed)).toEqual({
+    expect(existingSermonWrite(saved, undefined, planned, removed)).toEqual({
       action: 'save',
       data: sermonUpdate(saved),
-      changed: [],
       linksAudio: false,
     })
   })
@@ -1140,65 +1070,31 @@ describe('re-runs and failures', () => {
   it('leaves the recording for an editor to link when they have an unpublished draft', () => {
     const none: SermonWrite = { action: 'none' }
     const draft: LatestVersion = { ...version, title: 'An editor’s draft', _status: 'draft' }
-    expect(existingSermonWrite(saved, draft, planned, false, never)).toEqual(none)
+    expect(existingSermonWrite(saved, draft, planned, never)).toEqual(none)
     expect(audioUse(saved, draft, { docId: 7, history: never })).toBe('editor-draft')
     // Even a draft that only changes what the import doesn't own, like the outline
     const outlineOnly: LatestVersion = { ...version, _status: 'draft' }
-    expect(existingSermonWrite(saved, outlineOnly, planned, false, never)).toEqual(none)
+    expect(existingSermonWrite(saved, outlineOnly, planned, never)).toEqual(none)
     expect(audioUse(saved, outlineOnly, { docId: 7, history: never })).toBe('editor-draft')
     // And an editor's draft of an unpublished sermon
     const unpublished = { ...saved, _status: 'draft' as const }
-    expect(existingSermonWrite(unpublished, draft, planned, false, never)).toEqual(none)
+    expect(existingSermonWrite(unpublished, draft, planned, never)).toEqual(none)
     expect(audioUse(unpublished, draft, { docId: 7, history: never })).toBe('editor-draft')
   })
 
   it('saves a sermon whose version is behind from its own values, with its missing recording', () => {
     const later = { ...planned, title: 'Raised to Life' }
-    expect(existingSermonWrite(saved, undefined, later, false, never)).toEqual({
+    expect(existingSermonWrite(saved, undefined, later, never)).toEqual({
       action: 'save',
       data: sermonUpdate({ ...saved, audio: 7 }),
-      changed: [],
       linksAudio: true,
     })
     // The same with no recording to link
-    expect(
-      existingSermonWrite(saved, undefined, { ...planned, audio: null }, false, never),
-    ).toEqual({
+    expect(existingSermonWrite(saved, undefined, { ...planned, audio: null }, never)).toEqual({
       action: 'save',
       data: sermonUpdate(saved),
-      changed: [],
       linksAudio: false,
     })
-  })
-
-  it('puts the old site’s values back with --overwrite, the recording among them', () => {
-    const edited = { ...saved, title: 'Raised to Life' }
-    expect(existingSermonWrite(edited, { ...version, ...edited }, planned, true)).toEqual({
-      action: 'save',
-      data: sermonUpdate(edited, planned),
-      changed: ['title', 'audio'],
-      linksAudio: true,
-    })
-    // Even one someone took off
-    expect(existingSermonWrite(saved, version, planned, true, removed)).toMatchObject({
-      action: 'save',
-      changed: ['audio'],
-      linksAudio: true,
-    })
-    expect(
-      existingSermonWrite({ ...saved, audio: 7 }, { ...version, audio: 7 }, planned, true),
-    ).toEqual({ action: 'none' })
-  })
-
-  it('retries Cosmos DB’s busy responses, ExceededTimeLimit included, and nothing else', () => {
-    expect(isThrottled({ code: 16500 })).toBe(true)
-    expect(isThrottled({ statusCode: 429 })).toBe(true)
-    expect(isThrottled(new Error('Error=16500, RetryAfterMs=12, Details=...'))).toBe(true)
-    expect(isThrottled({ code: 50, codeName: 'ExceededTimeLimit' })).toBe(true)
-    expect(isThrottled(new Error('save failed', { cause: { code: 50 } }))).toBe(true)
-    expect(isThrottled(new Error('E11000 duplicate key error'))).toBe(false)
-    expect(isThrottled({ code: 11000 })).toBe(false)
-    expect(isThrottled(undefined)).toBe(false)
   })
 
   it('writes with a new context each time, so what one write’s hooks note in it can’t reach the next', () => {
@@ -1296,11 +1192,11 @@ describe('with Payload', () => {
   // As the import creates and saves sermons
   const create = (d: SermonData, slug = sermonSlug(d.date, d.title), published = true) =>
     payload.create({ collection: 'sermons', data: newSermon(d, slug, published), ...asImport() })
-  const save = (existing: Sermon, d?: SermonData) =>
+  const save = (existing: Sermon) =>
     payload.update({
       collection: 'sermons',
       id: existing.id,
-      data: sermonUpdate(existing, d),
+      data: sermonUpdate(existing),
       ...asImport(),
     })
   const reread = (id: number) => payload.findByID({ collection: 'sermons', id, depth: 0 })
@@ -1328,15 +1224,12 @@ describe('with Payload', () => {
         overrideAccess: true,
       })
     ).docs[0]
-  // What a sermon's versions say about its recording, as the import reads them: on SQLite here,
-  // unless told to read them as MongoDB would
-  const historyOf = async (
-    id: number,
-    db = { keepsDeletedIds: keepsDeletedIds(payload.db.name) },
-  ) => audioHistory(await versionsOf(id), getVersionsMax(payload.collections.sermons.config), db)
-  // What a run without --overwrite does with a sermon's planned recording, and to the sermon
-  const audioUseOf = async (id: number, docId: unknown, db?: { keepsDeletedIds: boolean }) =>
-    audioUse(await reread(id), await latestVersion(id), { docId, history: await historyOf(id, db) })
+  // What a sermon's versions say about its recording, as the import reads them
+  const historyOf = async (id: number) =>
+    audioHistory(await versionsOf(id), getVersionsMax(payload.collections.sermons.config))
+  // What a run does with a sermon's planned recording, and to the sermon
+  const audioUseOf = async (id: number, docId: unknown) =>
+    audioUse(await reread(id), await latestVersion(id), { docId, history: await historyOf(id) })
   // The recordings that have documents, by file name, as the import reads them
   const audioDocIds = async () =>
     new Map(
@@ -1349,7 +1242,6 @@ describe('with Payload', () => {
       await reread(id),
       await latestVersion(id),
       d,
-      false,
       await historyOf(id),
     )
     if (write.action !== 'none') {
@@ -1419,15 +1311,30 @@ describe('with Payload', () => {
     const created = await create(first)
     expect(created.slug).toBe('2013-09-08-the-submissive-wife')
     expect(created.passageLabel).toBe('Ephesians 5:22–24')
-    expect(changedFields(created, first)).toEqual([])
+    expect(created).toMatchObject({
+      title: first.title,
+      date: first.date,
+      service: first.service,
+      passages: first.passages,
+      audio: audio.id,
+      description: first.description,
+      outline: first.outline,
+      legacyId: 15,
+    })
     expect(await isPublic(15)).toBe(true)
 
     const second = toData(planned(751), { speaker: speaker.id })
     const saved = await create(second)
     expect(saved.passageLabel).toBe('Ephesians 2:1–22')
     const doc = await reread(saved.id)
-    expect(changedFields(doc, second)).toEqual([])
-    expect(changedFields(doc, { ...second, title: 'Changed' })).toEqual(['title'])
+    expect(doc).toMatchObject({
+      title: second.title,
+      date: second.date,
+      service: second.service,
+      speaker: speaker.id,
+      passages: second.passages,
+      legacyId: 751,
+    })
     expect(versionIsBehind(doc, await latestVersion(saved.id))).toBe(false)
 
     const recording = await payload.findByID({ collection: 'sermon-audio', id: audio.id })
@@ -1445,9 +1352,8 @@ describe('with Payload', () => {
     expect(doc.searchText).toMatch(/^galatians 5 \| sunday evening series/)
     expect(await versionsOf(doc.id)).toHaveLength(1)
 
-    // Saving it again with --overwrite keeps the slug
-    const updated = await save(doc, { ...toData(planned(503)), title: 'Galatians 5 (evening)' })
-    expect(updated).toMatchObject({ slug, title: 'Galatians 5 (evening)' })
+    // Saving it again keeps the slug
+    expect(await save(doc)).toMatchObject({ slug, title: 'Galatians 5' })
   })
 
   it('creates a sermon the old site didn’t publish as a draft, and saving keeps it one', async () => {
@@ -1456,14 +1362,12 @@ describe('with Payload', () => {
     expect(doc._status).toBe('draft')
     expect(await isPublic(37)).toBe(false)
 
-    const updated = await save(doc, { ...d, title: 'The Need for Holiness!' })
-    expect(updated).toMatchObject({ _status: 'draft', title: 'The Need for Holiness!' })
+    expect(await save(doc)).toMatchObject({ _status: 'draft', title: d.title })
     expect(await isPublic(37)).toBe(false)
   })
 
-  it('doesn’t unpublish a sermon with an editor’s unsaved draft when overwriting it', async () => {
-    const d = toData(planned(244))
-    const doc = await create(d)
+  it('doesn’t see a newer draft as a missing version', async () => {
+    const doc = await create(toData(planned(244)))
     await payload.update({
       collection: 'sermons',
       id: doc.id,
@@ -1471,13 +1375,7 @@ describe('with Payload', () => {
       draft: true,
       ...asImport(),
     })
-    const main = await reread(doc.id)
-    // A newer draft isn't a missing version
-    expect(versionIsBehind(main, await latestVersion(doc.id))).toBe(false)
-
-    const saved = await save(main, d)
-    expect(saved).toMatchObject({ _status: 'published', title: d.title })
-    expect(await isPublic(244)).toBe(true)
+    expect(versionIsBehind(await reread(doc.id), await latestVersion(doc.id))).toBe(false)
   })
 
   it('writes the missing or stale version a failed save left behind', async () => {
@@ -1548,7 +1446,7 @@ describe('with Payload', () => {
     expect(versionIsBehind(main, await latestVersion(doc.id))).toBe(false)
     expect(versionIsBehind(await reread(other.id), await latestVersion(other.id))).toBe(false)
 
-    // A default run writes nothing, and the editor's draft stays the latest version
+    // A run writes nothing, and the editor's draft stays the latest version
     expect(await rerun(doc.id, drafted)).toEqual({ action: 'none' })
     expect(await rerun(other.id, untouched)).toEqual({ action: 'none' })
     expect([(await versionsOf(doc.id)).length, (await versionsOf(other.id)).length]).toEqual(
@@ -1572,7 +1470,7 @@ describe('with Payload', () => {
     expect(await audioUseOf(doc.id, undefined)).toBe('link')
     const audio = await recording('11-3-24-a-m.mp3')
 
-    // The old site's other changes still wait for --overwrite
+    // The old site's other changes are ignored
     const later = { ...d, title: 'Greater Expectations (Acts 1)', audio: audio.id }
     expect(await rerun(doc.id, later)).toEqual({ action: 'link-audio', data: { audio: audio.id } })
     expect(await reread(doc.id)).toMatchObject({
@@ -1632,10 +1530,9 @@ describe('with Payload', () => {
     const versions = (await versionsOf(doc.id)).length
 
     expect(await rerun(doc.id, { ...d, audio: audio.id })).toEqual({ action: 'none' })
-    // The import warns about it instead. SQLite's versions can't rule out a removal once a
-    // sermon's been saved again; MongoDB's can, and there it's the draft that's in the way.
+    // The import warns about it instead. Its versions can't rule out a removal once a sermon's
+    // been saved again, so that's what the warning says.
     expect(await audioUseOf(doc.id, audio.id)).toBe('unknown')
-    expect(await audioUseOf(doc.id, audio.id, { keepsDeletedIds: true })).toBe('editor-draft')
     expect(await versionsOf(doc.id)).toHaveLength(versions)
     expect((await latestOf(doc.id)).version).toMatchObject({ title: 'An editor’s draft' })
     expect(await reread(doc.id)).toMatchObject({ audio: null, _status: 'published' })
@@ -1697,8 +1594,7 @@ describe('with Payload', () => {
     await payload.delete({ collection: 'sermon-audio', id: audio.id, ...asImport() })
     const versions = (await versionsOf(doc.id)).length
 
-    // SQLite clears the deleted recording from every version, so they can't show the removal;
-    // MongoDB keeps its id, which reads as removed (tested above)
+    // The database clears the deleted recording from every version, so they can't show the removal
     expect((await versionsOf(doc.id)).map((v) => v.version.audio)).toEqual([null, null])
     expect(await historyOf(doc.id)).toMatchObject({
       kind: 'unknown',
@@ -1814,8 +1710,8 @@ describe('with Payload', () => {
     expect(await isPublic(566)).toBe(false)
   })
 
-  it('can’t see on SQLite a recording deleted while a sermon nobody saved since had it', async () => {
-    // The one case SQLite gets wrong, as audioHistory says: nothing is left to show it was there
+  it('can’t see a recording deleted while a sermon nobody saved since had it', async () => {
+    // The one case it gets wrong, as audioHistory says: nothing is left to show it was there
     const audio = await recording('7-25-2021-a-m.mp3')
     const d = toData(planned(666), { title: 'Deleted With It', legacyId: 565, audio: audio.id })
     const doc = await create(d)
