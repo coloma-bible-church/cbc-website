@@ -196,7 +196,7 @@ const audioType = (audio: PodcastEpisode['audio']) =>
     ? 'audio/x-m4a'
     : 'audio/mpeg'
 
-// Ids increase over time on both databases (SQLite's numbers, MongoDB's ObjectIds)
+// Ids increase over time
 const idOrder = (id: PodcastEpisode['id']) => String(id).padStart(24, '0')
 
 const newestFirst = (a: PodcastEpisode, b: PodcastEpisode) =>

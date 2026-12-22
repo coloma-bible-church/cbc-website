@@ -13,22 +13,11 @@ import {
 } from '@/sermons/voice/match'
 import { getReferences, voiceOfRecording } from '@/sermons/voice/recordings'
 import { VOICES_TAG } from '@/utilities/cacheTags'
+import { relatedId } from '@/utilities/relatedId'
 
 const isId = (value: unknown): value is number | string =>
   (typeof value === 'number' && Number.isSafeInteger(value)) ||
-  // SQLite's numbers, or MongoDB's ObjectIds
-  (typeof value === 'string' && /^(\d{1,15}|[\da-f]{24})$/i.test(value))
-
-// As the database keeps it: a number on SQLite and PostgreSQL, an ObjectId string on MongoDB
-const asId = (value: number | string) =>
-  typeof value === 'string' && /^\d{1,15}$/.test(value) ? Number(value) : value
-
-const idOf = (value: unknown) =>
-  value && typeof value === 'object' && 'id' in value
-    ? String(value.id)
-    : value == null
-      ? ''
-      : String(value)
+  (typeof value === 'string' && /^\d{1,15}$/.test(value))
 
 /** Who said whose voice a recording is, and when, for the note under a sermon's speaker */
 async function confirmationOf(
@@ -39,11 +28,11 @@ async function confirmationOf(
   if (!speaker) return null
   const user = by
     ? await req.payload
-        .findByID({ collection: 'users', id: idOf(by), depth: 0, overrideAccess: true })
+        .findByID({ collection: 'users', id: relatedId(by), depth: 0, overrideAccess: true })
         .catch(() => undefined)
     : undefined
   // Accounts always have a name; one deleted since leaves just "An editor"
-  return { speaker: idOf(speaker), by: user?.name || 'An editor', at: at ?? null }
+  return { speaker: relatedId(speaker), by: user?.name || 'An editor', at: at ?? null }
 }
 
 /**
@@ -146,7 +135,7 @@ export const voiceConfirmEndpoint: Endpoint = {
       req.payload
         .findByID({
           collection: 'sermon-audio',
-          id: asId(body.audio),
+          id: Number(body.audio),
           depth: 0,
           overrideAccess: true,
         })
@@ -156,7 +145,7 @@ export const voiceConfirmEndpoint: Endpoint = {
         : req.payload
             .findByID({
               collection: 'speakers',
-              id: asId(body.speaker),
+              id: Number(body.speaker),
               depth: 0,
               overrideAccess: true,
             })
@@ -171,9 +160,7 @@ export const voiceConfirmEndpoint: Endpoint = {
     await req.payload.db.updateOne({
       collection: 'sermon-audio',
       id: recording.id,
-      // A copy: MongoDB's adapter turns the ids it's given into ObjectIds in place, and the
-      // answer below is made from the originals
-      data: { speakerConfirmed: { ...speakerConfirmed } },
+      data: { speakerConfirmed },
       req,
     })
     // Taking back a word nobody gave changes nothing
