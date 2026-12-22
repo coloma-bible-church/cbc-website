@@ -70,6 +70,19 @@ function open(doc: Doc | null = recording(), props: { readOnly?: boolean } = {})
 
 const player = () => document.querySelector('audio')!
 const slider = (name: 'Start' | 'End') => screen.getByRole('slider', { name })
+const position = () => screen.getByRole('slider', { name: 'Play position' })
+const jumpKey = (key: string, shiftKey = false) => fireEvent.keyDown(position(), { key, shiftKey })
+/** A pointer on the track, which is 271 pixels wide from 100 for 2710 seconds */
+function onTrack(type: string, clientX: number) {
+  document.querySelector('.sound-panel__scale')!.getBoundingClientRect = () =>
+    ({ left: 100, width: 271 }) as DOMRect
+  const wave = document.querySelector('.sound-panel__wave')!
+  fireEvent(wave, new MouseEvent(type, { bubbles: true, clientX, button: 0 }))
+}
+const tap = (clientX: number) => {
+  onTrack('pointerdown', clientX)
+  onTrack('pointerup', clientX)
+}
 const button = (name: string) => screen.getByRole('button', { name })
 const box = (name: 'Start at' | 'End at') => screen.getByLabelText(name) as HTMLInputElement
 const press = (name: 'Start' | 'End', key: string, shiftKey = false) => {
@@ -246,12 +259,85 @@ describe('the Sound panel', () => {
     expect((button('+1 s (Start at)') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('is read-only for a reviewer, who can still listen', () => {
+  it('jumps and scrubs on the track, leaving the calipers where they are', () => {
+    open()
+    loaded()
+    Object.defineProperty(player(), 'readyState', { value: 1 })
+    tap(150)
+    expect(player().currentTime).toBe(500)
+    expect(position().getAttribute('aria-valuetext')).toBe('8 minutes 20 seconds')
+    expect(document.activeElement).toBe(position())
+    onTrack('pointerdown', 150)
+    onTrack('pointermove', 200)
+    expect(player().currentTime).toBe(1000)
+    onTrack('pointerup', 250)
+    expect(player().currentTime).toBeCloseTo(1500)
+    // Moving over it without holding does nothing, nor does a drag the page takes to scroll
+    onTrack('pointermove', 300)
+    onTrack('pointerdown', 300)
+    onTrack('pointercancel', 300)
+    expect(player().currentTime).toBeCloseTo(1500)
+    expect(editor.values).toMatchObject({ 'sound.startAt': null, 'sound.endAt': null })
+  })
+
+  it('moves the play position with the keys', () => {
+    open()
+    expect(screen.getAllByRole('slider')[0]).toBe(position())
+    jumpKey('ArrowRight')
+    jumpKey('ArrowUp', true)
+    expect(position().getAttribute('aria-valuenow')).toBe('35')
+    jumpKey('ArrowLeft')
+    expect(screen.getByText('0:30 of 45:10')).toBeTruthy()
+    jumpKey('End')
+    expect(position().getAttribute('aria-valuetext')).toBe('45 minutes 10 seconds')
+    jumpKey('Home')
+    expect(position().getAttribute('aria-valuetext')).toBe('0 seconds')
+  })
+
+  it('goes to the nearest place the copy has, from outside its calipers', () => {
+    open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned: made('65-2000') }))
+    loaded()
+    Object.defineProperty(player(), 'readyState', { value: 1 })
+    expect(position().getAttribute('aria-valuemin')).toBe('65')
+    expect(position().getAttribute('aria-valuemax')).toBe('2000')
+    tap(371)
+    expect(player().currentTime).toBe(1935)
+    expect(screen.getByText('33:20 of 45:10')).toBeTruthy()
+    tap(100)
+    expect(player().currentTime).toBe(0)
+    expect(screen.getByText('1:05 of 45:10')).toBeTruthy()
+  })
+
+  it('plays on from a place chosen outside what a visitor gets of the original', () => {
+    open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned: null }))
+    loaded()
+    const element = player()
+    Object.defineProperty(element, 'readyState', { value: 1 })
+    vi.spyOn(element, 'play').mockImplementation(async () => {
+      fireEvent.play(element)
+    })
+    const pause = vi.spyOn(element, 'pause').mockImplementation(() => {})
+    tap(350)
+    fireEvent.click(button('Play'))
+    expect(element.currentTime).toBe(2500)
+    element.currentTime = 2501
+    fireEvent.timeUpdate(element)
+    // Nor does a jump past the End while playing stop it
+    jumpKey('Home')
+    jumpKey('End')
+    element.currentTime = 2710
+    fireEvent.timeUpdate(element)
+    expect(pause).not.toHaveBeenCalled()
+  })
+
+  it('is read-only for a reviewer, who can still listen and jump', () => {
     open(recording(), { readOnly: true })
     expect(box('Start at').disabled).toBe(true)
     expect((screen.getByRole('checkbox') as HTMLInputElement).disabled).toBe(true)
     expect(slider('End').getAttribute('aria-disabled')).toBe('true')
     expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Play'])
+    tap(150)
+    expect(screen.getByText('8:20 of 45:10')).toBeTruthy()
   })
 })
 

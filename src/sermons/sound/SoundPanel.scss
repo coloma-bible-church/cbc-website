@@ -44,7 +44,8 @@
   &__track {
     padding: 26px 26px;
 
-    &--off {
+    // Only the trim is off: the recording still plays and can be jumped about in
+    &--off .sound-panel__caliper {
       opacity: 0.5;
     }
   }
@@ -61,6 +62,9 @@
     border: 1px solid var(--theme-elevation-150);
     background: var(--theme-elevation-50);
     fill: var(--theme-elevation-500);
+    cursor: pointer;
+    // A sideways drag scrubs; an upward or downward one still scrolls the page
+    touch-action: pan-y;
   }
 
   &__dim {
@@ -68,12 +72,37 @@
     opacity: 0.75;
   }
 
-  &__playhead {
-    stroke: var(--theme-elevation-1000);
-    stroke-width: 2;
-    // Dashed, so it doesn't pass for a caliper
-    stroke-dasharray: 4 3;
-    vector-effect: non-scaling-stroke;
+  // Where the player is: dashed with a ring, so it doesn't pass for a caliper
+  &__position {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    margin-left: -1px;
+    border-left: 2px dashed var(--theme-elevation-1000);
+    pointer-events: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: -1px;
+      box-sizing: border-box;
+      width: 16px;
+      height: 16px;
+      border: 3px solid var(--theme-elevation-1000);
+      border-radius: 50%;
+      background: var(--theme-bg);
+      transform: translate(-50%, -50%);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible::after {
+      outline: 2px solid var(--theme-elevation-1000);
+      outline-offset: 3px;
+    }
   }
 
   // A line down the track with a grip at one end: Start's above and End's below, so neither ever
@@ -82,11 +111,21 @@
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 2px;
-    margin-left: -1px;
-    background: var(--theme-elevation-900);
+    // Wide enough to take hold of, and always over the track
+    width: 24px;
+    margin-left: -12px;
     cursor: ew-resize;
     touch-action: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 11px;
+      width: 2px;
+      background: var(--theme-elevation-900);
+    }
 
     &[aria-disabled='true'] {
       cursor: default;
@@ -211,11 +250,16 @@
       fill: Canvas;
     }
 
-    &__playhead {
-      stroke: CanvasText;
+    &__position {
+      border-color: CanvasText;
+
+      &::after {
+        border-color: CanvasText;
+        background: Canvas;
+      }
     }
 
-    &__caliper {
+    &__caliper::before {
       background: CanvasText;
     }
   }

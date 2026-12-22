@@ -35,6 +35,9 @@ const baseClass = 'sound-panel'
 /** How long before the End the player is put, to hear the cut */
 const BEFORE_END = 5
 
+/** How far a pointer goes along the track before it's scrubbing, rather than a tap or a scroll */
+const SCRUB_AFTER = 5
+
 type Doc = Partial<SermonAudio>
 /** The recording as last asked for, which stands until the next save */
 type Asked = { since: Doc | undefined; doc: Doc; anotherRunning: boolean; secondsLeft?: number }
@@ -214,6 +217,56 @@ function Caliper({
   )
 }
 
+/**
+ * Where the player is, as a slider of its own for the keyboard and screen readers. Pointers go
+ * through it to the track.
+ */
+function PlayPosition({
+  value,
+  min,
+  max,
+  length,
+  slider,
+  onJump,
+}: {
+  value: number
+  min: number
+  max: number
+  length: number
+  slider: React.RefObject<HTMLDivElement | null>
+  onJump: (seconds: number) => void
+}) {
+  const keys: Record<string, (step: number) => number> = {
+    ArrowLeft: (step) => value - step,
+    ArrowDown: (step) => value - step,
+    ArrowRight: (step) => value + step,
+    ArrowUp: (step) => value + step,
+    Home: () => min,
+    End: () => max,
+  }
+
+  return (
+    <div
+      aria-label="Play position"
+      aria-valuemax={Math.floor(max)}
+      aria-valuemin={Math.floor(min)}
+      aria-valuenow={Math.floor(value)}
+      aria-valuetext={spokenTime(value)}
+      className={`${baseClass}__position`}
+      onKeyDown={(event) => {
+        const to = keys[event.key]
+        if (!to || event.altKey || event.ctrlKey || event.metaKey) return
+        event.preventDefault()
+        onJump(to(event.shiftKey ? 30 : 5))
+      }}
+      ref={slider}
+      role="slider"
+      style={{ left: `${(value / length) * 100}%` }}
+      tabIndex={0}
+    />
+  )
+}
+
 /** A caliper's time, to type or to move a second at a time */
 function TimeBox({
   label,
@@ -341,6 +394,13 @@ function Controls({
 
   const audio = useRef<HTMLAudioElement>(null)
   const track = useRef<HTMLDivElement>(null)
+  const positionSlider = useRef<HTMLDivElement>(null)
+  // A pointer down on the track, and whether it has moved far enough to scrub
+  const scrub = useRef<{ x: number; moving: boolean }>(undefined)
+  // Where the player last was, at once, so a jump past the End isn't taken for playing up to it
+  const last = useRef(0)
+  // Whether someone chose the place, which Play then keeps to
+  const jumped = useRef(false)
   // Where the player is, in seconds along the original
   const [position, setPosition] = useState(0)
   const [playing, setPlaying] = useState<string>()
@@ -360,7 +420,9 @@ function Controls({
   const src = copy ?? storedFileURL(saved.url)
   // Where the file being played starts in the original
   const offset = copy ? (made.start ?? 0) : 0
-  const at = Math.min(Math.max(position, offset), duration || Infinity)
+  // Where it ends: a copy has no more of the recording than it was made with
+  const until = (copy && made.end) || duration
+  const at = Math.min(Math.max(position, offset), until || Infinity)
   const isPlaying = playing !== undefined && playing === src
   // What a visitor's copy starts and ends at, as far as the original can show it
   const kept = useOriginal ? {} : chosen
@@ -368,6 +430,8 @@ function Controls({
 
   const seek = (seconds: number) => {
     const to = Math.max(0, seconds)
+    last.current = to
+    jumped.current = false
     setPosition(to)
     if (audio.current?.readyState) audio.current.currentTime = Math.max(0, to - offset)
   }
@@ -381,13 +445,27 @@ function Controls({
     setEnd(seconds === null || (length && seconds >= length) ? null : seconds)
   const hearStart = (seconds: number) => seek(seconds)
   const hearEnd = (seconds: number) => seek(seconds - BEFORE_END)
+  /** To anywhere on the track, or the nearest place the file being played has */
+  const jump = (seconds: number) => {
+    seek(Math.min(Math.max(seconds, offset), until))
+    jumped.current = true
+  }
+  const jumpToPointer = (clientX: number) => {
+    const box = track.current?.getBoundingClientRect()
+    if (!box?.width) return
+    positionSlider.current?.focus({ preventScroll: true })
+    jump(((clientX - box.left) / box.width) * length)
+  }
 
   const play = () => {
     const element = audio.current
     if (!element) return
     if (isPlaying) return element.pause()
-    // From the start a visitor gets, when the player is outside what they'd hear
-    if (at < (kept.start ?? 0) || at >= (kept.end ?? Infinity)) seek(kept.start ?? 0)
+    // From the start a visitor gets, when the player is outside what they'd hear and nobody put
+    // it there
+    const outside = at < (kept.start ?? 0) || at >= (kept.end ?? Infinity)
+    if (outside && !jumped.current) seek(kept.start ?? 0)
+    jumped.current = false
     element.play()?.catch(() => setPlaying(undefined))
   }
 
@@ -404,6 +482,23 @@ function Controls({
               aria-hidden="true"
               className={`${baseClass}__wave`}
               focusable="false"
+              onPointerCancel={() => (scrub.current = undefined)}
+              onPointerDown={(event) => {
+                if (event.button > 0 || !length) return
+                event.preventDefault()
+                event.currentTarget.setPointerCapture?.(event.pointerId)
+                scrub.current = { x: event.clientX, moving: false }
+              }}
+              onPointerMove={(event) => {
+                const held = scrub.current
+                if (!held) return
+                held.moving ||= Math.abs(event.clientX - held.x) >= SCRUB_AFTER
+                if (held.moving) jumpToPointer(event.clientX)
+              }}
+              onPointerUp={(event) => {
+                if (scrub.current) jumpToPointer(event.clientX)
+                scrub.current = undefined
+              }}
               preserveAspectRatio="none"
               viewBox="0 0 600 100"
             >
@@ -426,16 +521,18 @@ function Controls({
                   y="0"
                 />
               )}
-              <line
-                className={`${baseClass}__playhead`}
-                x1={percent(at)}
-                x2={percent(at)}
-                y1="0"
-                y2="100"
-              />
             </svg>
             {length > 0 && (
               <>
+                {/* Before the calipers, so they lie over it */}
+                <PlayPosition
+                  length={length}
+                  max={until}
+                  min={offset}
+                  onJump={jump}
+                  slider={positionSlider}
+                  value={at}
+                />
                 <Caliper
                   disabled={off}
                   length={length}
@@ -516,9 +613,10 @@ function Controls({
             const element = event.currentTarget
             const now = offset + element.currentTime
             // Stops where a visitor's copy would, to hear the cut
-            if (!copy && kept.end !== undefined && position < kept.end && now >= kept.end) {
+            if (!copy && kept.end !== undefined && last.current < kept.end && now >= kept.end) {
               element.pause()
             }
+            last.current = now
             setPosition(now)
           }}
           preload="metadata"

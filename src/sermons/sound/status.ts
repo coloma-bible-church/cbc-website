@@ -77,9 +77,10 @@ export function statusLine(
 
   switch (soundState(recording, now)) {
     case 'waiting': {
+      // A save starts the work at once; the next in line is taken up by the 5-minute timer
       const wait = anotherRunning
-        ? 'Waiting for another recording to finish.'
-        : `${copy ? 'Waiting to be made again with the new start and end.' : 'Waiting to be cleaned up.'} It starts within 5 minutes and usually takes 5 to 15.`
+        ? 'Waiting for another recording to finish. This one starts within 5 minutes after that, and usually takes 5 to 15 minutes.'
+        : `${copy ? 'Waiting to be made again with the new start and end.' : 'Waiting to be cleaned up.'} It usually starts right away and takes 5 to 15 minutes.`
       if (copy) return `${wait} ${plays('The website plays the last copy until then.')}`
       return `${wait} You don’t need to wait to publish${ticked ? `. ${TICKED}` : ': the website plays the original until then.'}`
     }

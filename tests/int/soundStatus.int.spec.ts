@@ -72,16 +72,16 @@ describe('the Done line', () => {
 describe('the status line', () => {
   it('says a copy is waiting, or waiting its turn', () => {
     expect(say({ cleaning: { due: true } })).toBe(
-      'Waiting to be cleaned up. It starts within 5 minutes and usually takes 5 to 15. You don’t need to wait to publish: the website plays the original until then.',
+      'Waiting to be cleaned up. It usually starts right away and takes 5 to 15 minutes. You don’t need to wait to publish: the website plays the original until then.',
     )
     expect(say({ cleaning: { due: true }, cleaned })).toBe(
-      'Waiting to be made again with the new start and end. It starts within 5 minutes and usually takes 5 to 15. The website plays the last copy until then.',
+      'Waiting to be made again with the new start and end. It usually starts right away and takes 5 to 15 minutes. The website plays the last copy until then.',
     )
     expect(say({ cleaning: { due: true } }, true)).toBe(
-      'Waiting for another recording to finish. You don’t need to wait to publish: the website plays the original until then.',
+      'Waiting for another recording to finish. This one starts within 5 minutes after that, and usually takes 5 to 15 minutes. You don’t need to wait to publish: the website plays the original until then.',
     )
     expect(say({ cleaning: { due: true }, cleaned }, true)).toBe(
-      'Waiting for another recording to finish. The website plays the last copy until then.',
+      'Waiting for another recording to finish. This one starts within 5 minutes after that, and usually takes 5 to 15 minutes. The website plays the last copy until then.',
     )
   })
 
