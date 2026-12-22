@@ -39,6 +39,11 @@ const eslintConfig = [
     },
   },
   {
+    // Payload writes these, with every parameter a migration could use, used or not
+    files: ['src/migrations/**'],
+    rules: { '@typescript-eslint/no-unused-vars': 'off' },
+  },
+  {
     // The one place that uses next/link itself
     files: ['src/components/Link/index.tsx'],
     rules: { 'no-restricted-imports': 'off' },
