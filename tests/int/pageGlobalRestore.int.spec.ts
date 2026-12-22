@@ -88,6 +88,14 @@ describe('the five fixed pages in the admin', () => {
     }
   })
 
+  it('have no Unpublish in their menu, which says why instead', () => {
+    for (const [global] of PAGES) {
+      expect(global.admin?.components?.elements?.UnpublishButton, global.slug).toBe(
+        '@/components/FixedPageNote#FixedPageNote',
+      )
+    }
+  })
+
   it('preview the page they make, as people signed in see its draft', () => {
     for (const [global, path] of PAGES) {
       const preview = global.admin!.preview as () => string

@@ -1,10 +1,11 @@
 'use client'
-import { useConfig, useFormFields } from '@payloadcms/ui'
+import { useConfig, useDocumentEvents, useFormFields } from '@payloadcms/ui'
 import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
 import { HeroCropPreview } from './HeroCropPreview'
 import type { HeroBand, PreviewPhoto } from './heroCrop'
+import { linkedPageSlug, missingPageWarning } from './siteLink'
 import { isAfterToday, widePhotoWarning } from './warnings'
 
 import './FieldWarning.scss'
@@ -47,8 +48,58 @@ export function FutureDateWarning({ path, message }: { path: string; message: st
   return <FieldWarning message={isAfterToday(value) ? message : undefined} />
 }
 
-// Each photo's details, once looked up: choosing it again, or the field being drawn again, shows its
-// warning and preview at once rather than after another lookup
+/** How long after the last keystroke "Goes to" looks for the page */
+const PAGE_LOOKUP_DELAY = 400
+
+/**
+ * "Goes to"'s afterInput (goesToField): says so when the address names a page in Pages that isn't
+ * published, or isn't there at all. Only a warning, so it says nothing while it's looking, or when
+ * the lookup fails.
+ */
+export function MissingPageWarning({ path }: { path: string }) {
+  const value = useFormFields(([fields]) => fields[path]?.value)
+  const slug = linkedPageSlug(typeof value === 'string' ? value : undefined)
+  const {
+    config: {
+      routes: { api: apiRoute },
+      serverURL,
+    },
+  } = useConfig()
+  const [missing, setMissing] = useState<string>()
+
+  useEffect(() => {
+    if (slug === undefined) return
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      const url = formatAdminURL({ apiRoute, serverURL, path: '/pages' })
+      // Someone signed in is given drafts too, so only a published page counts
+      const query =
+        `where[slug][equals]=${encodeURIComponent(slug)}&where[_status][equals]=published` +
+        '&limit=1&depth=0&select[slug]=true'
+      fetch(`${url}?${query}`, { credentials: 'include', signal: controller.signal })
+        .then((res) => (res.ok ? (res.json() as Promise<{ docs: unknown[] }>) : undefined))
+        .then((found) => {
+          if (found) setMissing(found.docs.length > 0 ? undefined : slug)
+        })
+        .catch(() => {
+          // The address changed meanwhile, or offline
+        })
+    }, PAGE_LOOKUP_DELAY)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [apiRoute, serverURL, slug])
+
+  return (
+    <FieldWarning
+      message={slug !== undefined && missing === slug ? missingPageWarning(slug) : undefined}
+    />
+  )
+}
+
+// Each photo's details as last looked up, to show while it's looked up again: choosing it again, or
+// the field being drawn again, shows its warning and preview at once
 const photos = new Map<string, PreviewPhoto>()
 
 /** The fields of a Media item the warning and the preview need */
@@ -62,8 +113,9 @@ const photoId = (value: unknown): string | undefined => {
 }
 
 /**
- * The photo an upload field holds, looked up in Media (GET /api/media/<id>), once: the one place
- * the admin asks for a chosen photo's details. Undefined while it's being looked up, when none is
+ * The photo an upload field holds, looked up in Media (GET /api/media/<id>): the one place the
+ * admin asks for a chosen photo's details. It's looked up again when something is saved in a drawer,
+ * such as the photo's new focal point. Undefined while it's first being looked up, when none is
  * chosen, or when the lookup fails: what's built on it is only a hint.
  */
 function useChosenPhoto(path: string): PreviewPhoto | undefined {
@@ -74,11 +126,13 @@ function useChosenPhoto(path: string): PreviewPhoto | undefined {
       serverURL,
     },
   } = useConfig()
+  // Saves made in drawers over this form
+  const { mostRecentUpdate } = useDocumentEvents()
   const [looked, setLooked] = useState<{ id: string; photo: PreviewPhoto }>()
   const photo = id === undefined ? undefined : looked?.id === id ? looked.photo : photos.get(id)
 
   useEffect(() => {
-    if (id === undefined || photos.has(id)) return
+    if (id === undefined) return
     const controller = new AbortController()
     const url = formatAdminURL({ apiRoute, serverURL, path: `/media/${encodeURIComponent(id)}` })
     const select = PHOTO_SELECT.map((name) => `select[${name}]=true`).join('&')
@@ -93,7 +147,7 @@ function useChosenPhoto(path: string): PreviewPhoto | undefined {
         // Another photo chosen meanwhile, or offline: the warning is only a hint
       })
     return () => controller.abort()
-  }, [apiRoute, id, serverURL])
+  }, [apiRoute, id, mostRecentUpdate, serverURL])
 
   return photo
 }

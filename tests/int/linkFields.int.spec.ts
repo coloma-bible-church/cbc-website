@@ -2,7 +2,7 @@
 import type { Field, Payload, TextField } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
-import { LINK_ERROR, validateSiteLink } from '@/fields/siteLink'
+import { LINK_ERROR, linkedPageSlug, missingPageWarning, validateSiteLink } from '@/fields/siteLink'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Saving asks Next.js to refresh pages, and Next.js isn't running here
@@ -63,6 +63,59 @@ const fieldNamed = (fields: Field[], name: string): Field | undefined => {
   }
   return undefined
 }
+
+describe('the page an address names', () => {
+  it('is the one part of an address on this website, without its ?, # or last /', () => {
+    for (const address of [
+      '/missions',
+      ' /missions ',
+      '/missions/',
+      '/missions#trips',
+      '/missions?from=menu',
+      '/missions/#trips',
+    ]) {
+      expect(linkedPageSlug(address), address).toBe('missions')
+    }
+    // Decoded, as the page itself reads it
+    expect(linkedPageSlug('/caf%C3%A9')).toBe('café')
+    // The site's addresses are case-sensitive, so this is no page of the site's own
+    expect(linkedPageSlug('/About')).toBe('About')
+  })
+
+  it('is none for the home page, the site’s own pages, files and anywhere else', () => {
+    for (const address of [
+      '',
+      undefined,
+      null,
+      '/',
+      '/#top',
+      '/?q=1',
+      '/about',
+      '/about#beliefs',
+      '/sermons',
+      '/contact/',
+      '/podcast.xml',
+      '/sitemap.xml',
+      '/missions/trips',
+      '/sermons/grace-alone',
+      '//example.org',
+      'missions',
+      'https://example.org/missions',
+      'mailto:office@example.org',
+      'tel:+12694683411',
+      '/%',
+    ]) {
+      expect(linkedPageSlug(address), String(address)).toBeUndefined()
+    }
+  })
+
+  it('is named in the warning when there’s no published page there', () => {
+    expect(missingPageWarning('missions')).toBe(
+      'There’s no published page at /missions, so this link would show “Page not found”. ' +
+        'Publish the page first, or check the address.',
+    )
+  })
+})
 
 describe('links', () => {
   let payload: Payload
@@ -135,6 +188,9 @@ describe('links', () => {
     const form = linkForm(textSectionText())
     expect(form('url')).toMatchObject({ label: 'Goes to', required: true })
     expect(form('url').validate).toBe(validateSiteLink)
+    expect(form('url').admin?.components?.afterInput).toEqual([
+      '@/fields/FieldWarning#MissingPageWarning',
+    ])
     expect(form('url').admin?.description).toBe(
       '/about for a page on this website, https://… for another website, mailto:… for an email ' +
         'address or tel:… for a phone number.',
