@@ -18,6 +18,7 @@ import {
   type CalendarEvent,
   type CalendarItems,
   eventEndsAt,
+  eventStartDay,
   eventStartsAt,
   localTime,
   type Occurrence,
@@ -43,6 +44,11 @@ export type WeeklyService = {
   from?: string
   /** Its last day when that's within the span */
   through?: string
+  /**
+   * The day (YYYY-MM-DD) of its next date, when that one is called off: set only by
+   * getWeeklyServices (src/google/weeklyServices.ts), for the pages that list service times
+   */
+  notMeeting?: string
 }
 
 export type ArrangedEvents = {
@@ -108,6 +114,35 @@ function due(originalStart: string) {
   return originalStart.length === 10
     ? { day: originalStart, time: null }
     : { day: localDate(originalStart), time: localTime(originalStart) }
+}
+
+// The same time of day a week earlier in Coloma, whether or not the clocks changed between
+function weekBefore(ms: number): number {
+  const at = new Date(ms).toISOString()
+  return fromLocal(addDays(localDate(at), -7), localTime(at)).getTime()
+}
+
+/**
+ * The day (YYYY-MM-DD) to say a weekly service isn't meeting, under its time: the next date it
+ * would have met, if that one is called off. So from when the week before's meeting would have
+ * ended until the canceled one would have; a date further ahead isn't said yet. `notMeeting` is
+ * arrangeEvents', soonest first.
+ */
+export function nextNotMeeting(
+  service: Pick<WeeklyService, 'title' | 'weekday' | 'time'>,
+  notMeeting: CalendarEvent[],
+  now: number,
+): string | undefined {
+  const next = notMeeting.find((event) => {
+    if (!event.occurrence || eventEndsAt(event) <= now) return false
+    const { day, time } = due(event.occurrence.originalStart)
+    return (
+      event.title === service.title &&
+      weekdayIndex(day) === service.weekday &&
+      time === service.time
+    )
+  })
+  return next && weekBefore(eventEndsAt(next)) <= now ? eventStartDay(next) : undefined
 }
 
 const byStart = (a: CalendarEvent, b: CalendarEvent) => eventStartsAt(a) - eventStartsAt(b)

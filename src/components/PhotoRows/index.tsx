@@ -1,5 +1,6 @@
 import React from 'react'
 
+import { NotMeetingNote } from '@/components/Events/NotMeetingNote'
 import { bigWordStyle, LABELED_COLUMN } from '@/components/LabeledBand'
 import { PhotoImage } from '@/components/PhotoImage'
 import { Section } from '@/components/Section'
@@ -10,7 +11,14 @@ import { cn } from '@/utilities/ui'
  * One row: a photo beside a name, the line under it (a service's day and time, "Sunday, 9:45 am",
  * or a page's own detail; empty for none) and what to say about it
  */
-export type PhotoRow = { name: string; when: string; lines: string[]; photo: Photo }
+export type PhotoRow = {
+  name: string
+  when: string
+  /** A service's next date, YYYY-MM-DD, when that one is canceled: said under its day and time */
+  notMeeting?: string
+  lines: string[]
+  photo: Photo
+}
 
 /**
  * One row: its photo, then its name, day and time, and what to say about it. One line is a
@@ -38,6 +46,7 @@ const Row: React.FC<{ row: PhotoRow; Heading: 'h2' | 'h3' }> = ({ row, Heading }
       {row.when && (
         <p className="text-lead leading-normal font-semibold text-band-heading">{row.when}</p>
       )}
+      {row.notMeeting && <NotMeetingNote className="text-accent-hover" day={row.notMeeting} />}
       {row.lines.length === 1 && (
         <p className="mt-4 text-body-sm leading-[1.5] font-medium lg:text-body">{row.lines[0]}</p>
       )}
