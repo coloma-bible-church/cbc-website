@@ -76,7 +76,7 @@ export default async function EventsYearPage({ params }: Args) {
       {yearly.weekly.length > 0 && (
         <WeeklyServices
           className="mt-10"
-          notMeeting={yearly.notMeeting}
+          changes={yearly.changes}
           now={now}
           services={yearly.weekly}
         />

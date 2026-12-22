@@ -21,8 +21,9 @@ export const ServiceTimes: React.FC<{ times: ServiceTime[]; className?: string }
       {/* A little room between services, so a title that wraps still reads as one */}
       <ServiceTimeList
         className="mt-1 grid gap-1"
-        // White like the rest, on the photo; centered with the lines above it on a narrow screen
-        noteClassName="justify-center xl:justify-start"
+        // White like the rest, on the photo. Centered with the lines above it on a narrow screen,
+        // its icon then in the line with the first word, not out at the far left of wrapped words.
+        noteClassName="max-xl:block max-xl:*:inline max-xl:[&>svg]:mt-0 max-xl:[&>svg]:mr-2 max-xl:[&>svg]:align-[-0.125em]"
         services={times}
       />
     </div>

@@ -290,7 +290,8 @@ describe('arranging a month', () => {
   })
 
   it('gives a deleted date the service’s title and times, and says it isn’t meeting', () => {
-    const wednesday = arranged.notMeeting[0]
+    const canceled = arranged.changes.filter((event) => event.canceled)
+    const wednesday = canceled[0]
     expect(wednesday).toMatchObject({
       title: WEDNESDAY,
       start: '2027-01-20T23:30:00.000Z',
@@ -298,12 +299,9 @@ describe('arranging a month', () => {
       allDay: false,
       canceled: true,
     })
-    expect(arranged.notMeeting.map((event) => event.title)).toEqual([
-      WEDNESDAY,
-      'Sunday Evening Worship',
-    ])
+    expect(canceled.map((event) => event.title)).toEqual([WEDNESDAY, 'Sunday Evening Worship'])
     // A renamed date keeps what the editor wrote about it
-    expect(arranged.notMeeting[1].description).toBe('Snow')
+    expect(canceled[1].description).toBe('Snow')
   })
 
   it('shows nothing of a private series, not even its deleted date', () => {
@@ -348,7 +346,7 @@ describe('arranging a month', () => {
           }
         : date('morning', 'Sunday Morning Worship', day, '11:00'),
     )
-    const { weekly, events, notMeeting } = arrangeEvents(normalizeItems(items), span)
+    const { weekly, events, changes: notMeeting } = arrangeEvents(normalizeItems(items), span)
     expect(weekly).toEqual([{ title: 'Sunday Morning Worship', weekday: 0, time: '11:00' }])
     expect(events.map((event) => [event.title, event.canceled])).toEqual([
       ['Sunday Morning Worship', true],
@@ -454,9 +452,9 @@ describe('arranging the coming weeks', () => {
       deleted('w', '2026-12-23', '18:30'),
     ]
     const result = arrangeEvents(normalizeItems(items), upcoming)
-    expect(result.notMeeting.map((event) => event.start)).toEqual(['2026-12-23T23:30:00.000Z'])
+    expect(result.changes.map((event) => event.start)).toEqual(['2026-12-23T23:30:00.000Z'])
     const later = withoutEnded(result, Date.parse('2026-12-24T12:00:00Z'))
-    expect(later.notMeeting).toEqual([])
+    expect(later.changes).toEqual([])
     expect(later.events).toEqual([])
     expect(later.weekly).toEqual(result.weekly)
   })
@@ -541,7 +539,7 @@ describe('the weekly services', () => {
   it('says each day’s services once, and which dates aren’t meeting', () => {
     render(
       createElement(WeeklyServices, {
-        notMeeting: arranged.notMeeting,
+        changes: arranged.changes,
         now: from,
         services: arranged.weekly,
       }),
@@ -550,7 +548,9 @@ describe('the weekly services', () => {
     expect(items).toEqual([
       'Every Sunday: Sunday School 9:45 am, Sunday Morning Worship 11:00 am, Sunday Evening Worship 6:00 pm' +
         'Not meeting Sunday, January 24: Sunday Evening Worship',
-      `Every Wednesday: ${WEDNESDAY} 6:30 pmNot meeting Wednesday, January 20`,
+      `Every Wednesday: ${WEDNESDAY} 6:30 pm` +
+        'Wednesday, January 13 moved to Thursday, January 14, 6:30 pm' +
+        'Not meeting Wednesday, January 20',
       // It began on January 15, which isn't said: a series' first date is when someone put it on
       // the calendar, not when the church began meeting
       'Every Friday: Youth group 7:00 pm',
@@ -567,10 +567,10 @@ describe('a weekday’s services that share a title', () => {
     ]
     items.push(deleted('am', '2027-01-10', '11:00'))
     items.splice(1, 1)
-    const { weekly, notMeeting } = arrangeEvents(normalizeItems(items), span)
-    render(createElement(WeeklyServices, { notMeeting, now: from, services: weekly }))
+    const { weekly, changes: notMeeting } = arrangeEvents(normalizeItems(items), span)
+    render(createElement(WeeklyServices, { changes: notMeeting, now: from, services: weekly }))
     const text = plain(screen.getAllByRole('listitem')[0].textContent)
-    expect(text).toContain('Not meeting Sunday, January 10: Worship')
+    expect(text).toContain('Not meeting Sunday, January 10: Worship 11:00 am')
   })
 })
 
@@ -584,7 +584,7 @@ describe('several months as one, as a year’s page shows them', () => {
   const month = (weekly: WeeklyService[]): ArrangedEvents => ({
     weekly,
     events: [],
-    notMeeting: [],
+    changes: [],
   })
 
   it('has each weekly service once, stopping only if it stops in the last month it meets', () => {
