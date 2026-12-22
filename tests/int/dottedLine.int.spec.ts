@@ -132,6 +132,14 @@ describe('a sermon card’s details', () => {
     expect(heard(about)).toBe('Isaiah 53, Isaiah')
   })
 
+  // Was: with no service on the card, an unbreakable date kept with "1 hr 15 min" scrolled a
+  // 320px phone sideways
+  it('lets the date wrap, as a short last part is kept with it', () => {
+    render(createElement(SermonCard, { sermon, hide: 'service' }))
+    const date = document.querySelector('[data-sermon-card] time')!
+    expect(date.closest('.whitespace-nowrap')).toBeNull()
+  })
+
   // "18 min left · Resume" kept with the service before it was wider than a 320px phone's card
   it('may break before the time left once it offers Resume', () => {
     localStorage.setItem(
