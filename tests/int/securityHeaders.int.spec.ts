@@ -132,27 +132,38 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-describe('X-Robots-Tag on the App Service hostname', () => {
+describe('X-Robots-Tag by hostname', () => {
   it.each([
+    ['preview.colomabible.org', '/'],
+    ['staging.colomabible.org', '/'],
     ['app-heedy36tgrl2q.azurewebsites.net', '/'],
     ['app-heedy36tgrl2q.azurewebsites.net', '/robots.txt'],
-    ['app-heedy36tgrl2q.azurewebsites.net', '/sermons/some-sermon'],
-    ['app-heedy36tgrl2q.azurewebsites.net', '/podcast.xml'],
+    ['preview.colomabible.org', '/sermons/some-sermon'],
+    ['preview.colomabible.org', '/podcast.xml'],
+    ['preview.colomabible.org', '/_next/static/chunks/main.js'],
     ['app-heedy36tgrl2q.azurewebsites.net:443', '/admin'],
     ['APP-HEEDY36TGRL2Q.AzureWebsites.net', '/'],
+    ['localhost:3000', '/'],
+    ['new.colomabible.org', '/'],
+    ['colomabible.org.example.com', '/'],
+    ['notcolomabible.org', '/'],
+    ['wwwxcolomabible.org', '/'],
+    ['colomabiblexorg', '/'],
+    ['', '/'],
   ])('asks search engines not to index %s%s', async (host, pathname) => {
     expect((await headersFor(host, pathname))['x-robots-tag']).toBe('noindex')
   })
 
+  // The launch: the headers don't depend on the address the site was built for
   it.each([
-    'colomabible.org',
-    'www.colomabible.org',
-    'localhost:3000',
-    'azurewebsites.net',
-    'notazurewebsites.net',
-    'app.azurewebsites.net.example.com',
-  ])('leaves %s indexable', async (host) => {
-    const headers = await headersFor(host, '/')
+    ['colomabible.org', '/'],
+    ['www.colomabible.org', '/'],
+    ['colomabible.org:443', '/sermons/some-sermon'],
+    ['WWW.ColomaBible.org', '/robots.txt'],
+    ['www.colomabible.org', '/pages-sitemap.xml'],
+  ])('leaves %s%s indexable', async (host, pathname) => {
+    vi.stubEnv('NEXT_PUBLIC_SERVER_URL', 'https://preview.colomabible.org')
+    const headers = await headersFor(host, pathname)
 
     expect(headers['x-robots-tag']).toBeUndefined()
     // The rest of the security headers don't depend on the host

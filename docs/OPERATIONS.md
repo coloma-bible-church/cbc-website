@@ -297,14 +297,15 @@ It gives the staging identity the live site's permission, limited the same way t
 
 To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
 
-1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), so Azure can check it and issue its certificate, and a `TXT` record `asuid.staging` with the web app's verification id: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`.
-2. Add the name and a free certificate managed by App Service:
+1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), and a `TXT` record `asuid.staging` with the web app's verification id, which this prints: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`. Leave the `CNAME` DNS only for good: Azure can issue and renew the certificate only if it points straight at the web app.
+2. Add the name, then a free certificate managed by App Service (the B1 plan includes it), and bind it:
    ```bash
    az webapp config hostname add -g rg-cbc-website-staging --webapp-name app-staging-<unique> --hostname staging.colomabible.org
-   az webapp config ssl create -g rg-cbc-website-staging -n app-staging-<unique> --hostname staging.colomabible.org
-   az webapp config ssl bind -g rg-cbc-website-staging -n app-staging-<unique> --ssl-type SNI --certificate-thumbprint <thumbprint from the last command>
+   az webapp config ssl create -g rg-cbc-website-staging -n app-staging-<unique> --hostname staging.colomabible.org --query thumbprint -o tsv
+   az webapp config ssl bind -g rg-cbc-website-staging -n app-staging-<unique> --ssl-type SNI --certificate-thumbprint <thumbprint>
    ```
-3. `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the build has its new address.
+   The certificate can take several minutes. If the second command prints nothing, wait, then get the thumbprint with `az webapp config ssl list -g rg-cbc-website-staging --query "[?subjectName=='staging.colomabible.org'].thumbprint" -o tsv`. DigiCert issues it, so if the domain ever gets `CAA` records, one must be `0 issue "digicert.com"`.
+3. Once `https://staging.colomabible.org` loads without a certificate warning: `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the site uses its new address. Not before: the site calls itself at that address, and signing in there works only after this deploy.
 
 Search engines stay away whatever its address, from any ref with the staging site's code; see [Deploying a branch](#deploying-a-branch) for older ones.
 
@@ -320,6 +321,25 @@ gh variable delete STAGING_RESOURCE_GROUP
 ```
 
 Then remove the drill identity's read access to the backups' `voice-models` container (`az role assignment list --all --assignee <the drill identity's principal id> -o table` lists it), the `staging` DNS records if there are any, and the accounts file. In Exchange Online PowerShell, remove the staging identity's permission to send email (`Get-ManagementRoleAssignment -Role 'Application Mail.Send'` lists it as `Website Mail.Send (app-staging-<unique>)`; remove it with `Remove-ManagementRoleAssignment`, and its service principal with `Remove-ServicePrincipal`): the deleted identity can't use it, but it's tidier gone.
+
+## The live site's domain
+
+The live site is `app-<unique>.azurewebsites.net` until the `SITE_URL` variable gives it another address. Search engines are let in only at `colomabible.org` and `www.colomabible.org` ([`search-hosts.json`](../search-hosts.json)), so the preview address stays out by itself. After either change below, the `azurewebsites.net` address still works, stays out of search engines, and accepts sign-ins, but emails link to the new address.
+
+### The preview address
+
+The [staging steps](#a-domain-of-its-own-optional), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, add the name, create and bind the certificate, and once `https://preview.colomabible.org` loads, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
+
+### Launch day
+
+Choose the site's address, `colomabible.org` or `www.colomabible.org`; the other one redirects to it. Prefer `www`: the current website permanently redirects the root to it, browsers remember that, and redirecting `www` back to the root could loop for returning visitors. Until step 2, `colomabible.org` and `www` stay as they are: they're the current website. Don't touch the `MX` or other `TXT` records, which email needs. `ftp` is a `CNAME` to the root, so it moves when the root's record changes, whichever you choose: if anyone still needs it, first give it an `A` record with the root's present address.
+
+1. **Ahead of time**, add the `TXT` record for the chosen name, `asuid` for the root or `asuid.www`, with the verification id (the command above), then `az webapp config hostname add` with that name. Nothing changes for visitors.
+2. **DNS.** Point the chosen name at the web app, **DNS only**. For the root: change its `A` record to the address that `az webapp config hostname get-external-ip -g rg-cbc-website --webapp-name app-<unique>` prints. For `www`: change its `CNAME` to `app-<unique>.azurewebsites.net`. The old website is now gone from that name. For the root, `www` moves too, being a `CNAME` to it, and gets errors until it redirects: do step 4 right away, before step 3.
+3. **Certificate.** At once, `az webapp config ssl create` and `ssl bind` for the chosen name, as for staging. It can only be issued after step 2, so browsers warn for a few minutes. The root's certificate also needs the web app open to the internet (no IP restrictions), as it is.
+4. **Redirect**, in Cloudflare. Set the other name's record to **Proxied** (orange cloud), so Cloudflare answers it with its own certificate: for `www`, its `CNAME` to `colomabible.org`; for the root, an `A` record to `192.0.2.1`, which is never reached. Then add a Redirect Rule (under **Rules**) from that hostname to the chosen one: 301, keeping the path and query.
+5. **`SITE_URL`.** Once the new address loads, `gh variable set SITE_URL --body https://colomabible.org` (or `https://www.colomabible.org`, with no slash at the end), then `gh workflow run "Deploy to Azure" --ref main`. This opens the site to search engines.
+6. **Check** both directions: `curl -sI <the new address>` shows no `X-Robots-Tag`, its `/robots.txt` lists the sitemaps, and `curl -sI https://preview.colomabible.org` shows `X-Robots-Tag: noindex`. Sign in and send a Contact page message at the new address. The preview address now refuses both, so remove its DNS records and hostname (`az webapp config hostname delete`), or redirect it too.
 
 ## Alerts
 
@@ -438,7 +458,7 @@ You need to be an Owner of the Azure subscription and an admin of the GitHub rep
 
 4. **Email and Google.** The new web app has a new identity, so run `scripts/setup-email.ps1` again (see [Email](#email)), and `scripts/setup-google.sh` (see [Google](#google)).
 
-5. **The domain.** Point DNS at the new web app and set the `SITE_URL` variable, then redeploy. Until then, search engines are kept away: `robots.txt` disallows everything while the site is built for its `azurewebsites.net` address, and that hostname always answers with `X-Robots-Tag: noindex`.
+5. **The domain.** Set it up on the new web app as in [The live site's domain](#the-live-sites-domain). Until `SITE_URL` is `colomabible.org` or `www.colomabible.org`, search engines are kept away.
 
 6. **Check** that `/api/health` answers, editors can sign in (everyone's sessions ended with the old `PAYLOAD_SECRET`), a sermon plays and `/podcast.xml` lists episodes. Then run "Back up database" by hand, and update the names in [What's where](#whats-where).
 
