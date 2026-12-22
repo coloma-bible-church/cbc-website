@@ -55,8 +55,10 @@ export const SermonCard: React.FC<{
   // The list shows a recording's length until it's started; the latest sermon only the time left
   const length = listed ? audio?.duration : undefined
 
+  // The date may wrap inside itself: with no service between them, it and a short last part
+  // ("1 hr 15 min") can be wider together than a 320px phone's card
   const when = dotted([
-    <time className="whitespace-nowrap" key="date" dateTime={sermon.date}>
+    <time key="date" dateTime={sermon.date}>
       {formatSermonDay(sermon.date)}
     </time>,
     // "Other" isn't shown, so it isn't linked either

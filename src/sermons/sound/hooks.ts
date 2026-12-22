@@ -2,8 +2,8 @@
 // the timer then does (./task), and a deleted recording's files go with it.
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, Payload } from 'payload'
 
-import { afterResponse } from '@/bulletins/preview/hooks'
 import type { SermonAudio } from '@/payload-types'
+import { afterResponse } from '@/utilities/afterResponse'
 
 import { originalKey, soundKey } from './inUse'
 import { removeCleanedFile } from './store'

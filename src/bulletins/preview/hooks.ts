@@ -1,6 +1,5 @@
 // The Bulletins collection's part in previews: a new PDF needs a new one, made just after the
 // save has answered; a deleted bulletin's goes too.
-import { after } from 'next/server'
 import type {
   CollectionAfterChangeHook,
   CollectionAfterDeleteHook,
@@ -9,22 +8,9 @@ import type {
 
 import { SKIP_ACTIVITY } from '@/activity/context'
 import type { Bulletin } from '@/payload-types'
+import { afterResponse } from '@/utilities/afterResponse'
 
 import { makeBulletinPreview, needsPreview, PREVIEW_SAVE } from './make'
-
-/**
- * Runs `task` once the request has been answered, so it never slows the save or the snapshot.
- * Returns false, doing nothing, outside a request (a script, the tests): the backfill job does it
- * within a few minutes instead.
- */
-export function afterResponse(task: () => Promise<unknown>): boolean {
-  try {
-    after(task)
-    return true
-  } catch {
-    return false
-  }
-}
 
 /** A new PDF (a new bulletin, or a file chosen for one) needs a new preview, tried at once */
 export const markPreviewDue: CollectionBeforeChangeHook<Bulletin> = ({ data, operation, req }) => {

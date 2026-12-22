@@ -4,6 +4,7 @@ import type { Payload, TaskConfig } from 'payload'
 
 import { SKIP_ACTIVITY } from '@/activity/context'
 import { clearStuckJobs } from '@/bulletins/snapshot'
+import type { Page } from '@/payload-types'
 
 /** Once a day, at 8:17 UTC (3:17 AM in winter, 4:17 AM in summer, in Coloma), when nobody is likely to be editing */
 export const TIDY_EMPTY_DRAFTS_CRON = '17 8 * * *'
@@ -17,9 +18,22 @@ const MAX_PER_RUN = 200
 export type TidyResult = { deleted: number }
 
 /**
- * Deletes the Pages that were never published, have no title, and haven't changed for over a day.
- * Anything with a published version at any time, a title, or a change within the day stays. The
- * deletions leave no Activity entry: they're housekeeping, and the log would fill with them.
+ * Whether a page is still as Create New made it: no title, and only the Page heading section it
+ * starts with, with nothing in it. Deleting is for good, so anything someone put there keeps it.
+ */
+function isEmpty({ title, layout, meta }: Pick<Page, 'title' | 'layout' | 'meta'>): boolean {
+  if (title?.trim() || meta?.description || meta?.image) return false
+  const [first, ...others] = layout ?? []
+  if (others.length) return false
+  if (!first) return true
+  return first.blockType === 'pageHeading' && !first.heading && !first.intro && !first.photo
+}
+
+/**
+ * Deletes the Pages that were never published, are still empty, and haven't changed for over a
+ * day. Anything with a published version at any time, a title or other content, or a change within
+ * the day stays. The deletions leave no Activity entry: they're housekeeping, and the log would
+ * fill with them.
  */
 export async function tidyEmptyPageDrafts(
   payload: Payload,
@@ -28,13 +42,14 @@ export async function tidyEmptyPageDrafts(
   const cutoff = new Date(now.getTime() - EMPTY_DRAFT_AGE_MS).toISOString()
   const { docs } = await payload.find({
     collection: 'pages',
-    // The page itself, not its latest version: a page never published is saved in both
-    draft: false,
+    // The latest draft. The page's own row still looks as it did when Create New made it: saving a
+    // draft, by hand or by autosave, changes only the page's versions.
+    draft: true,
     overrideAccess: true,
     depth: 0,
     limit: MAX_PER_RUN,
     pagination: false,
-    select: { title: true, _status: true, updatedAt: true },
+    select: { title: true, layout: true, meta: true, _status: true, updatedAt: true },
     where: {
       and: [
         { _status: { not_equals: 'published' } },
@@ -47,7 +62,7 @@ export async function tidyEmptyPageDrafts(
   let deleted = 0
   for (const page of docs) {
     // Re-check what the query found, in case it was loose
-    if (page._status === 'published' || page.title?.trim()) continue
+    if (page._status === 'published' || !isEmpty(page)) continue
     if (Date.parse(page.updatedAt) >= now.getTime() - EMPTY_DRAFT_AGE_MS) continue
 
     // A page that was published once and then unpublished still has a published version

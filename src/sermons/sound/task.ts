@@ -1,8 +1,8 @@
 // The job that cleans up recordings, one each time the timer calls
 import type { TaskConfig } from 'payload'
 
-import { afterResponse } from '@/bulletins/preview/hooks'
 import { clearStuckJobs } from '@/bulletins/snapshot'
+import { afterResponse } from '@/utilities/afterResponse'
 
 import { cleanUpNext } from './cleanUp'
 

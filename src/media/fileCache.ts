@@ -10,6 +10,9 @@
 // Both are `public` because anyone may read Media (its read access): should some items ever be
 // kept from visitors, Payload's own access check still runs first and its refusal gets no header,
 // but what a signed-in editor is sent would then need `private`.
+// The exception is a file about to be made again under its version (holdCaching, for the crops a
+// moved focal point remakes after the save, src/media/focalPoint.ts): browsers check back every
+// time until it's written.
 // Bulletins' own files (/api/bulletins/file/…) and their PDF addresses keep their own headers.
 import type { Endpoint, PayloadHandler } from 'payload'
 
@@ -18,6 +21,25 @@ export const VERSIONED_CACHE = 'public, max-age=31536000, immutable'
 
 /** For any other */
 export const UNVERSIONED_CACHE = 'public, max-age=300'
+
+/** For a file that's about to be made again: ask every time */
+export const PENDING_CACHE = 'public, no-cache'
+
+// Files about to be made again, with how many saves are waiting on each. In this process's memory,
+// as the remaking is
+const pending = new Map<string, number>()
+
+/** Keeps browsers from holding on to these files until the function it returns is called */
+export function holdCaching(filenames: string[]): () => void {
+  for (const name of filenames) pending.set(name, (pending.get(name) ?? 0) + 1)
+  return () => {
+    for (const name of filenames) {
+      const left = (pending.get(name) ?? 0) - 1
+      if (left > 0) pending.set(name, left)
+      else pending.delete(name)
+    }
+  }
+}
 
 // A time as Payload stores updatedAt: ISO 8601, in UTC
 const VERSION = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/
@@ -50,9 +72,14 @@ const serveFile: PayloadHandler = async (req) => {
   // Refused, missing or failed: as Payload answered, for the browser to ask again
   if (!KEPT.has(response.status)) return response
   const headers = new Headers(response.headers)
+  const filename = req.routeParams?.filename
   headers.set(
     'Cache-Control',
-    carriesVersion(req.search ?? '') ? VERSIONED_CACHE : UNVERSIONED_CACHE,
+    typeof filename === 'string' && pending.has(filename)
+      ? PENDING_CACHE
+      : carriesVersion(req.search ?? '')
+        ? VERSIONED_CACHE
+        : UNVERSIONED_CACHE,
   )
   return new Response(response.body, {
     headers,
