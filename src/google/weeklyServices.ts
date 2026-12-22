@@ -15,7 +15,7 @@ import { cache } from 'react'
 import {
   type ArrangedEvents,
   MIN_WEEKS,
-  nextNotMeeting,
+  nextChanges,
   type WeeklyService,
   withinSpan,
 } from '@/events/arrange'
@@ -23,9 +23,12 @@ import { currentServices, serviceKey } from '@/events/weekly'
 import { cached } from '@/utilities/cache'
 import { WEEKLY_SERVICES_TAG } from '@/utilities/cacheTags'
 import { payloadClient } from '@/utilities/payloadClient'
+import { localDate, localTime, weekdayIndex } from '@/utilities/churchTime'
+import type { Address } from '@/SiteSettings/format'
 import type { CalendarSnapshot } from './calendar'
-import type { CalendarEvent } from './events'
+import { type CalendarEvent, eventStartDay } from './events'
 import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
+import { churchAddress } from './churchAddress'
 import { upcomingSpan } from './upcomingEvents'
 
 /** The saved copy's key in Payload's key-value store */
@@ -38,12 +41,14 @@ const RESAVE_AFTER_MS = 24 * 60 * 60 * 1000
 /**
  * The saved copy: every weekly service the calendar held over the DAYS_AHEAD days after savedAt
  * (an ISO time), with when each starts or stops (`from`, `through`) if that's within them, so the
- * pages can tell which are meeting on any later day, and the dates they're called off (which a
- * copy saved before the pages said so doesn't have)
+ * pages can tell which are meeting on any later day, and the dates that are canceled, moved or
+ * elsewhere. A copy saved before moved and elsewhere dates were said has the canceled ones alone,
+ * as `notMeeting`, or none.
  */
 export type SavedWeeklyServices = {
   savedAt: string
   services: WeeklyService[]
+  changes?: CalendarEvent[]
   notMeeting?: CalendarEvent[]
 }
 
@@ -51,7 +56,7 @@ export type SavedWeeklyServices = {
 export type WeeklyServices = {
   /**
    * The weekly services meeting now (currentServices in src/events/weekly.ts), Sunday's first and
-   * then by time. One whose next date is called off says which day (`notMeeting`).
+   * then by time. One whose next date is canceled, moved or elsewhere says so (`changes`).
    */
   services: WeeklyService[]
   /**
@@ -72,26 +77,46 @@ export type WeeklyServices = {
 // /events lists date by date once fewer than MIN_WEEKS dates are left.
 const LOOK_BACK_MS = MIN_WEEKS * 7 * 24 * 60 * 60 * 1000
 
+// The last day to go by for whether a service is still meeting: the day its last date was moved
+// to, when that's later
+function lastDay({ title, weekday, time, through }: WeeklyService, changes: CalendarEvent[]) {
+  if (!through) return through
+  const last = changes.find((event) => {
+    if (!event.movedFrom || event.canceled || event.title !== title) return false
+    const due = event.movedFrom.length === 10 ? event.movedFrom : localDate(event.movedFrom)
+    const at = event.movedFrom.length === 10 ? null : localTime(event.movedFrom)
+    return due === through && weekdayIndex(due) === weekday && at === time
+  })
+  const moved = last && eventStartDay(last)
+  return moved && moved > through ? moved : through
+}
+
 /**
  * Every weekly service over what /events shows (upcomingSpan, from now), found as /events finds
  * them (src/events/arrange.ts), with a few weeks before now read too, as a month's page reads a
  * week either side of it (withinSpan then keeps only what meets within the span). With them, the
- * dates within the span they're called off.
+ * dates within the span that are canceled, moved or elsewhere.
  */
 function weeklyOver(
   calendar: CalendarSnapshot,
   now: Date,
-): Pick<ArrangedEvents, 'weekly' | 'notMeeting'> {
+  address: Address,
+): Pick<ArrangedEvents, 'weekly' | 'changes'> {
   const span = upcomingSpan(now)
   const read = { from: new Date(now.getTime() - LOOK_BACK_MS).toISOString(), to: span.to }
-  return withinSpan(arrangeSpan(calendar, read), span)
+  const { weekly, changes, events } = arrangeSpan(calendar, read, address)
+  // So a service whose last date was moved later is still meeting until then
+  const lasting = weekly.map((service) =>
+    service.through ? { ...service, through: lastDay(service, changes) } : service,
+  )
+  return withinSpan({ weekly: lasting, changes, events }, span)
 }
 
-// The services meeting now, each noting its next date if that one is called off
-const meetingNow = (weekly: WeeklyService[], notMeeting: CalendarEvent[], now: Date) =>
+// The services meeting now, each noting what's different about its next date
+const meetingNow = (weekly: WeeklyService[], changes: CalendarEvent[], now: Date) =>
   currentServices(weekly, now).map((service) => {
-    const day = nextNotMeeting(service, notMeeting, now.getTime())
-    return day ? { ...service, notMeeting: day } : service
+    const said = nextChanges(service, changes, now.getTime())
+    return said.length ? { ...service, changes: said } : service
   })
 
 const isSaved = (value: unknown): value is SavedWeeklyServices =>
@@ -133,14 +158,14 @@ export const getWeeklyServices = cache(async (): Promise<WeeklyServices> => {
   // getCalendarSnapshot doesn't throw, but nothing here may stop a page
   const calendar = await getCalendarSnapshot().catch(() => null)
   if (calendar) {
-    const { weekly, notMeeting } = weeklyOver(calendar, now)
-    return { services: meetingNow(weekly, notMeeting, now), source: 'calendar' }
+    const { weekly, changes } = weeklyOver(calendar, now, await churchAddress())
+    return { services: meetingNow(weekly, changes, now), source: 'calendar' }
   }
   try {
     const saved = await readSaved()
     if (saved) {
       return {
-        services: meetingNow(saved.services, saved.notMeeting ?? [], now),
+        services: meetingNow(saved.services, saved.changes ?? saved.notMeeting ?? [], now),
         source: 'saved',
         savedAt: saved.savedAt,
       }
@@ -151,13 +176,17 @@ export const getWeeklyServices = cache(async (): Promise<WeeklyServices> => {
   return { services: [], source: 'none' }
 })
 
-// The same services, whatever their order, starting and stopping on the same days, and called off
-// on the same dates
+// The same services, whatever their order, starting and stopping on the same days, with the same
+// dates changed the same way
 const sameCopy = (a: SavedWeeklyServices, b: SavedWeeklyServices) => {
-  const written = ({ services, notMeeting = [] }: SavedWeeklyServices) =>
+  const written = ({ services, changes = [] }: SavedWeeklyServices) =>
     JSON.stringify([
       services.map((service) => [serviceKey(service), service.from, service.through]).sort(),
-      notMeeting.map(({ title, start, end }) => [title, start, end]).sort(),
+      changes
+        .map(({ title, start, end, canceled, movedFrom, usualEnd, newPlace }) =>
+          JSON.stringify([title, start, end, canceled, movedFrom, usualEnd, newPlace]),
+        )
+        .sort(),
     ])
   return written(a) === written(b)
 }
@@ -167,7 +196,7 @@ export type SaveOutcome = 'saved' | 'unchanged' | 'unread'
 
 /**
  * Saves the weekly services the calendar snapshot holds now, for pages to show should Google later
- * be out of reach: when they or their canceled dates have changed, or the copy is a day old. The calendar refresh calls it
+ * be out of reach: when they or their changed dates have, or the copy is a day old. The calendar refresh calls it
  * after each good read (./refreshCalendar). Does nothing when the calendar can't be read: the copy
  * keeps what was read last. A database failure is thrown, for the job to log.
  */
@@ -177,11 +206,11 @@ export async function saveWeeklyServices(
 ): Promise<SaveOutcome> {
   const calendar = await getCalendarSnapshot()
   if (!calendar) return 'unread'
-  const { weekly, notMeeting } = weeklyOver(calendar, now)
+  const { weekly, changes } = weeklyOver(calendar, now, await churchAddress())
   const copy: SavedWeeklyServices = {
     savedAt: now.toISOString(),
     services: weekly,
-    ...(notMeeting.length ? { notMeeting } : {}),
+    ...(changes.length ? { changes } : {}),
   }
   const saved = await payload.kv.get(WEEKLY_SERVICES_KEY)
   if (

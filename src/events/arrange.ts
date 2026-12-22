@@ -23,8 +23,10 @@ import {
   localTime,
   type Occurrence,
 } from '@/google/events'
+import { type Address, DEFAULT_ADDRESS } from '@/SiteSettings/format'
 import { addDays, fromLocal, localDate, weekdayIndex } from '@/utilities/churchTime'
 import { curlyQuotes } from '@/utilities/typography'
+import { type NewPlace, newPlace } from './location'
 import { serviceKey } from './weekly'
 
 /** How many weeks running make a repeating event a weekly service */
@@ -45,10 +47,22 @@ export type WeeklyService = {
   /** Its last day when that's within the span */
   through?: string
   /**
-   * The day (YYYY-MM-DD) of its next date, when that one is called off: set only by
-   * getWeeklyServices (src/google/weeklyServices.ts), for the pages that list service times
+   * What's different about its next date or dates (nextChanges): set only by getWeeklyServices
+   * (src/google/weeklyServices.ts), for the pages that list service times
    */
-  notMeeting?: string
+  changes?: ServiceChange[]
+}
+
+/** What's different about one date of a weekly service, for its note */
+export type ServiceChange = {
+  /** The day (YYYY-MM-DD) the service usually has it */
+  day: string
+  /** Called off */
+  canceled?: boolean
+  /** Moved: the day and time (null for all day) it's on now */
+  movedTo?: { day: string; time: string | null }
+  /** At another place than usual */
+  place?: NewPlace
 }
 
 export type ArrangedEvents = {
@@ -56,11 +70,14 @@ export type ArrangedEvents = {
   weekly: WeeklyService[]
   /**
    * Everything to list by date, soonest first: one-off events, a weekly service's date that was
-   * moved or retitled, and canceled dates (canceled: true)
+   * moved, retitled or is at another place, and canceled dates (canceled: true)
    */
   events: CalendarEvent[]
-  /** The dates a weekly service isn't meeting, soonest first (these are in events too) */
-  notMeeting: CalendarEvent[]
+  /**
+   * The dates of weekly services that are canceled, moved or elsewhere, soonest first, each under
+   * its service's title, with newPlace and usualEnd
+   */
+  changes: CalendarEvent[]
 }
 
 /** The span of time a read covers, as ISO times: events that end after from and start before to */
@@ -92,8 +109,14 @@ export function itemsWithin(
     const start = eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
     return start < to && start + (lengths.get(seriesId) ?? 0) > from
   }
+  // A moved date is kept while it was due within the span too, so its note can be said
+  const meetsWithin = overlaps(span)
   return {
-    events: events.filter((event) => eventStartsAt(event) < to && eventEndsAt(event) > from),
+    events: events.filter(
+      (event) =>
+        meetsWithin(event) ||
+        (event.occurrence && moved(event) ? dueWithin(event.occurrence) : false),
+    ),
     cancellations: cancellations.filter(dueWithin),
     hidden: hidden.filter(dueWithin),
   }
@@ -122,27 +145,66 @@ function weekBefore(ms: number): number {
   return fromLocal(addDays(localDate(at), -7), localTime(at)).getTime()
 }
 
+// When the usual meeting of a changed date would have ended. (A copy saved before changes were
+// kept has canceled dates only, whose own end is that.)
+const usualEndsAt = (event: CalendarEvent) =>
+  event.usualEnd ? Date.parse(event.usualEnd) : eventEndsAt(event)
+
 /**
- * The day (YYYY-MM-DD) to say a weekly service isn't meeting, under its time: the next date it
- * would have met, if that one is called off. So from when the week before's meeting would have
- * ended until the canceled one would have; a date further ahead isn't said yet. `notMeeting` is
- * arrangeEvents', soonest first.
+ * When a changed date's note goes away: a canceled date's when the meeting would have ended, a
+ * place's when the meeting ends, and a moved date's when both its old and its new time are over
  */
-export function nextNotMeeting(
+export function changeEnds(event: CalendarEvent): number {
+  if (event.canceled) return usualEndsAt(event)
+  return event.movedFrom ? Math.max(usualEndsAt(event), eventEndsAt(event)) : eventEndsAt(event)
+}
+
+/** What to say of a changed date (one of arrangeEvents' `changes`) */
+export function changeOf(event: CalendarEvent): ServiceChange {
+  const { day } = due(event.occurrence!.originalStart)
+  if (event.canceled) return { day, canceled: true }
+  return {
+    day,
+    ...(event.movedFrom
+      ? {
+          movedTo: {
+            day: eventStartDay(event),
+            time: event.allDay ? null : localTime(event.start),
+          },
+        }
+      : {}),
+    ...(event.newPlace ? { place: event.newPlace } : {}),
+  }
+}
+
+/**
+ * What to say under a weekly service's time: what's different about its next date by the usual
+ * time, so from when the week before's meeting would have ended; a date further ahead isn't said
+ * yet. A date moved later stays said until its new meeting ends, beside the next date's if that
+ * one is different too; one moved to before it would first be said is said a week before it.
+ * `changes` is arrangeEvents'.
+ */
+export function nextChanges(
   service: Pick<WeeklyService, 'title' | 'weekday' | 'time'>,
-  notMeeting: CalendarEvent[],
+  changes: CalendarEvent[],
   now: number,
-): string | undefined {
-  const next = notMeeting.find((event) => {
-    if (!event.occurrence || eventEndsAt(event) <= now) return false
+): ServiceChange[] {
+  const said = changes.filter((event) => {
+    if (!event.occurrence || changeEnds(event) <= now) return false
     const { day, time } = due(event.occurrence.originalStart)
-    return (
-      event.title === service.title &&
-      weekdayIndex(day) === service.weekday &&
-      time === service.time
-    )
+    if (
+      event.title !== service.title ||
+      weekdayIndex(day) !== service.weekday ||
+      time !== service.time
+    ) {
+      return false
+    }
+    let begins = weekBefore(usualEndsAt(event))
+    // Moved so much earlier that it would be over, or nearly, by then
+    if (!event.canceled && eventStartsAt(event) < begins) begins = weekBefore(eventEndsAt(event))
+    return begins <= now
   })
-  return next && weekBefore(eventEndsAt(next)) <= now ? eventStartDay(next) : undefined
+  return said.map(changeOf).sort((a, b) => a.day.localeCompare(b.day))
 }
 
 const byStart = (a: CalendarEvent, b: CalendarEvent) => eventStartsAt(a) - eventStartsAt(b)
@@ -172,10 +234,19 @@ function asShown(event: CalendarEvent): CalendarEvent {
   return changed ? shown : event
 }
 
+/** What arrangeEvents needs to tell that a date is at another place than usual */
+export type PlaceContext = {
+  /** Site settings' address: the church's, however it's written */
+  address?: Address
+  /** Every date read, beyond the span, to find a series' usual place by */
+  allDates?: CalendarEvent[]
+}
+
 /** The weekly services in what was read, and everything else to list by date */
 export function arrangeEvents(
   { events: read, cancellations, hidden = [] }: CalendarItems,
   span: Span,
+  { address = DEFAULT_ADDRESS, allDates = read }: PlaceContext = {},
 ): ArrangedEvents {
   const events = read.map(asShown)
   // Each series' title, from the dates it meets: a deleted date has none of its own
@@ -211,8 +282,18 @@ export function arrangeEvents(
   for (const { seriesId, originalStart } of hidden)
     slotFor(seriesId, originalStart).hidden.push(originalStart)
 
+  // Each series' places as usual: from all of its dates that were read, so every page finds the
+  // same, however narrow its span
+  const seriesPlaces = new Map<string, (string | undefined)[]>()
+  for (const { occurrence, canceled, location } of allDates) {
+    if (!occurrence || canceled) continue
+    const places = seriesPlaces.get(occurrence.seriesId)
+    if (places) places.push(location && curlyQuotes(location))
+    else seriesPlaces.set(occurrence.seriesId, [location && curlyQuotes(location)])
+  }
+
   const weekly: WeeklyService[] = []
-  const notMeeting: CalendarEvent[] = []
+  const changes: CalendarEvent[] = []
   for (const slot of slots.values()) {
     const service = weeklyService(slot, span)
     if (!service) {
@@ -222,28 +303,51 @@ export function arrangeEvents(
       continue
     }
     weekly.push(service.summary)
+    const { title } = service.summary
+    const length = eventEndsAt(service.usual) - eventStartsAt(service.usual)
+    // The places of a series with only a few dates (the end of one that was split, say) say little:
+    // then the service's
+    const slotPlaces = slot.events.filter((event) => !event.canceled).map((e) => e.location)
+    const usualPlaces = (seriesId: string) => {
+      const places = seriesPlaces.get(seriesId) ?? []
+      return places.length < MIN_WEEKS ? slotPlaces : places
+    }
     for (const event of slot.events) {
+      const { seriesId, originalStart } = event.occurrence!
+      const allDay = originalStart.length === 10
+      const usualEnd = new Date(
+        eventStartsAt({ start: originalStart, allDay }) + length,
+      ).toISOString()
       if (event.canceled) {
-        const canceled = { ...event, title: service.summary.title }
+        const canceled = { ...event, title, usualEnd }
         listed.push(canceled)
-        notMeeting.push(canceled)
-      } else if (moved(event)) {
-        listed.push({ ...event, movedFrom: event.occurrence!.originalStart })
-      } else if (event.title !== service.summary.title) {
-        // A special Sunday, say: worth listing under its own title
-        listed.push(event)
+        changes.push(canceled)
+        continue
       }
-      // Otherwise it's the service as usual, which "Every …" already says
+      const movedFrom = moved(event) ? { movedFrom: originalStart } : undefined
+      const place = newPlace(event.location, usualPlaces(seriesId), address)
+      // Otherwise, unless it has its own title (a special Sunday, say), it's the service as usual,
+      // which "Every …" already says
+      if (movedFrom || place || event.title !== title) listed.push({ ...event, ...movedFrom })
+      if (movedFrom || place) {
+        changes.push({
+          ...event,
+          ...movedFrom,
+          title,
+          usualEnd,
+          ...(place ? { newPlace: place } : {}),
+        })
+      }
     }
     for (const cancellation of slot.cancellations) {
       const canceled = canceledDate(cancellation, service)
       listed.push(canceled)
-      notMeeting.push(canceled)
+      changes.push(canceled)
     }
   }
 
   weekly.sort((a, b) => a.weekday - b.weekday || (a.time ?? '').localeCompare(b.time ?? ''))
-  return { weekly, events: listed.sort(byStart), notMeeting: notMeeting.sort(byStart) }
+  return { weekly, events: listed.sort(byStart), changes: changes.sort(byStart) }
 }
 
 type Service = { summary: WeeklyService; usual: CalendarEvent }
@@ -312,8 +416,14 @@ export function withoutEnded(arranged: ArrangedEvents, now: number = Date.now())
   return {
     ...arranged,
     events: arranged.events.filter(upcoming),
-    notMeeting: arranged.notMeeting.filter(upcoming),
+    changes: arranged.changes.filter((event) => changeEnds(event) > now),
   }
+}
+
+/** Whether an event meets within a span */
+export const overlaps = ({ from, to }: Span) => {
+  const [start, end] = [Date.parse(from), Date.parse(to)]
+  return (event: CalendarEvent) => eventStartsAt(event) < end && eventEndsAt(event) > start
 }
 
 /**
@@ -323,7 +433,14 @@ export function withoutEnded(arranged: ArrangedEvents, now: number = Date.now())
  */
 export function withinSpan(arranged: ArrangedEvents, { from, to }: Span): ArrangedEvents {
   const [start, end] = [Date.parse(from), Date.parse(to)]
-  const inside = (event: CalendarEvent) => eventStartsAt(event) < end && eventEndsAt(event) > start
+  const inside = overlaps({ from, to })
+  // A change belongs to the span its date was due in, as well as the one it's moved to
+  const changedWithin = (event: CalendarEvent) => {
+    if (inside(event)) return true
+    const { originalStart } = event.occurrence!
+    const due = eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
+    return due < end && usualEndsAt(event) > start
+  }
   const day = (ms: number) => localDate(new Date(ms).toISOString())
   const [firstDay, lastDay] = [day(start), day(end - 1)]
   return {
@@ -336,14 +453,15 @@ export function withinSpan(arranged: ArrangedEvents, { from, to }: Span): Arrang
         ...(ended && ended <= lastDay ? { through: ended } : {}),
       })),
     events: arranged.events.filter(inside),
-    notMeeting: arranged.notMeeting.filter(inside),
+    changes: arranged.changes.filter(changedWithin),
   }
 }
 
 /**
  * Several months, each arranged on its own (a year's, say), as one: each weekly service once, the
  * same one wherever its title, day and time are; it stops ("through") only if it stops in the last
- * month it meets. Everything listed by date, and every date not meeting, soonest first.
+ * month it meets. Everything listed by date, and every changed date (once, though a date moved to
+ * another month is in both), soonest first.
  */
 export function combineMonths(months: ArrangedEvents[]): ArrangedEvents {
   const services = new Map<string, WeeklyService>()
@@ -368,6 +486,10 @@ export function combineMonths(months: ArrangedEvents[]): ArrangedEvents {
       (a, b) => a.weekday - b.weekday || (a.time ?? '').localeCompare(b.time ?? ''),
     ),
     events: months.flatMap((month) => month.events).sort(byStart),
-    notMeeting: months.flatMap((month) => month.notMeeting).sort(byStart),
+    changes: [
+      ...new Map(months.flatMap((month) => month.changes).map((event) => [event.id, event])),
+    ]
+      .map(([, event]) => event)
+      .sort(byStart),
   }
 }

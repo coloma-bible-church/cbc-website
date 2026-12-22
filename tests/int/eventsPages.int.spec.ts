@@ -104,7 +104,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-14T15:00:00Z'))
   calendar.getEventYears.mockResolvedValue({ first: 2026, last: 2027 })
   calendar.getMonthEvents.mockImplementation(async (key: string) =>
-    key === '2026-12' ? december() : { weekly: [], events: [], notMeeting: [] },
+    key === '2026-12' ? december() : { weekly: [], events: [], changes: [] },
   )
 })
 
@@ -232,8 +232,8 @@ describe('a year’s page', () => {
   it('counts plain events in a year without weekly services', async () => {
     calendar.getMonthEvents.mockImplementation(async (key: string) =>
       key === '2026-12'
-        ? { ...december(), weekly: [], notMeeting: [] }
-        : { weekly: [], events: [], notMeeting: [] },
+        ? { ...december(), weekly: [], changes: [] }
+        : { weekly: [], events: [], changes: [] },
     )
     const markup = await html(YearPage(yearArgs('2026')))
     expect(markup).not.toContain('id="every-week"')
@@ -354,11 +354,17 @@ describe('the coming events on /events', () => {
 describe('the weeks not meeting', () => {
   it('keep a date’s month with its day, and its year when it’s another year’s', async () => {
     const { WeeklyServices } = await import('@/components/Events/WeeklyServices')
-    const { weekly, notMeeting } = december()
-    const nextYear = { ...notMeeting[0], id: 'wed_2027-01-06', start: '2027-01-06T23:30:00.000Z' }
+    const { weekly, changes: notMeeting } = december()
+    const due = '2027-01-06T23:30:00.000Z'
+    const nextYear = {
+      ...notMeeting[0],
+      id: 'wed_2027-01-06',
+      start: due,
+      occurrence: { seriesId: 'wed', originalStart: due },
+    }
     const markup = await html(
       createElement(WeeklyServices, {
-        notMeeting: [...notMeeting, nextYear],
+        changes: [...notMeeting, nextYear],
         now: new Date('2026-12-14T15:00:00Z'),
         services: weekly,
       }),
