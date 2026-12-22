@@ -210,8 +210,7 @@ describe('a page’s Address', () => {
       admin: {
         description:
           'The end of the page’s web address: “missions” puts it at /missions. Made from the ' +
-          'title until you change it. Once the page is published and linked, changing this ' +
-          'breaks links to the old address.',
+          'title until you change it. Changing it later breaks links to the old address.',
         // Payload's own slug component leaves the help out
         components: { Field: { path: '@/fields/AddressField#AddressField' } },
       },

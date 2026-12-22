@@ -11,7 +11,7 @@ import { Sermons } from '@/collections/Sermons'
 import { Speakers } from '@/collections/Speakers'
 import { DurationCell } from '@/components/DurationCell'
 import { AddressField } from '@/fields/AddressField'
-import { PHOTO_CHOICES } from '@/fields/photo'
+import { PHOTO_CHOICES, PHOTO_UPLOAD_NOTE } from '@/fields/photo'
 import type { Sermon } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -60,12 +60,13 @@ describe('the forms', () => {
     })
     expect(descriptions).toEqual([
       expect.stringMatching(
-        /^The end of the sermon’s web address: “2026-12-06-grace-alone” puts it at \/sermons\/2026-12-06-grace-alone\. Made from the date and title when it’s first saved, with the service added/,
+        /^The end of the sermon’s web address: “2026-12-06-grace-alone” puts it at \/sermons\/2026-12-06-grace-alone\. Made from the date and title when it’s first saved, with the service added.*Changing it later breaks links to the old address\.$/,
       ),
       'The end of their page’s web address: “john-smith” puts it at /sermons/speakers/john-smith. ' +
-        'Made from the name when they’re first saved.',
+        'Made from the name when they’re first saved. Changing it later breaks links to the old ' +
+        'address.',
       'The end of the series’ web address: “romans” puts it at /sermons/series/romans. Made from ' +
-        'the title when it’s first saved.',
+        'the title when it’s first saved. Changing it later breaks links to the old address.',
     ])
 
     const html = renderToStaticMarkup(
@@ -79,7 +80,7 @@ describe('the forms', () => {
     )
   })
 
-  it('offer only images for a speaker’s photo and a series’ image, with the alt-text note', () => {
+  it('offer only images for a speaker’s photo and a series’ image, with the note on Alt text', () => {
     for (const [fields, name, label] of [
       [Speakers.fields, 'photo', 'Photo'],
       [Series.fields, 'image', 'Image'],
@@ -87,9 +88,7 @@ describe('the forms', () => {
       const field = fieldOf(fields, name) as UploadField
       expect(field).toMatchObject({ label, relationTo: 'media' })
       expect(field.filterOptions).toEqual(PHOTO_CHOICES)
-      expect(admin(field).description).toMatch(
-        /Alt text in Media\.( The site keeps .*Edit Image\.)?$/,
-      )
+      expect(admin(field).description?.endsWith(PHOTO_UPLOAD_NOTE)).toBe(true)
       // Both sit in the same place on the page, beside the name, and say so the same way
       expect(admin(field).description).toMatch(
         /^Optional\. Shown .*beside .* \(under it on phones\)/,

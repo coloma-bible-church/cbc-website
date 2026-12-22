@@ -4,13 +4,21 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { FieldWarning, FutureDateWarning, WidePhotoWarning } from '@/fields/FieldWarning'
+import {
+  FieldWarning,
+  FutureDateWarning,
+  MissingPageWarning,
+  WidePhotoWarning,
+} from '@/fields/FieldWarning'
 import { FUTURE_SERMON_WARNING } from '@/fields/warnings'
 import { addDays, localDate } from '@/utilities/churchTime'
 
 // The form around the field: its values as Payload's form keeps them
 const form = vi.hoisted(() => ({ fields: {} as Record<string, { value: unknown }> }))
+// The last save made in a drawer over the form
+const saves = vi.hoisted(() => ({ mostRecentUpdate: null as object | null }))
 vi.mock('@payloadcms/ui', () => ({
+  useDocumentEvents: () => saves,
   useFormFields: <T>(selector: (context: [typeof form.fields, () => void]) => T) =>
     selector([form.fields, () => undefined]),
   useConfig: () => ({
@@ -25,6 +33,7 @@ const PORTRAIT =
 afterEach(() => {
   cleanup()
   form.fields = {}
+  saves.mostRecentUpdate = null
 })
 
 describe('the note under a field', () => {
@@ -125,7 +134,7 @@ describe('a hero photo', () => {
     expect(screen.getByRole('status').textContent).toBe('')
   })
 
-  it('follows the photo as another is chosen or it’s removed, looking each up once', async () => {
+  it('follows the photo as another is chosen or it’s removed, and each is looked up again', async () => {
     const SQUARE =
       'This photo is square, so the wide band at the top shows only a slice of it. Choose a ' +
       'landscape photo at least 1600 pixels across.'
@@ -146,7 +155,31 @@ describe('a hero photo', () => {
     expect(lookups.mock.calls.map(([url]) => new URL(url).pathname)).toEqual([
       '/api/media/22',
       '/api/media/21',
+      '/api/media/22',
+      '/api/media/21',
     ])
+  })
+
+  it('shows what it knew of a photo at once, while it looks it up again', async () => {
+    await choose(11)
+    cleanup()
+    lookups.mockImplementation(() => new Promise(() => {}))
+    await choose(11)
+    expect(screen.getByRole('status').textContent).toBe(PORTRAIT)
+  })
+
+  it('looks the photo up again after a save in its drawer, such as a new focal point', async () => {
+    const { rerender } = await choose(12)
+    const position = () => document.querySelector('img')?.style.objectPosition
+    lookups.mockImplementation(async () => ({
+      ok: true,
+      json: async () => ({ ...sizes['13'], focalX: 10, focalY: 90, url: '/api/media/file/a.jpg' }),
+    }))
+    saves.mostRecentUpdate = { entitySlug: 'media', id: 12, operation: 'update' }
+    rerender(createElement(WidePhotoWarning, { path: 'hero.photo' }))
+    await act(async () => {})
+    expect(position()).toBe('10% 90%')
+    expect(screen.getByRole('status').textContent).toContain('only 1200 pixels across')
   })
 
   it('says nothing when the lookup fails', async () => {
@@ -276,5 +309,94 @@ describe('the crop preview under a hero photo', () => {
     await act(async () => {})
     expect(screen.queryByRole('group', { name: FRAME_LABEL })).toBeNull()
     expect(screen.getAllByRole('status')).toHaveLength(1)
+  })
+})
+
+describe('where a link goes', () => {
+  const MISSING =
+    'There’s no published page at /missions, so this link would show “Page not found”. Publish ' +
+    'the page first, or check the address.'
+  const published = new Set(['giving'])
+  const lookups = vi.fn<(url: string, init: RequestInit) => Promise<Partial<Response>>>()
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    lookups.mockImplementation(async (url) => {
+      const slug = new URL(url).searchParams.get('where[slug][equals]')!
+      return { ok: true, json: async () => ({ docs: published.has(slug) ? [{ id: 1 }] : [] }) }
+    })
+    vi.stubGlobal('fetch', lookups)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    lookups.mockReset()
+  })
+
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+  const open = () => {
+    const field = () => createElement(MissingPageWarning, { path: 'url' })
+    form.fields = { url: { value: '' } }
+    const { rerender } = render(field())
+    return (value: string) => {
+      form.fields = { url: { value } }
+      rerender(field())
+    }
+  }
+  const warning = () => screen.getByRole('status').textContent
+
+  it('is looked up once typing stops, and warns when no published page is there', async () => {
+    const type = open()
+    type('/mis')
+    await wait(200)
+    type('/missions#trips')
+    await wait(399)
+    expect(lookups).not.toHaveBeenCalled()
+    expect(warning()).toBe('')
+    await wait(1)
+    expect(lookups).toHaveBeenCalledOnce()
+    const [url, init] = lookups.mock.calls[0]
+    expect(url).toBe(
+      'https://example.test/api/pages?where[slug][equals]=missions' +
+        '&where[_status][equals]=published&limit=1&depth=0&select[slug]=true',
+    )
+    expect(init).toMatchObject({ credentials: 'include' })
+    expect(warning()).toBe(MISSING)
+
+    // Nothing while another address is looked up, nor for a page that's published
+    type('/giving')
+    expect(warning()).toBe('')
+    await wait(400)
+    expect(warning()).toBe('')
+  })
+
+  it('isn’t looked up unless it names a page in Pages', async () => {
+    const type = open()
+    for (const value of ['/', '/about', '/podcast.xml', 'https://example.org/missions']) {
+      type(value)
+      await wait(400)
+    }
+    expect(lookups).not.toHaveBeenCalled()
+    expect(warning()).toBe('')
+  })
+
+  it('gives up on an address that’s changed, and says nothing when the lookup fails', async () => {
+    const type = open()
+    lookups.mockImplementation(() => new Promise(() => {}))
+    type('/missions')
+    await wait(400)
+    type('/missing')
+    expect(lookups.mock.calls[0][1].signal?.aborted).toBe(true)
+
+    lookups.mockImplementation(async () => ({ ok: false }))
+    await wait(400)
+    expect(warning()).toBe('')
+    lookups.mockImplementation(async () => {
+      throw new TypeError('Failed to fetch')
+    })
+    type('/missions')
+    await wait(400)
+    expect(warning()).toBe('')
   })
 })

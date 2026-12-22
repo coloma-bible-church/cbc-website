@@ -76,6 +76,14 @@ describe('a page’s metadata', () => {
     expect(metadata.robots).toBeUndefined()
   })
 
+  it('curls the quotes in its description, however they were typed', () => {
+    const description = `God's "amazing" grace`
+    expect(pageMetadata({ title: 'Series', description, path: '/sermons' })).toMatchObject({
+      description: 'God’s “amazing” grace',
+      openGraph: { description: 'God’s “amazing” grace' },
+    })
+  })
+
   it('is the church’s name alone without a title of its own', () => {
     expect(pageMetadata({ title: null, path: '/' })).toMatchObject({
       title: 'Coloma Bible Church',

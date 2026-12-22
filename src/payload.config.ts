@@ -179,6 +179,8 @@ function onlyRolesLockDocuments(config: SanitizedConfig): SanitizedConfig {
 
 export default buildConfig({
   admin: {
+    // Payload otherwise sends gravatar.com a hash of each signed-in person's email address
+    avatar: 'default',
     // A document's Created and Updated, in lists and beside it, with the time as the site writes one
     dateFormat: `MMMM d, yyyy, ${CLOCK_PATTERN}`,
     components: {

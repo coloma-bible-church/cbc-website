@@ -26,6 +26,11 @@ export const FUTURE_HYMN_WARNING =
   'This date is in the future. Once saved, the hymn shows first on the home page and the ' +
   'Resources page right away. To show it from that day on, add it on that day instead.'
 
+/** Under a bulletin's Sunday when it's still to come */
+export const FUTURE_BULLETIN_WARNING =
+  'This Sunday hasn’t come yet. Once saved, the website shows this PDF as the newest bulletin ' +
+  'right away, and won’t save the Google Doc that Sunday.'
+
 /** A date field's warning while its day is after today: `message` says what happens, and instead */
 export const futureDateWarning = (message: string): CustomComponent => ({
   path: '@/fields/FieldWarning#FutureDateWarning',

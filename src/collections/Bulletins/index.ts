@@ -25,6 +25,7 @@ import {
   sundayValue,
   weekdayOf,
 } from '../../bulletins/sunday'
+import { FUTURE_BULLETIN_WARNING, futureDateWarning } from '../../fields/warnings'
 import { capPublicReads } from '../../hooks/capPublicReads'
 import type { Bulletin } from '../../payload-types'
 import { MENU_GROUPS } from '../../utilities/adminMenu'
@@ -188,6 +189,7 @@ export const Bulletins: CollectionConfig<'bulletins'> = {
       admin: {
         date: { pickerAppearance: 'dayOnly', displayFormat: 'EEEE, MMMM d, yyyy' },
         description: 'The Sunday this bulletin is for. Pick it on the calendar.',
+        components: { afterInput: [futureDateWarning(FUTURE_BULLETIN_WARNING)] },
       },
     },
     {

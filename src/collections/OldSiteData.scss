@@ -1,0 +1,13 @@
+@import '@payloadcms/ui/scss';
+
+.old-site-data__value {
+  max-height: 30rem;
+  margin: base(0.25) 0;
+  padding: base(0.5);
+  overflow: auto;
+  border: 1px solid var(--theme-elevation-150);
+  border-radius: var(--style-radius-s);
+  background: var(--theme-elevation-50);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

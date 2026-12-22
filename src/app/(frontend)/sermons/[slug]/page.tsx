@@ -78,6 +78,8 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
   const service = serviceLabel(sermon.service)
   const passages = sermon.passages ?? []
   const title = curlyQuotes(sermon.title)
+  // An empty list of details would still take up room
+  const hasDetails = Boolean(service || series || passages.length)
 
   const breadcrumbs: Breadcrumb[] = [SERMONS_CRUMB]
   if (series) breadcrumbs.push({ href: seriesPath(series), label: curlyQuotes(series.title) })
@@ -110,69 +112,71 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
         title={title}
         width="narrow"
       >
-        <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
-          <dt className="text-muted-foreground">Preached</dt>
-          <dd>
-            <time dateTime={sermon.date}>{formatSermonDate(sermon.date)}</time>
-            {sermon.service && service && (
+        {hasDetails && (
+          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
+            {service && sermon.service && (
               <>
-                ,{' '}
-                <Link className="underline" href={servicePath(sermon.service)}>
-                  {service}
-                </Link>
+                <dt className="text-muted-foreground">Service</dt>
+                <dd>
+                  <Link className="underline" href={servicePath(sermon.service)}>
+                    {service}
+                  </Link>
+                </dd>
               </>
             )}
-          </dd>
 
-          {series && (
-            <>
-              <dt className="text-muted-foreground">Series</dt>
-              <dd>
-                <Link className="underline" href={seriesPath(series)}>
-                  {curlyQuotes(series.title)}
-                </Link>
-              </dd>
-            </>
-          )}
+            {series && (
+              <>
+                <dt className="text-muted-foreground">Series</dt>
+                <dd>
+                  <Link className="underline" href={seriesPath(series)}>
+                    {curlyQuotes(series.title)}
+                  </Link>
+                </dd>
+              </>
+            )}
 
-          {passages.length > 0 && (
-            <>
-              <dt className="text-muted-foreground">
-                {passages.length === 1 ? 'Passage' : 'Passages'}
-              </dt>
-              <dd>
-                {passages.map((passage, index) => {
-                  const label = formatPassage(passage)
-                  return (
-                    <React.Fragment key={passage.id ?? index}>
-                      {index > 0 && '; '}
-                      {/* Finds the other sermons on the same passage */}
-                      <Link
-                        aria-label={`Sermons on ${label}`}
-                        className="underline"
-                        href={sermonListPath({ q: label })}
-                      >
-                        {label}
-                      </Link>
-                    </React.Fragment>
-                  )
-                })}
-              </dd>
-            </>
-          )}
-        </dl>
+            {passages.length > 0 && (
+              <>
+                <dt className="text-muted-foreground">
+                  {passages.length === 1 ? 'Passage' : 'Passages'}
+                </dt>
+                <dd>
+                  {passages.map((passage, index) => {
+                    const label = formatPassage(passage)
+                    return (
+                      <React.Fragment key={passage.id ?? index}>
+                        {index > 0 && '; '}
+                        {/* Finds the other sermons on the same passage */}
+                        <Link
+                          aria-label={`Sermons on ${label}`}
+                          className="underline"
+                          href={sermonListPath({ q: label })}
+                        >
+                          {label}
+                        </Link>
+                      </React.Fragment>
+                    )
+                  })}
+                </dd>
+              </>
+            )}
+          </dl>
+        )}
 
         <div id="listen">
           <SermonPlayer
             audio={sermon.audio}
-            className="mt-8"
+            className={hasDetails ? 'mt-8' : undefined}
             href={sermonPath(sermon)}
             speaker={speaker && curlyQuotes(speaker.name)}
             title={title}
           />
         </div>
 
-        {sermon.description && <p className="mt-8 whitespace-pre-line">{sermon.description}</p>}
+        {sermon.description && (
+          <p className="mt-8 whitespace-pre-line">{curlyQuotes(sermon.description)}</p>
+        )}
 
         {sermon.outline && hasContent(sermon.outline) && (
           <section aria-labelledby="sermon-outline" className="mt-12">

@@ -53,22 +53,32 @@ describe('titles and names on the site', () => {
     // As the old site's sermons have them: some straight, some curly
     const dan = await payload.create({
       collection: 'speakers',
-      data: { name: "Dan O'Brien", slug: kebab("Dan O'Brien") },
+      data: {
+        name: "Dan O'Brien",
+        slug: kebab("Dan O'Brien"),
+        role: "Men's Pastor",
+        bio: `Dan "loves" God's word.`,
+      },
       context,
     })
     const promises = await payload.create({
       collection: 'series',
-      data: { title: "God's Promises", slug: kebab("God's Promises") },
+      data: {
+        title: "God's Promises",
+        slug: kebab("God's Promises"),
+        description: `What God "has said."`,
+      },
       context,
     })
     slugs.dan = dan.slug
     slugs.promises = promises.slug
 
-    const sermon = async (key: string, title: string, date: string) => {
+    const sermon = async (key: string, title: string, date: string, description?: string) => {
       const doc = await payload.create({
         collection: 'sermons',
         data: {
           title,
+          description,
           slug: sermonSlug(date, title),
           date,
           service: 'morning',
@@ -84,7 +94,20 @@ describe('titles and names on the site', () => {
     }
     await sermon('straight', "God's Love", '2024-03-10T15:00:00.000Z')
     await sermon('curly', 'God’s Love', '2023-04-09T15:00:00.000Z')
-    await sermon('tis', `'Tis "Finished"`, '2025-01-05T16:00:00.000Z')
+    await sermon('tis', `'Tis "Finished"`, '2025-01-05T16:00:00.000Z', `Christ's "last words."`)
+    const bare = await payload.create({
+      collection: 'sermons',
+      data: {
+        title: 'Bare',
+        slug: sermonSlug('2022-05-01T15:00:00.000Z', 'Bare'),
+        date: '2022-05-01T15:00:00.000Z',
+        service: 'other',
+        speaker: dan.id,
+        _status: 'published',
+      },
+      context,
+    })
+    slugs.bare = bare.slug
   }, 180_000)
 
   afterAll(async () => {
@@ -103,6 +126,25 @@ describe('titles and names on the site', () => {
     expect(await html(SermonPage(params({ slug: slugs.tis })))).toMatch(
       /<h1[^>]*>’Tis “Finished”<\/h1>/,
     )
+  })
+
+  it('curl the quotes in a sermon’s description, on its page and in its shared link', async () => {
+    const page = await import('@/app/(frontend)/sermons/[slug]/page')
+    expect(await html(page.default(params({ slug: slugs.tis })))).toContain(
+      'Christ’s “last words.”',
+    )
+    expect((await page.generateMetadata(params({ slug: slugs.tis }))).description).toBe(
+      'Christ’s “last words.”',
+    )
+  })
+
+  it('give a sermon’s date once, its service in a row of its own, and no empty list', async () => {
+    const { default: SermonPage } = await import('@/app/(frontend)/sermons/[slug]/page')
+    const full = await html(SermonPage(params({ slug: slugs.straight })))
+    expect(full).not.toContain('Preached')
+    expect(full).toMatch(/<dt[^>]*>Service<\/dt><dd><a[^>]*href="\/sermons\/services\/morning"/)
+    expect(full.match(/March 10, 2024/g)).toHaveLength(1)
+    expect(await html(SermonPage(params({ slug: slugs.bare })))).not.toContain('<dl')
   })
 
   it('look the same in a sermon’s title and shared link, which tell apart two that do', async () => {
@@ -143,10 +185,15 @@ describe('titles and names on the site', () => {
       'Sermon series: God’s Promises | Coloma Bible Church',
     )
 
+    expect(markup).toContain('What God “has said.”')
+
     const speaker = await import('@/app/(frontend)/sermons/speakers/[slug]/page')
+    const bio = await html(speaker.default(pageArgs({ slug: slugs.dan })))
+    expect(bio).toContain('Men’s Pastor')
+    expect(bio).toContain('Dan “loves” God’s word.')
     expect(await speaker.generateMetadata(pageArgs({ slug: slugs.dan }))).toMatchObject({
       title: 'Speaker: Dan O’Brien | Coloma Bible Church',
-      description: 'Sermons by Dan O’Brien at Coloma Bible Church.',
+      description: 'Dan “loves” God’s word.',
     })
 
     const { default: SeriesList } = await import('@/app/(frontend)/sermons/series/page')

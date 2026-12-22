@@ -18,6 +18,41 @@ describe('an event location', () => {
     expect(place.text).toBe('211 Wilson St, Coloma, MI 49038')
     expect(place.href).toContain('google.com/maps/search')
   })
+  it('keeps a room named before the church’s street', () => {
+    const shown = (location: string) => eventLocation(location, DEFAULT_ADDRESS)
+    const address = '211 Wilson St, Coloma, MI 49038'
+    expect(shown('Fellowship Hall, 211 Wilson St')).toMatchObject({
+      kind: 'church',
+      text: `Fellowship Hall, ${address}`,
+    })
+    expect(shown('Nursery - 211 Wilson St, Coloma, MI').text).toBe(`Nursery, ${address}`)
+    expect(shown('Coloma Bible Church Fellowship Hall, 211 Wilson St').text).toBe(
+      `Fellowship Hall, ${address}`,
+    )
+    expect(shown('Fellowship Hall, 211 Wilson St').href).toBe(shown('211 Wilson St').href)
+  })
+  it.each([
+    ['Fellowship Hall at 211 Wilson St', 'Fellowship Hall'],
+    ['Fellowship Hall @ 211 Wilson St', 'Fellowship Hall'],
+    ['Fellowship Hall at Coloma Bible Church, 211 Wilson St', 'Fellowship Hall'],
+    ['Fellowship Hall of the Coloma Bible Church, 211 Wilson St', 'Fellowship Hall'],
+    ['Coloma Bible Church (Fellowship Hall), 211 Wilson St', 'Fellowship Hall'],
+    ['(Coloma Bible Church Fellowship Hall) 211 Wilson St', 'Fellowship Hall'],
+    ['Fellowship Hall (Coloma Bible Church), 211 Wilson St', 'Fellowship Hall'],
+    ['Coloma Bible Church’s Fellowship Hall, 211 Wilson St', 'Fellowship Hall'],
+    ['The Coloma Bible Church, Fellowship Hall, 211 Wilson St', 'Fellowship Hall'],
+    ['Fellowship Hall, Coloma Bible Church, Room 2, 211 Wilson St', 'Fellowship Hall, Room 2'],
+    ['Room 2 (upstairs), 211 Wilson St', 'Room 2 (upstairs)'],
+    ['(Upstairs) Nursery, 211 Wilson St', '(Upstairs) Nursery'],
+    ['Check-in, 211 Wilson St', 'Check-in'],
+    ['The Coloma Bible Church, 211 Wilson St', ''],
+    ['Coloma Bible Church | 211 Wilson St', ''],
+    ['At Coloma Bible Church (211 Wilson St)', ''],
+  ])('tidies what is typed before the street: %s', (location, room) => {
+    expect(eventLocation(location, DEFAULT_ADDRESS).text).toBe(
+      [room, '211 Wilson St, Coloma, MI 49038'].filter(Boolean).join(', '),
+    )
+  })
   it('links another place to directions to it', () => {
     const place = eventLocation('Pin Pals, 1 Main St', DEFAULT_ADDRESS)
     expect(place).toMatchObject({ kind: 'place', text: 'Pin Pals, 1 Main St' })

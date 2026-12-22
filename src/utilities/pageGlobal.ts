@@ -137,6 +137,10 @@ export function pageGlobalBase(slug: PageSlug, path: `/${string}`, description: 
       description: `${description} ${RESTORE_HINT}`,
       livePreview: { url: preview },
       preview,
+      // These pages are always on the website, so their menu has no Unpublish
+      components: {
+        elements: { UnpublishButton: '@/components/FixedPageNote#FixedPageNote' },
+      },
     },
     access: {
       read: publishedOrReadersOf(slug),

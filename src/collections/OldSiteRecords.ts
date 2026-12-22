@@ -5,6 +5,10 @@ import type { OldSiteRecord as OldSiteRecordDoc } from '../payload-types'
 import { searchTextOf } from '../sermons/oldSite'
 import { MENU_GROUPS } from '../utilities/adminMenu'
 
+// Shows a json field's value as text. Payload's own editor would load its code from another website
+// (cdn.jsdelivr.net) into the signed-in admin
+const DATA_FIELD = '@/collections/OldSiteData#OldSiteData'
+
 // On update, data holds only the fields being changed
 const setSearchText: CollectionBeforeChangeHook<OldSiteRecordDoc> = ({ data, originalDoc }) => {
   const value = <K extends keyof OldSiteRecordDoc>(key: K) =>
@@ -79,6 +83,7 @@ export const OldSiteRecords: CollectionConfig<'old-site-records'> = {
       label: 'On the old site',
       type: 'json',
       admin: {
+        components: { Field: DATA_FIELD },
         description:
           'Its row in the old admin’s list, every field of its page there, and any other details ' +
           'the page showed, such as who uploaded a file and when',
@@ -89,6 +94,7 @@ export const OldSiteRecords: CollectionConfig<'old-site-records'> = {
       label: 'Tags in the file',
       type: 'json',
       admin: {
+        components: { Field: DATA_FIELD },
         condition: (data) => Boolean(data?.fileTags),
         description:
           'What the recording says about itself (its ID3 or MP4 tags), e.g. a preacher’s name as ' +

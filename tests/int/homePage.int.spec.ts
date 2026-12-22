@@ -385,7 +385,7 @@ describe('the Home page global on a database', () => {
   })
 
   it('can be unpublished, which puts the defaults back on the site', async () => {
-    // As the admin's Unpublish does it
+    // The admin's menu has no Unpublish for the page, but the API still takes one
     const unpublish = await api(
       '/globals/home-page',
       { method: 'POST', body: JSON.stringify({ _status: 'draft' }) },

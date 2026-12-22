@@ -43,7 +43,7 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
         <div className="footer-grid grid gap-y-9 @4xl:grid-cols-[minmax(0,1fr)_15.5rem] @4xl:gap-x-[23px] @4xl:gap-y-0">
           {/* On a computer at least as tall as the map, and taller when the links need it (seven:
               Home and the Header's six), so the last never runs into the rights line under it */}
-          <div className="grid grid-cols-[164px_minmax(0,1fr)] items-start @4xl:col-start-1 @4xl:row-start-1 @4xl:flex @4xl:min-h-59 @4xl:flex-col @4xl:items-start @4xl:gap-[22px]">
+          <div className="grid grid-cols-[minmax(6rem,164px)_auto] items-start @4xl:col-start-1 @4xl:row-start-1 @4xl:flex @4xl:min-h-59 @4xl:flex-col @4xl:items-start @4xl:gap-[22px]">
             <Link aria-label={`${SITE_NAME} home`} className="inline-block" href="/">
               <Logo alt="" className="h-[76px] @4xl:h-[87px]" variant="navy" />
             </Link>
@@ -88,7 +88,7 @@ export const FooterContent: React.FC<FooterContentProps> = ({ links, address, ph
             <div className="footer-map -mt-5 @4xl:col-start-2 @4xl:row-start-1 @4xl:mt-0">
               <ChurchMap
                 addressLines={lines}
-                className="aspect-[281/268] w-full @4xl:aspect-auto @4xl:h-59 @4xl:w-62"
+                className="aspect-[281/268] w-full max-w-[20rem] @4xl:aspect-auto @4xl:max-w-none @4xl:h-59 @4xl:w-62"
               />
               <DirectionsLink
                 className={`${linkClass} mt-2 font-heading font-semibold`}

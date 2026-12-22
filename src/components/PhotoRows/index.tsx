@@ -23,7 +23,12 @@ const Row: React.FC<{ row: PhotoRow; Heading: 'h2' | 'h3' }> = ({ row, Heading }
   <li className="grid gap-6 lg:grid-cols-[32.8125rem_minmax(0,1fr)] lg:items-center lg:gap-[6.125rem]">
     <div className="relative aspect-[2/1] w-full max-w-[32.8125rem] overflow-hidden">
       {(row.photo.media || row.photo.image) && (
-        <PhotoImage photo={row.photo} quality={75} sizes="(min-width: 48rem) 525px, 100vw" />
+        // On a phone, less the column's 100px of side padding (LABELED_COLUMN)
+        <PhotoImage
+          photo={row.photo}
+          quality={75}
+          sizes="(min-width: 48rem) 525px, calc(100vw - 100px)"
+        />
       )}
     </div>
     <div>

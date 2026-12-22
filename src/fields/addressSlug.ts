@@ -19,7 +19,8 @@ export function addressSlug({
   madeFrom: string
 }): (row: RowField) => RowField {
   const description =
-    `The end of ${whose} web address: “${example.slug}” puts it at ${example.path}. ` + madeFrom
+    `The end of ${whose} web address: “${example.slug}” puts it at ${example.path}. ` +
+    `${madeFrom} Changing it later breaks links to the old address.`
   const asAddress = (field: Field): Field => {
     if (field.type !== 'text' || field.name !== 'slug') return field
     const Field = field.admin?.components?.Field

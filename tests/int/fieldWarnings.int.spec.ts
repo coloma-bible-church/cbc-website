@@ -4,7 +4,9 @@
 import type { Field, Payload, PayloadComponent } from 'payload'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { PHOTO_UPLOAD_NOTE } from '@/fields/photo'
 import {
+  FUTURE_BULLETIN_WARNING,
   FUTURE_HYMN_WARNING,
   FUTURE_SERMON_WARNING,
   HERO_PHOTO_MIN_WIDTH,
@@ -148,15 +150,24 @@ describe('the warnings in the admin', () => {
   const warnedBy = (component: string) =>
     fields.filter(({ field }) => afterInput(field).some((c) => pathOf(c) === component))
 
-  it('point out a sermon’s or a hymn’s date after today, each saying what happens', () => {
+  it('point out a sermon’s, hymn’s or bulletin’s date after today, each saying what happens', () => {
     const warned = warnedBy('@/fields/FieldWarning#FutureDateWarning')
-    expect(warned.map(({ where }) => where).sort()).toEqual(['hymns: introduced', 'sermons: date'])
+    expect(warned.map(({ where }) => where).sort()).toEqual([
+      'bulletins: sunday',
+      'hymns: introduced',
+      'sermons: date',
+    ])
     const message = (where: string) => {
       const { field } = warned.find((found) => found.where === where)!
       return (afterInput(field)[0] as { clientProps: { message: string } }).clientProps.message
     }
     expect(message('sermons: date')).toBe(FUTURE_SERMON_WARNING)
     expect(message('hymns: introduced')).toBe(FUTURE_HYMN_WARNING)
+    expect(message('bulletins: sunday')).toBe(FUTURE_BULLETIN_WARNING)
+    expect(FUTURE_BULLETIN_WARNING).toBe(
+      'This Sunday hasn’t come yet. Once saved, the website shows this PDF as the newest ' +
+        'bulletin right away, and won’t save the Google Doc that Sunday.',
+    )
     expect(FUTURE_SERMON_WARNING).toBe(
       'This date is in the future. Once published, the sermon shows first in the lists, on the ' +
         'home page and in the podcast right away. To publish it later, use Schedule Publish ' +
@@ -225,9 +236,7 @@ describe('the warnings in the admin', () => {
           'pages: layout.photoAndText.photo',
           'pages: layout.photoRows.rows.photo',
           'resources-page: hero.photo',
-          'series: image',
           'sermons-page: hero.photo',
-          'speakers: photo',
         ].sort(),
       )
       for (const { where, field } of fields) {
@@ -237,6 +246,21 @@ describe('the warnings in the admin', () => {
           expect(help, where).not.toMatch(/focal point so the important part/)
         }
       }
+    })
+
+    it('gives way, on the photos the Sermons role adds, to help that every role can follow', () => {
+      for (const where of ['series: image', 'speakers: photo']) {
+        const help = (
+          fields.find((found) => found.where === where)!.field.admin as { description: string }
+        ).description
+        expect(help, where).toMatch(/^Optional\. /)
+        expect(help.endsWith(PHOTO_UPLOAD_NOTE), where).toBe(true)
+        expect(help, where).not.toMatch(/in Media/)
+      }
+      expect(PHOTO_UPLOAD_NOTE).toBe(
+        'Set its Alt text (its description for people who can’t see it) and focal point as you ' +
+          'upload it. To change them later, use Media, which needs the Pages role.',
+      )
     })
 
     it('keeps the Optional start of the fields that have it', () => {

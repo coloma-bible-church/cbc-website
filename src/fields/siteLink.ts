@@ -7,6 +7,9 @@ import type {
 } from 'payload'
 import { text } from 'payload/shared'
 
+import { BUILT_IN_PAGE_SLUGS } from '../utilities/builtInPages'
+import { decodeSlug } from '../utilities/decodeSlug'
+
 /** The words on a button: short enough to fit on one line on a phone */
 export const SITE_LINK_LABEL_MAX = 24
 
@@ -44,13 +47,33 @@ export const validateSiteLink: TextFieldSingleValidation = (value, options) => {
   return text(value, options)
 }
 
+/**
+ * The page in Pages an address on this website names, by its slug ("/missions#trips" names
+ * "missions"), or undefined when it names none: another website, the home page, one of the site's
+ * own pages, a file (/podcast.xml) or an address more than one part long.
+ */
+export function linkedPageSlug(value?: string | null): string | undefined {
+  const url = (value ?? '').trim()
+  if (!isSiteLink(url)) return undefined
+  const part = /^\/([^/?#]+)\/?(?=[?#]|$)/.exec(url)?.[1]
+  const slug = part === undefined ? null : decodeSlug(part)
+  if (!slug || slug.includes('.')) return undefined
+  return (BUILT_IN_PAGE_SLUGS as readonly string[]).includes(slug) ? undefined : slug
+}
+
+/** What "Goes to" says when there's no published page in Pages at the address */
+export const missingPageWarning = (slug: string): string =>
+  `There’s no published page at /${slug}, so this link would show “Page not found”. ` +
+  'Publish the page first, or check the address.'
+
 /** A text field that holds one value, as an address does */
 type SingleTextField = Extract<TextField, { hasMany?: false }>
 
 /**
  * Where a button or a link goes, as one field wherever an editor types it: a button's "Goes to", a
  * menu link's, and a link's in rich text (src/fields/defaultLexical.ts). Required, and checked by
- * validateSiteLink.
+ * validateSiteLink. It warns, without refusing, when there's no published page at the address
+ * (MissingPageWarning in src/fields/FieldWarning.tsx).
  */
 export function goesToField({
   defaultValue,
@@ -67,7 +90,11 @@ export function goesToField({
       // " /about " is kept as "/about"
       beforeValidate: [({ value }) => (typeof value === 'string' ? value.trim() : value)],
     },
-    admin: { ...(width ? { width } : {}), description: GOES_TO_HELP },
+    admin: {
+      ...(width ? { width } : {}),
+      description: GOES_TO_HELP,
+      components: { afterInput: ['@/fields/FieldWarning#MissingPageWarning'] },
+    },
   }
 }
 
