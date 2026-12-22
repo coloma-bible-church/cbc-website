@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import * as sermonFormat from '@/components/Sermons/format'
 import { normalizeSearchText } from '@/sermons/searchText'
-import { countOf, formatFileSize, summarize } from '@/utilities/format'
+import { countOf, formatFileSize, formatMinutes, summarize } from '@/utilities/format'
 
 describe('countOf', () => {
   it('writes a count with its noun, singular only for one', () => {
@@ -17,6 +17,15 @@ describe('countOf', () => {
     expect(countOf(1, 'address', 'addresses')).toBe('1 address')
     expect(countOf(2, 'address', 'addresses')).toBe('2 addresses')
     expect(countOf(4, 'series', 'series')).toBe('4 series')
+  })
+})
+
+describe('formatMinutes', () => {
+  it('writes hours and minutes, leaving out 0 minutes', () => {
+    expect(formatMinutes(59)).toBe('59 min')
+    expect(formatMinutes(60)).toBe('1 hr')
+    expect(formatMinutes(65)).toBe('1 hr 5 min')
+    expect(formatMinutes(120)).toBe('2 hr')
   })
 })
 

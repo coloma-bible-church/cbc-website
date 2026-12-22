@@ -18,6 +18,19 @@ describe('an event location', () => {
     expect(place.text).toBe('211 Wilson St, Coloma, MI 49038')
     expect(place.href).toContain('google.com/maps/search')
   })
+  it('keeps a room named before the church’s street', () => {
+    const shown = (location: string) => eventLocation(location, DEFAULT_ADDRESS)
+    const address = '211 Wilson St, Coloma, MI 49038'
+    expect(shown('Fellowship Hall, 211 Wilson St')).toMatchObject({
+      kind: 'church',
+      text: `Fellowship Hall, ${address}`,
+    })
+    expect(shown('Nursery - 211 Wilson St, Coloma, MI').text).toBe(`Nursery, ${address}`)
+    expect(shown('Coloma Bible Church Fellowship Hall, 211 Wilson St').text).toBe(
+      `Fellowship Hall, ${address}`,
+    )
+    expect(shown('Fellowship Hall, 211 Wilson St').href).toBe(shown('211 Wilson St').href)
+  })
   it('links another place to directions to it', () => {
     const place = eventLocation('Pin Pals, 1 Main St', DEFAULT_ADDRESS)
     expect(place).toMatchObject({ kind: 'place', text: 'Pin Pals, 1 Main St' })

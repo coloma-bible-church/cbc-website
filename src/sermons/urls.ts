@@ -1,5 +1,6 @@
 import type { Breadcrumb } from '@/components/Breadcrumbs'
 import type { SermonAudio } from '@/payload-types'
+import { formatMinutes } from '@/utilities/format'
 import type { Service } from './services'
 
 /**
@@ -58,6 +59,5 @@ export const SERVICES_LIST_PATH = '/sermons/services'
 /** "45 min", "1 hr 5 min" */
 export function formatDuration(seconds?: number | null): string | undefined {
   if (!seconds) return undefined
-  const minutes = Math.round(seconds / 60)
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`
+  return formatMinutes(Math.round(seconds / 60))
 }

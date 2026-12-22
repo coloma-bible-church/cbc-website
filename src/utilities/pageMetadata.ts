@@ -4,6 +4,7 @@ import type { Media } from '@/payload-types'
 import { getServerSideURL } from './getURL'
 import { DEFAULT_OG_IMAGE, mergeOpenGraph } from './mergeOpenGraph'
 import { pageTitle } from './siteName'
+import { curlyQuotes } from './typography'
 
 /**
  * The full address of the picture a shared link shows: the image's size made for sharing, else
@@ -34,14 +35,16 @@ export function pageMetadata({
   noindex?: boolean
 }): Metadata {
   const fullTitle = pageTitle(title)
+  // Curled here for every page, as the page itself shows what was typed (curling twice is the same)
+  const shown = description ? curlyQuotes(description) : undefined
   return {
     title: fullTitle,
-    description: description || undefined,
+    description: shown,
     alternates: { canonical: path },
     openGraph: mergeOpenGraph({
       title: fullTitle,
       // Without one of its own, a shared link says what the site is
-      ...(description ? { description } : {}),
+      ...(shown ? { description: shown } : {}),
       url: path,
       images: [{ url: ogImageUrl(image) }],
     }),

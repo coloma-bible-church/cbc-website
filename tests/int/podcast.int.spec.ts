@@ -266,9 +266,9 @@ describe('podcast feed', () => {
     expect(text(item, 'description')).toBe(
       'A sermon on John 19 by Dan O’Brien, part of the series God’s Promises.',
     )
-    // A description of the sermon's own is its text, not a title
+    // A description of the sermon's own is shown the same way
     const [own] = items(feedOf([episode(1, { description: `It's "finished."` })]))
-    expect(text(own, 'description')).toBe(`It's "finished."`)
+    expect(text(own, 'description')).toBe('It’s “finished.”')
   })
 
   it('escapes text, drops characters XML forbids and keeps descriptions as safe HTML', () => {
