@@ -3,6 +3,10 @@ import type { NextConfig } from 'next'
 import path from 'path'
 import { fileURLToPath } from 'url'
 
+// The church's real addresses, the only ones search engines are let in at. next-sitemap.config.cjs
+// reads the same file, for robots.txt.
+import searchHosts from './search-hosts.json'
+
 const __filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(__filename)
 
@@ -89,10 +93,11 @@ const nextConfig: NextConfig = {
         ? [{ source: '/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] }]
         : []),
       {
-        // App Service's own hostname serves the same pages as the real domain, so keep it out of
-        // search results. Next matches the whole hostname, without its port.
+        // Every other hostname (preview., App Service's own, any new one) serves the same pages, so
+        // keep it out of search results, whatever address the site was built for. Next matches this
+        // against the whole hostname of the Host header, in lower case and without its port.
         source: '/:path*',
-        has: [{ type: 'host', value: '.+\\.azurewebsites\\.net' }],
+        missing: [{ type: 'host', value: `(${searchHosts.join('|').replaceAll('.', '\\.')})` }],
         headers: [{ key: 'X-Robots-Tag', value: 'noindex' }],
       },
     ]
