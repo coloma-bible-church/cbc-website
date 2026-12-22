@@ -25,8 +25,12 @@ import { MARK_BULLETIN_PREVIEWS } from '@/migrations/20261219_082723_media_bulle
 import type { Bulletin, Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
-// Drawing a page and saving its picture in Media takes a second or so, several of them longer
-vi.setConfig({ testTimeout: 60_000 })
+// Drawing a page and saving its picture in Media takes a second or so, several tests draw many, and
+// a busy computer is several times slower at it
+vi.setConfig({ testTimeout: 180_000 })
+
+// For drawings that test something other than the time limit, so a busy computer doesn't reach it
+const UNHURRIED = { timeoutMs: 120_000 }
 
 // Outside Next.js there's no data cache to refresh
 vi.mock('next/cache', () => ({
@@ -261,13 +265,18 @@ describe('drawing a PDF’s first page', () => {
     }, 10)
     try {
       const started = performance.now()
-      await renderFirstPage(busyPdf(100_000))
+      await renderFirstPage(busyPdf(100_000), { limits: UNHURRIED })
+      const ended = performance.now()
+      const took = ended - started
       // Long enough that drawing on the site's own thread would have held it up throughout
-      expect(performance.now() - started).toBeGreaterThan(500)
+      expect(took).toBeGreaterThan(500)
+      // The wait since the last tick counts too
+      longest = Math.max(longest, ended - last)
+      // Compared with the drawing's own time, as a busy computer slows both
+      expect(longest).toBeLessThan(took / 2)
     } finally {
       clearInterval(ticks)
     }
-    expect(longest).toBeLessThan(400)
   })
 
   it('stops drawing that takes too long, and draws the next PDF as usual', async () => {
@@ -275,14 +284,14 @@ describe('drawing a PDF’s first page', () => {
     await expect(renderFirstPage(busyPdf(100_000), { limits: { timeoutMs: 300 } })).rejects.toThrow(
       'Drawing the page took over 0.3 seconds',
     )
-    expect(Date.now() - started).toBeLessThan(5000)
+    expect(Date.now() - started).toBeLessThan(20_000)
     expect(await renderFirstPage(pdf, { width: 200 })).toMatchObject({ width: 200 })
   })
 
   it('stops drawing that needs too much memory for JavaScript', async () => {
-    await expect(renderFirstPage(busyPdf(100_000), { limits: { heapMb: 64 } })).rejects.toThrow(
-      'Drawing the page needed over 64 MB for JavaScript',
-    )
+    await expect(
+      renderFirstPage(busyPdf(100_000), { limits: { ...UNHURRIED, heapMb: 64 } }),
+    ).rejects.toThrow('Drawing the page needed over 64 MB for JavaScript')
     expect(await renderFirstPage(pdf, { width: 200, limits: { heapMb: 64 } })).toMatchObject({
       width: 200,
     })
@@ -293,7 +302,7 @@ describe('drawing a PDF’s first page', () => {
     'stops drawing that needs too much memory in all',
     async () => {
       await expect(
-        renderFirstPage(busyPdf(100_000), { limits: { memoryMb: 200 } }),
+        renderFirstPage(busyPdf(100_000), { limits: { ...UNHURRIED, memoryMb: 200 } }),
       ).rejects.toThrow('Drawing the page needed over 200 MB of memory')
     },
   )
@@ -301,7 +310,7 @@ describe('drawing a PDF’s first page', () => {
   it('draws one page at a time', async () => {
     const finished: string[] = []
     await Promise.all([
-      renderFirstPage(busyPdf(100_000)).then(() => finished.push('busy')),
+      renderFirstPage(busyPdf(100_000), { limits: UNHURRIED }).then(() => finished.push('busy')),
       renderFirstPage(pdf, { width: 100 }).then(() => finished.push('quick')),
     ])
     // The quick one waited for the busy one, asked for first

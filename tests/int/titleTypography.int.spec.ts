@@ -108,7 +108,7 @@ describe('titles and names on the site', () => {
       context,
     })
     slugs.bare = bare.slug
-  }, 180_000)
+  })
 
   afterAll(async () => {
     await stop?.()

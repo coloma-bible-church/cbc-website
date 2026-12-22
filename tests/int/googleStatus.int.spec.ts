@@ -125,7 +125,7 @@ describe('checkGoogleStatus', () => {
     expect(result.calendar.summary).toBe(
       'Reads “Church events”: 1 event in the next 120 days that the website can show.',
     )
-  }, 30_000)
+  })
 
   it('says how to share a Doc or calendar it can’t read, without their ids or a token', async () => {
     answers.drive = notFound(`File not found: ${SETTINGS.GOOGLE_BULLETIN_DOC}.`)

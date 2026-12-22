@@ -201,8 +201,7 @@ describe('sermon navigation', () => {
     await sermon('God So Loved the World', '2025-01-05T23:00:00.000Z', 'evening', beth)
     await sermon('Saved by Grace', '2024-01-01T03:00:00.000Z', 'sunday-school', beth)
     await sermon('Secret Draft', '2025-03-01T16:00:00.000Z', 'other', carl, hidden, true)
-    // Starting Payload and making these records can pass a minute when the whole suite runs at once
-  }, 180_000)
+  })
 
   afterAll(async () => {
     await stop?.()
