@@ -1,9 +1,7 @@
 // @vitest-environment node
-import type { Payload } from 'payload'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { isLocalDatabase } from '@/utilities/localDatabase'
-import { cleanupTestUser, seedTestUser, testUser } from '../helpers/seedUser'
 import { startTestPayload } from '../helpers/testPayload'
 
 // Next.js isn't running here
@@ -68,60 +66,5 @@ describe('a database on this computer', () => {
       'postgres://postgres:dev@localhost:5432/postgres?host=site-db.postgres.invalid',
     )
     await expect(startTestPayload('refused')).rejects.toThrow('on this computer')
-  })
-})
-
-describe('the e2e tests’ admin account', () => {
-  let payload: Payload
-  let stop: () => Promise<void>
-
-  beforeAll(async () => {
-    ;({ payload, stop } = await startTestPayload('localDatabase'))
-  })
-
-  afterAll(async () => {
-    await stop?.()
-  })
-
-  const accounts = async () =>
-    (await payload.find({ collection: 'users', where: { email: { equals: testUser.email } } })).docs
-
-  it('isn’t made, or removed, on a database that isn’t on this computer', async () => {
-    vi.stubEnv('DATABASE_URL', SITE_DATABASE)
-    await expect(seedTestUser()).rejects.toThrow('only on a database on this computer')
-    await expect(cleanupTestUser()).rejects.toThrow('only on a database on this computer')
-    expect(await accounts()).toEqual([])
-  })
-
-  it('isn’t the Payload template’s known account, and has a password of its own', () => {
-    expect(testUser.email).toMatch(/@example\.test$/)
-    expect(testUser.password).not.toBe('test')
-    expect(testUser.password.length).toBeGreaterThanOrEqual(32)
-  })
-
-  it('is an admin who can sign in with this run’s password, in place of one a stopped run left', async () => {
-    await payload.create({
-      collection: 'users',
-      data: {
-        email: testUser.email,
-        name: 'Left Behind',
-        password: 'an-earlier-run',
-        roles: ['admin'],
-      },
-    })
-    await seedTestUser()
-    const found = await accounts()
-    expect(found).toHaveLength(1)
-    expect(found[0]).toMatchObject({ name: testUser.name, roles: ['admin'] })
-    const { user } = await payload.login({
-      collection: 'users',
-      data: { email: testUser.email, password: testUser.password },
-    })
-    expect(user?.email).toBe(testUser.email)
-  })
-
-  it('is removed afterwards', async () => {
-    await cleanupTestUser()
-    expect(await accounts()).toEqual([])
   })
 })

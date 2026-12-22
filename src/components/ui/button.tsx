@@ -24,18 +24,12 @@ const buttonVariants = cva(
         navy: 'bg-navy text-white hover:bg-navy/90',
         light: 'bg-white text-navy hover:bg-off-white',
         white: 'border border-navy/15 bg-white text-navy hover:border-navy/40',
-        destructive: 'bg-destructive text-white hover:bg-destructive/90',
         outline: 'border-2 border-current bg-transparent hover:bg-navy/5',
-        secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
-        ghost: 'hover:bg-navy/5',
-        link: 'text-primary underline-offset-4 hover:underline',
       },
       size: {
         clear: '',
         default: 'min-h-8 px-6 py-1.5 text-button has-[>svg]:px-4',
-        sm: 'min-h-7 px-4 py-1 text-button has-[>svg]:px-3',
         lg: 'min-h-11 px-8 py-2.5 text-base has-[>svg]:px-6',
-        icon: 'size-10',
       },
     },
     defaultVariants: {

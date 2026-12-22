@@ -183,12 +183,8 @@ export default async function SermonPage({ params: paramsPromise }: Args) {
             <h2 className="mb-4 text-h3 font-semibold" id="sermon-outline">
               Outline
             </h2>
-            {/* At the size of the rest of the page's text, with its bold and links in navy */}
-            <RichText
-              className="text-body [--tw-prose-bold:currentColor] [--tw-prose-links:currentColor]"
-              data={sermon.outline}
-              enableGutter={false}
-            />
+            {/* At the size of the rest of the page's text */}
+            <RichText className="text-body" data={sermon.outline} />
           </section>
         )}
       </InnerPage>

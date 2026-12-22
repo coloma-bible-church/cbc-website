@@ -15,9 +15,6 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }))
 
-// Building the whole config can take a while when other test files run beside this one
-vi.setConfig({ testTimeout: 60_000 })
-
 let config: SanitizedConfig
 
 beforeAll(async () => {

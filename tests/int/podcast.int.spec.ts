@@ -26,15 +26,6 @@ import { sermonAudioPath, storedFileURL } from '@/sermons/urls'
 import { getServerSideURL } from '@/utilities/getURL'
 import { startTestPayload } from '../helpers/testPayload'
 
-// Recordings stored by Payload itself, whatever .env says: the upload tests mustn't reach a real
-// Azure container. The storage plugins read their settings when the config loads.
-vi.hoisted(() => {
-  delete process.env.AZURE_AUDIO_CONNECTION_STRING
-  delete process.env.AZURE_AUDIO_ACCOUNT_BASEURL
-  delete process.env.AZURE_AUDIO_CONTAINER_NAME
-  delete process.env.AZURE_STORAGE_CONNECTION_STRING
-})
-
 // The feed route caches through Next.js, which isn't running here; record how it asks to cache.
 // In a list of our own, not a mock's call history: the routes ask when an earlier test first
 // imports them, and Vitest clears mocks' histories before each test.

@@ -23,10 +23,6 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }))
 
-// Each new account and sign-in hashes a password the slow way, a dozen or so a test, while other
-// test files run beside it
-vi.setConfig({ testTimeout: 60_000 })
-
 const password = 'test-password-1'
 // Payload's Forbidden, or NotFound when access is a query that excludes the document
 const DENIED = /not allowed|not found/i

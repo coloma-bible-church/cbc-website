@@ -14,13 +14,6 @@ import type { ActivityEntry, Sermon, User } from '@/payload-types'
 import { importContext } from '@/sermons/importMapping'
 import { startTestPayload } from '../helpers/testPayload'
 
-// Uploads stored by Payload itself, in a folder of the test's own: none may reach Azure
-vi.hoisted(() => {
-  delete process.env.AZURE_STORAGE_CONNECTION_STRING
-  delete process.env.AZURE_STORAGE_ACCOUNT_BASEURL
-  delete process.env.AZURE_STORAGE_CONTAINER_NAME
-})
-
 // Saving through the REST API asks Next.js to refresh pages, and Next.js isn't running here
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
