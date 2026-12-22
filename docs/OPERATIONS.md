@@ -298,14 +298,12 @@ It gives the staging identity the live site's permission, limited the same way t
 To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
 
 1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), and a `TXT` record `asuid.staging` with the web app's verification id, which this prints: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`. Leave the `CNAME` DNS only for good: Azure can issue and renew the certificate only if it points straight at the web app.
-2. Add the name, then a free certificate managed by App Service (the B1 plan includes it), and bind it:
+2. Add the name and a free certificate managed by App Service (the B1 plan includes it), which can take 10 minutes:
    ```bash
-   az webapp config hostname add -g rg-cbc-website-staging --webapp-name app-staging-<unique> --hostname staging.colomabible.org
-   az webapp config ssl create -g rg-cbc-website-staging -n app-staging-<unique> --hostname staging.colomabible.org --query thumbprint -o tsv
-   az webapp config ssl bind -g rg-cbc-website-staging -n app-staging-<unique> --ssl-type SNI --certificate-thumbprint <thumbprint>
+   scripts/add-domain.sh rg-cbc-website-staging app-staging-<unique> staging.colomabible.org
    ```
-   The certificate can take several minutes. If the second command prints nothing, wait, then get the thumbprint with `az webapp config ssl list -g rg-cbc-website-staging --query "[?subjectName=='staging.colomabible.org'].thumbprint" -o tsv`. DigiCert issues it, so if the domain ever gets `CAA` records, one must be `0 issue "digicert.com"`.
-3. Once `https://staging.colomabible.org` loads without a certificate warning: `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the site uses its new address. Not before: the site calls itself at that address, and signing in there works only after this deploy.
+   DigiCert issues the certificate, so if the domain ever gets `CAA` records, one must be `0 issue "digicert.com"`.
+3. Once the script says it works: `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the site uses its new address. Not before: the site calls itself at that address, and signing in there works only after this deploy.
 
 Search engines stay away whatever its address, from any ref with the staging site's code; see [Deploying a branch](#deploying-a-branch) for older ones.
 
@@ -328,7 +326,7 @@ The live site is `app-<unique>.azurewebsites.net` until the `SITE_URL` variable 
 
 ### The preview address
 
-The [staging steps](#a-domain-of-its-own-optional), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, add the name, create and bind the certificate, and once `https://preview.colomabible.org` loads, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
+The [staging steps](#a-domain-of-its-own-optional), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, run `scripts/add-domain.sh`, and once it says the address works, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
 
 ### Launch day
 
@@ -336,7 +334,7 @@ Choose the site's address, `colomabible.org` or `www.colomabible.org`; the other
 
 1. **Ahead of time**, add the `TXT` record for the chosen name, `asuid` for the root or `asuid.www`, with the verification id (the command above), then `az webapp config hostname add` with that name. Nothing changes for visitors.
 2. **DNS.** Point the chosen name at the web app, **DNS only**. For the root: change its `A` record to the address that `az webapp config hostname get-external-ip -g rg-cbc-website --webapp-name app-<unique>` prints. For `www`: change its `CNAME` to `app-<unique>.azurewebsites.net`. The old website is now gone from that name. For the root, `www` moves too, being a `CNAME` to it, and gets errors until it redirects: do step 4 right away, before step 3.
-3. **Certificate.** At once, `az webapp config ssl create` and `ssl bind` for the chosen name, as for staging. It can only be issued after step 2, so browsers warn for a few minutes. The root's certificate also needs the web app open to the internet (no IP restrictions), as it is.
+3. **Certificate.** At once, run `scripts/add-domain.sh` with the chosen name, as for staging. It can only be issued after step 2, so browsers warn for a few minutes. The root's certificate also needs the web app open to the internet (no IP restrictions), as it is.
 4. **Redirect**, in Cloudflare. Set the other name's record to **Proxied** (orange cloud), so Cloudflare answers it with its own certificate: for `www`, its `CNAME` to `colomabible.org`; for the root, an `A` record to `192.0.2.1`, which is never reached. Then add a Redirect Rule (under **Rules**) from that hostname to the chosen one: 301, keeping the path and query.
 5. **`SITE_URL`.** Once the new address loads, `gh variable set SITE_URL --body https://colomabible.org` (or `https://www.colomabible.org`, with no slash at the end), then `gh workflow run "Deploy to Azure" --ref main`. This opens the site to search engines.
 6. **Check** both directions: `curl -sI <the new address>` shows no `X-Robots-Tag`, its `/robots.txt` lists the sitemaps, and `curl -sI https://preview.colomabible.org` shows `X-Robots-Tag: noindex`. Sign in and send a Contact page message at the new address. The preview address now refuses both, so remove its DNS records and hostname (`az webapp config hostname delete`), or redirect it too.
