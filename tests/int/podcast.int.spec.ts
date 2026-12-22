@@ -83,7 +83,7 @@ const episode = (id: number, overrides: Partial<PodcastEpisode> = {}): PodcastEp
   service: 'morning',
   audio: {
     id: 100 + id,
-    publicId: `0d9a4c6e-5b1f-4e2a-9c3d-${String(id).padStart(12, '0')}`,
+    path: `/sermons/audio/0d9a4c6e-5b1f-4e2a-9c3d-${String(id).padStart(12, '0')}.mp3`,
     filename: `sermon-${id}.mp3`,
     filesize: 40_000_000 + id,
     mimeType: 'audio/mpeg',
@@ -168,7 +168,7 @@ describe('podcast feed', () => {
         audio: {
           id: 7,
           // A recording saved before there were public ids, which has its id from MongoDB
-          publicId: '6720f1a2b3c4d5e6f7a8b9c0',
+          path: '/sermons/audio/6720f1a2b3c4d5e6f7a8b9c0.m4a',
           filename: 'Old Sermon.M4A',
           filesize: 1234,
           mimeType: 'audio/mp4',
@@ -336,6 +336,40 @@ describe('podcast feed', () => {
     ])
   })
 
+  it('gives the enclosure the file in use, and keeps the episode as it was', () => {
+    const { speaker: _speaker, series: _series, audio, ...sermon } = episode(1)
+    const { path: _path, ...file } = audio
+    const recording = {
+      ...file,
+      publicId: '0d9a4c6e-5b1f-4e2a-9c3d-000000000001',
+      filename: '8-23-20-p-m.m4a',
+      mimeType: 'audio/mp4',
+      url: '/x.m4a',
+      cleaned: { file: 'cleaned/x.mp3', filesize: 555, duration: 2600 },
+      updatedAt: '',
+      createdAt: '',
+    }
+    const cleaned = toPodcastEpisode({ ...sermon, audio: recording })!
+    const original = toPodcastEpisode({
+      ...sermon,
+      audio: { ...recording, sound: { useOriginal: true } },
+    })!
+    const enclosure = (from: PodcastEpisode) => {
+      const [item] = items(feedOf([from]))
+      const tag = item.getElementsByTagName('enclosure')[0]
+      return [
+        ...['url', 'length', 'type'].map((name) => tag.getAttribute(name)),
+        text(item, 'itunes:duration'),
+      ]
+    }
+    const address = `${BASE}/sermons/audio/${recording.publicId}`
+    expect(enclosure(cleaned)).toEqual([`${address}.mp3`, '555', 'audio/mpeg', '2600'])
+    expect(enclosure(original)).toEqual([`${address}.m4a`, '40000001', 'audio/x-m4a', '2700'])
+    // The original's name, for the date in it, and the same guid either way
+    expect(cleaned.audio.filename).toBe('8-23-20-p-m.m4a')
+    expect(episodeGuid(cleaned)).toBe(episodeGuid(original))
+  })
+
   it('leaves out sermons without a recording', () => {
     const { speaker: _speaker, series: _series, audio, ...sermon } = episode(1)
     expect(toPodcastEpisode({ ...sermon, audio: null })).toBeUndefined()
@@ -343,16 +377,16 @@ describe('podcast feed', () => {
     expect(toPodcastEpisode({ ...sermon, audio: 5 })).toBeUndefined()
     // No public id yet, so no address: saved before there were public ids, and the site hasn't
     // started since
-    const unaddressed = { ...audio, publicId: null, updatedAt: '', createdAt: '' }
+    const { path: _path, ...file } = audio
+    const unaddressed = { ...file, publicId: null, updatedAt: '', createdAt: '' }
     expect(toPodcastEpisode({ ...sermon, audio: unaddressed })).toBeUndefined()
-    const feed = feedOf([episode(2), episode(3, { audio: unaddressed })])
-    expect(items(feed).map((item) => text(item, 'title'))).toEqual(['Sermon 2'])
+    const publicId = '0d9a4c6e-5b1f-4e2a-9c3d-000000000001'
     expect(
       toPodcastEpisode({
         ...sermon,
         speaker: { id: 1, name: 'William Brown', slug: 'wb', updatedAt: '', createdAt: '' },
         series: 3,
-        audio: { ...audio, updatedAt: '', createdAt: '', url: '/x.mp3' },
+        audio: { ...file, publicId, updatedAt: '', createdAt: '', url: '/x.mp3' },
       }),
     ).toEqual({ ...sermon, speaker: 'William Brown', audio })
   })
@@ -631,7 +665,7 @@ describe('with the database', () => {
     expect(morning).toMatchObject({ speaker: 'William Brown', series: 'John', service: 'morning' })
     expect(morning.audio).toEqual({
       id: expect.anything(),
-      publicId: publicIds['morning.mp3'],
+      path: `/sermons/audio/${publicIds['morning.mp3']}.mp3`,
       filename: 'morning.mp3',
       filesize: 1000,
       mimeType: 'audio/mpeg',
@@ -877,6 +911,8 @@ describe('with the database', () => {
     const { GET, HEAD } = await import('@/app/(frontend)/sermons/audio/[file]/route')
     const { episodes } = await findPodcastEpisodes(payload)
     const { audio } = episodes.find((e) => e.title === 'morning')!
+    const publicId = publicIds['morning.mp3']
+    expect(audio.path).toBe(`/sermons/audio/${publicId}.mp3`)
     const request = (file: string, query = '') =>
       [
         new Request(`http://localhost/sermons/audio/${file}${query}`),
@@ -884,19 +920,19 @@ describe('with the database', () => {
       ] as const
 
     for (const handler of [GET, HEAD]) {
-      const res = await handler(...request(`${audio.publicId}.mp3`))
+      const res = await handler(...request(`${publicId}.mp3`))
       expect(res.status).toBe(302)
       expect(res.headers.get('location')).toBe('/api/sermon-audio/file/morning.mp3')
       expect(res.headers.get('cache-control')).toBe('public, max-age=3600')
       expect(await res.text()).toBe('')
     }
     // Whoever typed it in capitals
-    const shouted = await GET(...request(`${audio.publicId!.toUpperCase()}.MP3`))
+    const shouted = await GET(...request(`${publicId.toUpperCase()}.MP3`))
     expect(shouted.headers.get('location')).toBe('/api/sermon-audio/file/morning.mp3')
 
     // Without Azure a download goes to the same file on this site, where the link's download
     // attribute works
-    const download = await GET(...request(`${audio.publicId}.mp3`, '?download'))
+    const download = await GET(...request(`${publicId}.mp3`, '?download'))
     expect(download.status).toBe(302)
     expect(download.headers.get('location')).toBe('/api/sermon-audio/file/morning.mp3')
     const draftFile = `${publicIds['draft.mp3']}.mp3`
@@ -916,8 +952,8 @@ describe('with the database', () => {
       '999999.mp3',
       'abcdef.mp3',
       `${globalThis.crypto.randomUUID()}.mp3`,
-      `${audio.publicId}.wav`,
-      `${audio.publicId}`,
+      `${publicId}.wav`,
+      `${publicId}`,
       '../x.mp3',
       'a$b.mp3',
       // Not heard before its sermon is published, nor when no sermon uses it

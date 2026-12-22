@@ -3,7 +3,7 @@ import { getPayload } from 'payload'
 import config from '@payload-config'
 
 import { audioRedirectURL } from '@/sermons/podcast'
-import { audioExtension } from '@/sermons/urls'
+import { fileInUse } from '@/sermons/sound/inUse'
 
 // "<public id>.mp3" or "<public id>.m4a", as made by sermonAudioPath. Public ids are UUIDs.
 const AUDIO_FILE = /^([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(mp3|m4a)$/i
@@ -53,8 +53,10 @@ function downloadURL({
 }
 
 /**
- * Sends listeners and podcast apps on to wherever the recording is stored. Feeds and links use
- * this address, so files can move without breaking them. With ?download, the browser saves it.
+ * Sends listeners and podcast apps on to wherever the recording's file in use is stored: the
+ * cleaned-up copy or the original (fileInUse), whichever of .mp3 and .m4a was asked for. Feeds and
+ * links use this address, so files can move without breaking them. With ?download, the browser
+ * saves it.
  */
 export async function GET(
   request: Request,
@@ -96,7 +98,8 @@ export async function GET(
   const accountURL = process.env.AZURE_AUDIO_ACCOUNT_BASEURL?.replace(/\/+$/, '')
   const containerName = process.env.AZURE_AUDIO_CONTAINER_NAME || 'sermons'
   const containerURL = accountURL ? `${accountURL}/${containerName}` : undefined
-  const location = audioRedirectURL(audio.url, containerURL)
+  const file = fileInUse(audio)
+  const location = audioRedirectURL(file.url, containerURL)
   if (!location) return notFound()
 
   // Without Azure the file is on this site, where the link's download attribute does the job
@@ -108,7 +111,7 @@ export async function GET(
       containerURL,
       containerName,
       connectionString,
-      filename: `${sermons[0].slug || 'sermon'}${audioExtension(audio.filename)}`,
+      filename: `${sermons[0].slug || 'sermon'}${file.extension}`,
     })
     // A new, short-lived link each time, which no cache may keep
     return redirect(url, 'private, no-store')
