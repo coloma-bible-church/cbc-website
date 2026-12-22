@@ -20,14 +20,15 @@ export async function up({ db, payload, req }: MigrateUpArgs): Promise<void> {
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaned_loudness_before" numeric;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaned_loudness_after" numeric;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaned_noise_reduced" boolean;
-  ALTER TABLE "sermon_audio" ADD COLUMN "cleaned_leveled" boolean;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_due" boolean;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_running_until" timestamp(3) with time zone;
+  ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_progress" numeric;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_tries" numeric;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_next_try_at" timestamp(3) with time zone;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_error" varchar;
   ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_leftover" varchar;
-  ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_leftover_until" timestamp(3) with time zone;`)
+  ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_leftover_until" timestamp(3) with time zone;
+  ALTER TABLE "sermon_audio" ADD COLUMN "cleaning_waveform" jsonb;`)
 }
 
 export async function down({ db, payload, req }: MigrateDownArgs): Promise<void> {
@@ -50,12 +51,13 @@ export async function down({ db, payload, req }: MigrateDownArgs): Promise<void>
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaned_loudness_before";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaned_loudness_after";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaned_noise_reduced";
-  ALTER TABLE "sermon_audio" DROP COLUMN "cleaned_leveled";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_due";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_running_until";
+  ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_progress";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_tries";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_next_try_at";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_error";
   ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_leftover";
-  ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_leftover_until";`)
+  ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_leftover_until";
+  ALTER TABLE "sermon_audio" DROP COLUMN "cleaning_waveform";`)
 }

@@ -10,8 +10,6 @@ export const RECIPE = 1
 
 /** Noise is reduced only where the pauses are louder than this, in dB */
 export const NOISY_ABOVE = -60
-/** Loud and quiet parts are evened out only where the loudness ranges wider than this, in LU */
-export const SWINGS_ABOVE = 11
 
 /** What the pauses sound like: how loud the quietest twentieth of the windows are */
 const PAUSES = 0.05
@@ -20,21 +18,17 @@ const DIGITAL_SILENCE = -100
 
 const RUMBLE_CUT = 'highpass=f=70'
 const NOISE_REDUCTION = 'afftdn=nr=12:nf=-50'
+// Every word has to be heard wherever people listen, so every recording gets both of these: quiet
+// stretches brought up, then the quiet words within them
 const LEVELING = 'dynaudnorm=f=500:g=31:p=0.9:m=8'
+const COMPRESSION = 'acompressor=threshold=-28dB:ratio=3:attack=15:release=250:knee=6'
 
 /** Which of the optional steps a recording needs */
-export type Steps = { reduceNoise: boolean; level: boolean }
+export type Steps = { reduceNoise: boolean }
 
-/** The steps for a recording with this noise floor (none if it's all silence) and loudness range */
-export const stepsFor = ({
-  noiseFloor,
-  range,
-}: {
-  noiseFloor: number | undefined
-  range: number
-}): Steps => ({
+/** The steps for a recording with this noise floor (none if it's all silence) */
+export const stepsFor = ({ noiseFloor }: { noiseFloor: number | undefined }): Steps => ({
   reduceNoise: noiseFloor !== undefined && noiseFloor > NOISY_ABOVE,
-  level: range > SWINGS_ABOVE,
 })
 
 /** The MP3 to make: how many channels, samples a second and thousand bits a second */
@@ -90,26 +84,30 @@ function trimFilter({ start, end }: Trim): string {
   return ends.length ? `atrim=${ends.join(':')},asetpts=PTS-STARTPTS,` : ''
 }
 
-const chain = ({ reduceNoise, level }: Steps) =>
-  [RUMBLE_CUT, ...(reduceNoise ? [NOISE_REDUCTION] : []), ...(level ? [LEVELING] : [])].join(',')
+const chain = ({ reduceNoise }: Steps) =>
+  [RUMBLE_CUT, ...(reduceNoise ? [NOISE_REDUCTION] : []), LEVELING, COMPRESSION].join(',')
 
 /** As loud as podcasts are: -16 LUFS, or -19 for one channel, which players play through two */
-const loudnorm = (channels: number) => `loudnorm=I=${channels === 1 ? -19 : -16}:TP=-1.5:LRA=11`
+const loudnorm = (channels: number) => `loudnorm=I=${channels === 1 ? -19 : -16}:TP=-1.5:LRA=7`
+
+// Steps 2 and 3 say on stdout how far they are (parseProgressLine)
+const SAY_PROGRESS = ['-progress', 'pipe:1']
 
 /** How long each window is whose peak the first step prints */
 export const WINDOW_SECONDS = 0.1
 
 /**
- * Step 1: listens to the recording as it is. Prints each window's peak on stdout, and on stderr, at
- * the end, its loudness and how widely that ranges (parseLoudness).
+ * Step 1: listens to the recording as it is. Prints each window's peak on stdout, for the whole of
+ * it, which the admin's picture shows (waveformOf); and on stderr, at the end, how loud the part
+ * the trim keeps is (parseLoudness).
  */
 export const listenArgs = (from: string, trim: Trim, sampleRate: number): string[] => [
   ...inputArgs(from),
   '-map',
   '0:a:0',
   '-af',
-  `${trimFilter(trim)}ebur128=framelog=quiet,${RUMBLE_CUT},` +
-    `asetnsamples=n=${Math.round(sampleRate * WINDOW_SECONDS)}:p=0,` +
+  `asplit[kept][whole];[kept]${trimFilter(trim)}ebur128=framelog=quiet,anullsink;` +
+    `[whole]${RUMBLE_CUT},asetnsamples=n=${Math.round(sampleRate * WINDOW_SECONDS)}:p=0,` +
     'astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,' +
     'ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=-',
   '-f',
@@ -125,6 +123,7 @@ export const measureArgs = (
   { channels }: Pick<Mp3Settings, 'channels'>,
 ): string[] => [
   ...inputArgs(from),
+  ...SAY_PROGRESS,
   '-map',
   '0:a:0',
   '-af',
@@ -147,6 +146,7 @@ export const makeArgs = (
   measured: Loudnorm,
 ): string[] => [
   ...inputArgs(from),
+  ...SAY_PROGRESS,
   '-map',
   '0:a:0',
   '-map_metadata',
@@ -179,6 +179,32 @@ export function parseWindowLine(line: string): { at?: number; peak?: number } {
   return peak ? { peak: peak === '-inf' ? -Infinity : Number(peak) } : {}
 }
 
+/** One line of what the second and third steps print on stdout: how many seconds are done */
+export function parseProgressLine(line: string): number | undefined {
+  const [, microseconds] = /^out_time_us=(\d+)$/.exec(line) ?? []
+  return microseconds ? Number(microseconds) / 1e6 : undefined
+}
+
+/** The most numbers a recording's picture has */
+const WAVEFORM_POINTS = 600
+/** What the picture shows as nothing at all, in dB: about how loud a quiet room is */
+const WAVEFORM_FLOOR = -60
+
+/**
+ * The picture of a recording, from every window's peak: how loud it is along its length, from 0 to
+ * 100. Each number is the average over its stretch, since almost every stretch of a sermon has some
+ * window at full voice.
+ */
+export function waveformOf(peaks: number[]): number[] {
+  const points = Math.min(peaks.length, WAVEFORM_POINTS)
+  const height = (peak: number) => Math.min(Math.max(1 - peak / WAVEFORM_FLOOR, 0), 1)
+  return Array.from({ length: points }, (_, i) => {
+    const [from, to] = [i, i + 1].map((point) => Math.floor((point * peaks.length) / points))
+    const total = peaks.slice(from, to).reduce((sum, peak) => sum + height(peak), 0)
+    return Math.round((100 * total) / (to - from))
+  })
+}
+
 /**
  * How loud the pauses are, in dB, from every window's peak. Not astats' own "Noise floor", which is
  * the quietest single moment, so one short gap decides it. Nothing if it's all digital silence.
@@ -188,13 +214,12 @@ export function noiseFloor(peaks: number[]): number | undefined {
   return heard[Math.floor(heard.length * PAUSES)]
 }
 
-/** The first step's loudness, in LUFS, and its range, in LU, from ebur128's closing summary */
-export function parseLoudness(stderr: string): { loudness: number; range: number } {
+/** The first step's loudness, in LUFS, from ebur128's closing summary */
+export function parseLoudness(stderr: string): number {
   const summary = stderr.slice(stderr.lastIndexOf('Integrated loudness:'))
   const [, loudness] = /\bI:\s+(\S+) LUFS/.exec(summary) ?? []
-  const [, range] = /\bLRA:\s+(\S+) LU\b/.exec(summary) ?? []
-  if (!loudness || !range) throw new Error('FFmpeg didn’t say how loud the recording is')
-  return { loudness: Number(loudness), range: Number(range) }
+  if (!loudness) throw new Error('FFmpeg didn’t say how loud the recording is')
+  return Number(loudness)
 }
 
 const LOUDNORM_KEYS = [

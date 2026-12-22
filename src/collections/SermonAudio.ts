@@ -162,9 +162,8 @@ const CLEANED = siteGroup('cleaned', [
   // LUFS
   { name: 'loudnessBefore', type: 'number' },
   { name: 'loudnessAfter', type: 'number' },
-  // Which of the optional steps ran
+  // Whether it was noisy enough to need that
   { name: 'noiseReduced', type: 'checkbox' },
-  { name: 'leveled', type: 'checkbox' },
 ])
 
 /**
@@ -176,6 +175,8 @@ const CLEANING = siteGroup('cleaning', [
   { name: 'due', type: 'checkbox' },
   // Someone is working on it until then, unless they push it forward
   { name: 'runningUntil', type: 'date' },
+  // How much of the work is done, from 0 to 100, saved as it goes
+  { name: 'progress', type: 'number' },
   // Since the last that worked, or the last change
   { name: 'tries', type: 'number' },
   // Not before this
@@ -186,6 +187,13 @@ const CLEANING = siteGroup('cleaning', [
   // deleted
   { name: 'leftover', type: 'text' },
   { name: 'leftoverUntil', type: 'date' },
+  // The original's picture: how loud it is along its whole length, in up to 600 numbers from 0 to
+  // 100 (waveformOf). It stays when the trim changes.
+  {
+    name: 'waveform',
+    type: 'json',
+    typescriptSchema: [() => ({ type: ['array', 'null'], items: { type: 'number' } })],
+  },
 ])
 
 export const SermonAudio: CollectionConfig<'sermon-audio'> = {

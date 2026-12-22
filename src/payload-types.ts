@@ -800,16 +800,17 @@ export interface SermonAudio {
     loudnessBefore?: number | null;
     loudnessAfter?: number | null;
     noiseReduced?: boolean | null;
-    leveled?: boolean | null;
   };
   cleaning?: {
     due?: boolean | null;
     runningUntil?: string | null;
+    progress?: number | null;
     tries?: number | null;
     nextTryAt?: string | null;
     error?: string | null;
     leftover?: string | null;
     leftoverUntil?: string | null;
+    waveform?: number[] | null;
   };
   /**
    * Another recording uploaded within a week of this one, of almost the same length and size: maybe the same sermon uploaded twice. If so, keep one, and delete the other once no sermon uses it. If not, tick Not a duplicate.
@@ -1699,18 +1700,19 @@ export interface SermonAudioSelect<T extends boolean = true> {
         loudnessBefore?: T;
         loudnessAfter?: T;
         noiseReduced?: T;
-        leveled?: T;
       };
   cleaning?:
     | T
     | {
         due?: T;
         runningUntil?: T;
+        progress?: T;
         tries?: T;
         nextTryAt?: T;
         error?: T;
         leftover?: T;
         leftoverUntil?: T;
+        waveform?: T;
       };
   possibleDuplicateOf?: T;
   notADuplicate?: T;

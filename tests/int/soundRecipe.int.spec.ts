@@ -14,15 +14,20 @@ import {
   noiseFloor,
   parseLoudness,
   parseLoudnorm,
+  parseProgressLine,
   parseWindowLine,
   RECIPE,
   stepsFor,
+  waveformOf,
 } from '@/sermons/sound/recipe'
 
-const NONE = { reduceNoise: false, level: false }
+const QUIET = { reduceNoise: false }
 const MONO = { channels: 1, rate: 44100, kbps: 96 } as const
 const INPUT =
   '-hide_banner -nostdin -nostats -threads 1 -filter_threads 1 -format_whitelist mp3,mov -i in.mp3'
+// What every recording gets, whatever else it does
+const EVENED =
+  'dynaudnorm=f=500:g=31:p=0.9:m=8,acompressor=threshold=-28dB:ratio=3:attack=15:release=250:knee=6'
 
 // What loudnorm says at the end of a pass, after everything else on stderr
 const JSON_SAID = `[Parsed_loudnorm_1 @ 000001f2] 
@@ -52,22 +57,22 @@ const MEASURED: Loudnorm = {
 describe('the steps a recording gets', () => {
   // The nine sermons the numbers were chosen on
   it.each([
-    ['2015-06-28', -52.2, 16.9, true, true],
-    ['2018-06-24', -54.5, 17.3, true, true],
-    ['2021-06-27', -57.3, 9.8, true, false],
-    ['2023-06-25', -50.9, 8.1, true, false],
-    ['2025-06-29', -51.0, 7.1, true, false],
-    ['2025-07-13', -50.8, 6.9, true, false],
-    ['2026-11-15', -65.9, 10.6, false, false],
-    ['2026-11-29', -62.6, 7.0, false, false],
-    ['2026-12-06', -52.7, 8.0, true, false],
-  ])('%s', (_, floor, range, reduceNoise, level) => {
-    expect(stepsFor({ noiseFloor: floor, range })).toEqual({ reduceNoise, level })
+    ['2015-06-28', -52.2, true],
+    ['2018-06-24', -54.5, true],
+    ['2021-06-27', -57.3, true],
+    ['2023-06-25', -50.9, true],
+    ['2025-06-29', -51.0, true],
+    ['2025-07-13', -50.8, true],
+    ['2026-11-15', -65.9, false],
+    ['2026-11-29', -62.6, false],
+    ['2026-12-06', -52.7, true],
+  ])('%s', (_, noiseFloor, reduceNoise) => {
+    expect(stepsFor({ noiseFloor })).toEqual({ reduceNoise })
   })
 
-  it('are none at the limits themselves, or for silence', () => {
-    expect(stepsFor({ noiseFloor: -60, range: 11 })).toEqual(NONE)
-    expect(stepsFor({ noiseFloor: undefined, range: 0 })).toEqual(NONE)
+  it('leave the noise alone at the limit itself, or for silence', () => {
+    expect(stepsFor({ noiseFloor: -60 })).toEqual(QUIET)
+    expect(stepsFor({ noiseFloor: undefined })).toEqual(QUIET)
   })
 })
 
@@ -86,10 +91,32 @@ describe('the noise floor', () => {
   })
 })
 
+describe('the picture of a recording', () => {
+  it('is how loud each stretch of it is on average, from 0 to 100', () => {
+    // At -60 dB or below there's nothing to see, digital silence included
+    expect(waveformOf([0, -15, -30, -45, -60, -80, -Infinity])).toEqual([100, 75, 50, 25, 0, 0, 0])
+    // An MP3 can go a hair over full volume
+    expect(waveformOf([0.4])).toEqual([100])
+    expect(waveformOf([])).toEqual([])
+  })
+
+  it('has 600 numbers for a sermon, over its whole length', () => {
+    // 45 minutes and 10 seconds of windows: silent, but for the last third
+    const peaks = Array.from({ length: 27_100 }, (_, i) => (i < 18_100 ? -Infinity : -12))
+    const waveform = waveformOf(peaks)
+    expect(waveform).toHaveLength(600)
+    expect(waveform.slice(0, 400)).toEqual(Array(400).fill(0))
+    expect(waveform.slice(401)).toEqual(Array(199).fill(80))
+    // Each window counts once, however they divide
+    expect(waveformOf([-30, ...Array<number>(600).fill(0)])).toHaveLength(600)
+  })
+})
+
 describe('FFmpeg’s arguments', () => {
-  it('listen to the recording', () => {
+  it('listen to the recording: the loudness of what’s kept, and the peaks of it all', () => {
     expect(listenArgs('in.mp3', {}, 44100).join(' ')).toBe(
-      `${INPUT} -map 0:a:0 -af ebur128=framelog=quiet,highpass=f=70,asetnsamples=n=4410:p=0,` +
+      `${INPUT} -map 0:a:0 -af asplit[kept][whole];[kept]ebur128=framelog=quiet,anullsink;` +
+        '[whole]highpass=f=70,asetnsamples=n=4410:p=0,' +
         'astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,' +
         'ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=- -f null -',
     )
@@ -97,49 +124,43 @@ describe('FFmpeg’s arguments', () => {
   })
 
   it('measure it', () => {
-    expect(measureArgs('in.mp3', {}, NONE, MONO).join(' ')).toBe(
-      `${INPUT} -map 0:a:0 -af highpass=f=70,loudnorm=I=-19:TP=-1.5:LRA=11:print_format=json ` +
-        '-f null -',
+    expect(measureArgs('in.mp3', {}, QUIET, MONO).join(' ')).toBe(
+      `${INPUT} -progress pipe:1 -map 0:a:0 -af highpass=f=70,${EVENED},` +
+        'loudnorm=I=-19:TP=-1.5:LRA=7:print_format=json -f null -',
     )
   })
 
   it('make the copy', () => {
-    expect(makeArgs('in.mp3', 'out.mp3', {}, NONE, MONO, MEASURED).join(' ')).toBe(
-      `${INPUT} -map 0:a:0 -map_metadata 0 -af highpass=f=70,loudnorm=I=-19:TP=-1.5:LRA=11:` +
-        'measured_I=-33.24:measured_TP=-8.51:measured_LRA=7.90:measured_thresh=-43.65:' +
+    expect(makeArgs('in.mp3', 'out.mp3', {}, QUIET, MONO, MEASURED).join(' ')).toBe(
+      `${INPUT} -progress pipe:1 -map 0:a:0 -map_metadata 0 -af highpass=f=70,${EVENED},` +
+        'loudnorm=I=-19:TP=-1.5:LRA=7:measured_I=-33.24:measured_TP=-8.51:measured_LRA=7.90:measured_thresh=-43.65:' +
         'offset=0.02:print_format=json,aresample=44100 -c:a libmp3lame -b:a 96k -ac 1 -ar 44100 ' +
         '-id3v2_version 3 -f mp3 out.mp3',
     )
   })
 
-  it('reduce noise and level where it’s needed, after the trim, in stereo too', () => {
-    const steps = { reduceNoise: true, level: true }
+  it('reduce noise where it’s needed, after the trim, in stereo too', () => {
+    const steps = { reduceNoise: true }
     const trim = { start: 65, end: 2900 }
     const stereo = { channels: 2, rate: 48000, kbps: 128 } as const
     const filters =
       '-af atrim=start=65:end=2900,asetpts=PTS-STARTPTS,highpass=f=70,afftdn=nr=12:nf=-50,' +
-      'dynaudnorm=f=500:g=31:p=0.9:m=8,loudnorm=I=-16:TP=-1.5:LRA=11:'
+      `${EVENED},loudnorm=I=-16:TP=-1.5:LRA=7:`
     expect(measureArgs('in.mp3', trim, steps, stereo).join(' ')).toContain(
       `${filters}print_format=json -f`,
     )
     const make = makeArgs('in.mp3', 'out.mp3', trim, steps, stereo, MEASURED).join(' ')
     expect(make).toContain(`${filters}measured_I=-33.24:`)
     expect(make).toContain(',aresample=48000 -c:a libmp3lame -b:a 128k -ac 2 -ar 48000 ')
-    // Each step on its own
-    expect(
-      measureArgs('in.mp3', {}, { reduceNoise: true, level: false }, MONO).join(' '),
-    ).toContain('-af highpass=f=70,afftdn=nr=12:nf=-50,loudnorm=')
-    expect(
-      measureArgs('in.mp3', {}, { reduceNoise: false, level: true }, MONO).join(' '),
-    ).toContain('-af highpass=f=70,dynaudnorm=f=500:g=31:p=0.9:m=8,loudnorm=')
   })
 
-  it('cut only the end asked for', () => {
+  it('cut only the end asked for, and nothing from the picture', () => {
     const filter = (trim: Parameters<typeof listenArgs>[1]) =>
       listenArgs('in.mp3', trim, 44100).find((arg) => arg.includes('ebur128'))
-    expect(filter({ start: 65.5 })).toMatch(/^atrim=start=65\.5,asetpts=PTS-STARTPTS,ebur128=/)
-    expect(filter({ end: 2900 })).toMatch(/^atrim=end=2900,asetpts=PTS-STARTPTS,ebur128=/)
-    expect(filter({})).toMatch(/^ebur128=/)
+    const cut = 'asetpts=PTS-STARTPTS,ebur128=framelog=quiet,anullsink;[whole]highpass=f=70,'
+    expect(filter({ start: 65.5 })).toContain(`[kept]atrim=start=65.5,${cut}`)
+    expect(filter({ end: 2900 })).toContain(`[kept]atrim=end=2900,${cut}`)
+    expect(filter({})).not.toContain('atrim')
   })
 })
 
@@ -151,7 +172,16 @@ describe('what FFmpeg says', () => {
     expect(parseWindowLine('anything else')).toEqual({})
   })
 
-  it('has the loudness and its range, in its closing summary', () => {
+  it('has how many seconds are done, once any are', () => {
+    expect(parseProgressLine('out_time_us=1250000')).toBe(1.25)
+    // The first of them, before any sound is out
+    expect(parseProgressLine('out_time_us=-25057')).toBeUndefined()
+    expect(parseProgressLine('out_time_us=N/A')).toBeUndefined()
+    expect(parseProgressLine('out_time_ms=1250000')).toBeUndefined()
+    expect(parseProgressLine('progress=continue')).toBeUndefined()
+  })
+
+  it('has the loudness, in its closing summary', () => {
     const said = `Input #0, mp3, from 'in.mp3':
 [Parsed_ebur128_0 @ 000001f2] Summary:
 
@@ -165,7 +195,7 @@ describe('what FFmpeg says', () => {
     LRA low:   -40.1 LUFS
     LRA high:  -33.1 LUFS
 `
-    expect(parseLoudness(said)).toEqual({ loudness: -35.5, range: 7 })
+    expect(parseLoudness(said)).toBe(-35.5)
     expect(() => parseLoudness('Conversion failed!')).toThrow('how loud')
   })
 

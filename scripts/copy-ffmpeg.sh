@@ -26,10 +26,10 @@ chmod +x "$ffmpeg"
 run() { "$ffmpeg" -hide_banner -nostdin -loglevel error "$@"; }
 trim='atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS'
 run -f lavfi -i anoisesrc=d=2:r=44100:a=0.1 \
-  -af "$trim,highpass=f=70,afftdn=nr=12:nf=-50,dynaudnorm=f=500:g=31:p=0.9:m=8,loudnorm=I=-19:TP=-1.5:LRA=11:print_format=json,aresample=44100" \
+  -af "$trim,highpass=f=70,afftdn=nr=12:nf=-50,dynaudnorm=f=500:g=31:p=0.9:m=8,acompressor=threshold=-28dB:ratio=3:attack=15:release=250:knee=6,loudnorm=I=-19:TP=-1.5:LRA=7:print_format=json,aresample=44100" \
   -c:a libmp3lame -b:a 96k -f mp3 "$tmp/check.mp3"
 run -format_whitelist mp3,mov -i "$tmp/check.mp3" \
-  -af "ebur128=framelog=quiet,asetnsamples=n=4410:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=-" \
+  -af "asplit[kept][whole];[kept]ebur128=framelog=quiet,anullsink;[whole]highpass=f=70,asetnsamples=n=4410:p=0,astats=metadata=1:reset=1:measure_perchannel=none:measure_overall=Peak_level,ametadata=mode=print:key=lavfi.astats.Overall.Peak_level:file=-" \
   -f null - > "$tmp/levels.txt"
 grep -q Peak_level "$tmp/levels.txt"
 echo "FFmpeg is at $ffmpeg"

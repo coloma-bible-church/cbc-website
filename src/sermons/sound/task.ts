@@ -1,4 +1,6 @@
-// The job that cleans up recordings, one each time the timer calls
+// The job that cleans up recordings, one each time the timer calls. A save that asks for a copy
+// starts the work itself (./hooks); the timer takes up what a restart cut short, tries again what
+// failed, and gets to the next in line.
 import type { TaskConfig } from 'payload'
 
 import { clearStuckJobs } from '@/bulletins/snapshot'

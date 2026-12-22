@@ -69,30 +69,39 @@ const MADE = {
   loudnessBefore: -33.2,
   loudnessAfter: -19.02,
   noiseReduced: true,
-  leveled: false,
 }
+const WAVEFORM = [0, 62, 70, 0]
 /** Makes the copy at once */
-const makeAtOnce: typeof makeCleanedCopy = async (_from, to) => {
+const makeAtOnce: typeof makeCleanedCopy = async (_from, to, _trim, { onWaveform } = {}) => {
+  onWaveform?.(WAVEFORM)
   writeFileSync(to, COPY)
   return MADE
 }
 /**
- * Makes the copy only when `finish` is called, so a test can do something meanwhile, once `started`.
- * Stops when told to, as FFmpeg does.
+ * Makes the copy only when `finish` is called, so a test can do something meanwhile, once `started`,
+ * such as `say` how far it is. Stops when told to, as FFmpeg does.
  */
 function makeSlowly() {
   let finish = () => {}
+  let say: NonNullable<Parameters<typeof makeCleanedCopy>[3]> = {}
   const started = new Promise<void>((nowRunning) => {
     make.mockImplementationOnce(
-      (from, to, trim, signal) =>
+      (from, to, trim, options = {}) =>
         new Promise((resolve, reject) => {
+          const { signal } = options
+          say = options
           finish = () => resolve(makeAtOnce(from, to, trim))
           signal?.addEventListener('abort', () => reject(signal.reason))
           nowRunning()
         }),
     )
   })
-  return { started, finish: () => finish() }
+  return {
+    started,
+    finish: () => finish(),
+    progress: (percent: number) => say.onProgress?.(percent),
+    waveform: (waveform: number[]) => say.onWaveform?.(waveform),
+  }
 }
 
 // Silent MP3 frames (MPEG 1 Layer III, 128 kbps, 44.1 kHz, mono): 417 bytes, about 26 ms each
@@ -140,14 +149,27 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const upload = (name = 'sermon.mp3', seconds = 40): Promise<SermonAudio> =>
+/** Saves as an editor does on the site, where the work starts once the save has been answered */
+const uploadOnSite = (name = 'sermon.mp3', seconds = 40): Promise<SermonAudio> =>
   payload.create({ collection: 'sermon-audio', data: {}, file: fileOf(name, seconds) })
+const setTrimOnSite = (id: number, sound: SermonAudio['sound']) =>
+  payload.update({ collection: 'sermon-audio', id, data: { sound } })
+
+/** Does something as a script does, outside a request, which leaves the work to the test */
+async function inScript<T>(act: () => Promise<T>): Promise<T> {
+  next.inRequest = false
+  try {
+    return await act()
+  } finally {
+    next.inRequest = true
+  }
+}
+const upload = (name?: string, seconds?: number) => inScript(() => uploadOnSite(name, seconds))
+const setTrim = (id: number, sound: SermonAudio['sound']) =>
+  inScript(() => setTrimOnSite(id, sound))
 
 const read = (id: number): Promise<SermonAudio> =>
   payload.findByID({ collection: 'sermon-audio', id, depth: 0 })
-
-const setTrim = (id: number, sound: SermonAudio['sound']) =>
-  payload.update({ collection: 'sermon-audio', id, data: { sound } })
 
 /** Sets what only the site sets, as if it had */
 const set = (id: number, data: Partial<SermonAudio>) =>
@@ -164,29 +186,45 @@ const SETTLED = {
   due: false,
   tries: 0,
   runningUntil: null,
+  progress: null,
   nextTryAt: null,
   error: null,
   leftover: null,
   leftoverUntil: null,
+  waveform: WAVEFORM,
 }
 
 /** Only the timer that renews a claim, so that a test can move it along */
 const fakeBeats = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
 
 describe('a save', () => {
-  it('asks for a copy of a new recording, which plays as it is until then', async () => {
-    const saved = await upload()
+  it('starts the copy of a new recording, which plays as it is until then', async () => {
+    const saved = await uploadOnSite()
     expect(saved).toMatchObject({
       duration: 40,
       sound: { startAt: null, endAt: null, useOriginal: false },
       cleaned: { file: null, url: null },
-      cleaning: { due: true, tries: 0, error: null },
+      cleaning: { due: true, tries: 0, error: null, progress: null, waveform: null },
     })
     const doc = await read(saved.id)
     expect(doc.cleaning).toMatchObject({ due: true, tries: 0, runningUntil: null })
     expect(fileInUse(doc)).toMatchObject({ url: doc.url, duration: 40, cleaned: false })
-    // Only the timer starts the work
+    // Only once the save has been answered
+    expect(make).not.toHaveBeenCalled()
+    revalidateTag.mockClear()
+    await runAfterResponse()
+    expect(fileInUse(await read(saved.id))).toMatchObject({
+      duration: MADE.duration,
+      cleaned: true,
+    })
+    expect(revalidateTag.mock.calls).toEqual([['sermons', { expire: 0 }]])
+  })
+
+  it('in a script or an import leaves the work to the timer', async () => {
+    const { id } = await upload()
+    expect((await read(id)).cleaning).toMatchObject({ due: true, tries: 0 })
     expect(next.waiting).toHaveLength(0)
+    expect(make).not.toHaveBeenCalled()
   })
 
   it('asks for a new one with a new trim, using the last one until then', async () => {
@@ -196,28 +234,38 @@ describe('a save', () => {
     expect(before.cleaning).toMatchObject(SETTLED)
 
     // Whatever became of earlier tries doesn't count against the new trim
-    await set(id, { cleaning: { tries: 3, nextTryAt: ago(-CLAIM), error: 'It took too long.' } })
-    const saved = await setTrim(id, { startAt: 5, endAt: 30 })
-    expect(saved.cleaning).toMatchObject({ due: true, tries: 0, nextTryAt: null, error: null })
+    await set(id, {
+      cleaning: { tries: 3, nextTryAt: ago(-CLAIM), error: 'It took too long.', progress: 40 },
+    })
+    // The picture is of the whole recording, so it stays
+    const asked = { ...SETTLED, due: true }
+    const saved = await setTrimOnSite(id, { startAt: 5, endAt: 30 })
+    expect(saved.cleaning).toMatchObject(asked)
     const doc = await read(id)
-    expect(doc.cleaning).toMatchObject({ due: true, tries: 0, nextTryAt: null, error: null })
+    expect(doc.cleaning).toMatchObject(asked)
     expect(doc.updatedAt).toBe(saved.updatedAt)
     expect(doc.cleaned).toEqual(before.cleaned)
     expect(fileInUse(doc).url).toBe(before.cleaned!.url)
 
     // Back to the trim the copy has, and there's nothing to do
-    await setTrim(id, { startAt: null, endAt: null })
+    expect(next.waiting).toHaveLength(1)
+    await setTrimOnSite(id, { startAt: null, endAt: null })
     expect((await read(id)).cleaning).toMatchObject({ due: false })
+    expect(next.waiting).toHaveLength(1)
+    make.mockClear()
+    await runAfterResponse()
+    expect(make).not.toHaveBeenCalled()
   })
 
   it('has nothing made for “Use the original”, which works at once, or anything else', async () => {
     const { id } = await upload()
     await cleanUpRecording(payload, id)
-    const doc = await setTrim(id, { useOriginal: true })
+    const doc = await setTrimOnSite(id, { useOriginal: true })
     expect((await read(id)).cleaning).toMatchObject(SETTLED)
     expect(fileInUse(doc)).toMatchObject({ url: doc.url, cleaned: false })
     await payload.update({ collection: 'sermon-audio', id, data: { notADuplicate: true } })
     expect((await read(id)).cleaning).toMatchObject(SETTLED)
+    expect(next.waiting).toHaveLength(0)
 
     // Nor for an older recording, which the batch does
     await set(id, { cleaning: { due: null }, cleaned: { file: null, madeFrom: null } })
@@ -225,7 +273,7 @@ describe('a save', () => {
     expect((await read(id)).cleaning?.due).toBeNull()
   })
 
-  it('that replaces the file clears the trim, the switch and the copy', async () => {
+  it('that replaces the file clears the trim, the switch, the copy and the picture', async () => {
     const { id } = await upload()
     await setTrim(id, { startAt: 5, endAt: 30, useOriginal: true })
     await cleanUpRecording(payload, id)
@@ -243,14 +291,17 @@ describe('a save', () => {
       duration: 50,
       sound: { startAt: null, endAt: null, useOriginal: false },
       cleaned: { file: null, url: null, filesize: null, duration: null, madeFrom: null },
-      cleaning: { due: true, tries: 0 },
+      cleaning: { due: true, tries: 0, waveform: null },
     }
     expect(saved).toMatchObject(cleared)
     expect(await read(id)).toMatchObject(cleared)
-    // Its old copy goes once the save has been answered
+    // Its old copy goes once the save has been answered, and the new one is made
     expect(stored(old)).toBe(true)
     await runAfterResponse()
-    expect(copies()).toEqual([])
+    const doc = await read(id)
+    expect(doc.cleaned!.madeFrom).toBe(soundKey(doc))
+    expect(copies()).toEqual([doc.cleaned!.file])
+    expect(copies()).not.toContain(old)
     expect(stored('better.mp3')).toBe(true)
   })
 
@@ -258,8 +309,7 @@ describe('a save', () => {
     const { id } = await upload()
     await cleanUpRecording(payload, id)
     const first = await read(id)
-    const copy = await payload.duplicate({ collection: 'sermon-audio', id })
-    await runAfterResponse()
+    const copy = await inScript(() => payload.duplicate({ collection: 'sermon-audio', id }))
     expect(await read(copy.id)).toMatchObject({
       cleaned: { file: null },
       cleaning: { due: true, leftover: null },
@@ -283,7 +333,7 @@ describe('a save', () => {
         body: JSON.stringify({
           sound: { startAt: 5 },
           cleaned: { file: 'sermon.mp3', filesize: 1 },
-          cleaning: { due: false, leftover: 'sermon.mp3', tries: 9 },
+          cleaning: { due: false, leftover: 'sermon.mp3', tries: 9, waveform: [1] },
         }),
       }),
     })
@@ -291,7 +341,7 @@ describe('a save', () => {
     const doc = await read(id)
     expect(doc.sound?.startAt).toBe(5)
     expect(doc.cleaned).toEqual(before.cleaned)
-    expect(doc.cleaning).toMatchObject({ due: true, leftover: null, tries: 0 })
+    expect(doc.cleaning).toMatchObject({ ...SETTLED, due: true })
   })
 })
 
@@ -333,7 +383,7 @@ describe('cleaning up a recording', () => {
     const claimed = await read(id)
     expect(Date.parse(claimed.cleaning!.runningUntil!)).toBeGreaterThan(Date.now())
     // Noted as if it will fail, and its file named before it's written
-    expect(claimed.cleaning).toMatchObject({ due: true, tries: 1 })
+    expect(claimed.cleaning).toMatchObject({ due: true, tries: 1, progress: null })
     expect(claimed.cleaning!.leftover).toMatch(/^cleaned\//)
     expect(await cleanUpRecording(payload, id)).toEqual({ result: 'busy' })
     slow.finish()
@@ -362,27 +412,41 @@ describe('cleaning up a recording', () => {
     expect(copies()).toEqual([doc.cleaned!.file])
   })
 
-  it('keeps its claim for as long as it takes', async () => {
+  it('keeps its claim for as long as it takes, and saves how far it is', async () => {
     const { id } = await upload()
+    // Left by a worker that was killed, and nothing to do with this one
+    await set(id, { cleaning: { progress: 80 } })
     const slow = makeSlowly()
     fakeBeats()
     const work = cleanUpRecording(payload, id)
     await slow.started
-    const until = async () => Date.parse((await read(id)).cleaning!.runningUntil!)
+    const cleaning = async () => (await read(id)).cleaning!
+    const until = async () => Date.parse((await cleaning()).runningUntil!)
+    expect((await cleaning()).progress).toBeNull()
+
+    // Its picture at once, as soon as there is one
     let last = await until()
-    for (let beat = 0; beat < 3; beat++) {
-      await vi.advanceTimersByTimeAsync(BEAT)
-      await vi.waitFor(async () => expect(await until()).toBeGreaterThan(last))
+    slow.waveform(WAVEFORM)
+    await vi.waitFor(async () => expect((await cleaning()).waveform).toEqual(WAVEFORM))
+    expect(await until()).toBeGreaterThan(last)
+
+    expect(BEAT).toBe(10_000)
+    for (const percent of [5, 31, 96]) {
       last = await until()
+      slow.progress(percent - 1)
+      slow.progress(percent)
+      await vi.advanceTimersByTimeAsync(BEAT)
+      await vi.waitFor(async () => expect((await cleaning()).progress).toBe(percent))
+      expect(await until()).toBeGreaterThan(last)
     }
     slow.finish()
     expect((await work).result).toBe('made')
-    expect((await read(id)).cleaning).toMatchObject(SETTLED)
+    expect(await cleaning()).toMatchObject(SETTLED)
   })
 
   // Each while a worker is making a copy of the recording as it was
   const changes: [string, (id: number) => Promise<unknown>][] = [
-    ['its trim changes', (id) => setTrim(id, { startAt: 5 })],
+    ['its trim changes', (id) => setTrimOnSite(id, { startAt: 5 })],
     [
       'its file is replaced',
       (id) =>
@@ -396,7 +460,7 @@ describe('cleaning up a recording', () => {
     ['it’s deleted', (id) => payload.delete({ collection: 'sermon-audio', id })],
   ]
 
-  it.each(changes)('stops within a minute when %s', async (_, change) => {
+  it.each(changes)('stops within seconds when %s', async (_, change) => {
     const { id } = await upload()
     const slow = makeSlowly()
     fakeBeats()
@@ -405,8 +469,27 @@ describe('cleaning up a recording', () => {
     await change(id)
     await vi.advanceTimersByTimeAsync(BEAT)
     expect(await work).toEqual({ result: 'changed' })
-    await runAfterResponse()
     expect(copies()).toEqual([])
+  })
+
+  it('begins again by itself when a save changes it meanwhile', async () => {
+    const { id } = await uploadOnSite()
+    const slow = makeSlowly()
+    fakeBeats()
+    const work = runAfterResponse()
+    await slow.started
+    await setTrimOnSite(id, { startAt: 5 })
+    // What that save started finds this still going, and leaves it to it
+    await next.waiting.shift()!()
+    expect(make).toHaveBeenCalledOnce()
+
+    await vi.advanceTimersByTimeAsync(BEAT)
+    await work
+    expect(make).toHaveBeenCalledTimes(2)
+    const doc = await read(id)
+    expect(doc.cleaned!.madeFrom).toBe(soundKey(doc))
+    expect(doc.cleaning).toMatchObject(SETTLED)
+    expect(copies()).toEqual([doc.cleaned!.file])
   })
 
   it.each(changes)(
@@ -417,7 +500,6 @@ describe('cleaning up a recording', () => {
       const work = cleanUpRecording(payload, id)
       await slow.started
       await change(id)
-      await runAfterResponse()
       slow.finish()
       expect(await work).toEqual({ result: 'changed' })
       expect(copies()).toEqual([])
@@ -427,6 +509,11 @@ describe('cleaning up a recording', () => {
         expect(cleaned?.file).toBeNull()
         expect(cleaning).toMatchObject({ due: true, tries: 0, runningUntil: null, nextTryAt: null })
       }
+      // Which the change itself started
+      await runAfterResponse()
+      const now = await payload.find({ collection: 'sermon-audio', depth: 0 })
+      expect(now.docs.map(({ cleaned }) => cleaned?.madeFrom)).toEqual(docs.map(soundKey))
+      expect(copies()).toEqual(now.docs.map(({ cleaned }) => cleaned?.file))
     },
   )
 
@@ -523,8 +610,12 @@ describe('a failure', () => {
     fakeBeats()
     const work = cleanUpRecording(payload, id)
     await slow.started
-    await vi.advanceTimersByTimeAsync(MOST_BEATS * BEAT)
+    slow.progress(50)
+    await vi.advanceTimersByTimeAsync(BEAT)
+    await vi.waitFor(async () => expect((await read(id)).cleaning!.progress).toBe(50))
+    await vi.advanceTimersByTimeAsync((MOST_BEATS - 1) * BEAT)
     expect(await work).toEqual({ result: 'failed', error: 'It took too long.' })
+    expect((await read(id)).cleaning).toMatchObject({ due: true, progress: null })
     expect(MOST_BEATS * BEAT).toBe(90 * 60_000)
   })
 
@@ -534,7 +625,14 @@ describe('a failure', () => {
     make.mockRejectedValueOnce(new Error('The connection dropped'))
     const before = await read(id)
     expect((await cleanUpRecording(payload, id, { keepFailure: false })).result).toBe('failed')
-    const asBefore = { due: null, tries: null, runningUntil: null, nextTryAt: null, error: null }
+    const asBefore = {
+      due: null,
+      tries: null,
+      runningUntil: null,
+      progress: null,
+      nextTryAt: null,
+      error: null,
+    }
     expect((await read(id)).cleaning).toMatchObject(asBefore)
     expect((await read(id)).updatedAt).toBe(before.updatedAt)
 

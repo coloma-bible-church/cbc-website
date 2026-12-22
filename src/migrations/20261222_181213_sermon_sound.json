@@ -5018,12 +5018,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "cleaned_leveled": {
-          "name": "cleaned_leveled",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": false
-        },
         "cleaning_due": {
           "name": "cleaning_due",
           "type": "boolean",
@@ -5033,6 +5027,12 @@
         "cleaning_running_until": {
           "name": "cleaning_running_until",
           "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cleaning_progress": {
+          "name": "cleaning_progress",
+          "type": "numeric",
           "primaryKey": false,
           "notNull": false
         },
@@ -5063,6 +5063,12 @@
         "cleaning_leftover_until": {
           "name": "cleaning_leftover_until",
           "type": "timestamp(3) with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cleaning_waveform": {
+          "name": "cleaning_waveform",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FfmpegError, ffmpegPath, runFfmpeg } from '@/sermons/sound/ffmpeg'
 import { listenTo, makeCleanedCopy, PlainError } from '@/sermons/sound/make'
+import { parseWindowLine } from '@/sermons/sound/recipe'
 
 // A few seconds each, but FFmpeg gives way to everything else, the other test files included
 vi.setConfig({ testTimeout: 300_000 })
@@ -46,11 +47,25 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     return at(name)
   }
 
+  /** How loud a file's loudest moment is from `start` to `end`, in seconds, as dB */
+  const loudest = async (file: string, start: number, end: number) => {
+    let peak = -Infinity
+    const filters =
+      `atrim=${start}:${end},astats=metadata=1:measure_perchannel=none:` +
+      'measure_overall=Peak_level,ametadata=mode=print:file=-'
+    await runFfmpeg(['-hide_banner', '-nostdin', '-i', file, '-af', filters, '-f', 'null', '-'], {
+      onLine: (line) => {
+        peak = parseWindowLine(line).peak ?? peak
+      },
+    })
+    return peak
+  }
+
   it('raises a quiet recording to -19 LUFS, as an MP3 like it', async () => {
     const from = await record('quiet.mp3')
     const before = readFileSync(from)
     const copy = await makeCleanedCopy(from, at('quiet-copy.mp3'), {})
-    expect(copy).toMatchObject({ duration: 20, noiseReduced: false, leveled: false })
+    expect(copy).toMatchObject({ duration: 20, noiseReduced: false })
     expect(copy.loudnessBefore).toBeLessThan(-30)
     expect(copy.loudnessAfter).toBeGreaterThan(-20)
     expect(copy.loudnessAfter).toBeLessThan(-18)
@@ -71,22 +86,67 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     expect(readFileSync(from).equals(before)).toBe(true)
   })
 
-  it('reduces noise only where the pauses are noisy, and levels only what swings widely', async () => {
+  it('reduces noise only where the pauses are noisy', async () => {
     const hissy = await listenTo(await record('hissy.mp3', { hiss: 0.004 }), {})
     expect(hissy.noiseFloor).toBeGreaterThan(-55)
-    expect(hissy.steps).toEqual({ reduceNoise: true, level: false })
+    expect(hissy.steps).toEqual({ reduceNoise: true })
+  })
 
-    // Forty-five seconds of murmuring, then as long at full voice
-    const uneven = await record('uneven.mp3', {
-      seconds: 90,
-      loud: 'if(lt(t,45),0.1,0.7)',
-      hiss: 0.002,
+  it('brings the quiet parts up, however even the recording is', async () => {
+    // Forty-five seconds of murmuring, then as long at full voice, 17 dB louder
+    const uneven = await record('uneven.mp3', { seconds: 90, loud: 'if(lt(t,45),0.1,0.7)' })
+    // Every fifth sentence said 10 dB more softly, which is too little to notice over the whole
+    const soft = await record('soft.mp3', {
+      seconds: 40,
+      loud: 'if(lt(mod(t,10),2),0.01,0.0316)',
     })
-    const copy = await makeCleanedCopy(uneven, at('uneven-copy.mp3'), {})
-    expect(copy).toMatchObject({ duration: 90, noiseReduced: true, leveled: true })
-    const [before, after] = [await listenTo(uneven, {}), await listenTo(at('uneven-copy.mp3'), {})]
-    expect(before.range).toBeGreaterThan(11)
-    expect(after.range).toBeLessThan(before.range - 5)
+    const apart = async (file: string, quiet: [number, number], loud: [number, number]) =>
+      (await loudest(file, ...loud)) - (await loudest(file, ...quiet))
+    await makeCleanedCopy(uneven, at('uneven-copy.mp3'), {})
+    expect(await apart(uneven, [10, 30], [60, 80])).toBeGreaterThan(16)
+    expect(await apart(at('uneven-copy.mp3'), [10, 30], [60, 80])).toBeLessThan(6)
+    await makeCleanedCopy(soft, at('soft-copy.mp3'), {})
+    expect(await apart(soft, [20, 22], [24, 28])).toBeGreaterThan(9)
+    expect(await apart(at('soft-copy.mp3'), [20, 22], [24, 28])).toBeLessThan(7)
+  })
+
+  it('says how far it is, and has the whole recording’s picture early on', async () => {
+    // Half of it silent, which the trim cuts off
+    const from = await record('halves.mp3', { seconds: 60, loud: 'gt(t,30)*0.3', hiss: 0 })
+    const said: (number | 'picture')[] = []
+    let waveform: number[] = []
+    const copy = await makeCleanedCopy(
+      from,
+      at('halves-copy.mp3'),
+      { start: 30 },
+      {
+        onProgress: (percent) => said.push(percent),
+        onWaveform: (picture) => {
+          waveform = picture
+          said.push('picture')
+        },
+      },
+    )
+    expect(copy.duration).toBe(30)
+
+    const early = said.indexOf('picture')
+    const percents = said.filter((each) => each !== 'picture')
+    expect(percents).toEqual([...percents].sort((a, b) => a - b))
+    expect(said.slice(0, early)).toContain(5)
+    expect(Math.max(...percents.slice(0, early))).toBe(5)
+    // Then each of the longer steps: the measuring ends at 45, or a little before on one this short
+    expect(percents.some((percent) => percent >= 40 && percent <= 45)).toBe(true)
+    expect(percents.at(-1)).toBe(100)
+
+    expect(waveform).toHaveLength(600)
+    expect(waveform.every((each) => Number.isInteger(each) && each >= 0 && each <= 100)).toBe(true)
+    expect(Math.max(...waveform.slice(0, 295))).toBe(0)
+    // Its tone is at about -10 dB, but for the pauses
+    expect(Math.max(...waveform.slice(305))).toBeGreaterThan(75)
+    // What's cut off counts for nothing else: the copy is as loud as the part it keeps
+    const kept = await listenTo(from, { start: 30 })
+    expect(kept.loudness).toBe(copy.loudnessBefore)
+    expect(kept.waveform).toEqual(waveform)
   })
 
   it('cuts the ends off where an editor says', async () => {
