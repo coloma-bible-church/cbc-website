@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs one of the scripts that work on the site's own data (import-sermons.ts, voiceprints.ts, set-speakers.ts,
-# regenerate-media-copies.ts) from your computer, on the staging site or the live one. It opens that site's
+# Runs one of the scripts that work on the site's own data (import-sermons.ts, clean-up-recordings.ts, voiceprints.ts,
+# set-speakers.ts, regenerate-media-copies.ts) from your computer, on the staging site or the live one. It opens that site's
 # database to your computer, gives the script the site's database and storage, and closes the database again,
 # also when the script fails or you stop it with Ctrl+C.
 #
