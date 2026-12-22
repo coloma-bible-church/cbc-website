@@ -4,6 +4,9 @@ import {
   type CollectionBeforeDeleteHook,
   type CollectionBeforeValidateHook,
   type CollectionConfig,
+  type Field,
+  type FieldAccess,
+  type GroupField,
 } from 'payload'
 
 import path from 'path'
@@ -16,6 +19,8 @@ import type { SermonAudio as SermonAudioDoc } from '../payload-types'
 import { audioDurationFromUrl } from '../sermons/audioDuration'
 import { recordingPublicId } from '../sermons/audioPublicId'
 import { findDuplicateRecording } from '../sermons/duplicates'
+import { askForCleanUp, forgetCleanedFiles } from '../sermons/sound/hooks'
+import { cleanedFileURL } from '../sermons/sound/store'
 import { storedFileURL } from '../sermons/urls'
 import { forgetVoiceprints } from '../sermons/voice/recordings'
 import { MENU_GROUPS } from '../utilities/adminMenu'
@@ -114,6 +119,75 @@ const forgetTwin: CollectionBeforeDeleteHook = async ({ id, req }) => {
   })
 }
 
+// Fields only the website sets, straight in the database; from the admin or the REST API, a value
+// sent is ignored
+const siteOnly: FieldAccess = () => false
+
+const hidden = {
+  hidden: true,
+  disableBulkEdit: true,
+  disableListColumn: true,
+  disableListFilter: true,
+} as const
+
+/** A group of fields only the website sets, which the admin never shows as fields */
+const siteGroup = (name: string, fields: Field[]): GroupField => ({
+  name,
+  type: 'group',
+  access: { create: siteOnly, update: siteOnly },
+  admin: hidden,
+  // On each too: the list offers a group's fields as filters by themselves
+  fields: fields.map((field) => ({ ...field, admin: hidden }) as Field),
+})
+
+/**
+ * The cleaned-up copy the website made of the recording (src/sermons/sound), which it plays in
+ * place of the original unless an editor chose that: src/sermons/sound/inUse.ts says which is in
+ * use. All of it is written at once, when a copy is ready.
+ */
+const CLEANED = siteGroup('cleaned', [
+  // Its name in the container: cleaned/<random id>.mp3
+  { name: 'file', type: 'text' },
+  {
+    name: 'url',
+    type: 'text',
+    virtual: true,
+    hooks: { afterRead: [({ siblingData }) => cleanedFileURL(siblingData?.file)] },
+  },
+  // Bytes, and whole seconds, read from the finished file
+  { name: 'filesize', type: 'number' },
+  { name: 'duration', type: 'number' },
+  // What it was made from (soundKey): it's out of date once that's no longer the same
+  { name: 'madeFrom', type: 'text' },
+  // LUFS
+  { name: 'loudnessBefore', type: 'number' },
+  { name: 'loudnessAfter', type: 'number' },
+  // Which of the optional steps ran
+  { name: 'noiseReduced', type: 'checkbox' },
+  { name: 'leveled', type: 'checkbox' },
+])
+
+/**
+ * Where making the copy is up to (src/sermons/sound/cleanUp.ts). There's no "running" to get stuck:
+ * whoever is working on it holds it until a time that soon passes.
+ */
+const CLEANING = siteGroup('cleaning', [
+  // A copy needs making
+  { name: 'due', type: 'checkbox' },
+  // Someone is working on it until then, unless they push it forward
+  { name: 'runningUntil', type: 'date' },
+  // Since the last that worked, or the last change
+  { name: 'tries', type: 'number' },
+  // Not before this
+  { name: 'nextTryAt', type: 'date' },
+  // Why the last try failed, in plain words
+  { name: 'error', type: 'text' },
+  // A file in storage that isn't in use, one being written or one just replaced, and when it may be
+  // deleted
+  { name: 'leftover', type: 'text' },
+  { name: 'leftoverUntil', type: 'date' },
+])
+
 export const SermonAudio: CollectionConfig<'sermon-audio'> = {
   slug: 'sermon-audio',
   labels: {
@@ -162,6 +236,52 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
         components: { Cell: '@/components/DurationCell#DurationCell' },
       },
     },
+    {
+      // What an editor chooses for the cleaned-up copy. A new file empties it (askForCleanUp).
+      name: 'sound',
+      label: 'Sound',
+      type: 'group',
+      fields: [
+        {
+          name: 'startAt',
+          label: 'Start at',
+          type: 'number',
+          min: 0,
+          admin: {
+            // One recording's times are no use to another
+            disableBulkEdit: true,
+            description:
+              'Optional. Where the cleaned-up copy starts, such as 1:05. Leave it empty to start ' +
+              'at the beginning.',
+          },
+        },
+        {
+          name: 'endAt',
+          label: 'End at',
+          type: 'number',
+          min: 0,
+          admin: {
+            disableBulkEdit: true,
+            description:
+              'Optional. Where the cleaned-up copy ends, such as 48:20. Leave it empty to keep ' +
+              'the end.',
+          },
+        },
+        {
+          name: 'useOriginal',
+          label: 'Use the original',
+          type: 'checkbox',
+          defaultValue: false,
+          admin: {
+            description:
+              'Tick this if the cleaned-up copy sounds worse. The website, the download and the ' +
+              'podcast then use the original, whole.',
+          },
+        },
+      ],
+    },
+    CLEANED,
+    CLEANING,
     {
       name: 'possibleDuplicateOf',
       label: 'Possible duplicate of',
@@ -280,16 +400,16 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
     beforeOperation: [capPublicReads()],
     beforeValidate: [onlyAudioFiles],
     // A new file gets a new address, so cached pages and the feed must pick it up
-    afterChange: [setDuration, forgetVoices, revalidateSermonLists],
+    afterChange: [setDuration, forgetVoices, askForCleanUp, revalidateSermonLists],
     beforeDelete: [keepWhatSermonsUse('audio', 'recording'), forgetTwin, forgetVoicesOfDeleted],
-    afterDelete: [revalidateSermonLists],
+    afterDelete: [revalidateSermonLists, forgetCleanedFiles],
   },
   upload: {
     mimeTypes: AUDIO_TYPES,
     // Lets the browser upload straight to Azure (recordings are 30–90 MB, more than the server
     // accepts). Payload still checks the declared type against mimeTypes.
     allowRestrictedFileTypes: true,
-    // Local development without Azure keeps files here
+    // Local development without Azure keeps files here, and the cleaned-up copies in its cleaned/
     staticDir: path.resolve(dirname, '../../public/sermon-audio'),
   },
 }

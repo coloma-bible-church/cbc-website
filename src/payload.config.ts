@@ -38,6 +38,7 @@ import { SiteSettings } from './SiteSettings/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
+import { cleanUpRecordingTask } from './sermons/sound/task'
 import { getServerSideURL } from './utilities/getURL'
 import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
 import { SITE_NAME } from './utilities/siteName'
@@ -349,14 +350,16 @@ export default buildConfig({
         return authHeader === `Bearer ${secret}`
       },
     },
-    // Scheduled publishing adds its own task. The snapshot's, the previews' and the calendar
-    // refresh's schedules make each call to /api/payload-jobs/run (every 5 minutes, from the Logic
-    // App) queue them; see src/bulletins/snapshot.ts, src/bulletins/preview/backfill.ts and
-    // src/google/refreshCalendar.ts. The Pages tidy runs daily (src/collections/Pages/tidyEmptyDrafts.ts).
+    // Scheduled publishing adds its own task. The snapshot's, the previews', the calendar refresh's
+    // and the recordings' clean-up's schedules make each call to /api/payload-jobs/run (every 5
+    // minutes, from the Logic App) queue them; see src/bulletins/snapshot.ts,
+    // src/bulletins/preview/backfill.ts, src/google/refreshCalendar.ts and src/sermons/sound/task.ts.
+    // The Pages tidy runs daily (src/collections/Pages/tidyEmptyDrafts.ts).
     tasks: [
       snapshotBulletinTask,
       bulletinPreviewsTask,
       refreshCalendarTask,
+      cleanUpRecordingTask,
       tidyEmptyPageDraftsTask,
     ],
   },

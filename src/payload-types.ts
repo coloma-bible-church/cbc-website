@@ -149,6 +149,7 @@ export interface Config {
       snapshotBulletin: TaskSnapshotBulletin;
       bulletinPreviews: TaskBulletinPreviews;
       refreshCalendar: TaskRefreshCalendar;
+      cleanUpRecording: TaskCleanUpRecording;
       tidyEmptyPageDrafts: TaskTidyEmptyPageDrafts;
       schedulePublish: TaskSchedulePublish;
       inline: {
@@ -776,6 +777,40 @@ export interface SermonAudio {
    * Length in seconds, read from the file after it uploads
    */
   duration?: number | null;
+  sound?: {
+    /**
+     * Optional. Where the cleaned-up copy starts, such as 1:05. Leave it empty to start at the beginning.
+     */
+    startAt?: number | null;
+    /**
+     * Optional. Where the cleaned-up copy ends, such as 48:20. Leave it empty to keep the end.
+     */
+    endAt?: number | null;
+    /**
+     * Tick this if the cleaned-up copy sounds worse. The website, the download and the podcast then use the original, whole.
+     */
+    useOriginal?: boolean | null;
+  };
+  cleaned?: {
+    file?: string | null;
+    url?: string | null;
+    filesize?: number | null;
+    duration?: number | null;
+    madeFrom?: string | null;
+    loudnessBefore?: number | null;
+    loudnessAfter?: number | null;
+    noiseReduced?: boolean | null;
+    leveled?: boolean | null;
+  };
+  cleaning?: {
+    due?: boolean | null;
+    runningUntil?: string | null;
+    tries?: number | null;
+    nextTryAt?: string | null;
+    error?: string | null;
+    leftover?: string | null;
+    leftoverUntil?: string | null;
+  };
   /**
    * Another recording uploaded within a week of this one, of almost the same length and size: maybe the same sermon uploaded twice. If so, keep one, and delete the other once no sermon uses it. If not, tick Not a duplicate.
    */
@@ -1160,6 +1195,7 @@ export interface PayloadJob {
           | 'snapshotBulletin'
           | 'bulletinPreviews'
           | 'refreshCalendar'
+          | 'cleanUpRecording'
           | 'tidyEmptyPageDrafts'
           | 'schedulePublish';
         taskID: string;
@@ -1200,6 +1236,7 @@ export interface PayloadJob {
         | 'snapshotBulletin'
         | 'bulletinPreviews'
         | 'refreshCalendar'
+        | 'cleanUpRecording'
         | 'tidyEmptyPageDrafts'
         | 'schedulePublish'
       )
@@ -1644,6 +1681,37 @@ export interface SeriesSelect<T extends boolean = true> {
  */
 export interface SermonAudioSelect<T extends boolean = true> {
   duration?: T;
+  sound?:
+    | T
+    | {
+        startAt?: T;
+        endAt?: T;
+        useOriginal?: T;
+      };
+  cleaned?:
+    | T
+    | {
+        file?: T;
+        url?: T;
+        filesize?: T;
+        duration?: T;
+        madeFrom?: T;
+        loudnessBefore?: T;
+        loudnessAfter?: T;
+        noiseReduced?: T;
+        leveled?: T;
+      };
+  cleaning?:
+    | T
+    | {
+        due?: T;
+        runningUntil?: T;
+        tries?: T;
+        nextTryAt?: T;
+        error?: T;
+        leftover?: T;
+        leftoverUntil?: T;
+      };
   possibleDuplicateOf?: T;
   notADuplicate?: T;
   speakerConfirmed?:
@@ -2612,6 +2680,14 @@ export interface TaskRefreshCalendar {
   output: {
     result?: string | null;
   };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "TaskCleanUpRecording".
+ */
+export interface TaskCleanUpRecording {
+  input?: unknown;
+  output?: unknown;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
