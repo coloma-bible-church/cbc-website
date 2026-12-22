@@ -7,6 +7,7 @@ import { Label } from '@/components/ui/label'
 import { BOOKS, type BookCode } from '@/sermons/bible'
 import { sermonListPath, type SermonFacets, type SermonQuery } from '@/sermons/queries'
 import { SERVICES } from '@/sermons/services'
+import { SEARCH_HINT } from '@/utilities/searchHint'
 import { curlyQuotes } from '@/utilities/typography'
 import { cn } from '@/utilities/ui'
 import { FilterPanel } from './FilterPanel'
@@ -106,7 +107,7 @@ export const SermonFilters: React.FC<{ facets: SermonFacets; query: SermonQuery 
             id="sermon-q"
             maxLength={100}
             name="q"
-            placeholder="Title, Topic or Keyword (e.g. John 3:16)"
+            placeholder={SEARCH_HINT}
             type="search"
           />
         </div>

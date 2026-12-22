@@ -300,6 +300,17 @@ describe('old-site records', () => {
     expect(updated.searchText).toContain('Pat Example')
   })
 
+  it('show their json fields without the code editor, which loads from another website', () => {
+    const { fields } = payload.config.collections.find(({ slug }) => slug === 'old-site-records')!
+    const json = fields.filter((field) => field.type === 'json')
+    expect(json).toHaveLength(2)
+    for (const field of json) {
+      expect(field.admin?.components?.Field, field.name).toBe(
+        '@/collections/OldSiteData#OldSiteData',
+      )
+    }
+  })
+
   it('are read-only in the admin, and hidden from everyone else', async () => {
     await expect(
       payload.create({

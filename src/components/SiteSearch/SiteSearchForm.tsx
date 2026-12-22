@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SearchForm } from '@/components/Sermons/SearchForm'
+import { SEARCH_HINT } from '@/utilities/searchHint'
 
 /**
  * The site search box. A plain GET form that searches when sent rather than as each word is typed:
@@ -13,7 +14,7 @@ import { SearchForm } from '@/components/Sermons/SearchForm'
  * It looks like the sermon search's box and Search button: 44px tall on a phone, with 16px words
  * until lg (Input's own) so a phone doesn't zoom in on it. On a desktop the box is 30px, to match
  * its button beside it (the sermon search's box is 28px). On a phone the button goes under the
- * box, which leaves the box room for its hint.
+ * box, which leaves the box the whole width; its hint (SEARCH_HINT) is short enough for 320px.
  */
 export const SiteSearchForm: React.FC<{ q?: string }> = ({ q }) => (
   <SearchForm
@@ -35,7 +36,7 @@ export const SiteSearchForm: React.FC<{ q?: string }> = ({ q }) => (
         id="search"
         maxLength={100}
         name="q"
-        placeholder="Topic, name or passage, e.g. John 3:16"
+        placeholder={SEARCH_HINT}
         required
         type="search"
       />

@@ -130,8 +130,10 @@ export const SermonGroup: React.FC<{
           // Nothing at all without either, so the heading has no gap under it
           subtitle || description ? (
             <>
-              {subtitle && <p className="text-body">{subtitle}</p>}
-              {description && <p className="text-body-sm whitespace-pre-line">{description}</p>}
+              {subtitle && <p className="text-body">{curlyQuotes(subtitle)}</p>}
+              {description && (
+                <p className="text-body-sm whitespace-pre-line">{curlyQuotes(description)}</p>
+              )}
             </>
           ) : undefined
         }

@@ -23,6 +23,7 @@ Useful scripts:
 | ------------------------- | ----------------------------------------------------------------------------------------------- |
 | `pnpm dev`                | Start the development server                                                                    |
 | `pnpm lint`               | Run ESLint                                                                                      |
+| `pnpm lint:spelling`      | Check that everything is in American English                                                    |
 | `pnpm build:ci`           | Production build without a database (what CI runs)                                              |
 | `pnpm test:int`           | Run the tests, each file on a throwaway SQLite database, or PostgreSQL with `TEST_DATABASE_URL` |
 | `pnpm generate:types`     | Regenerate `src/payload-types.ts` after changing a schema                                       |
@@ -32,7 +33,7 @@ Useful scripts:
 
 Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-1. **checks**: Bicep lint, ESLint, Prettier, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Alongside it, **Tests on PostgreSQL** runs the same tests on a throwaway PostgreSQL 17, checks that [`src/migrations`](src/migrations) matches the code and runs those migrations on an empty database (see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables)). Pull requests run only these two jobs.
+1. **checks**: Bicep lint, ESLint, American spelling (`pnpm lint:spelling`), Prettier, that the generated files (`src/payload-types.ts` and the admin import map) are up to date, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Alongside it, **Tests on PostgreSQL** runs the same tests on a throwaway PostgreSQL 17, checks that [`src/migrations`](src/migrations) matches the code and runs those migrations on an empty database (see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables)). Pull requests run only these two jobs.
 2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US), `main.bicep` has:
    - App Service (Linux, B1) running the Node.js app
    - Azure Database for PostgreSQL flexible server (Burstable B1ms, PostgreSQL 17, 32 GiB, about $18 a month), the site's database (see [PostgreSQL](docs/OPERATIONS.md#postgresql))
@@ -64,5 +65,3 @@ Changing `PAYLOAD_SECRET` signs every editor out. Rotate it if it may have leake
 See [`docs/OPERATIONS.md`](docs/OPERATIONS.md) for rolling back, alerts, logs, restoring from backups, and what to do if the site is hacked. To report a security problem, see [`SECURITY.md`](SECURITY.md).
 
 Sermons are at `/sermons`, with search by title, speaker, series, Bible passage and date, and a podcast feed at `/podcast.xml`. See [Sermons in `docs/OPERATIONS.md`](docs/OPERATIONS.md#sermons) for adding them, the podcast and importing the old archive.
-
-The site moved from Cosmos DB for MongoDB to PostgreSQL on 2026-11-03. Cosmos DB's old nightly dumps stay in the backup account (daily ones 121 days, monthly ones 3 years), in the `database` container under `daily/` and `monthly/`, ending in `.archive.gz`.

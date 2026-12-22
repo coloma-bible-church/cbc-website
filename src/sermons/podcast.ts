@@ -178,7 +178,7 @@ export const newEpisodeGuid: FieldHook = ({ value, operation, siblingData }) =>
 /** The sermon's description, or one made from its details (Spotify requires a description) */
 export function episodeDescription(episode: PodcastEpisode, config: PodcastConfig): string {
   const description = episode.description?.trim()
-  if (description) return description
+  if (description) return curlyQuotes(description)
   const kind = episode.service === 'sunday-school' ? 'A Sunday School lesson' : 'A sermon'
   const details = [
     episode.passageLabel && ` on ${episode.passageLabel}`,

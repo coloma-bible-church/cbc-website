@@ -210,7 +210,7 @@ export interface Page {
    */
   generateSlug?: boolean | null;
   /**
-   * The end of the page’s web address: “missions” puts it at /missions. Made from the title until you change it. Once the page is published and linked, changing this breaks links to the old address.
+   * The end of the page’s web address: “missions” puts it at /missions. Made from the title until you change it. Changing it later breaks links to the old address.
    */
   slug: string;
   updatedAt: string;
@@ -460,7 +460,7 @@ export interface PhotoRowsBlock {
   rows: {
     heading: string;
     /**
-     * Optional. A short line under the heading, like a role. For a regular service, leave it empty and link to the About page’s Services, whose times follow the church’s Google Calendar.
+     * Optional. A short line under the heading, like a role. For a regular service, leave the time out, and add an Invitation section with a button to /about#services, where the times follow the church’s Google Calendar.
      */
     detail?: string | null;
     /**
@@ -697,7 +697,7 @@ export interface Sermon {
    */
   generateSlug?: boolean | null;
   /**
-   * The end of the sermon’s web address: “2026-12-06-grace-alone” puts it at /sermons/2026-12-06-grace-alone. Made from the date and title when it’s first saved, with the service added if another sermon has the same date and title.
+   * The end of the sermon’s web address: “2026-12-06-grace-alone” puts it at /sermons/2026-12-06-grace-alone. Made from the date and title when it’s first saved, with the service added if another sermon has the same date and title. Changing it later breaks links to the old address.
    */
   slug: string;
   updatedAt: string;
@@ -719,7 +719,7 @@ export interface Speaker {
    */
   role?: string | null;
   /**
-   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
+   * Optional. Shown round beside their name on their page (under it on phones). A square photo of their face works best. Set its Alt text (its description for people who can’t see it) and focal point as you upload it. To change them later, use Media, which needs the Pages role.
    */
   photo?: (number | null) | Media;
   /**
@@ -731,7 +731,7 @@ export interface Speaker {
    */
   generateSlug?: boolean | null;
   /**
-   * The end of their page’s web address: “john-smith” puts it at /sermons/speakers/john-smith. Made from the name when they’re first saved.
+   * The end of their page’s web address: “john-smith” puts it at /sermons/speakers/john-smith. Made from the name when they’re first saved. Changing it later breaks links to the old address.
    */
   slug: string;
   updatedAt: string;
@@ -752,7 +752,7 @@ export interface Series {
    */
   description?: string | null;
   /**
-   * Optional. Shown beside the series’ title on its page (under it on phones), cropped to 16 wide by 9 tall. Its description for people who can’t see it is the photo’s Alt text in Media. The site keeps the photo’s focal point in view; set it in Media under Edit Image.
+   * Optional. Shown beside the series’ title on its page (under it on phones), cropped to 16 wide by 9 tall. Set its Alt text (its description for people who can’t see it) and focal point as you upload it. To change them later, use Media, which needs the Pages role.
    */
   image?: (number | null) | Media;
   /**
@@ -760,7 +760,7 @@ export interface Series {
    */
   generateSlug?: boolean | null;
   /**
-   * The end of the series’ web address: “romans” puts it at /sermons/series/romans. Made from the title when it’s first saved.
+   * The end of the series’ web address: “romans” puts it at /sermons/series/romans. Made from the title when it’s first saved. Changing it later breaks links to the old address.
    */
   slug: string;
   updatedAt: string;
@@ -2239,7 +2239,7 @@ export interface Header {
   createdAt?: string | null;
 }
 /**
- * The church’s address, phone number and email address, which the footer on every page and the Contact page show. Service times aren’t here: they come from the church’s Google Calendar (see About page > Services). Saving changes the website at once.
+ * The church’s address and phone number, shown at the bottom of every page and on the Contact page, and its email address, shown on the Contact page. Service times aren’t here: they come from the church’s Google Calendar (see About page > Services). Saving changes the website at once.
  *
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "site-settings".

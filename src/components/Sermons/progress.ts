@@ -2,6 +2,8 @@
 // button and the time left say about it. Nothing here touches the page; the player (./player.ts)
 // keeps the state and saves it.
 
+import { formatMinutes } from '@/utilities/format'
+
 /** Where a sermon stands for this visitor */
 export type Status =
   /** Never started, or not remembered */
@@ -173,10 +175,7 @@ export const positionText = (position: number, duration: number) =>
   `${clock(position)} of ${clock(duration)}`
 
 /** "18 min", "1 hr 5 min": what's left, never less than a minute */
-function minutesLeft(seconds: number): string {
-  const minutes = Math.max(1, Math.floor(seconds / 60))
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} hr ${minutes % 60} min`
-}
+const minutesLeft = (seconds: number) => formatMinutes(Math.max(1, Math.floor(seconds / 60)))
 
 /**
  * The time left, as a card's details say it: "18:42 left" while it plays or is paused partway,

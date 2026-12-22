@@ -1,5 +1,6 @@
 import { WidePhotoWarning as WidePhotoWarning_8ef850bf42c8360fd47ae436fb6794bb } from '@/fields/FieldWarning'
 import { SectionRowLabel as SectionRowLabel_6f3378bf066ba9e33baa7808486dc0a4 } from '@/blocks/RowLabel'
+import { MissingPageWarning as MissingPageWarning_8ef850bf42c8360fd47ae436fb6794bb } from '@/fields/FieldWarning'
 import { RowLabel as RowLabel_d4655109717a6f5707cd0a6520a4fd9e } from '@/components/RowLabel'
 import { RscEntryLexicalCell as RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
 import { RscEntryLexicalField as RscEntryLexicalField_44fe37237e0ebf4470c9990d8cb7b07e } from '@payloadcms/richtext-lexical/rsc'
@@ -33,7 +34,9 @@ import { RolesField as RolesField_cff234370a1e3c9052169ea17dd1d3e8 } from '@/col
 import { ChangesByPerson as ChangesByPerson_17a211b986abcefd024d3498382714dd } from '@/activity/HistoryLink'
 import { ItemLink as ItemLink_1003a155e7aa49053edc1f71dbd1ebc8 } from '@/activity/ItemLink'
 import { ChangedFieldsCell as ChangedFieldsCell_482a29b6cdc854108560daaeb4f73b17 } from '@/activity/ChangedFieldsCell'
+import { OldSiteData as OldSiteData_81470208e4f812d3ed94999311295786 } from '@/collections/OldSiteData'
 import { FolderTypeField as FolderTypeField_2b8867833a34864a02ddf429b0728a40 } from '@payloadcms/next/client'
+import { FixedPageNote as FixedPageNote_8c3d5dd742cb1bca4743af3033a8cc68 } from '@/components/FixedPageNote'
 import { CalendarServiceField as CalendarServiceField_ae91600c13ae962f7e37357b080df37d } from '@/AboutPage/CalendarServiceAdmin'
 import { CalendarServiceDiff as CalendarServiceDiff_ae91600c13ae962f7e37357b080df37d } from '@/AboutPage/CalendarServiceAdmin'
 import { CalendarServiceRowLabel as CalendarServiceRowLabel_ae91600c13ae962f7e37357b080df37d } from '@/AboutPage/CalendarServiceAdmin'
@@ -52,6 +55,7 @@ import { AzureClientUploadHandler as AzureClientUploadHandler_635fb302eaf52f6bac
 export const importMap = {
   '@/fields/FieldWarning#WidePhotoWarning': WidePhotoWarning_8ef850bf42c8360fd47ae436fb6794bb,
   '@/blocks/RowLabel#SectionRowLabel': SectionRowLabel_6f3378bf066ba9e33baa7808486dc0a4,
+  '@/fields/FieldWarning#MissingPageWarning': MissingPageWarning_8ef850bf42c8360fd47ae436fb6794bb,
   '@/components/RowLabel#RowLabel': RowLabel_d4655109717a6f5707cd0a6520a4fd9e,
   '@payloadcms/richtext-lexical/rsc#RscEntryLexicalCell':
     RscEntryLexicalCell_44fe37237e0ebf4470c9990d8cb7b07e,
@@ -105,7 +109,9 @@ export const importMap = {
   '@/activity/ItemLink#ItemLink': ItemLink_1003a155e7aa49053edc1f71dbd1ebc8,
   '@/activity/ChangedFieldsCell#ChangedFieldsCell':
     ChangedFieldsCell_482a29b6cdc854108560daaeb4f73b17,
+  '@/collections/OldSiteData#OldSiteData': OldSiteData_81470208e4f812d3ed94999311295786,
   '@payloadcms/next/client#FolderTypeField': FolderTypeField_2b8867833a34864a02ddf429b0728a40,
+  '@/components/FixedPageNote#FixedPageNote': FixedPageNote_8c3d5dd742cb1bca4743af3033a8cc68,
   '@/AboutPage/CalendarServiceAdmin#CalendarServiceField':
     CalendarServiceField_ae91600c13ae962f7e37357b080df37d,
   '@/AboutPage/CalendarServiceAdmin#CalendarServiceDiff':

@@ -60,6 +60,8 @@ describe('what a sermon card says about the time left', () => {
   it('says the minutes left for a sermon started before (the card adds Resume)', () => {
     expect(timeLeft(at('started', 378, 1500))).toBe('18 min left')
     expect(timeLeft(at('started', 600, 4500))).toBe('1 hr 5 min left')
+    // A whole hour has no "0 min"
+    expect(timeLeft(at('started', 900, 4500))).toBe('1 hr left')
     // Never "0 min"
     expect(timeLeft(at('started', 1440, 1500))).toBe('1 min left')
   })
