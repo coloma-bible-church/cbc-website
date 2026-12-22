@@ -34,9 +34,7 @@ const validatePageSlug: TextFieldSingleValidation = (value, options) => {
 const pageAddress = addressSlug({
   whose: 'the page’s',
   example: { slug: 'missions', path: '/missions' },
-  madeFrom:
-    'Made from the title until you change it. Once the page is published and linked, changing ' +
-    'this breaks links to the old address.',
+  madeFrom: 'Made from the title until you change it.',
 })
 
 const withSlugCheck = (field: Field): Field =>

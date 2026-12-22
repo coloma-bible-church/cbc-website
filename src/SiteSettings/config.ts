@@ -44,9 +44,10 @@ export const SiteSettings: GlobalConfig = {
     group: MENU_GROUPS.website,
     // Site settings has no drafts: a save is live at once
     description:
-      'The church’s address, phone number and email address, which the footer on every page and ' +
-      'the Contact page show. Service times aren’t here: they come from the church’s Google ' +
-      'Calendar (see About page > Services). Saving changes the website at once.',
+      'The church’s address and phone number, shown at the bottom of every page and on the ' +
+      'Contact page, and its email address, shown on the Contact page. Service times aren’t ' +
+      'here: they come from the church’s Google Calendar (see About page > Services). Saving ' +
+      'changes the website at once.',
   },
   access: {
     read: () => true,

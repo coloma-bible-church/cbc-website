@@ -55,7 +55,7 @@ export const Series: CollectionConfig<'series'> = {
     photo({
       name: 'image',
       label: 'Image',
-      cropped: true,
+      sermonsRole: true,
       description:
         'Optional. Shown beside the series’ title on its page (under it on phones), cropped to ' +
         '16 wide by 9 tall.',

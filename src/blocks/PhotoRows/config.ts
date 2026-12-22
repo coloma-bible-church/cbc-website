@@ -49,8 +49,8 @@ export const PhotoRows: Block = {
           admin: {
             description:
               'Optional. A short line under the heading, like a role. For a regular service, ' +
-              'leave it empty and link to the About page’s Services, whose times follow the ' +
-              'church’s Google Calendar.',
+              'leave the time out, and add an Invitation section with a button to ' +
+              '/about#services, where the times follow the church’s Google Calendar.',
           },
         },
         {

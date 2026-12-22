@@ -22,9 +22,10 @@ describe('Site settings in the admin', () => {
   // The service times come from the church's Google Calendar (src/google/weeklyServices.ts)
   it('says what it holds, and that the service times aren’t here', () => {
     expect(SiteSettings.admin?.description).toBe(
-      'The church’s address, phone number and email address, which the footer on every page and ' +
-        'the Contact page show. Service times aren’t here: they come from the church’s Google ' +
-        'Calendar (see About page > Services). Saving changes the website at once.',
+      'The church’s address and phone number, shown at the bottom of every page and on the ' +
+        'Contact page, and its email address, shown on the Contact page. Service times aren’t ' +
+        'here: they come from the church’s Google Calendar (see About page > Services). Saving ' +
+        'changes the website at once.',
     )
   })
 
@@ -34,8 +35,8 @@ describe('Site settings in the admin', () => {
     expect(String(SiteSettings.admin?.description)).toMatch(/Saving changes the website at once\.$/)
   })
 
-  // They come from the church's Google Calendar now: the table stays in the database until a later
-  // release drops it (src/migrations/20261219_221957_retire_site_service_times.ts)
+  // They come from the church's Google Calendar now, and their old table is gone from the database
+  // (src/migrations/20261219_232234_drop_leftover_columns.ts)
   it('no longer has service times', () => {
     expect(SiteSettings.fields.map((f) => ('name' in f ? f.name : f.type))).toEqual([
       'address',
