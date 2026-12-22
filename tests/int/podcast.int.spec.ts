@@ -945,7 +945,9 @@ describe('with the database', () => {
         expect(doc.url).toBe(`/api/sermon-audio/file/${encodeURIComponent(name)}`)
         expect(storedFileURL(doc.url)).toBe(doc.url)
         // Measured from the file, fetched without signing in
-        expect(siteFetch).toHaveBeenLastCalledWith(`${getServerSideURL()}${doc.url}`)
+        expect(siteFetch).toHaveBeenLastCalledWith(`${getServerSideURL()}${doc.url}`, {
+          signal: expect.any(AbortSignal),
+        })
         expect(doc.duration).toBe(10)
 
         // Anyone can play it, as from the public container
