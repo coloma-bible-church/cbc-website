@@ -112,7 +112,7 @@ export function itemsWithin(
     }
   }
   const dueWithin = ({ seriesId, originalStart }: Occurrence) => {
-    const start = eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
+    const start = dueAt(originalStart)
     return start < to && start + (lengths.get(seriesId) ?? 0) > from
   }
   // A moved date is kept while it was due within the span too, so its note can be said
@@ -144,6 +144,10 @@ function due(originalStart: string) {
     ? { day: originalStart, time: null }
     : { day: localDate(originalStart), time: localTime(originalStart) }
 }
+
+// When a date of a series was due, as a moment
+const dueAt = (originalStart: string) =>
+  eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
 
 // The same time of day a week earlier in Coloma, whether or not the clocks changed between
 function weekBefore(ms: number): number {
@@ -183,33 +187,31 @@ export function changeOf(event: CalendarEvent): ServiceChange {
   }
 }
 
+/** Whether a changed date is one of a weekly service's */
+export function isDateOf(
+  service: Pick<WeeklyService, 'title' | 'weekday' | 'time'>,
+  { occurrence, title }: CalendarEvent,
+): boolean {
+  if (!occurrence || title !== service.title) return false
+  const { day, time } = due(occurrence.originalStart)
+  return weekdayIndex(day) === service.weekday && time === service.time
+}
+
 /**
  * What to say under a weekly service's time: what's different about its next date by the usual
  * time, so from when the week before's meeting would have ended; a date further ahead isn't said
  * yet. A date moved later stays said until its new meeting ends, beside the next date's if that
- * one is different too; one moved to before it would first be said is said a week before it.
- * `changes` is arrangeEvents'.
+ * one is different too. `changes` is arrangeEvents'.
  */
 export function nextChanges(
   service: Pick<WeeklyService, 'title' | 'weekday' | 'time'>,
   changes: CalendarEvent[],
   now: number,
 ): ServiceChange[] {
-  const said = changes.filter((event) => {
-    if (!event.occurrence || changeEnds(event) <= now) return false
-    const { day, time } = due(event.occurrence.originalStart)
-    if (
-      event.title !== service.title ||
-      weekdayIndex(day) !== service.weekday ||
-      time !== service.time
-    ) {
-      return false
-    }
-    let begins = weekBefore(usualEndsAt(event))
-    // Moved so much earlier that it would be over, or nearly, by then
-    if (!event.canceled && eventStartsAt(event) < begins) begins = weekBefore(eventEndsAt(event))
-    return begins <= now
-  })
+  const said = changes.filter(
+    (event) =>
+      isDateOf(service, event) && changeEnds(event) > now && weekBefore(usualEndsAt(event)) <= now,
+  )
   return said.map(changeOf).sort((a, b) => a.day.localeCompare(b.day))
 }
 
@@ -297,10 +299,7 @@ export function arrangeEvents(
     const length = eventEndsAt(service.usual) - eventStartsAt(service.usual)
     for (const event of slot.events) {
       const { originalStart } = event.occurrence!
-      const allDay = originalStart.length === 10
-      const usualEnd = new Date(
-        eventStartsAt({ start: originalStart, allDay }) + length,
-      ).toISOString()
+      const usualEnd = new Date(dueAt(originalStart) + length).toISOString()
       if (event.canceled) {
         const canceled = { ...event, title, usualEnd }
         listed.push(canceled)
@@ -354,9 +353,9 @@ function slotKey(seriesId: string, originalStart: string, title: string | undefi
   return JSON.stringify([title ?? { seriesId }, weekdayIndex(day), time])
 }
 
-// How far either side of a date its service's usual place is judged by
-const USUAL_PLACE_WEEKS = 26
-const WEEK_MS = 7 * 24 * 60 * 60 * 1000
+// How far either side of a date its service's usual place is judged by: half a year. (The half week
+// more takes in the 26th week across a change of the clocks, which makes an hour's difference.)
+const USUAL_PLACE_MS = 26.5 * 7 * 24 * 60 * 60 * 1000
 
 /**
  * The locations to find a date's usual place by: those of its service's dates within half a year
@@ -365,34 +364,22 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000
  * events") is the usual place from its first week.
  */
 function placesByService(allDates: CalendarEvent[]) {
-  // Only their titles and places are read, so only those get curly quotes
-  const dates = allDates
-    .filter((event) => event.occurrence && !event.canceled)
-    .map(({ location, title, ...event }) => ({
-      ...event,
-      title: curlyQuotes(title),
-      location: location && curlyQuotes(location),
-    }))
+  const dates = allDates.filter((event) => event.occurrence && !event.canceled).map(asShown)
   const titles = titlesBySeries(dates)
   const keyOf = ({ seriesId, originalStart }: Occurrence) =>
     slotKey(seriesId, originalStart, titles.get(seriesId))
-  const dueMs = ({ originalStart }: Occurrence) =>
-    eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
   const services = new Map<string, { at: number; location?: string }[]>()
   for (const { occurrence, location } of dates) {
     const key = keyOf(occurrence!)
     let service = services.get(key)
     if (!service) services.set(key, (service = []))
-    service.push({ at: dueMs(occurrence!), location })
+    service.push({ at: dueAt(occurrence!.originalStart), location })
   }
   return (occurrence: Occurrence) => {
-    const at = dueMs(occurrence)
-    return (
-      (services.get(keyOf(occurrence)) ?? [])
-        // In whole weeks: a change of the clocks between them makes an hour's difference
-        .filter((date) => Math.round(Math.abs(date.at - at) / WEEK_MS) <= USUAL_PLACE_WEEKS)
-        .map((date) => date.location)
-    )
+    const at = dueAt(occurrence.originalStart)
+    return (services.get(keyOf(occurrence)) ?? [])
+      .filter((date) => Math.abs(date.at - at) <= USUAL_PLACE_MS)
+      .map((date) => date.location)
   }
 }
 
@@ -483,9 +470,7 @@ export function withinSpan(arranged: ArrangedEvents, { from, to }: Span): Arrang
   // A change belongs to the span its date was due in, as well as the one it's moved to
   const changedWithin = (event: CalendarEvent) => {
     if (inside(event)) return true
-    const { originalStart } = event.occurrence!
-    const due = eventStartsAt({ start: originalStart, allDay: originalStart.length === 10 })
-    return due < end && usualEndsAt(event) > start
+    return dueAt(event.occurrence!.originalStart) < end && usualEndsAt(event) > start
   }
   const day = (ms: number) => localDate(new Date(ms).toISOString())
   const [firstDay, lastDay] = [day(start), day(end - 1)]
@@ -532,10 +517,9 @@ export function combineMonths(months: ArrangedEvents[]): ArrangedEvents {
       (a, b) => a.weekday - b.weekday || (a.time ?? '').localeCompare(b.time ?? ''),
     ),
     events: months.flatMap((month) => month.events).sort(byStart),
+    // By id, so a date moved between two months is in once
     changes: [
-      ...new Map(months.flatMap((month) => month.changes).map((event) => [event.id, event])),
-    ]
-      .map(([, event]) => event)
-      .sort(byStart),
+      ...new Map(months.flatMap((m) => m.changes).map((event) => [event.id, event])).values(),
+    ].sort(byStart),
   }
 }

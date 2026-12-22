@@ -269,48 +269,41 @@ describe('a date at another place', () => {
       [undefined],
       DEFAULT_ADDRESS,
     )
-    expect(place).toMatchObject({ kind: 'place', name: 'Hagar Park' })
+    expect(place).toMatchObject({ name: 'Hagar Park' })
     expect(place!.href).toContain('query=Hagar%20Park%2C%20100')
+    expect(newPlace('Hagar Park, Coloma', [undefined], DEFAULT_ADDRESS)?.name).toBe(
+      'Hagar Park, Coloma',
+    )
   })
+
+  const church = 'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038'
 
   it.each([
     '',
-    'Coloma Bible Church',
+    church,
     'coloma bible church.',
-    '211 Wilson St, Coloma, MI 49038',
     '211 Wilson Street, Coloma',
-    'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038, USA',
-    'Coloma Bible Church, 211 Wilson Street, Coloma, Michigan 49038',
-    '211 Wilson St, Coloma, Michigan 49038, United States',
-    'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038-1234',
-    'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038, US',
-    'Coloma Bible Church, 211 Wilson St., Coloma MI',
-    'Coloma Bible Church, 211 N Wilson St, Coloma, MI 49038',
-    '211 N. Wilson St, Coloma',
-    'Coloma Bible Church, Wilson Street, Coloma, MI',
-    'Coloma Bible Church, Coloma, Michigan',
-    'Coloma Bible Church (CBC)',
-    'Coloma Bible Church of Coloma',
-  ])('isn’t the church written as “%s”', (location) => {
-    expect(newPlace(location, [undefined, undefined], DEFAULT_ADDRESS)).toBeUndefined()
-    const usual = 'Coloma Bible Church, 211 Wilson St, Coloma, MI 49038'
-    expect(newPlace(location, [usual, usual], DEFAULT_ADDRESS)).toBeUndefined()
+    'Coloma Bible Church Gym',
+    'Fellowship Hall, 211 WILSON ST.',
+  ])('never says a date at the church, typed as “%s”', (location) => {
+    expect(newPlace(location, [undefined, church], DEFAULT_ADDRESS)).toBeUndefined()
   })
 
-  it.each([
-    ['Coloma Bible Church Sanctuary', 'Sanctuary'],
-    ['Fellowship Hall, 211 Wilson St', 'Fellowship Hall'],
-    ['Gym', 'Coloma Bible Church Gym'],
-  ])('takes “%s” and “%s” for one room, whichever is usual', (one, other) => {
-    expect(newPlace(one, [other, other, other], DEFAULT_ADDRESS)).toBeUndefined()
-    expect(newPlace(other, [one, one, one], DEFAULT_ADDRESS)).toBeUndefined()
+  it('takes a street written in full in Site settings for the short one', () => {
+    const address = { ...DEFAULT_ADDRESS, street: '211 Wilson Street' }
+    expect(newPlace('211 Wilson St', [undefined], address)).toBeUndefined()
   })
 
-  it.each([
-    ['Coloma Bible Church Classroom A', 'Coloma Bible Church Classroom B', 'Classroom B'],
-    ['Hagar Park Shelter A', 'Hagar Park Shelter B', 'Hagar Park Shelter B'],
-  ])('tells “%s” from “%s”', (usual, location, name) => {
-    expect(newPlace(location, [usual, usual, usual], DEFAULT_ADDRESS)?.name).toBe(name)
+  it('compares places by their letters and numbers alone', () => {
+    const usual = ['Lincoln School, 100 Main St', 'Lincoln School, 100 Main St']
+    expect(newPlace('lincoln  school 100 main st.', usual, DEFAULT_ADDRESS)).toBeUndefined()
+    expect(newPlace('Washington School', usual, DEFAULT_ADDRESS)?.name).toBe('Washington School')
+  })
+
+  it('says the church when the usual place is elsewhere', () => {
+    const usual = ['Hagar Park', 'Hagar Park']
+    expect(newPlace(church, usual, DEFAULT_ADDRESS)?.name).toBe('Coloma Bible Church')
+    expect(newPlace('', usual, DEFAULT_ADDRESS)).toBeUndefined()
   })
 
   it('counts the whole service’s dates: a few weeks elsewhere are noted, a move for good isn’t', () => {
@@ -336,28 +329,6 @@ describe('a date at another place', () => {
       ...part('after', '2027-07-04', 30, 'Hagar Park'),
     ]
     expect(placed(forGood)).toEqual([])
-  })
-
-  it('is a room at the church when the usual dates name none, or another', () => {
-    const at = 'Fellowship Hall, 211 Wilson St, Coloma, MI 49038'
-    expect(newPlace(at, [undefined], DEFAULT_ADDRESS)).toMatchObject({
-      kind: 'room',
-      name: 'Fellowship Hall',
-    })
-    expect(newPlace('Coloma Bible Church Gym', [at], DEFAULT_ADDRESS)?.name).toBe('Gym')
-    expect(newPlace(at, ['Coloma Bible Church fellowship hall'], DEFAULT_ADDRESS)).toBeUndefined()
-    expect(newPlace('Coloma Bible Church', [at], DEFAULT_ADDRESS)).toBeUndefined()
-  })
-
-  it('isn’t the usual place spelled a little differently', () => {
-    const usual = ['Lincoln School, 100 Main St, Coloma', 'Lincoln School, 100 Main St, Coloma']
-    for (const same of ['Lincoln School', 'lincoln  school!', 'Lincon School']) {
-      expect(newPlace(same, usual, DEFAULT_ADDRESS)).toBeUndefined()
-    }
-    expect(newPlace('Washington School', usual, DEFAULT_ADDRESS)?.name).toBe('Washington School')
-    expect(newPlace('Coloma Bible Church', usual, DEFAULT_ADDRESS)?.name).toBe(
-      'Coloma Bible Church',
-    )
   })
 })
 

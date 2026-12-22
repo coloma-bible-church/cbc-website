@@ -14,6 +14,8 @@ import { cache } from 'react'
 
 import {
   type ArrangedEvents,
+  changeOf,
+  isDateOf,
   MIN_WEEKS,
   nextChanges,
   type WeeklyService,
@@ -23,10 +25,10 @@ import { currentServices, serviceKey } from '@/events/weekly'
 import { cached } from '@/utilities/cache'
 import { WEEKLY_SERVICES_TAG } from '@/utilities/cacheTags'
 import { payloadClient } from '@/utilities/payloadClient'
-import { addDays, fromLocal, localDate, localTime, weekdayIndex } from '@/utilities/churchTime'
+import { addDays, fromLocal } from '@/utilities/churchTime'
 import type { Address } from '@/SiteSettings/format'
 import type { CalendarSnapshot } from './calendar'
-import { type CalendarEvent, eventStartDay } from './events'
+import type { CalendarEvent } from './events'
 import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
 import { churchAddress } from './churchAddress'
 import { upcomingSpan } from './upcomingEvents'
@@ -77,31 +79,22 @@ export type WeeklyServices = {
 // /events lists date by date once fewer than MIN_WEEKS dates are left.
 const LOOK_BACK_MS = MIN_WEEKS * 7 * 24 * 60 * 60 * 1000
 
-// A service that stops, with a date moved to later than its last usual time: it's still meeting
-// until that date begins (`until`), on the day it's moved to
+// A service that stops, whose last date was moved later, is still meeting until that date begins
 function withMoves(service: WeeklyService, changes: CalendarEvent[]): WeeklyService {
-  const { title, weekday, time, through } = service
+  const { through, time } = service
   if (!through) return service
-  // When a date on a day begins: an all-day one counts until its day is over
+  // An all-day date counts until its day is over
   const begins = (day: string, at: string | null) =>
     fromLocal(at ? day : addDays(day, 1), at ?? '00:00').getTime()
-  let last = { day: through, at: begins(through, time) }
-  for (const event of changes) {
-    if (!event.movedFrom || event.canceled || event.title !== title) continue
-    const allDay = event.movedFrom.length === 10
-    const due = allDay ? event.movedFrom : localDate(event.movedFrom)
-    if (weekdayIndex(due) !== weekday || (allDay ? null : localTime(event.movedFrom)) !== time) {
-      continue
-    }
-    const at = event.allDay ? begins(event.start, null) : Date.parse(event.start)
-    if (at > last.at) last = { day: eventStartDay(event), at }
-  }
-  if (last.at === begins(through, time)) return service
-  return {
-    ...service,
-    through: last.day > through ? last.day : through,
-    until: new Date(last.at).toISOString(),
-  }
+  const usual = begins(through, time)
+  const moves = changes
+    .filter((event) => event.movedFrom && isDateOf(service, event))
+    .map((event) => changeOf(event).movedTo!)
+  const last = Math.max(usual, ...moves.map((to) => begins(to.day, to.time)))
+  if (last === usual) return service
+  // The last day too, so a span that begins after the usual one still has the service
+  const lastDay = [through, ...moves.map((to) => to.day)].sort().at(-1)
+  return { ...service, through: lastDay, until: new Date(last).toISOString() }
 }
 
 /**

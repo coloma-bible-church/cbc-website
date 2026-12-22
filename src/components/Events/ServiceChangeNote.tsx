@@ -28,20 +28,18 @@ const MovedTo: React.FC<{ change: ServiceChange; now?: Date }> = ({ change, now 
   )
 }
 
-// " at Hagar Park", " in the Fellowship Hall" or " online", the place linked
+// " at Hagar Park" or " online", the place linked
 const Place: React.FC<{ change: ServiceChange }> = ({ change: { place } }) => {
   if (!place) return null
-  const { kind, name, href } = place
-  const before = { place: 'at ', web: '', room: /^(the\s|room\b)/i.test(name) ? 'in ' : 'in the ' }
+  const { name, href, web = false } = place
   return (
     <>
-      {' '}
-      {before[kind]}
+      {web ? ' ' : ' at '}
       {/* Padded to at least 24 pixels high to tap, still wrapping as the words around it do */}
       <PlaceLink
         className="py-1 underline underline-offset-2 hover:no-underline"
         href={href}
-        web={kind === 'web'}
+        web={web}
       >
         {name}
       </PlaceLink>
