@@ -11,6 +11,30 @@ export type EventPlace = { kind: 'church' | 'place' | 'web'; text: string; href:
 
 const WEB_ADDRESS = /^https?:\/\/\S+$/i
 
+const CHURCH_NAME = new RegExp(`(\\bthe\\s+)?${SITE_NAME}(['’]s)?`, 'gi')
+
+/** What is left of the words before the street once the church's own name is taken out */
+function roomName(before: string): string {
+  let room = before
+    .replace(CHURCH_NAME, '')
+    .replace(/\(\s*\)/g, '')
+    .replace(/\s+/g, ' ')
+    .replace(/\( /g, '(')
+    .replace(/ (?=[,)])/g, '')
+    .replace(/,( ?,)+/g, ',')
+  // Taking one thing off an end can bare another, as in "Hall at |"
+  let last
+  do {
+    last = room
+    room = room
+      .replace(/^[\s,;:|@–—-]+|[\s,;:|@(–—-]+$/g, '')
+      .replace(/(^|\s)(at|in|of|the)$/i, '')
+      .replace(/^\(([^()]*)\)$/, '$1')
+    if (room.split('(').length !== room.split(')').length) room = room.replace(/[()]/g, '')
+  } while (room !== last)
+  return room
+}
+
 export function eventLocation(location: string, address?: Address | null): EventPlace {
   const text = location.trim()
   if (WEB_ADDRESS.test(text)) {
@@ -26,10 +50,7 @@ export function eventLocation(location: string, address?: Address | null): Event
   const at = street ? text.toLowerCase().indexOf(street) : -1
   if (church && at >= 0) {
     // A room typed before the street is what visitors need, so it stays
-    const room = text
-      .slice(0, at)
-      .replace(new RegExp(SITE_NAME, 'gi'), '')
-      .replace(/^[\s,;:(–—-]+|[\s,;:(–—-]+$/g, '')
+    const room = roomName(text.slice(0, at))
     const shown = [room, formatAddress(address)].filter(Boolean).join(', ')
     return { kind: 'church', text: shown, href: church }
   }
