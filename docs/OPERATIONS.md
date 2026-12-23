@@ -225,7 +225,7 @@ Everyone with an account on the live site has the same account on the staging si
 2. Enter your email address. The staging site emails you a reset link, with the subject "Staging site: Reset your Coloma Bible Church website password". The email says first that it's from the test copy.
 3. Choose a password with the link. It works on the staging site only, until the next refresh; your password on the live site doesn't change. Use a different one from your live password: a branch being tried out runs on the staging site, and sees what's typed there.
 
-Like the live site, it sends at most one reset email to an account every 15 minutes. An account made on the staging site lasts until the next refresh. Someone without an account on the live site can use a [test account](#test-accounts), or an admin can add them on the staging site.
+Like the live site, it sends at most one reset email a minute to an account. An account made on the staging site lasts until the next refresh. Someone without an account on the live site can use a [test account](#test-accounts), or an admin can add them on the staging site.
 
 The staging site sends the reset email and no other (see [What's switched off](#whats-switched-off)), once its identity may send email: a [one-time setup](#setting-it-up) by the Microsoft 365 admin. Until then, the reset email never arrives (or **Forgot password?** shows an error), and only the test accounts can sign in.
 

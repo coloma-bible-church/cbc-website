@@ -50,9 +50,11 @@ export const Users: CollectionConfig = {
       secure: getServerSideURL().startsWith('https://'),
     },
     forgotPassword: {
-      // At most one reset email per account every 15 minutes, so nobody can flood an inbox.
-      // Requests in between quietly send nothing, with the same answer as for an unknown email.
-      minRequestInterval: 15 * 60 * 1000,
+      // At most one reset email per account a minute, so nobody can flood an inbox (src/proxy.ts
+      // also limits how many one client asks for). Requests in between quietly send nothing, with
+      // the same answer as for an unknown email. Not longer: until it's over, the Forgot password?
+      // page only says "Email Sent" in that browser tab, with no way to correct a mistyped address.
+      minRequestInterval: 60 * 1000,
       // The staging site sends this email and no other (src/email/passwordReset.ts)
       generateEmailSubject: () => PASSWORD_RESET_SUBJECT,
       generateEmailHTML: (args) => passwordResetHTML(args?.token),
