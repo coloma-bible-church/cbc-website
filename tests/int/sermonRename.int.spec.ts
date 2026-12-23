@@ -315,7 +315,6 @@ describe('renaming a speaker or series', () => {
     expect(new Set(writes.mock.calls.map(([args]) => 'id' in args && args.id)).size).toBe(55)
     expect(await adminSearch('visiting preacher')).toHaveLength(55)
     expect(await adminSearch('guest speaker')).toEqual([])
-    // More than the 50 a page holds, so it takes a second page; saving each one takes
-    // a while, more when other test files run beside it
-  }, 60_000)
+    // More than the 50 a page holds, so it takes a second page
+  })
 })

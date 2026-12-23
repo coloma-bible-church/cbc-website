@@ -1,16 +1,10 @@
 import React from 'react'
 
-import type { WeeklyService } from '@/events/arrange'
-import {
-  type CalendarEvent,
-  eventStartDay,
-  formatShortDay,
-  formatTimeOfDay,
-  localTime,
-} from '@/google/events'
+import { changeOf, type ServiceChange, type WeeklyService } from '@/events/arrange'
+import { type CalendarEvent, formatShortDay, formatTimeOfDay, localTime } from '@/google/events'
 import { WEEKDAYS, weekdayIndex } from '@/utilities/churchTime'
 import { cn } from '@/utilities/ui'
-import { NotMeetingNote } from './NotMeetingNote'
+import { ServiceChangeNote } from './ServiceChangeNote'
 
 // "through March 21", when a service stops within what's shown. When one began isn't said: a
 // series' first date is when someone put it on the calendar, not when the church began meeting.
@@ -23,45 +17,56 @@ const serviceText = (service: WeeklyService, now: Date | undefined, shared: bool
   return !shared && range(service, now) ? `${text} (${range(service, now)})` : text
 }
 
-type NotMeeting = { day: string; titles: string[] }
+type Note = { change: ServiceChange; titles: string[] }
 
-// A canceled date's place in its day, to tell it from a service of the same title at another time
-const timeOf = (event: CalendarEvent) => (event.allDay ? null : localTime(event.start))
+// A changed date's time as the series has it, to tell it from a service of the same title at
+// another time
+const dueTime = ({ occurrence }: CalendarEvent) => {
+  const start = occurrence!.originalStart
+  return start.length === 10 ? null : localTime(start)
+}
 
-// A day's canceled dates, by date: naming the services only when some of that day's still meet
-function notMeetingDays(
-  weekday: number,
-  services: WeeklyService[],
-  notMeeting: CalendarEvent[],
-): NotMeeting[] {
-  const days: { day: string; events: CalendarEvent[] }[] = []
-  for (const event of notMeeting) {
-    const day = eventStartDay(event)
-    if (weekdayIndex(day) !== weekday) continue
-    const entry = days.find((d) => d.day === day)
+// A service as a note names it: by its title, with its time when the day has another of that title
+function named(event: CalendarEvent, services: WeeklyService[]): string {
+  const time = dueTime(event)
+  const shared = services.filter((service) => service.title === event.title).length > 1
+  return shared && time ? `${event.title} ${formatTimeOfDay(time)}` : event.title
+}
+
+// A day of the week's notes, by date: the same thing said of several services is said once, naming
+// them only when not every service of that day is among them
+function notes(weekday: number, services: WeeklyService[], changes: CalendarEvent[]): Note[] {
+  const said = new Map<string, { change: ServiceChange; events: CalendarEvent[] }>()
+  for (const event of changes) {
+    const change = changeOf(event)
+    if (weekdayIndex(change.day) !== weekday) continue
+    const key = JSON.stringify(change)
+    const entry = said.get(key)
     if (entry) entry.events.push(event)
-    else days.push({ day, events: [event] })
+    else said.set(key, { change, events: [event] })
   }
-  return days.map(({ day, events }) => {
-    // Every service that day is called off when each (title, time) has a canceled date
-    const all = services.every((service) =>
-      events.some((event) => event.title === service.title && timeOf(event) === service.time),
-    )
-    return { day, titles: all ? [] : events.map((event) => event.title) }
-  })
+  return [...said.values()]
+    .sort((a, b) => a.change.day.localeCompare(b.change.day))
+    .map(({ change, events }) => {
+      const all = services.every((service) =>
+        events.some((event) => event.title === service.title && dueTime(event) === service.time),
+      )
+      return { change, titles: all ? [] : events.map((event) => named(event, services)) }
+    })
 }
 
 /**
  * The services that meet every week, once, a day of the week at a time: "Every Sunday: Sunday
- * School 9:45 am, …". Give notMeeting to say under each day which dates it doesn't meet.
+ * School 9:45 am, …". Give changes to say under each day which dates are canceled, moved or
+ * elsewhere.
  */
 export const WeeklyServices: React.FC<{
   className?: string
-  notMeeting?: CalendarEvent[]
+  changes?: CalendarEvent[]
   /** Dates in another year than this one are written with it */
   now?: Date
   services: WeeklyService[]
-}> = ({ className, notMeeting = [], now, services }) => {
+}> = ({ changes = [], className, now, services }) => {
   const weekdays = [...new Set(services.map((service) => service.weekday))]
   return (
     <section
@@ -86,11 +91,11 @@ export const WeeklyServices: React.FC<{
                 </span>{' '}
                 {day.map((service) => serviceText(service, now, shared)).join(', ')}
               </p>
-              {notMeetingDays(weekday, day, notMeeting).map(({ day: date, titles }) => (
-                <NotMeetingNote
+              {notes(weekday, day, changes).map(({ change, titles }) => (
+                <ServiceChangeNote
+                  change={change}
                   className="mt-1 text-accent-hover"
-                  day={date}
-                  key={date}
+                  key={JSON.stringify([change, titles])}
                   now={now}
                   titles={titles}
                 />

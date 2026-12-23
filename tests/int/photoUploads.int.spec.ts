@@ -15,9 +15,6 @@ import { looksLikePhoto, MAX_SIDE } from '@/hooks/cleanUploadedPhoto'
 import type { Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
-// Making and reading photos a phone's size takes a few seconds
-vi.setConfig({ testTimeout: 60_000 })
-
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
   revalidatePath: vi.fn(),

@@ -85,7 +85,7 @@ export default async function EventsMonthPage({ params }: Args) {
             {arranged.weekly.length > 0 && (
               <WeeklyServices
                 className="min-w-0 flex-1"
-                notMeeting={arranged.notMeeting}
+                changes={arranged.changes}
                 now={now}
                 services={arranged.weekly}
               />

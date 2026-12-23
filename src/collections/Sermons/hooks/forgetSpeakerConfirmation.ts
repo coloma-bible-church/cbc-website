@@ -1,14 +1,8 @@
 import type { CollectionAfterChangeHook } from 'payload'
 
 import type { Sermon } from '../../../payload-types'
+import { relatedId } from '../../../utilities/relatedId'
 import { expireVoices } from './revalidateSermon'
-
-const idOf = (value: unknown) =>
-  value && typeof value === 'object' && 'id' in value
-    ? String(value.id)
-    : value == null
-      ? ''
-      : String(value)
 
 /**
  * An editor's word that a sermon's recording is by its speaker (see the speaker check) is taken
@@ -24,9 +18,12 @@ export const forgetSpeakerConfirmation: CollectionAfterChangeHook<Sermon> = asyn
   req,
 }) => {
   // A new sermon had no speaker before; the word, if any, was about the one it's created with
-  if (operation !== 'update' || idOf(previousDoc?.speaker) === idOf(doc.speaker)) return doc
-  const speaker = idOf(doc.speaker)
-  const recordings = [...new Set([idOf(doc.audio), idOf(previousDoc?.audio)].filter(Boolean))]
+  if (operation !== 'update' || relatedId(previousDoc?.speaker) === relatedId(doc.speaker))
+    return doc
+  const speaker = relatedId(doc.speaker)
+  const recordings = [
+    ...new Set([relatedId(doc.audio), relatedId(previousDoc?.audio)].filter(Boolean)),
+  ]
   if (!recordings.length) return doc
   try {
     const { docs } = await req.payload.find({
@@ -41,7 +38,7 @@ export const forgetSpeakerConfirmation: CollectionAfterChangeHook<Sermon> = asyn
       req,
     })
     const stale = docs.filter((recording) => {
-      const about = idOf(recording.speakerConfirmed?.speaker)
+      const about = relatedId(recording.speakerConfirmed?.speaker)
       return about && about !== speaker
     })
     for (const recording of stale) {

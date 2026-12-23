@@ -238,7 +238,7 @@ describe('the Sermons page on a database', () => {
     // Loaded once Payload has its database: they read the config as they load
     data = await import('@/SermonsPage/data')
     route = await import('@/app/(frontend)/sermons/page')
-  }, 120_000)
+  })
 
   afterAll(async () => {
     await stop?.()

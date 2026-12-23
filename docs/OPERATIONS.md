@@ -174,7 +174,7 @@ or, in the Azure portal, open `logic-jobs-heedy36tgrl2q` and choose **Disable**.
 
 ## Staging
 
-The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at `https://app-staging-<unique>.azurewebsites.net` (the address is in each "Deploy to staging" run's summary), every page says it's the staging site, and search engines are kept away.
+The staging site is a test copy of the website, for trying out a branch or pull request on a recent copy of the real content before it reaches the live site: above all a change to the database's tables, whose migration then runs on real data first. It's at <https://staging.colomabible.org>, every page says it's the staging site, and search engines are kept away.
 
 - **What it is.** Everything in the `rg-cbc-website-staging` resource group, made by the same [`main.bicep`](../main.bicep) as the live site, with `siteEnvironment=staging`: a B1 web app (`app-staging-<unique>`), a Burstable B1ms PostgreSQL server (`pg-staging-<unique>`) of its own, its own media and recordings storage accounts, its own secrets, and a jobs timer, so scheduled publishing works there too. It has none of the live site's alerts, backup account, backup check or log archive: it's refreshed from the live site's backups instead.
 - **Who signs in.** The live site's editors and admins, with their own accounts, which a refresh copies without their passwords: each sets one there with **Forgot password?** (see [Signing in](#signing-in)). Two test accounts are there too, for the deploy's own check and for testers.
@@ -193,7 +193,7 @@ Always `--ref main`: the workflow ([`deploy-staging.yml`](../.github/workflows/d
 
 It deploys as the live site's deploy does (see [Deploying and rolling back](#deploying-and-rolling-back)): applies `main.bicep`, builds the ref with the staging site's address (assembled by the ref's own [`scripts/assemble-release.sh`](../scripts/assemble-release.sh), or `main`'s for a ref from before it), gives the [test accounts](#test-accounts) their passwords, starts the build on the runner against the staging database first (the preflight, where the ref's new migrations run), zip deploys it and checks that it answers, that `robots.txt` disallows everything and that pages send `X-Robots-Tag: noindex`. A ref's own `main.bicep` changes aren't applied: staging always gets `main`'s. When the ref is `main`, it also checks that the test admin can sign in; no other ref is sent a test account's password.
 
-A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, and the run warns about it. It also sends email as the live site would, with the staging site's identity: password resets without "[Staging]", and forms' emails, which the refresh's placeholder addresses keep from reaching anyone on staff. Merge `main` into it before deploying it to staging with [a domain of its own](#a-domain-of-its-own-optional).
+A ref from before the staging site's code (one that doesn't show the staging band) only gets the `robots.txt` the workflow writes: it sends `X-Robots-Tag: noindex` only from its `azurewebsites.net` address, not from `staging.colomabible.org`, and the run warns about it. It also sends email as the live site would, with the staging site's identity: password resets without "[Staging]", and forms' emails, which the refresh's placeholder addresses keep from reaching anyone on staff. Merge `main` into it before deploying it.
 
 **If a run fails, start a new one** with the same command, not **Re-run failed jobs**: the build holds the staging site’s draft-mode and Server Actions keys, so each run deletes it as it ends, and a re-run of the deploy alone finds no build (“Artifact not found for name: staging-webapp”). A run whose data refresh already finished needs no `refresh_data=true` again.
 
@@ -295,19 +295,17 @@ pwsh -File scripts/setup-email.ps1 -Admin <your Microsoft 365 admin address> -St
 
 It gives the staging identity the live site's permission, limited the same way to `no-reply@colomabible.org`, and checks it can't send as anyone else. It changes nothing for the live site. Exchange can take up to two hours to let the first email through. Run it again if the staging site is ever taken down and set up again, which gives its web app a new identity.
 
-### A domain of its own (optional)
+### Its address
 
-To give it `staging.colomabible.org` instead of its `azurewebsites.net` address:
+It has `staging.colomabible.org` since December 22, 2026. If the staging site is ever taken down and set up again, it starts at its `azurewebsites.net` address; to give it this one:
 
 1. In Cloudflare's DNS for `colomabible.org`, add a `CNAME` record `staging` → `app-staging-<unique>.azurewebsites.net`, **DNS only** (gray cloud), and a `TXT` record `asuid.staging` with the web app's verification id, which this prints: `az webapp show -g rg-cbc-website-staging -n app-staging-<unique> --query customDomainVerificationId -o tsv`. Leave the `CNAME` DNS only for good: Azure can issue and renew the certificate only if it points straight at the web app.
-2. Add the name, then a free certificate managed by App Service (the B1 plan includes it), and bind it:
+2. Add the name and a free certificate managed by App Service (the B1 plan includes it), which can take 10 minutes:
    ```bash
-   az webapp config hostname add -g rg-cbc-website-staging --webapp-name app-staging-<unique> --hostname staging.colomabible.org
-   az webapp config ssl create -g rg-cbc-website-staging -n app-staging-<unique> --hostname staging.colomabible.org --query thumbprint -o tsv
-   az webapp config ssl bind -g rg-cbc-website-staging -n app-staging-<unique> --ssl-type SNI --certificate-thumbprint <thumbprint>
+   scripts/add-domain.sh rg-cbc-website-staging app-staging-<unique> staging.colomabible.org
    ```
-   The certificate can take several minutes. If the second command prints nothing, wait, then get the thumbprint with `az webapp config ssl list -g rg-cbc-website-staging --query "[?subjectName=='staging.colomabible.org'].thumbprint" -o tsv`. DigiCert issues it, so if the domain ever gets `CAA` records, one must be `0 issue "digicert.com"`.
-3. Once `https://staging.colomabible.org` loads without a certificate warning: `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the site uses its new address. Not before: the site calls itself at that address, and signing in there works only after this deploy.
+   DigiCert issues the certificate, so if the domain ever gets `CAA` records, one must be `0 issue "digicert.com"`.
+3. Once the script says it works: `gh variable set STAGING_SITE_URL --body https://staging.colomabible.org`, then deploy to staging again, so the site uses its new address. Not before: the site calls itself at that address, and signing in there works only after this deploy.
 
 Search engines stay away whatever its address, from any ref with the staging site's code; see [Deploying a branch](#deploying-a-branch) for older ones.
 
@@ -326,11 +324,11 @@ Then remove the drill identity's read access to the backups' `voice-models` cont
 
 ## The live site's domain
 
-The live site is `app-<unique>.azurewebsites.net` until the `SITE_URL` variable gives it another address. Search engines are let in only at `colomabible.org` and `www.colomabible.org` ([`search-hosts.json`](../search-hosts.json)), so the preview address stays out by itself. After either change below, the `azurewebsites.net` address still works, stays out of search engines, and accepts sign-ins, but emails link to the new address.
+The live site is at <https://preview.colomabible.org> until launch, as the `SITE_URL` variable says; without that variable it would be at `app-<unique>.azurewebsites.net`. Search engines are let in only at `colomabible.org` and `www.colomabible.org` ([`search-hosts.json`](../search-hosts.json)), so the preview address stays out by itself. The `azurewebsites.net` address still works too, stays out of search engines and accepts sign-ins, but emails link to the `SITE_URL` one.
 
 ### The preview address
 
-The [staging steps](#a-domain-of-its-own-optional), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, add the name, create and bind the certificate, and once `https://preview.colomabible.org` loads, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
+Done on December 22, 2026. To set it up again, for a rebuilt site: the [staging steps](#its-address), with `preview` for `staging`, `-g rg-cbc-website` and the live web app's name: add the `CNAME` and `TXT` records, run `scripts/add-domain.sh`, and once it says the address works, `gh variable set SITE_URL --body https://preview.colomabible.org` and `gh workflow run "Deploy to Azure" --ref main`.
 
 ### Launch day
 
@@ -338,7 +336,7 @@ Choose the site's address, `colomabible.org` or `www.colomabible.org`; the other
 
 1. **Ahead of time**, add the `TXT` record for the chosen name, `asuid` for the root or `asuid.www`, with the verification id (the command above), then `az webapp config hostname add` with that name. Nothing changes for visitors.
 2. **DNS.** Point the chosen name at the web app, **DNS only**. For the root: change its `A` record to the address that `az webapp config hostname get-external-ip -g rg-cbc-website --webapp-name app-<unique>` prints. For `www`: change its `CNAME` to `app-<unique>.azurewebsites.net`. The old website is now gone from that name. For the root, `www` moves too, being a `CNAME` to it, and gets errors until it redirects: do step 4 right away, before step 3.
-3. **Certificate.** At once, `az webapp config ssl create` and `ssl bind` for the chosen name, as for staging. It can only be issued after step 2, so browsers warn for a few minutes. The root's certificate also needs the web app open to the internet (no IP restrictions), as it is.
+3. **Certificate.** At once, run `scripts/add-domain.sh` with the chosen name, as for staging. It can only be issued after step 2, so browsers warn for a few minutes. The root's certificate also needs the web app open to the internet (no IP restrictions), as it is.
 4. **Redirect**, in Cloudflare. Set the other name's record to **Proxied** (orange cloud), so Cloudflare answers it with its own certificate: for `www`, its `CNAME` to `colomabible.org`; for the root, an `A` record to `192.0.2.1`, which is never reached. Then add a Redirect Rule (under **Rules**) from that hostname to the chosen one: 301, keeping the path and query.
 5. **`SITE_URL`.** Once the new address loads, `gh variable set SITE_URL --body https://colomabible.org` (or `https://www.colomabible.org`, with no slash at the end), then `gh workflow run "Deploy to Azure" --ref main`. This opens the site to search engines.
 6. **Check** both directions: `curl -sI <the new address>` shows no `X-Robots-Tag`, its `/robots.txt` lists the sitemaps, and `curl -sI https://preview.colomabible.org` shows `X-Robots-Tag: noindex`. Sign in and send a Contact page message at the new address. The preview address now refuses both, so remove its DNS records and hostname (`az webapp config hostname delete`), or redirect it too.
@@ -814,7 +812,7 @@ A sample is enough on staging because the code is the same, and the next refresh
 
 The feed is at `/podcast.xml`, with every published sermon that has a recording, Sunday School included, whatever its date: the same sermons the site's lists show, so one dated ahead is in both as soon as it's published (see the Date warning under [Sermons](#sermons)). It's ready to submit to Apple Podcasts (Podcasts Connect) and Spotify (Spotify for Creators), but only after both of these:
 
-1. **The site is on `colomabible.org`.** Directories remember the feed's address, so `feedUrl` in [`src/sermons/podcastConfig.ts`](../src/sermons/podcastConfig.ts) is fixed to `https://colomabible.org/podcast.xml`. Don't submit the `azurewebsites.net` address.
+1. **The site is on `colomabible.org`.** Directories remember the feed's address, so `feedUrl` in [`src/sermons/podcastConfig.ts`](../src/sermons/podcastConfig.ts) is fixed to `https://colomabible.org/podcast.xml`. Don't submit the `preview.colomabible.org` or `azurewebsites.net` address.
 2. **There's artwork:** a square JPEG or PNG between 1400 and 3000 pixels. Put it under `public/` and set `image` in `podcastConfig.ts`. Give each new version a new file name, because podcast apps cache artwork by its address.
 
 Apple and Spotify send ownership codes to the owner address in `podcastConfig.ts` (`webmaster@colomabible.org`), which is public in the feed.
@@ -825,7 +823,7 @@ Episode links in the feed, and the download link under each sermon's player, go 
 
 ### Importing the old archive
 
-[`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, unless `--overwrite` is given.
+[`scripts/import-sermons.ts`](../scripts/import-sermons.ts) copies the Church Plant Media archive into the site: recordings into `staudheedy36tgrl2q`, then speakers, series and sermons into Payload. Its header lists every option. It's safe to re-run: it matches what it imported before and leaves sermons alone once they exist, apart from linking a recording one is missing.
 
 To bring over sermons added to the old site since the last run, take a fresh export (below) and run it with that alone, pointing `DATABASE_URL` and the `AZURE_AUDIO_*` settings at the site, with the database opened to your computer (and closed after) as in [PostgreSQL](#postgresql):
 
@@ -833,7 +831,7 @@ To bring over sermons added to the old site since the last run, take a fresh exp
 pnpm payload run scripts/import-sermons.ts -- --old-site cms-old-site.json --dry-run
 ```
 
-Then again without `--dry-run`. Don't pass `--overwrite`: sermons have been corrected on this site since they were imported (speakers, dates, recordings), and it would put the old site's values back.
+Then again without `--dry-run`.
 
 - Run it with `--dry-run` first and read the warnings. They point out what the old site leaves unclear, such as two sermons sharing a recording. Settle them by editing the lists at the top of [`src/sermons/importMapping.ts`](../src/sermons/importMapping.ts).
 - To delete an imported sermon for good, add its **Id on the old site** (shown in the sermon's sidebar) to `SKIP_LEGACY_IDS` in `importMapping.ts` first. Otherwise the next run creates it again.
@@ -1021,7 +1019,7 @@ Either way the site shows it plainly: under the weekly services on every events 
 
 **An event's location** is optional, and worth filling in only where people need help finding the place: a bowling alley for Bowling Night, a park for a picnic. The events pages show it as a link to directions in Google Maps (opening in a new tab). A web address in the location (an online event) is linked as it is. If the location is the church's own address (it contains the street in **Site settings**), the site shows it the way the footer does, "211 Wilson St, Coloma, MI 49038", linked to directions to the church. A room typed before the address is kept ("Fellowship Hall, 211 Wilson St, Coloma, MI 49038"). Leave the location empty on the repeating services: everyone knows they meet at the church.
 
-Other changes to one date of a weekly service are listed on that day: a date moved to another day or time says "Moved from …", and a date given its own title (say "Morning Worship: Missions Sunday") is listed under that title. Changing "this and following events" is fine: the site still sees one service.
+A date of a weekly service that's moved, or somewhere else, is also said under the service's time on every page, like a cancellation: "Sunday, December 27 moved to 10:00 am", "Sunday, July 4 at Hagar Park". "Somewhere else" means a location that names neither the church nor its street and isn't where most of the service's dates within half a year are, so a room at the church isn't noted. Such dates are listed on their day too: a moved one says "Moved from …", and a date given its own title (say "Morning Worship: Missions Sunday") is listed under that title. Changing "this and following events" is fine: the site still sees one service.
 
 To stop the site reading either one, remove the service account from its sharing.
 

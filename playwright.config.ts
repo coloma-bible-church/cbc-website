@@ -1,41 +1,26 @@
 import { defineConfig, devices } from '@playwright/test'
 
-/**
- * Read environment variables from file.
- * https://github.com/motdotla/dotenv
- */
-import 'dotenv/config'
+// Not 3000, where a developer's `pnpm dev` may be running on a database with other content
+const port = '3100'
 
-/**
- * See https://playwright.dev/docs/test-configuration.
- */
+/** The browser tests (README.md): run `pnpm build:ci` first. See tests/e2e/server.mjs. */
 export default defineConfig({
   testDir: './tests/e2e',
-  /* Fail the build on CI if you accidentally left test.only in the source code. */
   forbidOnly: !!process.env.CI,
-  /* Retry on CI only */
-  retries: process.env.CI ? 2 : 0,
-  /* Opt out of parallel tests on CI. */
-  workers: process.env.CI ? 1 : undefined,
-  /* Reporter to use. See https://playwright.dev/docs/test-reporters */
-  reporter: 'html',
-  /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
-  use: {
-    /* Base URL to use in actions like `await page.goto('/')`. */
-    // baseURL: 'http://localhost:3000',
-
-    /* Collect trace when retrying the failed test. See https://playwright.dev/docs/trace-viewer */
-    trace: 'on-first-retry',
-  },
-  projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'], channel: 'chromium' },
-    },
-  ],
+  fullyParallel: true,
+  // No retries: a test that passes only the second time needs fixing
+  reporter: 'list',
+  // Room for a busy runner to make a page for the first time
+  expect: { timeout: 15_000 },
+  use: { baseURL: `http://localhost:${port}` },
+  // Playwright's headless shell of Chromium: all CI installs
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm dev',
-    reuseExistingServer: true,
-    url: 'http://localhost:3000',
+    command: 'node tests/e2e/server.mjs',
+    env: { E2E_PORT: port },
+    url: `http://localhost:${port}/api/health`,
+    reuseExistingServer: false,
+    stdout: 'pipe',
+    timeout: 180_000,
   },
 })

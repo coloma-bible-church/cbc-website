@@ -4,6 +4,7 @@ import { formatAdminURL } from 'payload/shared'
 import React, { useEffect, useState } from 'react'
 
 import { shortDate } from '@/utilities/churchTime'
+import { relatedId } from '@/utilities/relatedId'
 
 import './VoiceSuggestions.scss'
 
@@ -22,13 +23,6 @@ type Answer = Heard | { status: 'unheard'; reason?: string } | { status: 'none' 
 const baseClass = 'voice-suggestions'
 const LABEL: Record<Strength, string> = { strong: 'strong match', possible: 'possible match' }
 
-const idOf = (value: unknown) =>
-  value && typeof value === 'object' && 'id' in value
-    ? String(value.id)
-    : value == null
-      ? ''
-      : String(value)
-
 /**
  * The note under a sermon's speaker: who its recording sounds like, every strong or possible match
  * with a button to use it, and a warning when the chosen speaker doesn't sound like the recording,
@@ -42,11 +36,11 @@ export function VoiceSuggestions() {
       serverURL,
     },
   } = useConfig()
-  const audio = idOf(useFormFields(([fields]) => fields.audio?.value))
+  const audio = relatedId(useFormFields(([fields]) => fields.audio?.value))
   const { value: speakerValue, setValue: setSpeaker } = useField<string | number | null>({
     path: 'speaker',
   })
-  const speaker = idOf(speakerValue)
+  const speaker = relatedId(speakerValue)
   const { hasSavePermission, savedDocumentData } = useDocumentInfo()
   // Someone who may only read the sermon (a Reviewer) sees the note without its buttons
   const canChange = hasSavePermission !== false
@@ -163,10 +157,8 @@ export function VoiceSuggestions() {
                     <Button
                       buttonStyle="pill"
                       className={`${baseClass}__use`}
-                      // Numbers on SQLite and PostgreSQL, ObjectId strings on MongoDB
-                      onClick={() =>
-                        setSpeaker(/^\d+$/.test(s.speaker) ? Number(s.speaker) : s.speaker)
-                      }
+                      // The known voices name speakers by their ids as text
+                      onClick={() => setSpeaker(Number(s.speaker))}
                       size="small"
                     >
                       Use

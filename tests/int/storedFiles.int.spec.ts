@@ -21,9 +21,6 @@ import { STORAGE_CONTEXT_KEY } from '@/plugins/uploads'
 import { getMediaUrl } from '@/utilities/getMediaUrl'
 import { startTestPayload } from '../helpers/testPayload'
 
-// Drawing a page takes a second or so
-vi.setConfig({ testTimeout: 60_000 })
-
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
   revalidatePath: vi.fn(),

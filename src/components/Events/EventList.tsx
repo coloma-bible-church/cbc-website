@@ -1,5 +1,4 @@
 import Link from '@/components/Link'
-import { NewTabLink } from '@/components/NewTabLink'
 import React from 'react'
 
 import { type EventDay, groupEventsByMonth, monthLabel } from '@/events/group'
@@ -24,6 +23,7 @@ import { localDate } from '@/sermons/services'
 import { cn } from '@/utilities/ui'
 import { CanceledBadge, CanceledNotice } from './Canceled'
 import { LinkRow } from './LinkRow'
+import { PlaceLink } from './PlaceLink'
 import { WeeklyServices } from './WeeklyServices'
 
 const Description: React.FC<{ text: string }> = ({ text }) => (
@@ -58,13 +58,13 @@ const Location: React.FC<{ address?: Address | null; location: string }> = ({
   const place = eventLocation(location, address)
   return (
     <p className="mt-1 break-words text-sm">
-      <NewTabLink
+      <PlaceLink
         className="underline underline-offset-2 hover:no-underline"
         href={place.href}
-        what={place.kind === 'web' ? undefined : 'directions'}
+        web={place.kind === 'web'}
       >
         {place.text}
-      </NewTabLink>
+      </PlaceLink>
     </p>
   )
 }
@@ -194,8 +194,8 @@ export const CALENDAR_UNAVAILABLE =
 /**
  * The church calendar's coming events, from the calendar snapshot every events page shows (at most
  * 15 minutes old, src/google/calendarSnapshot.ts): canceled dates in the next few weeks, the weekly
- * services with the dates they aren't meeting (as on a month's and a year's page), then everything
- * else by month. Or a friendly note when the calendar can't be read.
+ * services with their canceled, moved and elsewhere dates (as on a month's and a year's page), then
+ * everything else by month. Or a friendly note when the calendar can't be read.
  */
 export const UpcomingEvents: React.FC<{ className?: string }> = async ({ className }) => {
   const [upcoming, settings] = await Promise.all([
@@ -209,12 +209,12 @@ export const UpcomingEvents: React.FC<{ className?: string }> = async ({ classNa
       </p>
     )
   }
-  const { events, notMeeting, weekly } = upcoming
+  const { changes, events, weekly } = upcoming
   const canceledSoon = canceledWithin(events, NOTICE_DAYS)
   return (
     <div className={cn('space-y-10', className)}>
       {canceledSoon.length > 0 && <CanceledNotice events={canceledSoon} />}
-      {weekly.length > 0 && <WeeklyServices notMeeting={notMeeting} services={weekly} />}
+      {weekly.length > 0 && <WeeklyServices changes={changes} services={weekly} />}
       {events.length > 0 ? (
         <EventList address={settings?.address} events={events} />
       ) : (

@@ -2,6 +2,7 @@
 import { type ArrangedEvents, type Span, withoutEnded } from '@/events/arrange'
 import { DAYS_AHEAD } from './calendar'
 import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
+import { churchAddress } from './churchAddress'
 
 /**
  * What /events lists: the next DAYS_AHEAD days, from now, as Google would give them if asked now (a
@@ -27,5 +28,6 @@ export const upcomingSpan = (now: Date = new Date()): Span => ({
 export async function getUpcomingEvents(now: Date = new Date()): Promise<ArrangedEvents | null> {
   const calendar = await getCalendarSnapshot()
   if (!calendar) return null
-  return withoutEnded(arrangeSpan(calendar, upcomingSpan(now)), now.getTime())
+  const arranged = arrangeSpan(calendar, upcomingSpan(now), await churchAddress())
+  return withoutEnded(arranged, now.getTime())
 }

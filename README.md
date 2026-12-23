@@ -4,7 +4,7 @@ This is the source code for Coloma Bible Church's upcoming website.
 
 Design work is in progress at https://www.figma.com/design/2IT4Lc1iTPImJCnFQwWJWo/
 
-The current build is deployed at **<https://app-heedy36tgrl2q.azurewebsites.net>**, hidden from search engines until it moves to colomabible.org.
+The current build is deployed at **<https://preview.colomabible.org>**, hidden from search engines until it moves to colomabible.org.
 
 It's built with [Payload CMS](https://payloadcms.com) 3 and [Next.js](https://nextjs.org) 16. It started from the official [Payload Website Template](https://github.com/payloadcms/payload/blob/3.x/templates/website), whose posts, form builder, redirects and layout blocks have since given way to the church's own pages and sections (see [Pages in `docs/OPERATIONS.md`](docs/OPERATIONS.md#pages)).
 
@@ -26,6 +26,7 @@ Useful scripts:
 | `pnpm lint:spelling`      | Check that everything is in American English                                                    |
 | `pnpm build:ci`           | Production build without a database (what CI runs)                                              |
 | `pnpm test:int`           | Run the tests, each file on a throwaway SQLite database, or PostgreSQL with `TEST_DATABASE_URL` |
+| `pnpm test:e2e`           | Browser tests, after `pnpm build:ci` and `pnpm exec playwright install --only-shell chromium`   |
 | `pnpm generate:types`     | Regenerate `src/payload-types.ts` after changing a schema                                       |
 | `pnpm generate:importmap` | Regenerate the admin import map after adding components                                         |
 
@@ -33,7 +34,7 @@ Useful scripts:
 
 Every push to `main` deploys to Azure through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml):
 
-1. **checks**: Bicep lint, ESLint, American spelling (`pnpm lint:spelling`), Prettier, that the generated files (`src/payload-types.ts` and the admin import map) are up to date, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Alongside it, **Tests on PostgreSQL** runs the same tests on a throwaway PostgreSQL 17, checks that [`src/migrations`](src/migrations) matches the code and runs those migrations on an empty database (see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables)). Pull requests run only these two jobs.
+1. **checks**: Bicep lint, ESLint, American spelling (`pnpm lint:spelling`), Prettier, that the generated files (`src/payload-types.ts` and the admin import map) are up to date, a type-check and the tests (`pnpm test:int`, against a throwaway SQLite database). Alongside it, **Tests on PostgreSQL** runs the same tests on a throwaway PostgreSQL 17, checks that [`src/migrations`](src/migrations) matches the code and runs those migrations on an empty database (see [Changing the database's tables](docs/OPERATIONS.md#changing-the-databases-tables)). Also alongside, **Browser tests** builds the release and opens its main pages in Chromium (`tests/e2e`). Pull requests run only these three jobs.
 2. **infra**: deploys [`main.bicep`](main.bicep) to the `rg-cbc-website` resource group (Central US), `main.bicep` has:
    - App Service (Linux, B1) running the Node.js app
    - Azure Database for PostgreSQL flexible server (Burstable B1ms, PostgreSQL 17, 32 GiB, about $18 a month), the site's database (see [PostgreSQL](docs/OPERATIONS.md#postgresql))

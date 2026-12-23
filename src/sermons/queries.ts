@@ -189,8 +189,7 @@ export type RelatedIds = { speaker?: number | string; series?: number | string }
 
 /**
  * The database query for a search. Passages are matched through the derived bookKeys and
- * chapterKeys only: Cosmos DB would match conditions on two fields of the passages array against
- * different passages. Verse-level matching happens afterwards, in findSermons.
+ * chapterKeys only. Verse-level matching happens afterwards, in findSermons.
  */
 export function sermonWhere(query: SermonQuery, ids: RelatedIds = {}): Where {
   const and: Where[] = []
@@ -489,7 +488,6 @@ export async function loadSermonFacets(payload: Payload): Promise<SermonFacets> 
     if (sermon.date) years.add(Number(localDate(sermon.date).slice(0, 4)))
     const date = sermon.date ?? ''
     if (sermon.service) tally(`service:${sermon.service}`, date)
-    // Ids are numbers on SQLite and PostgreSQL, strings on MongoDB
     if (sermon.speaker != null) tally(`speaker:${String(sermon.speaker)}`, date)
     if (sermon.series != null) tally(`series:${String(sermon.series)}`, date)
   }

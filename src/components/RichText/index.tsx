@@ -39,24 +39,19 @@ const jsxConverters: JSXConvertersFunction<DefaultNodeTypes> = ({ defaultConvert
 
 type Props = {
   data: DefaultTypedEditorState
-  enableGutter?: boolean
-  enableProse?: boolean
 } & React.HTMLAttributes<HTMLDivElement>
 
+// The typography plugin's grays give way to the text's own color. List markers aren't here: the
+// Text section colors its own, and a sermon outline's stay gray.
+const TEXT_COLORS =
+  '[--tw-prose-body:currentColor] [--tw-prose-headings:currentColor] [--tw-prose-bold:currentColor] [--tw-prose-links:currentColor]'
+
 export default function RichText(props: Props) {
-  const { className, enableProse = true, enableGutter = true, ...rest } = props
+  const { className, ...rest } = props
   return (
     <ConvertRichText
       converters={jsxConverters}
-      className={cn(
-        'rich-text',
-        {
-          container: enableGutter,
-          'max-w-none': !enableGutter,
-          'mx-auto prose md:prose-md': enableProse,
-        },
-        className,
-      )}
+      className={cn('rich-text max-w-none mx-auto prose md:prose-md', TEXT_COLORS, className)}
       {...rest}
     />
   )

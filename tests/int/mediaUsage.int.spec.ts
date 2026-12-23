@@ -18,8 +18,6 @@ import { UsedIn } from '@/media/UsedIn'
 import type { Media } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
-vi.setConfig({ testTimeout: 60_000 })
-
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,
   revalidatePath: vi.fn(),

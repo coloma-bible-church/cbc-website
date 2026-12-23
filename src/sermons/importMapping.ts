@@ -9,6 +9,7 @@ import { SKIP_DUPLICATE_CHECKS } from '@/collections/Sermons/hooks/preventDuplic
 import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
 import type { Sermon } from '@/payload-types'
 import { addDays, fromLocal, weekdayIndex } from '@/utilities/churchTime'
+import { relatedId } from '@/utilities/relatedId'
 import { findBook, type Passage } from './bible'
 import { recordingDate } from './recordingDate'
 import { serviceTime, sermonSlug, type Service } from './services'
@@ -231,14 +232,14 @@ export const SERVICE_OVERRIDES: Record<number, Service> = {}
  * sermon that recording, or null to import it without one, e.g. 509: null. The import otherwise
  * gives a recording that two sermons share to the one preached on the date in its name. Taking it
  * off that one here doesn't hand it to the other: give the other its file name for that. A sermon
- * imported before only gets the file named here with --overwrite, or when the import created it
- * without a recording and none of its versions has had one since.
+ * imported before only gets the file named here when the import created it without a recording and
+ * none of its versions has had one since.
  *
  * Taking a recording off an imported sermon in the admin is safe without an entry here: later runs
  * don't put it back, on that sermon or another, and don't copy it again if no other sermon uses it.
- * They warn about the sermon (audio-removed, or audio-not-linked when its versions can't say,
- * which on SQLite is any sermon saved since the import: see audioHistory) until its entry here is
- * null, which settles it.
+ * They warn about the sermon (audio-removed, or audio-not-linked when its versions can't say, as
+ * for any sermon saved since the import: see audioHistory) until its entry here is null, which
+ * settles it.
  */
 export const AUDIO_OVERRIDES: Record<number, string | null> = {}
 
@@ -793,12 +794,11 @@ export type SavedSermon = Pick<
 >
 
 /**
- * What the import saves an existing sermon with: its own values, with the import's on top when
- * given. Payload starts an update from the latest version, which a failed save can leave behind
- * the sermon and an editor's unpublished draft is ahead of, so all of them go, the status
+ * What the import saves an existing sermon with: its own values. Payload starts an update from the
+ * latest version, which a failed save can leave behind the sermon, so all of them go, the status
  * included: the import never publishes or unpublishes a sermon. The slug stays as it is.
  */
-export const sermonUpdate = (existing: SavedSermon, d?: SermonData) => ({
+export const sermonUpdate = (existing: SavedSermon) => ({
   title: existing.title,
   date: existing.date,
   service: existing.service,
@@ -810,24 +810,9 @@ export const sermonUpdate = (existing: SavedSermon, d?: SermonData) => ({
   outline: existing.outline,
   legacyId: existing.legacyId,
   slug: existing.slug,
-  ...(d && asInput(d)),
   _status: existing._status,
   generateSlug: false,
 })
-
-const idOf = (value: unknown) =>
-  value && typeof value === 'object' && 'id' in value ? String(value.id) : String(value ?? '')
-
-/** JSON with sorted keys, so stored rich text compares equal whatever order it comes back in */
-function stableJSON(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stableJSON).join(',')}]`
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value).filter(([, v]) => v !== undefined)
-    entries.sort(([a], [b]) => a.localeCompare(b))
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${stableJSON(v)}`).join(',')}}`
-  }
-  return JSON.stringify(value ?? null)
-}
 
 const passageKey = (list?: Passage[] | null) =>
   JSON.stringify(
@@ -850,7 +835,6 @@ type Comparable = {
   passages?: Passage[] | null
   audio?: unknown
   description?: string | null
-  outline?: unknown
   legacyId?: number | null
   slug?: string | null
 }
@@ -860,38 +844,19 @@ const SAME: Record<keyof Comparable, (a: Comparable, b: Comparable) => boolean> 
   title: (a, b) => (a.title ?? null) === (b.title ?? null),
   date: (a, b) => !!a.date && !!b.date && new Date(a.date).getTime() === new Date(b.date).getTime(),
   service: (a, b) => (a.service ?? null) === (b.service ?? null),
-  speaker: (a, b) => idOf(a.speaker) === idOf(b.speaker),
-  series: (a, b) => idOf(a.series) === idOf(b.series),
+  speaker: (a, b) => relatedId(a.speaker) === relatedId(b.speaker),
+  series: (a, b) => relatedId(a.series) === relatedId(b.series),
   passages: (a, b) => passageKey(a.passages) === passageKey(b.passages),
-  audio: (a, b) => idOf(a.audio) === idOf(b.audio),
+  audio: (a, b) => relatedId(a.audio) === relatedId(b.audio),
   description: (a, b) => (a.description || null) === (b.description || null),
-  outline: (a, b) => stableJSON(a.outline ?? null) === stableJSON(b.outline ?? null),
   legacyId: (a, b) => (a.legacyId ?? null) === (b.legacyId ?? null),
   slug: (a, b) => (a.slug ?? null) === (b.slug ?? null),
 }
 
-const IMPORTED_FIELDS = [
-  'title',
-  'date',
-  'service',
-  'speaker',
-  'series',
-  'passages',
-  'audio',
-  'description',
-  'outline',
-  'legacyId',
-] as const satisfies (keyof SermonData)[]
-
-/** The fields where a saved sermon differs from what the import would write */
-export function changedFields(existing: Comparable, data: SermonData): string[] {
-  return IMPORTED_FIELDS.filter((field) => !SAME[field](existing, data))
-}
-
 /**
  * What a sermon's latest version has to agree with its main document on: the fields the import
- * writes, and the slug it creates it with. The outline is left out, so reading every sermon's
- * latest version stays cheap.
+ * creates it with, its slug included. The outline is left out, so reading every sermon's latest
+ * version stays cheap.
  */
 const VERSION_FIELDS = [
   'title',
@@ -927,10 +892,10 @@ type Status = { _status?: 'draft' | 'published' | null }
 export type LatestVersion = Comparable & Status
 
 /**
- * Whether a sermon needs saving again to put its latest version right. A save that fails
- * partway (as on Cosmos DB, which had no transactions) can write the sermon and then fail on its version, which leaves it out
- * of the admin's list or shows old values there: then there's no latest version, or a published
- * one that disagrees with the sermon on the fields the import owns.
+ * Whether a sermon needs saving again to put its latest version right. A save that fails partway
+ * can write the sermon and not its version, which leaves it out of the admin's list or shows old
+ * values there: then there's no latest version, or a published one that disagrees with the sermon
+ * on VERSION_FIELDS.
  *
  * Decided by content, not timestamps: renaming a speaker or series rewrites their sermons' search
  * text directly, which moves updatedAt without a version, and saving those sermons again would
@@ -953,7 +918,7 @@ export const hasEditorDraft = (doc: Comparable & Status, latest?: LatestVersion)
 
 /** Whether a sermon has no recording, in its main document or its latest version */
 export const audioMissing = (doc: Comparable, latest?: LatestVersion) =>
-  idOf(doc.audio) === '' && idOf(latest?.audio) === ''
+  relatedId(doc.audio) === '' && relatedId(latest?.audio) === ''
 
 /** One of a sermon's versions as findVersions returns it */
 export type SermonVersion = { version: Comparable & Status; createdAt?: string; updatedAt?: string }
@@ -968,13 +933,6 @@ export type AudioHistory =
   | { kind: 'unknown'; reason: string; unsaved?: true }
 
 /**
- * Whether a database keeps a deleted document's id in the documents and versions that point to
- * it, by its Payload adapter's name. MongoDB (mongoose), which the site ran on until 2026-11-03,
- * does. SQLite and Postgres don't: their foreign keys set it to null, in every version too.
- */
-export const keepsDeletedIds = (adapterName: string) => adapterName === 'mongoose'
-
-/**
  * Whether a sermon has ever had a recording, from all of its versions: the one the import created
  * it with and one for each save since. Only a sermon none of them has had one is missing its
  * recording because the import created it without (its copy failed, or the old site's audio
@@ -987,23 +945,18 @@ export const keepsDeletedIds = (adapterName: string) => adapterName === 'mongoos
  * than that none has been deleted; with that many the first may be gone, and the history is
  * unknown.
  *
- * That relies on the versions keeping the id of a recording someone deleted under Sermon audio,
- * as MongoDB does (keepsDeletedIds). SQLite (local development and the tests) clears it from every
- * sermon and version, so there a removal followed by deleting the recording leaves no trace, and
- * the history is unknown for any sermon changed since it was created: only one with just the
- * version the import created it with, never rewritten, is 'never'. Payload writes a new version's
- * createdAt and updatedAt together, and moves only updatedAt when it rewrites one in place, as
- * unpublishing does. That leaves one case SQLite gets wrong: a recording deleted under Sermon audio
- * while a sermon nobody had changed since the import still had it reads as 'never', so the next
- * run gives it back (copying it into storage again). The admin turns that delete away, so it
- * happens only outside it, e.g. straight from the database.
+ * Deleting a recording under Sermon audio clears it from every sermon and version (the database's
+ * foreign keys set it to null), so there a removal followed by deleting the recording leaves no
+ * trace, and the history is unknown for any sermon changed since it was created: only one with
+ * just the version the import created it with, never rewritten, is 'never'. Payload writes a new
+ * version's createdAt and updatedAt together, and moves only updatedAt when it rewrites one in
+ * place, as unpublishing does. That leaves one case it gets wrong: a recording deleted under
+ * Sermon audio while a sermon nobody had changed since the import still had it reads as 'never',
+ * so the next run gives it back (copying it into storage again). The admin turns that delete away,
+ * so it happens only outside it, e.g. straight from the database.
  */
-export function audioHistory(
-  versions: SermonVersion[],
-  maxPerDoc: number,
-  options: { keepsDeletedIds: boolean },
-): AudioHistory {
-  const had = [...new Set(versions.map((v) => idOf(v.version.audio)).filter(Boolean))]
+export function audioHistory(versions: SermonVersion[], maxPerDoc: number): AudioHistory {
+  const had = [...new Set(versions.map((v) => relatedId(v.version.audio)).filter(Boolean))]
   if (had.length) return { kind: 'removed', audio: had }
   if (!versions.length) {
     return { kind: 'unknown', reason: 'it has no saved version yet', unsaved: true }
@@ -1015,7 +968,7 @@ export function audioHistory(
     }
   }
   const rewritten = versions.some((v) => v.updatedAt !== v.createdAt)
-  if (!options.keepsDeletedIds && (versions.length > 1 || rewritten)) {
+  if (versions.length > 1 || rewritten) {
     return {
       kind: 'unknown',
       reason:
@@ -1030,8 +983,7 @@ export function audioHistory(
  * What a run does about the recording planned for a sermon:
  * - create: the sermon is new, and is created with it
  * - keep: the sermon (or an editor's draft of it) has it already
- * - link: the sermon is missing it and none of its versions has had one, so it gets it now.
- *   --overwrite links it to every sermon missing it.
+ * - link: the sermon is missing it and none of its versions has had one, so it gets it now
  * - other: the sermon has another recording, or one whose document has been deleted
  * - removed: the sermon is missing it because someone took it off: the import leaves it off
  * - unknown: the sermon is missing it, and its versions can't say why (see audioHistory)
@@ -1050,16 +1002,14 @@ export function audioUse(
     docId?: unknown
     /** audioHistory of the sermon's versions, read when audioMissing */
     history?: AudioHistory
-    overwrite?: boolean
   } = {},
 ): AudioUse {
   if (!existing) return 'create'
-  const { docId, history, overwrite = false } = options
-  const planned = idOf(docId)
-  if (planned && [existing.audio, latest?.audio].some((audio) => idOf(audio) === planned)) {
+  const { docId, history } = options
+  const planned = relatedId(docId)
+  if (planned && [existing.audio, latest?.audio].some((audio) => relatedId(audio) === planned)) {
     return 'keep'
   }
-  if (overwrite) return 'link'
   if (!audioMissing(existing, latest)) return 'other'
   if (history?.kind === 'removed') return 'removed'
   if (history?.kind !== 'never') return 'unknown'
@@ -1116,7 +1066,7 @@ export function audioWarning(
     return { kind: 'audio-not-linked', legacyId, message }
   }
   if (use === 'removed') {
-    const names = new Map([...docIds].map(([name, id]) => [idOf(id), name]))
+    const names = new Map([...docIds].map(([name, id]) => [relatedId(id), name]))
     const had = history?.kind === 'removed' ? history.audio : []
     if (had.some((id) => names.get(id) === audio)) {
       const message = `${audio} was taken off the sermon after the import, which leaves it off; ${settle}`
@@ -1153,27 +1103,18 @@ export function audioWarning(
 export type SermonWrite =
   /** Leave it as it is */
   | { action: 'none' }
-  /**
-   * Save it whole, from its main document with the old site's values on top for --overwrite.
-   * linksAudio: it gets a recording it was missing.
-   */
-  | {
-      action: 'save'
-      data: ReturnType<typeof sermonUpdate>
-      changed: string[]
-      linksAudio: boolean
-    }
+  /** Save it whole, from its main document. linksAudio: it gets a recording it was missing. */
+  | { action: 'save'; data: ReturnType<typeof sermonUpdate>; linksAudio: boolean }
   /** Link the recording it's missing, and send nothing else */
   | { action: 'link-audio'; data: { audio: NonNullable<Sermon['audio']> } }
 
 /**
- * What the import writes to a sermon it imported before. By default it leaves editors' work
- * alone and only puts a version right (versionIsBehind) or links the recording a sermon is
- * missing because the import created it without: one whose copy failed on an earlier run. That
- * needs the recording planned for it (AUDIO_OVERRIDES included) to have a document now, an empty
- * audio field in both the sermon and its latest version, and no version that has had one
- * (audioHistory): a recording someone took off stays off. --overwrite puts the old site's values
- * back, recordings included.
+ * What the import writes to a sermon it imported before. It leaves editors' work alone and only
+ * puts a version right (versionIsBehind) or links the recording a sermon is missing because the
+ * import created it without: one whose copy failed on an earlier run. That needs the recording
+ * planned for it (AUDIO_OVERRIDES included) to have a document now, an empty audio field in both
+ * the sermon and its latest version, and no version that has had one (audioHistory): a recording
+ * someone took off stays off.
  *
  * Linking sends only { audio }; Payload fills in the rest from the latest version. When that's an
  * editor's draft, though, an update would make the draft the sermon and unpublish it, and one with
@@ -1185,46 +1126,17 @@ export function existingSermonWrite(
   existing: SavedSermon,
   latest: LatestVersion | undefined,
   d: SermonData,
-  overwrite = false,
   history?: AudioHistory,
 ): SermonWrite {
-  const changed = overwrite ? changedFields(existing, d) : []
   const linkAudio =
-    !overwrite &&
-    d.audio != null &&
-    audioUse(existing, latest, { docId: d.audio, history }) === 'link'
-  if (changed.length || versionIsBehind(existing, latest)) {
+    d.audio != null && audioUse(existing, latest, { docId: d.audio, history }) === 'link'
+  if (versionIsBehind(existing, latest)) {
     // Behind means no latest version or a published one, so there's no editor's draft to keep
-    // (--overwrite replaces one on purpose)
-    const base = linkAudio ? { ...existing, audio: d.audio } : existing
-    const data = sermonUpdate(base, changed.length ? d : undefined)
-    const linksAudio = idOf(existing.audio) === '' && idOf(data.audio) !== ''
-    return { action: 'save', data, changed, linksAudio }
+    const data = sermonUpdate(linkAudio ? { ...existing, audio: d.audio } : existing)
+    return { action: 'save', data, linksAudio: linkAudio }
   }
   if (!linkAudio) return { action: 'none' }
   return { action: 'link-audio', data: { audio: d.audio! } }
-}
-
-/**
- * Cosmos DB errors to wait out and retry, however they're wrapped: "request rate is large" (code
- * 16500, HTTP 429) and ExceededTimeLimit (code 50), which it returns when it's busy too.
- */
-export function isThrottled(err: unknown): boolean {
-  let e: unknown = err
-  for (let depth = 0; e && typeof e === 'object' && depth < 5; depth++) {
-    const { code, codeName, status, statusCode, message, cause } = e as Record<string, unknown>
-    if (code === 16500 || code === 50 || codeName === 'ExceededTimeLimit') return true
-    if (status === 429 || statusCode === 429) return true
-    if (
-      /\b16500\b|request rate is large|toomanyrequests|exceededtimelimit/i.test(
-        String(message ?? ''),
-      )
-    ) {
-      return true
-    }
-    e = cause
-  }
-  return false
 }
 
 /** Text to print without its secrets: SAS signatures, storage account keys, URL passwords */
