@@ -1,15 +1,16 @@
 'use client'
-import { useConfig, useDocumentInfo, useField } from '@payloadcms/ui'
+import { useConfig, useDocumentInfo, useField, useForm, useFormFields } from '@payloadcms/ui'
 import type { GroupFieldClientProps } from 'payload'
 import { formatAdminURL } from 'payload/shared'
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 
 import { clock, positionText } from '@/components/Sermons/progress'
 import { FieldWarning } from '@/fields/FieldWarning'
 import type { SermonAudio } from '@/payload-types'
 
 import { storedFileURL } from '../urls'
-import { trimOf } from './inUse'
+import { getWork, offer, sameFile, saved as noteSaved, subscribe, type Work } from './browser/work'
+import { originalKey, trimOf } from './inUse'
 import {
   copyTrim,
   keptWarning,
@@ -17,8 +18,12 @@ import {
   NOT_A_TIME,
   NOT_SAVED,
   parseClock,
+  READY_HERE,
+  secondsLeft,
+  type Seen,
   soundState,
   spokenTime,
+  STARTED_HERE,
   statusLine,
   TICKED_WARNING,
   timeLeftLine,
@@ -40,10 +45,66 @@ const SCRUB_AFTER = 5
 
 type Doc = Partial<SermonAudio>
 /** The recording as last asked for, which stands until the next save */
-type Asked = { since: Doc | undefined; doc: Doc; anotherRunning: boolean; secondsLeft?: number }
+type Asked = {
+  since: Doc | undefined
+  doc: Doc
+  /** When the server answered, by its own clock, which the recording's times go by */
+  now: number
+  anotherRunning: boolean
+  left?: number
+}
 
-/** The saved recording, asked for again and again while there's something to wait for */
-function useRecording() {
+/**
+ * The cleaning up in this browser (./browser/work): hands it the file the form holds and each save,
+ * and says how far it is where that's about this form or this recording.
+ */
+function useWorkHere() {
+  const { savedDocumentData } = useDocumentInfo()
+  const saved = savedDocumentData as Doc | undefined
+  const { dispatchFields, getField } = useForm()
+  const value = useFormFields(([fields]) => fields.file?.value)
+  const file = value instanceof File ? value : undefined
+  const work = useSyncExternalStore(subscribe, getWork, () => undefined)
+
+  useEffect(() => {
+    if (!file) return
+    offer(file)
+    return () => offer(undefined)
+  }, [file])
+
+  const last = useRef(saved)
+  useEffect(() => {
+    const before = last.current
+    last.current = saved
+    // As it was opened: nothing starts by looking at a recording
+    if (!saved?.id || saved === before) return
+    const newFile =
+      before?.id === saved.id &&
+      (originalKey(before as SermonAudio) !== originalKey(saved as SermonAudio) ||
+        before.filesize !== saved.filesize)
+    // Payload leaves a saved file in the form, so the next save would send it all again as a new
+    // one, and drop a trim chosen meanwhile
+    const held = getField('file')?.value
+    if (newFile && held instanceof File && held.size === saved.filesize) {
+      dispatchFields({ type: 'REMOVE', path: 'file' })
+    }
+    noteSaved(saved as SermonAudio)
+  }, [dispatchFields, getField, saved])
+
+  return {
+    /** While this browser holds the recording. A drawer has its id as text, but not the document. */
+    holding: work?.id !== undefined && work.id === saved?.id ? work : undefined,
+    /** While it works on the file that's been chosen, before that's saved */
+    chosen: work && file && sameFile(work.file, file) ? work : undefined,
+  }
+}
+
+/**
+ * The saved recording, asked for again and again while there's something to wait for. `work` is the
+ * cleaning up in this browser while it holds the recording. Once it lets go, the recording is asked
+ * for at once, and `held` stays until that's answered: what was last known of it is older.
+ */
+function useRecording(work: Work | undefined) {
   const { id, savedDocumentData } = useDocumentInfo()
   const {
     config: {
@@ -55,69 +116,77 @@ function useRecording() {
   const [asked, setAsked] = useState<Asked>()
   const current = asked && asked.since === saved ? asked : undefined
   const recording = current?.doc ?? saved
-  const state = soundState(recording ?? {})
+  const state = soundState(recording ?? {}, current?.now)
   const asking = id != null && ['waiting', 'running', 'failed'].includes(state)
-  // Where the work was first seen, to judge how long the rest will take
-  const first = useRef<{ at: number; progress: number }>(undefined)
+  // Where the work was first and last seen, to judge how long the rest will take
+  const seen = useRef<{ first: Seen; last: number }>(undefined)
+  const holding = work !== undefined
+  const [last, setLast] = useState<{ work: Work; since: Doc | undefined }>()
+  if (work && (last?.work !== work || last.since !== saved)) setLast({ work, since: saved })
+  const letGo = !holding && last !== undefined && last.since === saved
 
   useEffect(() => {
     if (!asking) return
     let stopped = false
-    let timer: ReturnType<typeof setTimeout>
+    let timer: ReturnType<typeof setTimeout> | undefined
     const get = async (path: `/${string}`) => {
       const res = await fetch(formatAdminURL({ apiRoute, serverURL, path }), {
         credentials: 'include',
       })
       if (!res.ok) throw new Error(`${res.status}`)
-      return res.json()
+      // By this device's clock, which may be minutes off, a claim of one minute could look over
+      const now = Date.parse(res.headers.get('Date') ?? '') || Date.now()
+      return { body: await res.json(), now }
     }
     const ask = async () => {
       try {
-        const doc = (await get(`/sermon-audio/${id}?depth=0`)) as Doc
+        const { body, now } = await get(`/sermon-audio/${id}?depth=0`)
+        const doc = body as Doc
+        const doing = soundState(doc, now)
         let anotherRunning = false
-        if (soundState(doc) === 'waiting') {
+        if (doing === 'waiting') {
           const others = new URLSearchParams({
             'where[and][0][id][not_equals]': String(id),
-            'where[and][1][cleaning.runningUntil][greater_than]': new Date().toISOString(),
+            'where[and][1][cleaning.runningUntil][greater_than]': new Date(now).toISOString(),
             depth: '0',
             limit: '1',
           })
-          anotherRunning = (await get(`/sermon-audio?${others}`)).totalDocs > 0
+          anotherRunning = (await get(`/sermon-audio?${others}`)).body.totalDocs > 0
         }
         if (stopped) return
-        let secondsLeft: number | undefined
+        let left: number | undefined
         const progress = doc.cleaning?.progress ?? 0
-        if (soundState(doc) !== 'running' || progress < (first.current?.progress ?? 0)) {
-          first.current = undefined
+        // Someone else has it once it goes back, and starts over at a pace of their own
+        if (doing !== 'running' || progress < (seen.current?.last ?? 0)) seen.current = undefined
+        if (doing === 'running') {
+          const { first } = seen.current ?? { first: { at: Date.now(), progress } }
+          seen.current = { first, last: progress }
+          left = secondsLeft(first, progress)
         }
-        if (soundState(doc) === 'running') {
-          first.current ??= { at: Date.now(), progress }
-          const done = progress - first.current.progress
-          // Too little done says nothing yet
-          if (done >= 3) {
-            secondsLeft = ((100 - progress) * (Date.now() - first.current.at)) / done / 1000
-          }
-        }
-        setAsked({ since: saved, doc, anotherRunning, secondsLeft })
+        setAsked({ since: saved, doc, now, anotherRunning, left })
+        if (!holding) setLast(undefined)
       } catch {
         // Offline, say: the next time round asks again
       }
       if (!stopped) timer = setTimeout(ask, ASK_EVERY_MS)
     }
-    timer = setTimeout(ask, ASK_EVERY_MS)
+    if (letGo) void ask()
+    else timer = setTimeout(ask, ASK_EVERY_MS)
     return () => {
       stopped = true
       clearTimeout(timer)
     }
-  }, [apiRoute, asking, id, saved, serverURL])
+  }, [apiRoute, asking, holding, id, letGo, saved, serverURL])
 
   return {
     id,
     saved,
     recording,
     state,
+    now: current?.now,
     anotherRunning: current?.anotherRunning,
-    secondsLeft: current?.secondsLeft,
+    left: current?.left,
+    held: work ?? (letGo && asking ? last.work : undefined),
   }
 }
 
@@ -656,35 +725,61 @@ function Controls({
 
 /**
  * The Sound part of a recording's page: what was done to make its cleaned-up copy, or how far that
- * is; one track to trim it on and listen to what a visitor will hear; and the switch back to the
+ * is, here or on the website; one track to trim it on and listen to what a visitor will hear; and the switch back to the
  * original. It only warns: nothing here stops a save.
  */
 export function SoundPanel({ field, path, readOnly }: GroupFieldClientProps) {
   const id = useId()
-  const { id: recordingId, saved, recording, state, anotherRunning, secondsLeft } = useRecording()
+  const { holding, chosen } = useWorkHere()
+  const {
+    id: recordingId,
+    saved,
+    recording,
+    state,
+    now,
+    anotherRunning,
+    left,
+    held,
+  } = useRecording(holding)
   const exists = recordingId != null && saved && recording
-  const busy = exists && (state === 'waiting' || state === 'running')
-  const progress = state === 'running' ? Math.round(recording?.cleaning?.progress ?? 0) : 0
-  const numbers = state === 'done' && recording?.cleaned && loudnessLine(recording.cleaned)
+
+  let status = NOT_SAVED
+  let numbers: string | undefined
+  // How far the bar is, while there's one
+  let bar: { progress: number; secondsLeft?: number } | undefined
+  if (exists && held) {
+    status = statusLine(recording, { onThisDevice: true })
+    bar = held
+  } else if (chosen) {
+    // In place of what the recording's old file has, if this one replaces it
+    status = chosen.made ? READY_HERE : STARTED_HERE
+    bar = chosen.made ? undefined : chosen
+  } else if (exists) {
+    status = statusLine(recording, { anotherRunning, now })
+    if (state === 'done' && recording.cleaned) numbers = loudnessLine(recording.cleaned)
+    if (state === 'waiting') bar = { progress: 0 }
+    if (state === 'running') {
+      bar = { progress: Math.round(recording.cleaning?.progress ?? 0), secondsLeft: left }
+    }
+  }
 
   return (
     <div className={`field-type ${baseClass}`}>
       <h3 className={`${baseClass}__heading`}>{String(field.label ?? 'Sound')}</h3>
       <div className={`${baseClass}__status`} role="status">
-        <p>{exists ? statusLine(recording, { anotherRunning }) : NOT_SAVED}</p>
+        <p>{status}</p>
         {numbers && <p className={`${baseClass}__numbers`}>{numbers}</p>}
       </div>
-      {busy && (
+      {bar && (
         <div className={`${baseClass}__progress`}>
           <label className="field-label" htmlFor={id}>
             Cleaning up
           </label>
-          <progress id={id} max={100} value={progress}>
-            {progress}%
+          <progress id={id} max={100} value={bar.progress}>
+            {bar.progress}%
           </progress>
           <span>
-            {progress}%
-            {state === 'running' && secondsLeft !== undefined && ` · ${timeLeftLine(secondsLeft)}`}
+            {bar.progress}%{bar.secondsLeft !== undefined && ` · ${timeLeftLine(bar.secondsLeft)}`}
           </span>
         </div>
       )}

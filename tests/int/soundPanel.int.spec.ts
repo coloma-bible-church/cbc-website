@@ -1,23 +1,35 @@
 // The Sound part of a recording's page: what it says, the track with its two calipers, the one play
-// button, the switch, and what it asks for while a copy is made
+// button, the switch, what it asks for while a copy is made, and its part in making one in this
+// browser (soundBrowserWork has the rest of that)
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createElement, type ComponentProps } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { SermonAudio } from '@/collections/SermonAudio'
+import type { Work } from '@/sermons/sound/browser/work'
 import { ASK_EVERY_MS, SoundPanel } from '@/sermons/sound/SoundPanel'
 
 type Doc = Record<string, unknown>
 
 // The admin around the panel: a recording's page, with the form's values as Payload keeps them
 const editor = vi.hoisted(() => ({
-  id: 7 as number | undefined,
+  id: 7 as number | string | undefined,
   saved: undefined as Record<string, unknown> | undefined,
   values: {} as Record<string, unknown>,
+  /** The form's file, and what's done to the form */
+  file: undefined as File | undefined,
+  dispatch: (_action: object) => {},
 }))
 vi.mock('@payloadcms/ui', async () => {
   const { useState } = await import('react')
+  const form = {
+    dispatchFields: (action: object) => editor.dispatch(action),
+    getField: (path: string) => (path === 'file' ? { value: editor.file } : undefined),
+  }
   return {
+    useForm: () => form,
+    useFormFields: (select: (context: [object]) => unknown) =>
+      select([{ file: editor.file && { value: editor.file } }]),
     useDocumentInfo: () => ({ id: editor.id, savedDocumentData: editor.saved }),
     useConfig: () => ({ config: { routes: { api: '/api' }, serverURL: 'https://example.test' } }),
     useField: ({ path }: { path: string }) => {
@@ -32,6 +44,24 @@ vi.mock('@payloadcms/ui', async () => {
     },
   }
 })
+
+// The cleaning up in this browser
+const here = vi.hoisted(() => ({
+  work: undefined as Record<string, unknown> | undefined,
+  changed: () => {},
+  offer: vi.fn(),
+  saved: vi.fn(),
+}))
+vi.mock('@/sermons/sound/browser/work', async (importOriginal) => ({
+  sameFile: (await importOriginal<typeof import('@/sermons/sound/browser/work')>()).sameFile,
+  getWork: () => here.work,
+  subscribe: (listener: () => void) => {
+    here.changed = listener
+    return () => {}
+  },
+  offer: here.offer,
+  saved: here.saved,
+}))
 
 const sound = SermonAudio.fields.find((field) => 'name' in field && field.name === 'sound')
 const field = sound as unknown as ComponentProps<typeof SoundPanel>['field']
@@ -95,6 +125,11 @@ const statuses = () => screen.getAllByRole('status').map((region) => region.text
 
 beforeEach(() => {
   editor.id = 7
+  editor.file = undefined
+  editor.dispatch = () => {}
+  here.work = undefined
+  here.offer.mockClear()
+  here.saved.mockClear()
 })
 afterEach(() => {
   cleanup()
@@ -374,46 +409,48 @@ describe('the Sound panel', () => {
 
 const progressBar = () => screen.queryByRole('progressbar', { name: 'Cleaning up' })
 
-describe('while a copy is made', () => {
-  const soon = () => new Date(Date.now() + 300_000).toISOString()
-  let now: Doc
-  let others: number
-  const asked = vi.fn(async (url: string) => ({
-    ok: true,
-    json: async () => (url.includes('where') ? { totalDocs: others } : now),
-  }))
-  const wait = (ms = ASK_EVERY_MS) => act(() => vi.advanceTimersByTimeAsync(ms))
+const soon = (seconds = 300) => new Date(Date.now() + seconds * 1000).toISOString()
+/** What the website answers, `ahead` or behind of this device's clock by that many seconds */
+const website = { now: {} as Doc, others: 0, ahead: 0 }
+const asked = vi.fn(async (url: string) =>
+  Response.json(url.includes('where') ? { totalDocs: website.others } : website.now, {
+    headers: { Date: new Date(Date.now() + website.ahead * 1000).toUTCString() },
+  }),
+)
+const wait = (ms = ASK_EVERY_MS) => act(() => vi.advanceTimersByTimeAsync(ms))
+const askAsNeeded = () => {
+  vi.useFakeTimers()
+  vi.stubGlobal('fetch', asked)
+  asked.mockClear()
+  Object.assign(website, { others: 0, ahead: 0 })
+}
 
-  beforeEach(() => {
-    vi.useFakeTimers()
-    vi.stubGlobal('fetch', asked)
-    asked.mockClear()
-    others = 0
-  })
+describe('while a copy is made', () => {
+  beforeEach(askAsNeeded)
 
   it('shows progress and the time left, and changes by itself when it’s done', async () => {
     const running = (progress: number) =>
       recording({ cleaned: null, cleaning: { due: true, runningUntil: soon(), progress } })
-    now = recording({ cleaned: null, cleaning: { due: true } })
-    open(now)
+    website.now = recording({ cleaned: null, cleaning: { due: true } })
+    open(website.now)
     expect(progressBar()!.getAttribute('value')).toBe('0')
     expect(statuses()[0]).toMatch(/^Waiting to be cleaned up/)
 
-    others = 1
+    website.others = 1
     await wait()
     expect(asked.mock.calls[0][0]).toBe('https://example.test/api/sermon-audio/7?depth=0')
     expect(statuses()[0]).toMatch(/^Waiting for another recording to finish\./)
 
-    now = running(10)
+    website.now = running(10)
     await wait()
     expect(progressBar()!.getAttribute('value')).toBe('10')
     expect(screen.queryByText(/left$/)).toBeNull()
-    now = running(20)
+    website.now = running(20)
     await wait(ASK_EVERY_MS)
     // 10 in 5 seconds, and 80 to go
     expect(screen.getByText('20% · About 1 minute left')).toBeTruthy()
 
-    now = recording()
+    website.now = recording()
     await wait()
     expect(progressBar()).toBeNull()
     expect(statuses()[0]).toMatch(/^Made louder/)
@@ -428,9 +465,25 @@ describe('while a copy is made', () => {
     expect(asked).toHaveBeenCalledTimes(calls)
   })
 
+  it('judges the time left afresh once the website takes over from a browser', async () => {
+    const running = (progress: number) =>
+      recording({ cleaned: null, cleaning: { due: true, runningUntil: soon(), progress } })
+    website.now = running(0)
+    open(website.now)
+    await wait()
+    website.now = running(40)
+    await wait(60_000)
+    website.now = running(10)
+    await wait()
+    expect(screen.queryByText(/left$/)).toBeNull()
+    website.now = running(20)
+    await wait()
+    expect(screen.getByText('20% · About 1 minute left')).toBeTruthy()
+  })
+
   it('keeps asking after a failure, which it tries again', async () => {
-    now = recording({ cleaning: { due: true, error: 'There’s no sound in it.' } })
-    open(now)
+    website.now = recording({ cleaning: { due: true, error: 'There’s no sound in it.' } })
+    open(website.now)
     expect(progressBar()).toBeNull()
     await wait()
     expect(asked).toHaveBeenCalled()
@@ -440,5 +493,202 @@ describe('while a copy is made', () => {
     open()
     await wait(ASK_EVERY_MS * 3)
     expect(asked).not.toHaveBeenCalled()
+  })
+
+  it('goes by the website’s clock, not this device’s', async () => {
+    // Two minutes behind this one, so a claim of a minute would look long over
+    website.ahead = -120
+    website.now = recording({
+      cleaned: null,
+      cleaning: { due: true, runningUntil: soon(-120 + 60), progress: 30 },
+    })
+    open(website.now)
+    await wait()
+    expect(statuses()[0]).toMatch(/^Being cleaned up now\./)
+    expect(progressBar()!.getAttribute('value')).toBe('30')
+
+    website.now = recording({ cleaned: null, cleaning: { due: true } })
+    await wait()
+    const query = new URL(asked.mock.lastCall![0]).searchParams
+    const since = Date.parse(query.get('where[and][1][cleaning.runningUntil][greater_than]')!)
+    expect(Math.abs(since - (Date.now() - 120_000))).toBeLessThan(1_000)
+  })
+})
+
+describe('cleaning up in this browser', () => {
+  beforeEach(askAsNeeded)
+
+  const STARTED =
+    'This device has started on the cleaned-up copy: as loud as other podcasts, with less background noise. The original is always kept. Save whenever you’re ready. You don’t need to wait for this.'
+  const fileOf = (name: string, size = 10) =>
+    new File([new Uint8Array(size)], name, { type: 'audio/mpeg', lastModified: 1 })
+  const waiting = (more: Doc = {}) =>
+    recording({ cleaned: null, cleaning: { due: true, tries: 0, nextTryAt: soon(15) }, ...more })
+  const now = (work: Partial<Work> | undefined) =>
+    act(() => {
+      here.work = work && { progress: 0, made: false, ...work }
+      here.changed()
+    })
+  const draw = () => createElement(SoundPanel, { field, path: 'sound' })
+
+  it('is handed the file chosen, and told when the form no longer has it', () => {
+    editor.id = undefined
+    const { rerender, unmount } = open(null)
+    expect(here.offer).not.toHaveBeenCalled()
+    editor.file = fileOf('a.mp3')
+    rerender(draw())
+    rerender(draw())
+    expect(here.offer.mock.calls).toEqual([[editor.file]])
+    unmount()
+    expect(here.offer.mock.lastCall).toEqual([undefined])
+  })
+
+  it('shows how far it is with a file that’s chosen, and says when it’s ready', () => {
+    editor.id = undefined
+    const file = fileOf('a.mp3')
+    editor.file = file
+    const { rerender } = open(null)
+    expect(statuses()[0]).toMatch(/^After you save, the website makes/)
+    expect(progressBar()).toBeNull()
+    now({ file, progress: 20, secondsLeft: 100 })
+    expect(statuses()[0]).toBe(STARTED)
+    expect(progressBar()!.getAttribute('value')).toBe('20')
+    expect(screen.getByText('20% · About 2 minutes left')).toBeTruthy()
+
+    editor.file = fileOf('renamed.mp3')
+    rerender(draw())
+    expect(statuses()[0]).toBe(STARTED)
+    now({ file, progress: 90, made: true })
+    expect(statuses()[0]).toBe(
+      'The cleaned-up copy is ready. Save, and the website will use it. The original is always kept.',
+    )
+    expect(progressBar()).toBeNull()
+
+    // It couldn't after all, or it's about another file
+    now(undefined)
+    expect(statuses()[0]).toMatch(/^After you save, the website makes/)
+    now({ file: fileOf('b.mp3', 11) })
+    expect(statuses()[0]).toMatch(/^After you save, the website makes/)
+  })
+
+  it('says so in place of the old file’s line when a file is being replaced', () => {
+    editor.file = fileOf('b.mp3')
+    open()
+    expect(statuses()[0]).toMatch(/^Made louder/)
+    now({ file: editor.file })
+    expect(statuses()[0]).toBe(STARTED)
+    expect(progressBar()).toBeTruthy()
+  })
+
+  it('says it’s being done here while this browser holds the recording, then asks at once', async () => {
+    website.now = waiting()
+    open(website.now)
+    expect(statuses()[0]).toMatch(/^Waiting to be cleaned up\. It usually starts right away/)
+    const file = fileOf('a.mp3')
+    now({ file, id: 7, progress: 60, secondsLeft: 50 })
+    const line =
+      'Being cleaned up on this device. It usually takes a few minutes. You can close this page: the website will finish it. The website plays the original until it’s done.'
+    expect(statuses()[0]).toBe(line)
+    expect(screen.getByText('60% · About 1 minute left')).toBeTruthy()
+    // What the website last heard is older than what this page knows
+    website.now = waiting({ cleaning: { due: true, runningUntil: soon(60), progress: 40 } })
+    await wait()
+    expect(statuses()[0]).toBe(line)
+    expect(progressBar()!.getAttribute('value')).toBe('60')
+    now({ file, id: 7, progress: 95, made: true })
+    expect(progressBar()!.getAttribute('value')).toBe('95')
+
+    website.now = recording()
+    now(undefined)
+    // Nothing older flashes by meanwhile
+    expect(statuses()[0]).toBe(line)
+    await wait(0)
+    expect(statuses()[0]).toMatch(/^Made louder/)
+    expect(progressBar()).toBeNull()
+  })
+
+  it('says so in a sermon’s drawer too, which has the recording’s id as text', () => {
+    editor.id = '7'
+    open(waiting())
+    now({ file: fileOf('a.mp3'), id: 7, progress: 60 })
+    expect(statuses()[0]).toMatch(/^Being cleaned up on this device/)
+  })
+
+  it('goes back to what the website says when it lets go before that was ever asked', async () => {
+    website.now = waiting({ cleaning: { due: true, runningUntil: soon(), progress: 5 } })
+    const { rerender } = open(waiting())
+    now({ file: fileOf('a.mp3'), id: 7, progress: 60 })
+    now(undefined)
+    await wait(0)
+    expect(statuses()[0]).toMatch(/^Being cleaned up now\./)
+    expect(progressBar()!.getAttribute('value')).toBe('5')
+
+    // Nor does the next save bring back what was last done here
+    now({ file: fileOf('a.mp3'), id: 7, progress: 60 })
+    editor.saved = waiting({ sound: { startAt: 5 } })
+    rerender(draw())
+    now(undefined)
+    editor.saved = waiting({ sound: { startAt: 6 } })
+    rerender(draw())
+    expect(statuses()[0]).toMatch(/^Waiting to be cleaned up/)
+  })
+
+  it('says nothing about this browser on another recording’s page', () => {
+    open(waiting())
+    now({ file: fileOf('a.mp3'), id: 8, progress: 60 })
+    expect(statuses()[0]).toMatch(/^Waiting to be cleaned up/)
+    expect(progressBar()!.getAttribute('value')).toBe('0')
+  })
+
+  it('starts nothing for a recording that’s opened, waiting or not', async () => {
+    website.now = waiting()
+    open(website.now)
+    await wait()
+    expect(here.offer).not.toHaveBeenCalled()
+    expect(here.saved).not.toHaveBeenCalled()
+  })
+
+  it('is told of each save, and only then takes a replaced file out of the form', () => {
+    const dispatch = vi.fn()
+    editor.dispatch = dispatch
+    const first = recording({ filesize: 100 })
+    const { rerender } = open(first)
+    const save = (doc: Doc) => {
+      editor.saved = doc
+      rerender(draw())
+    }
+    editor.file = fileOf('b.mp3', 200)
+    rerender(draw())
+    // Chosen while another save was on its way, so it hasn't been sent
+    const trimmed = { ...first, sound: { startAt: 5 } }
+    save(trimmed)
+    expect(here.saved.mock.calls).toEqual([[trimmed]])
+    expect(dispatch).not.toHaveBeenCalled()
+
+    const replaced = recording({ filename: 'b.mp3', filesize: 200 })
+    save(replaced)
+    expect(dispatch.mock.calls).toEqual([[{ type: 'REMOVE', path: 'file' }]])
+    expect(here.saved.mock.lastCall).toEqual([replaced])
+    editor.file = undefined
+    save({ ...replaced, sound: { startAt: 5 } })
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves another file in the form that was chosen while the first was being saved', () => {
+    const dispatch = vi.fn()
+    editor.dispatch = dispatch
+    const { rerender } = open(recording({ filesize: 100 }))
+    editor.file = fileOf('c.mp3', 300)
+    editor.saved = recording({ filename: 'b.mp3', filesize: 200 })
+    rerender(draw())
+    expect(dispatch).not.toHaveBeenCalled()
+  })
+
+  it('is told of a new recording’s save before the page moves on', () => {
+    editor.id = undefined
+    const { rerender } = open(null)
+    editor.saved = waiting()
+    rerender(draw())
+    expect(here.saved.mock.calls).toEqual([[editor.saved]])
   })
 })
