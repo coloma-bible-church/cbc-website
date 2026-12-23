@@ -14,6 +14,8 @@ public/media/
 public/sermon-audio/
 # Bulletin PDFs uploaded or saved without Azure
 public/bulletins/
+# FFmpeg for the browser, put there by scripts/copy-browser-ffmpeg.mjs
+public/ffmpeg/
 
 public/robots.txt
 public/sitemap*.xml

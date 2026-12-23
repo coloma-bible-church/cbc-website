@@ -5,10 +5,10 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "cross-env NODE_OPTIONS=--no-deprecation next build",
-    "build:ci": "cross-env NODE_OPTIONS=--no-deprecation next build --experimental-build-mode compile && next-sitemap --config next-sitemap.config.cjs",
+    "build": "node scripts/copy-browser-ffmpeg.mjs && cross-env NODE_OPTIONS=--no-deprecation next build",
+    "build:ci": "node scripts/copy-browser-ffmpeg.mjs && cross-env NODE_OPTIONS=--no-deprecation next build --experimental-build-mode compile && next-sitemap --config next-sitemap.config.cjs",
     "postbuild": "next-sitemap --config next-sitemap.config.cjs",
-    "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev",
+    "dev": "node scripts/copy-browser-ffmpeg.mjs && cross-env NODE_OPTIONS=--no-deprecation next dev",
     "dev:prod": "cross-env NODE_OPTIONS=--no-deprecation rm -rf .next && pnpm build && pnpm start",
     "generate:importmap": "cross-env NODE_OPTIONS=--no-deprecation payload generate:importmap",
     "generate:types": "cross-env NODE_OPTIONS=--no-deprecation payload generate:types",
@@ -25,6 +25,7 @@
   },
   "dependencies": {
     "@azure/storage-blob": "12.34.0",
+    "@ffmpeg/ffmpeg": "0.13.0",
     "@napi-rs/canvas": "1.2.1",
     "@payloadcms/admin-bar": "3.96.0",
     "@payloadcms/db-postgres": "3.96.0",
@@ -55,6 +56,7 @@
     "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@ffmpeg/core": "0.13.0",
     "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@tailwindcss/typography": "^0.5.20",

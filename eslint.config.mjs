@@ -49,7 +49,13 @@ const eslintConfig = [
     rules: { 'no-restricted-imports': 'off' },
   },
   {
-    ignores: ['.next/', 'src/payload-types.ts', 'src/payload-generated-schema.ts'],
+    ignores: [
+      '.next/',
+      // FFmpeg for the browser, put there by scripts/copy-browser-ffmpeg.mjs
+      'public/ffmpeg/',
+      'src/payload-types.ts',
+      'src/payload-generated-schema.ts',
+    ],
   },
 ]
 
