@@ -1,7 +1,8 @@
 // @vitest-environment node
-// How a recording gets its cleaned-up copy: asked for by a save, made by one worker at a time, put
-// in use in one write, and never by a worker whose recording has changed. FFmpeg doesn't run here
-// (soundFfmpeg does that): making the copy is made up.
+// How the server gives a recording its cleaned-up copy: asked for by a save, made by one worker at a
+// time, put in use in one write, and never by a worker whose recording has changed. FFmpeg doesn't
+// run here (soundFfmpeg does that): making the copy is made up. soundBrowserEndpoints has an editor's
+// browser make it instead.
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'fs'
 import os from 'os'
 import path from 'path'
@@ -10,14 +11,9 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 
 import { retryDelay } from '@/bulletins/preview/make'
 import type { SermonAudio } from '@/payload-types'
-import {
-  BEAT,
-  CLAIM,
-  cleanUpNext,
-  cleanUpRecording,
-  LEFTOVER_KEPT,
-  MOST_BEATS,
-} from '@/sermons/sound/cleanUp'
+import { LEFTOVER_KEPT } from '@/sermons/sound/claim'
+import { BEAT, CLAIM, cleanUpNext, cleanUpRecording, MOST_BEATS } from '@/sermons/sound/cleanUp'
+import { BROWSER_FIRST } from '@/sermons/sound/handOver'
 import { fileInUse, soundKey } from '@/sermons/sound/inUse'
 import { makeCleanedCopy, PlainError } from '@/sermons/sound/make'
 import { cleanedFileURL, newCleanedFile, recordingStore } from '@/sermons/sound/store'
@@ -53,7 +49,31 @@ vi.mock('next/server', async (importOriginal) => ({
   },
 }))
 const runAfterResponse = async () => {
-  while (next.waiting.length) await next.waiting.shift()!()
+  fakeClock()
+  while (next.waiting.length) {
+    const work = next.waiting.shift()!()
+    passTheWait()
+    await work
+  }
+}
+
+/** The clock and the timers that renew a claim or wait, so that a test can move them along */
+const fakeClock = () => {
+  if (vi.isFakeTimers()) return
+  // Clearing them too: PostgreSQL's pool sets one on an idle connection, and takes it off in use
+  vi.useFakeTimers({
+    toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+  })
+}
+/** Moves the clock past what a save leaves a browser before the server starts */
+const passTheWait = () => {
+  fakeClock()
+  vi.advanceTimersByTime(BROWSER_FIRST + 500)
+}
+/** Has the server look for work, as its timer does, once a save's wait has passed */
+const lookForWork = () => {
+  passTheWait()
+  return cleanUpNext(payload)
 }
 
 vi.mock('@/sermons/sound/make', async (importOriginal) => ({
@@ -194,11 +214,9 @@ const SETTLED = {
   waveform: WAVEFORM,
 }
 
-/** Only the timer that renews a claim, so that a test can move it along */
-const fakeBeats = () => vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] })
-
 describe('a save', () => {
   it('starts the copy of a new recording, which plays as it is until then', async () => {
+    const before = Date.now()
     const saved = await uploadOnSite()
     expect(saved).toMatchObject({
       duration: 40,
@@ -209,6 +227,11 @@ describe('a save', () => {
     const doc = await read(saved.id)
     expect(doc.cleaning).toMatchObject({ due: true, tries: 0, runningUntil: null })
     expect(fileInUse(doc)).toMatchObject({ url: doc.url, duration: 40, cleaned: false })
+    // Left to the editor's browser first, for 15 seconds
+    expect(BROWSER_FIRST).toBe(15_000)
+    const wait = Date.parse(doc.cleaning!.nextTryAt!) - before
+    expect(wait).toBeGreaterThanOrEqual(BROWSER_FIRST)
+    expect(wait).toBeLessThan(BROWSER_FIRST + 10_000)
     // Only once the save has been answered
     expect(make).not.toHaveBeenCalled()
     revalidateTag.mockClear()
@@ -252,7 +275,7 @@ describe('a save', () => {
       cleaning: { tries: 3, nextTryAt: ago(-CLAIM), error: 'It took too long.', progress: 40 },
     })
     // The picture is of the whole recording, so it stays
-    const asked = { ...SETTLED, due: true }
+    const asked = { ...SETTLED, due: true, nextTryAt: expect.any(String) }
     const saved = await setTrimOnSite(id, { startAt: 5, endAt: 30 })
     expect(saved.cleaning).toMatchObject(asked)
     const doc = await read(id)
@@ -264,7 +287,7 @@ describe('a save', () => {
     // Back to the trim the copy has, and there's nothing to do
     expect(next.waiting).toHaveLength(1)
     await setTrimOnSite(id, { startAt: null, endAt: null })
-    expect((await read(id)).cleaning).toMatchObject({ due: false })
+    expect((await read(id)).cleaning).toMatchObject({ due: false, nextTryAt: null })
     expect(next.waiting).toHaveLength(1)
     make.mockClear()
     await runAfterResponse()
@@ -355,7 +378,7 @@ describe('a save', () => {
     const doc = await read(id)
     expect(doc.sound?.startAt).toBe(5)
     expect(doc.cleaned).toEqual(before.cleaned)
-    expect(doc.cleaning).toMatchObject({ ...SETTLED, due: true })
+    expect(doc.cleaning).toMatchObject({ ...SETTLED, due: true, nextTryAt: expect.any(String) })
   })
 })
 
@@ -431,7 +454,7 @@ describe('cleaning up a recording', () => {
     // Left by a worker that was killed, and nothing to do with this one
     await set(id, { cleaning: { progress: 80 } })
     const slow = makeSlowly()
-    fakeBeats()
+    fakeClock()
     const work = cleanUpRecording(payload, id)
     await slow.started
     const cleaning = async () => (await read(id)).cleaning!
@@ -440,6 +463,7 @@ describe('cleaning up a recording', () => {
 
     // Its picture at once, as soon as there is one
     let last = await until()
+    vi.advanceTimersByTime(BEAT / 2)
     slow.waveform(WAVEFORM)
     await vi.waitFor(async () => expect((await cleaning()).waveform).toEqual(WAVEFORM))
     expect(await until()).toBeGreaterThan(last)
@@ -477,7 +501,7 @@ describe('cleaning up a recording', () => {
   it.each(changes)('stops within seconds when %s', async (_, change) => {
     const { id } = await upload()
     const slow = makeSlowly()
-    fakeBeats()
+    fakeClock()
     const work = cleanUpRecording(payload, id)
     await slow.started
     await change(id)
@@ -489,14 +513,12 @@ describe('cleaning up a recording', () => {
   it('begins again by itself when a save changes it meanwhile', async () => {
     const { id } = await uploadOnSite()
     const slow = makeSlowly()
-    fakeBeats()
     const work = runAfterResponse()
     await slow.started
     await setTrimOnSite(id, { startAt: 5 })
-    // What that save started finds this still going, and leaves it to it
-    await next.waiting.shift()!()
     expect(make).toHaveBeenCalledOnce()
 
+    // This one stops, and what that save left for later begins the next
     await vi.advanceTimersByTimeAsync(BEAT)
     await work
     expect(make).toHaveBeenCalledTimes(2)
@@ -517,11 +539,13 @@ describe('cleaning up a recording', () => {
       slow.finish()
       expect(await work).toEqual({ result: 'changed' })
       expect(copies()).toEqual([])
-      // Still to be done as it now is, with no wait
+      // Still to be done as it now is, with no wait but a browser's
       const { docs } = await payload.find({ collection: 'sermon-audio', depth: 0 })
       for (const { cleaned, cleaning } of docs) {
         expect(cleaned?.file).toBeNull()
-        expect(cleaning).toMatchObject({ due: true, tries: 0, runningUntil: null, nextTryAt: null })
+        expect(cleaning).toMatchObject({ due: true, tries: 0, runningUntil: null })
+        const wait = Date.parse(cleaning!.nextTryAt!) - Date.now()
+        expect(wait).toBeLessThanOrEqual(BROWSER_FIRST)
       }
       // Which the change itself started
       await runAfterResponse()
@@ -621,7 +645,7 @@ describe('a failure', () => {
   it('is what taking too long is', async () => {
     const { id } = await upload()
     const slow = makeSlowly()
-    fakeBeats()
+    fakeClock()
     const work = cleanUpRecording(payload, id)
     await slow.started
     slow.progress(50)
@@ -772,7 +796,10 @@ describe('the timer', () => {
       Promise.all(
         [older, newer, done].map(async ({ id }) => Boolean((await read(id)).cleaned?.file)),
       )
+    // Not while a browser may still take one
     await cleanUpNext(payload)
+    expect(await cleaned()).toEqual([false, false, false])
+    await lookForWork()
     expect(await cleaned()).toEqual([false, true, false])
     expect(revalidateTag.mock.calls).toEqual([['sermons', { expire: 0 }]])
     await cleanUpNext(payload)
@@ -799,20 +826,26 @@ describe('the timer', () => {
 
     const work = runAfterResponse()
     await slow.started
-    // The next call, while that goes on, starts no other
-    await upload('another.mp3', 41)
-    await cleanUpNext(payload)
+    // The next call, while that goes on, waits its turn
+    const another = await upload('another.mp3', 41)
+    const later = lookForWork()
+    // Longer than it would take to begin
+    for (let i = 0; i < 30; i++) await read(another.id)
+    expect((await read(another.id)).cleaning).toMatchObject({ due: true, runningUntil: null })
     expect(make).toHaveBeenCalledOnce()
     slow.finish()
     await work
     expect((await read(id)).cleaned?.file).toBeTruthy()
+    await later
+    expect(make).toHaveBeenCalledTimes(2)
+    expect((await read(another.id)).cleaned?.file).toBeTruthy()
   })
 
   it('logs what goes wrong looking for work, and looks again next time', async () => {
     await upload()
     const logged = vi.spyOn(payload.logger, 'error').mockImplementation(() => undefined)
     vi.spyOn(payload, 'find').mockRejectedValueOnce(new Error('The database is busy'))
-    await cleanUpNext(payload)
+    await lookForWork()
     expect(logged).toHaveBeenCalledOnce()
     await cleanUpNext(payload)
     expect(copies()).toHaveLength(1)

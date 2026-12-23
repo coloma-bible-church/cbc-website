@@ -219,6 +219,51 @@ describe('recordings in Azure', () => {
   })
 })
 
+describe('what a save finds out by itself', () => {
+  // Otherwise the page that saved it warns that another user has changed it since
+  it('leaves the date the save answered with', async () => {
+    // About 26 ms of silence each (MPEG 1 Layer III, 128 kbps, 44.1 kHz, mono)
+    const frame = Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0xc0]), Buffer.alloc(413)])
+    const recording = Buffer.concat(Array<Buffer>(383).fill(frame))
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      // So that a later date would be another one
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      return new Response(new Uint8Array(recording))
+    })
+    try {
+      const speaker = await payload.create({
+        collection: 'speakers',
+        data: { name: 'Sam Speaker' },
+        draft: true,
+        context,
+      })
+      await payload.db.updateOne({
+        collection: 'sermon-audio',
+        id: audio.draft,
+        data: { speakerConfirmed: { speaker: speaker.id }, filesize: recording.length },
+      })
+      // A new file, whose length is read, and which may be another voice's
+      const saved = await payload.update({
+        collection: 'sermon-audio',
+        id: audio.draft,
+        data: { filename: 'better.mp3' },
+        depth: 0,
+        context,
+      })
+      expect(saved).toMatchObject({ duration: 10, speakerConfirmed: { speaker: null } })
+      const doc = await payload.findByID({
+        collection: 'sermon-audio',
+        id: audio.draft,
+        depth: 0,
+      })
+      expect(doc).toMatchObject({ duration: 10, speakerConfirmed: { speaker: null } })
+      expect(doc.updatedAt).toBe(saved.updatedAt)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+})
+
 describe('signing browser uploads', () => {
   const sign = (body: object, as?: string) =>
     api(

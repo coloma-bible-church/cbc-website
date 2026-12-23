@@ -7,20 +7,12 @@ import os from 'os'
 import path from 'path'
 import { createInterface } from 'readline'
 
+import { FfmpegError } from './steps'
+
+export { FfmpegError }
+
 /** The most of what FFmpeg says on stderr that's kept: what it measured comes last */
 const STDERR_KEPT = 8 * 1024
-
-/** FFmpeg stopped by itself, having said why on stderr */
-export class FfmpegError extends Error {
-  constructor(
-    /** Its exit code; none if something else ended it (out of memory, say) */
-    readonly code: number | null,
-    stderr: string,
-  ) {
-    super(`FFmpeg stopped (${code ?? 'ended by the system'}): ${stderr.trim().slice(-1000)}`)
-    this.name = 'FfmpegError'
-  }
-}
 
 /**
  * Where FFmpeg is: FFMPEG_PATH if it's set, else the one shipped in the release's bin folder
