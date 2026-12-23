@@ -28,7 +28,6 @@ const NO_COPY = {
   madeFrom: null,
   loudnessBefore: null,
   loudnessAfter: null,
-  noiseReduced: null,
 }
 
 /**

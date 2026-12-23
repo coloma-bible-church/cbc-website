@@ -69,11 +69,8 @@ function line({ recording, ...outcome }: BatchOutcome): string {
     case 'made':
       // The words the recording's page says, then the numbers
       return `${about} ${doneLine(recording.cleaned!)} ${loudnessLine(recording.cleaned!) ?? ''}`
-    case 'heard': {
-      const { loudness, steps } = outcome.heard
-      const noise = steps.reduceNoise ? ' Background noise would be reduced.' : ''
-      return `${about} would be cleaned up. It’s ${loudness.toFixed(1)} LUFS now.${noise}`
-    }
+    case 'heard':
+      return `${about} would be cleaned up. It’s ${outcome.heard.loudness.toFixed(1)} LUFS now.`
     case 'failed':
       return `${about} failed. ${outcome.error}`
     case 'busy':

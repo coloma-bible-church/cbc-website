@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { FfmpegError, ffmpegPath, runFfmpeg } from '@/sermons/sound/ffmpeg'
 import { listenTo, makeCleanedCopy, PlainError } from '@/sermons/sound/make'
-import { parseMeasured, parseWindowLine } from '@/sermons/sound/recipe'
+import { cleanArgs, parseMeasured, parseWindowLine } from '@/sermons/sound/recipe'
 
 // A few seconds each, but FFmpeg gives way to everything else, the other test files included
 vi.setConfig({ testTimeout: 300_000 })
@@ -30,19 +30,19 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
 
   /**
    * Saves `seconds` of something like speech as `name`: a second and a half of tone, then half a
-   * second's pause, over and over, with a hiss under it all
+   * second's pause, over and over, with the room's noise under it all
    */
   const record = async (
     name: string,
     {
       seconds = 20,
       loud = '0.03',
-      hiss = 0.0002,
+      room = '0.0002*(random(0)*2-1)',
       output = ['-ac', '1', '-c:a', 'libmp3lame', '-b:a', '96k'],
-    }: { seconds?: number; loud?: string; hiss?: number; output?: string[] } = {},
+    }: { seconds?: number; loud?: string; room?: string; output?: string[] } = {},
   ) => {
     const speech = `${loud}*sin(2*PI*300*t)*gt(mod(t,2),0.5)`
-    const source = `aevalsrc='${speech}+${hiss}*(random(0)*2-1)':s=44100:d=${seconds}`
+    const source = `aevalsrc='${speech}+${room}':s=44100:d=${seconds}`
     await runFfmpeg(['-hide_banner', '-nostdin', '-f', 'lavfi', '-i', source, ...output, at(name)])
     return at(name)
   }
@@ -65,7 +65,7 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     const from = await record('quiet.mp3')
     const before = readFileSync(from)
     const copy = await makeCleanedCopy(from, at('quiet-copy.mp3'), {})
-    expect(copy).toMatchObject({ duration: 20, noiseReduced: false })
+    expect(copy).toMatchObject({ duration: 20 })
     expect(copy.loudnessBefore).toBeLessThan(-30)
     expect(copy.loudnessAfter).toBeGreaterThan(-20)
     expect(copy.loudnessAfter).toBeLessThan(-18)
@@ -86,10 +86,20 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     expect(readFileSync(from).equals(before)).toBe(true)
   })
 
-  it('reduces noise only where the pauses are noisy', async () => {
-    const hissy = await listenTo(await record('hissy.mp3', { hiss: 0.004 }), {})
-    expect(hissy.noiseFloor).toBeGreaterThan(-55)
-    expect(hissy.steps).toEqual({ reduceNoise: true })
+  it('turns the pauses down by 10 dB, and leaves the words alone', async () => {
+    // Four seconds' pause in every ten, over a hum as deep as most of a room's noise is
+    const from = await record('hum.mp3', {
+      loud: '0.3*gt(mod(t,10),4)',
+      room: '0.003*sin(2*PI*100*t)',
+    })
+    const { pausesBelow, settings } = await listenTo(from, {})
+    await runFfmpeg(cleanArgs(from, at('turned-down.flac'), {}, pausesBelow, settings))
+    await runFfmpeg(cleanArgs(from, at('left.flac'), {}, undefined, settings))
+    const change = async (start: number, end: number) =>
+      (await loudest(at('turned-down.flac'), start, end)) -
+      (await loudest(at('left.flac'), start, end))
+    expect(await change(11, 14)).toBeCloseTo(-10, 1)
+    expect(await change(14.6, 20)).toBeCloseTo(0, 1)
   })
 
   it('brings the quiet parts up, however even the recording is', async () => {
@@ -112,7 +122,7 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
 
   it('says how far it is, and has the whole recording’s picture early on', async () => {
     // Half of it silent, which the trim cuts off
-    const from = await record('halves.mp3', { seconds: 60, loud: 'gt(t,30)*0.3', hiss: 0 })
+    const from = await record('halves.mp3', { seconds: 60, loud: 'gt(t,30)*0.3', room: '0' })
     const said: (number | 'picture')[] = []
     let waveform: number[] = []
     const copy = await makeCleanedCopy(
@@ -132,10 +142,10 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     const early = said.indexOf('picture')
     const percents = said.filter((each) => each !== 'picture')
     expect(percents).toEqual([...percents].sort((a, b) => a - b))
-    expect(said.slice(0, early)).toContain(7)
-    expect(Math.max(...percents.slice(0, early))).toBe(7)
-    // Then each of the longer steps: the cleaning ends at 54, or a little before on one this short
-    expect(percents.some((percent) => percent >= 45 && percent <= 54)).toBe(true)
+    expect(said.slice(0, early)).toContain(10)
+    expect(Math.max(...percents.slice(0, early))).toBe(10)
+    // Then each of the longer steps: the cleaning ends at 48, or a little before on one this short
+    expect(percents.some((percent) => percent >= 40 && percent <= 48)).toBe(true)
     expect(percents.at(-1)).toBe(100)
 
     expect(waveform).toHaveLength(600)
@@ -247,7 +257,7 @@ describe.skipIf(!hasFfmpeg)('cleaning up with FFmpeg', () => {
     writeFileSync(at('really-wav.mp3'), readFileSync(wav))
     expect(await failure(at('really-wav.mp3'))).toBe(unreadable)
 
-    const silent = await record('silent.mp3', { loud: '0', hiss: 0 })
+    const silent = await record('silent.mp3', { loud: '0', room: '0' })
     expect(await failure(silent)).toBe('There’s no sound in it.')
 
     // Cut off a third of the way through, though it still says how long it was

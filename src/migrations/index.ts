@@ -26,6 +26,7 @@ import * as migration_20261219_204445_about_services_from_calendar from './20261
 import * as migration_20261219_221957_retire_site_service_times from './20261219_221957_retire_site_service_times'
 import * as migration_20261219_232234_drop_leftover_columns from './20261219_232234_drop_leftover_columns'
 import * as migration_20261222_181213_sermon_sound from './20261222_181213_sermon_sound'
+import * as migration_20261223_035654_sound_without_noise_reduction from './20261223_035654_sound_without_noise_reduction'
 
 export const migrations = [
   {
@@ -167,5 +168,10 @@ export const migrations = [
     up: migration_20261222_181213_sermon_sound.up,
     down: migration_20261222_181213_sermon_sound.down,
     name: '20261222_181213_sermon_sound',
+  },
+  {
+    up: migration_20261223_035654_sound_without_noise_reduction.up,
+    down: migration_20261223_035654_sound_without_noise_reduction.down,
+    name: '20261223_035654_sound_without_noise_reduction',
   },
 ]

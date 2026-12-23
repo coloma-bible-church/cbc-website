@@ -1,6 +1,6 @@
 // @vitest-environment node
-// How a recording is cleaned up: which steps it gets, FFmpeg's arguments word for word, reading what
-// FFmpeg says, and what a copy is made from. None of it runs FFmpeg (soundFfmpeg does).
+// How a recording is cleaned up: what counts as a pause, FFmpeg's arguments word for word, reading
+// what FFmpeg says, and what a copy is made from. None of it runs FFmpeg (soundFfmpeg does).
 import { describe, expect, it } from 'vitest'
 
 import { fileInUse, originalKey, soundKey, trimOf } from '@/sermons/sound/inUse'
@@ -12,22 +12,23 @@ import {
   listenArgs,
   makeArgs,
   mp3Settings,
-  noiseFloor,
   parseLoudness,
   parseMeasured,
   parseProgressLine,
   parseWindowLine,
+  pausesBelow,
   RECIPE,
-  stepsFor,
   waveformOf,
 } from '@/sermons/sound/recipe'
 
-const QUIET = { reduceNoise: false }
 const MONO = { channels: 1, rate: 44100, kbps: 96 } as const
 const input = (from: string, formats = 'mp3,mov') =>
   `-hide_banner -nostdin -nostats -threads 1 -filter_threads 1 -format_whitelist ${formats} -i ${from}`
 const INPUT = input('in.mp3')
-// What every recording gets, whatever else it does
+// What turns the pauses down, which every recording gets but one that's all digital silence
+const PAUSES = (below: number) =>
+  'asplit[voice][ear];[ear]highpass=f=300[heard];[voice][heard]' +
+  `sidechaingate=threshold=${below}dB:ratio=2:range=-10dB:attack=5:release=200`
 const EVENED =
   'dynaudnorm=f=500:g=15:p=0.9:m=8,acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6'
 const MIX = 'aformat=channel_layouts=mono|stereo'
@@ -53,40 +54,40 @@ const summary = (loudness: string, peak: string) => `Input #0, mp3, from 'in.mp3
 [out#0/flac @ 000001f3] video:0kB audio:120kB
 `
 
-describe('the steps a recording gets', () => {
-  // The nine sermons the numbers were chosen on
-  it.each([
-    ['2015-06-28', -52.2, true],
-    ['2018-06-24', -54.5, true],
-    ['2021-06-27', -57.3, true],
-    ['2023-06-25', -50.9, true],
-    ['2025-06-29', -51.0, true],
-    ['2025-07-13', -50.8, true],
-    ['2026-11-15', -65.9, false],
-    ['2026-11-29', -62.6, false],
-    ['2026-12-06', -52.7, true],
-  ])('%s', (_, noiseFloor, reduceNoise) => {
-    expect(stepsFor({ noiseFloor })).toEqual({ reduceNoise })
+describe('how quiet a pause is', () => {
+  /** A hundred windows: ten at full voice, and the rest as loud as the pauses, but for five */
+  const recording = (pauses: number, fullVoice: number) => [
+    ...Array<number>(10).fill(fullVoice),
+    ...Array<number>(85).fill(pauses),
+    ...Array<number>(5).fill(-90),
+  ]
+
+  it('is 4 dB under the quietest twentieth, to the tenth', () => {
+    // June 25, 2023
+    expect(pausesBelow(recording(-50.9, -14))).toBe(-54.9)
+    expect(pausesBelow(recording(-50.87, -14))).toBe(-54.9)
+    expect(pausesBelow(Array.from({ length: 100 }, (_, i) => -i))).toBe(-98)
   })
 
-  it('leave the noise alone at the limit itself, or for silence', () => {
-    expect(stepsFor({ noiseFloor: -60 })).toEqual(QUIET)
-    expect(stepsFor({ noiseFloor: undefined })).toEqual(QUIET)
-  })
-})
-
-describe('the noise floor', () => {
-  it('is how loud the quietest twentieth of the windows are', () => {
-    const peaks = Array.from({ length: 100 }, (_, i) => -i)
-    expect(noiseFloor(peaks)).toBe(-94)
+  it('is at least 39 dB under full voice, for a recording with few pauses', () => {
+    expect(pausesBelow(recording(-50, -15))).toBe(-54)
+    expect(pausesBelow(recording(-49.9, -15))).toBe(-54)
+    expect(pausesBelow(recording(-20, -15))).toBe(-54)
+    // July 13, 2025
+    expect(pausesBelow(recording(-50.8, -17.8))).toBe(-56.8)
   })
 
-  it('leaves out digital silence', () => {
-    const speech = Array.from({ length: 100 }, (_, i) => -i / 2)
+  it('leaves out digital silence, and is nothing if that’s all there is', () => {
+    const speech = recording(-50.9, -14)
     const silence = [...Array<number>(500).fill(-Infinity), -100, -120.5]
-    expect(noiseFloor([...silence, ...speech])).toBe(noiseFloor(speech))
-    expect(noiseFloor(silence)).toBeUndefined()
-    expect(noiseFloor([])).toBeUndefined()
+    expect(pausesBelow([...silence, ...speech])).toBe(-54.9)
+    expect(pausesBelow(silence)).toBeUndefined()
+    expect(pausesBelow([])).toBeUndefined()
+  })
+
+  it('goes by however few windows there are', () => {
+    expect(pausesBelow([-20])).toBe(-59)
+    expect(pausesBelow([-20, -Infinity, -60])).toBe(-64)
   })
 })
 
@@ -123,9 +124,15 @@ describe('FFmpeg’s arguments', () => {
   })
 
   it('clean it, keeping the sound, and measure that', () => {
-    expect(cleanArgs('in.mp3', 'kept.flac', {}, QUIET, MONO).join(' ')).toBe(
-      `${INPUT} -progress pipe:1 -map 0:a:0 -af ${MIX},highpass=f=70,${EVENED},` +
+    expect(cleanArgs('in.mp3', 'kept.flac', {}, -54.9, MONO).join(' ')).toBe(
+      `${INPUT} -progress pipe:1 -map 0:a:0 -af ${MIX},highpass=f=70,${PAUSES(-54.9)},${EVENED},` +
         `ebur128=framelog=quiet:peak=true ${FLAC} -ac 1 -ar 44100 -f flac kept.flac`,
+    )
+  })
+
+  it('turn no pauses down where it’s all digital silence', () => {
+    expect(cleanArgs('in.mp3', 'kept.flac', {}, undefined, MONO).join(' ')).toContain(
+      ` -af ${MIX},highpass=f=70,${EVENED},ebur128=framelog=quiet:peak=true `,
     )
   })
 
@@ -143,13 +150,11 @@ describe('FFmpeg’s arguments', () => {
     )
   })
 
-  it('reduce noise where it’s needed, after the trim, in stereo too', () => {
+  it('clean it after the trim, in stereo too', () => {
     const trim = { start: 65, end: 2900 }
     const stereo = { channels: 2, rate: 48000, kbps: 128 } as const
-    expect(
-      cleanArgs('in.mp3', 'kept.flac', trim, { reduceNoise: true }, stereo).join(' '),
-    ).toContain(
-      `-af atrim=start=65:end=2900,asetpts=PTS-STARTPTS,${MIX},highpass=f=70,afftdn=nr=12:nf=-50,` +
+    expect(cleanArgs('in.mp3', 'kept.flac', trim, -60, stereo).join(' ')).toContain(
+      `-af atrim=start=65:end=2900,asetpts=PTS-STARTPTS,${MIX},highpass=f=70,${PAUSES(-60)},` +
         `${EVENED},ebur128=framelog=quiet:peak=true ${FLAC} -ac 2 -ar 48000 `,
     )
     expect(makeArgs('kept.flac', 'out.mp3', stereo, -2).join(' ')).toContain(

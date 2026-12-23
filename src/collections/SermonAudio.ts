@@ -162,8 +162,6 @@ const CLEANED = siteGroup('cleaned', [
   // LUFS
   { name: 'loudnessBefore', type: 'number' },
   { name: 'loudnessAfter', type: 'number' },
-  // Whether it was noisy enough to need that
-  { name: 'noiseReduced', type: 'checkbox' },
 ])
 
 /**

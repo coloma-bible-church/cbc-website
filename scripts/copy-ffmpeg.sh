@@ -26,7 +26,7 @@ chmod +x "$ffmpeg"
 run() { "$ffmpeg" -hide_banner -nostdin -loglevel error "$@"; }
 trim='atrim=start=0.5:end=1.5,asetpts=PTS-STARTPTS'
 run -f lavfi -i anoisesrc=d=2:r=44100:a=0.1 \
-  -af "$trim,aformat=channel_layouts=mono|stereo,highpass=f=70,afftdn=nr=12:nf=-50,dynaudnorm=f=500:g=15:p=0.9:m=8,acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6,ebur128=framelog=quiet:peak=true" \
+  -af "$trim,aformat=channel_layouts=mono|stereo,highpass=f=70,asplit[voice][ear];[ear]highpass=f=300[heard];[voice][heard]sidechaingate=threshold=-50dB:ratio=2:range=-10dB:attack=5:release=200,dynaudnorm=f=500:g=15:p=0.9:m=8,acompressor=threshold=-32dB:ratio=4:attack=15:release=250:knee=6,ebur128=framelog=quiet:peak=true" \
   -c:a flac -compression_level 0 -sample_fmt s16 -f flac "$tmp/check.flac"
 run -format_whitelist flac -i "$tmp/check.flac" \
   -af 'volume=10dB,aresample=96000,alimiter=limit=0.7943:attack=5:release=50:level=false' \

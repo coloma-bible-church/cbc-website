@@ -16,13 +16,11 @@ import {
   makeArgs,
   mp3Settings,
   type Mp3Settings,
-  noiseFloor,
   parseLoudness,
   parseMeasured,
   parseProgressLine,
   parseWindowLine,
-  type Steps,
-  stepsFor,
+  pausesBelow,
   waveformOf,
   WINDOW_SECONDS,
 } from './recipe'
@@ -38,12 +36,10 @@ export type Heard = {
   seconds: number
   /** LUFS */
   loudness: number
-  /** How loud the pauses are, in dB; nothing if it's all digital silence */
-  noiseFloor: number | undefined
+  /** What's quieter than this, in dB, is turned down as a pause (pausesBelow) */
+  pausesBelow: number | undefined
   /** How loud the whole recording is along its length, whatever the trim (waveformOf) */
   waveform: number[]
-  /** What the copy needs */
-  steps: Steps
   settings: Mp3Settings
 }
 
@@ -53,13 +49,12 @@ export type MadeCopy = {
   duration: number
   loudnessBefore: number
   loudnessAfter: number
-  noiseReduced: boolean
 }
 
 // How much of the time each step takes, in percent, on a 45-minute sermon
-const LISTENING = 7
-const CLEANING = 47
-const MAKING = 37
+const LISTENING = 10
+const CLEANING = 38
+const MAKING = 43
 const CHECKING = 9
 
 // nice's own exit codes for a program it can't start, which say nothing about the recording
@@ -117,13 +112,11 @@ export async function listenTo(
       throw new PlainError(`Only ${clock(seconds)} of its ${clock(expected)} could be read.`)
     }
   }
-  const floor = noiseFloor(kept.map(({ peak }) => peak))
   return {
     seconds,
     loudness: parseLoudness(stderr),
-    noiseFloor: floor,
+    pausesBelow: pausesBelow(kept.map(({ peak }) => peak)),
     waveform: waveformOf(windows.map(({ peak }) => peak)),
-    steps: stepsFor({ noiseFloor: floor }),
     settings: mp3Settings({ ...format, sampleRate }),
   }
 }
@@ -154,7 +147,7 @@ export async function makeCleanedCopy(
   const during = (before: number, share: number) => (part: number) =>
     onProgress?.(Math.round(before + share * Math.min(part, 1)))
   const heard = await listenTo(from, trim, { signal, onProgress: during(0, LISTENING) })
-  const { seconds, loudness, steps, settings } = heard
+  const { seconds, loudness, settings } = heard
   onWaveform?.(heard.waveform)
   const follow = (say: (part: number) => void) => (line: string) => {
     const done = parseProgressLine(line)
@@ -163,7 +156,7 @@ export async function makeCleanedCopy(
 
   const cleaned = `${to}.flac`
   const measured = parseMeasured(
-    await runFfmpeg(cleanArgs(from, cleaned, trim, steps, settings), {
+    await runFfmpeg(cleanArgs(from, cleaned, trim, heard.pausesBelow, settings), {
       signal,
       onLine: follow(during(LISTENING, CLEANING)),
     }),
@@ -190,6 +183,5 @@ export async function makeCleanedCopy(
     duration: Math.round(duration),
     loudnessBefore: loudness,
     loudnessAfter,
-    noiseReduced: steps.reduceNoise,
   }
 }

@@ -44,7 +44,6 @@ const MADE = {
   duration: 8,
   loudnessBefore: -33.2,
   loudnessAfter: -19.02,
-  noiseReduced: true,
 }
 const makeAtOnce: typeof makeCleanedCopy = async (_from, to) => {
   writeFileSync(to, 'copy')
@@ -81,9 +80,8 @@ beforeEach(async () => {
   listen.mockReset().mockResolvedValue({
     seconds: 40,
     loudness: -33.2,
-    noiseFloor: -50,
+    pausesBelow: -54,
     waveform: [0, 50],
-    steps: { reduceNoise: true },
     settings: { channels: 1, rate: 44100, kbps: 128 },
   })
   // The length check fetches the file from the site, which isn't running here

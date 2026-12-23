@@ -22,7 +22,7 @@ export function soundState({ cleaned, cleaning }: Recording, now = Date.now()): 
 
 export const NOT_SAVED =
   'After you save, the website makes a cleaned-up copy by itself: as loud as other podcasts, ' +
-  'with less background noise. The original is always kept.'
+  'with quiet parts brought up and pauses kept quiet. The original is always kept.'
 
 const TICKED = 'The website plays the original, as ticked below.'
 
@@ -42,7 +42,6 @@ const STILL_QUIET = -21
 export function doneLine({
   loudnessBefore: before,
   loudnessAfter: after,
-  noiseReduced,
   madeFrom,
 }: NonNullable<SermonAudio['cleaned']>): string {
   const parts: string[] = []
@@ -55,8 +54,7 @@ export function doneLine({
           : `Made ${after > before ? 'louder' : 'quieter'}, to match other podcasts.`,
     )
   }
-  parts.push('Quiet parts brought up.')
-  if (noiseReduced) parts.push('Background noise reduced.')
+  parts.push('Quiet parts brought up, and pauses kept quiet.')
   const { start, end } = copyTrim(madeFrom)
   if (start && end) parts.push(`Starts at ${clock(start)} and ends at ${clock(end)}.`)
   else if (start) parts.push(`Starts at ${clock(start)}.`)

@@ -799,7 +799,6 @@ export interface SermonAudio {
     madeFrom?: string | null;
     loudnessBefore?: number | null;
     loudnessAfter?: number | null;
-    noiseReduced?: boolean | null;
   };
   cleaning?: {
     due?: boolean | null;
@@ -1699,7 +1698,6 @@ export interface SermonAudioSelect<T extends boolean = true> {
         madeFrom?: T;
         loudnessBefore?: T;
         loudnessAfter?: T;
-        noiseReduced?: T;
       };
   cleaning?:
     | T
