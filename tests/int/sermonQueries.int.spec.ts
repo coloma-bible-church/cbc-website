@@ -13,7 +13,7 @@ import {
 } from 'vitest'
 
 import { KEEP_SERMON_TIME } from '@/collections/Sermons/hooks/sermonTime'
-import type { Sermon, User } from '@/payload-types'
+import type { Sermon, SermonAudio, User } from '@/payload-types'
 import type { Passage } from '@/sermons/bible'
 import { kebab, sermonSlug } from '@/sermons/services'
 import {
@@ -46,6 +46,8 @@ import {
   withoutEmptyParams,
   type SermonFacets,
 } from '@/sermons/queries'
+import { fileInUse } from '@/sermons/sound/inUse'
+import { sermonAudioPath } from '@/sermons/urls'
 import { MEDIA_TAG, SERMONS_TAG } from '@/utilities/cacheTags'
 import { startTestPayload } from '../helpers/testPayload'
 
@@ -1377,6 +1379,23 @@ describe('sermon queries on a database', () => {
       })
       expect(latest).not.toHaveProperty('searchText')
       expect(await getLatestSermon()).toMatchObject({ title: 'God So Loved the World' })
+    })
+
+    // Which of the original and the cleaned-up copy a list shows the length and address of
+    it('says which file of a recording is in use', async () => {
+      const audio = (await findLatestSermon(payload))!.audio as SermonAudio
+      await payload.db.updateOne({
+        collection: 'sermon-audio',
+        id: audio.id,
+        data: { cleaned: { file: 'cleaned/x.mp3', filesize: 900, duration: 2600 } },
+      })
+      const latest = (await findLatestSermon(payload))!
+      const listed = (await findSermons(payload, parseSermonQuery({ q: latest.title }))).docs[0]
+      for (const sermon of [latest, listed]) {
+        const found = sermon.audio as SermonAudio
+        expect(fileInUse(found)).toMatchObject({ duration: 2600, extension: '.mp3', cleaned: true })
+        expect(sermonAudioPath(found)).toBe('/sermons/audio/id-solovedm4a.mp3')
+      }
     })
   })
 })

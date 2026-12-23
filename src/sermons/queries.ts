@@ -294,7 +294,10 @@ const listOptions = {
   depth: 1,
   draft: false,
   overrideAccess: false,
-  populate: { 'sermon-audio': { duration: true, publicId: true, filename: true } },
+  // sound and cleaned say which file is in use (fileInUse)
+  populate: {
+    'sermon-audio': { duration: true, publicId: true, filename: true, sound: true, cleaned: true },
+  },
   select: listSelect,
 } as const
 

@@ -7,6 +7,7 @@ import { NEWEST_FIRST } from './order'
 import type { PodcastConfig } from './podcastConfig'
 import { recordingDate } from './recordingDate'
 import { localDate } from './services'
+import { fileInUse } from './sound/inUse'
 import { sermonAudioPath, sermonPath, storedFileURL } from './urls'
 
 /** What the feed needs from a sermon. Kept small, because the whole list is cached. */
@@ -14,7 +15,13 @@ export type PodcastEpisode = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'up
   Partial<Pick<Sermon, 'legacyId' | 'podcastGuid' | 'service' | 'description' | 'passageLabel'>> & {
     speaker?: string | null
     series?: string | null
-    audio: Pick<SermonAudio, 'id' | 'publicId' | 'filename' | 'filesize' | 'mimeType' | 'duration'>
+    /**
+     * The recording: the address, size, type and length of the file in use (fileInUse), and the
+     * original's name, which has the date it was recorded (recordingOwner)
+     */
+    audio: Pick<SermonAudio, 'id' | 'filename' | 'filesize' | 'mimeType' | 'duration'> & {
+      path: string
+    }
   }
 
 type SermonWithAudio = Pick<Sermon, 'id' | 'title' | 'slug' | 'date' | 'updatedAt'> &
@@ -40,7 +47,10 @@ export function toPodcastEpisode(sermon: SermonWithAudio): PodcastEpisode | unde
   const { audio, speaker, series } = sermon
   // An id rather than a document means the recording was deleted. One without a public id has no
   // address until the site gives it one as it starts (sermonAudioPath).
-  if (!audio || typeof audio !== 'object' || !audio.publicId) return undefined
+  if (!audio || typeof audio !== 'object') return undefined
+  const path = sermonAudioPath(audio)
+  if (!path) return undefined
+  const { filesize, mimeType, duration } = fileInUse(audio)
   return {
     id: sermon.id,
     legacyId: sermon.legacyId,
@@ -56,11 +66,11 @@ export function toPodcastEpisode(sermon: SermonWithAudio): PodcastEpisode | unde
     updatedAt: sermon.updatedAt,
     audio: {
       id: audio.id,
-      publicId: audio.publicId,
+      path,
       filename: audio.filename,
-      filesize: audio.filesize,
-      mimeType: audio.mimeType,
-      duration: audio.duration,
+      filesize,
+      mimeType,
+      duration,
     },
   }
 }
@@ -107,6 +117,8 @@ export async function findPodcastEpisodes(
         filesize: true,
         mimeType: true,
         duration: true,
+        sound: true,
+        cleaned: true,
       },
     },
   })
@@ -191,10 +203,9 @@ export function episodeDescription(episode: PodcastEpisode, config: PodcastConfi
   return /[.!?]$/.test(text) ? text : `${text}.`
 }
 
+// By the type of the file in use: the name is the original's, whichever file is served
 const audioType = (audio: PodcastEpisode['audio']) =>
-  /mp4|m4a/i.test(audio.mimeType ?? '') || /\.m4a$/i.test(audio.filename ?? '')
-    ? 'audio/x-m4a'
-    : 'audio/mpeg'
+  /mp4|m4a/i.test(audio.mimeType ?? '') ? 'audio/x-m4a' : 'audio/mpeg'
 
 // Ids increase over time
 const idOrder = (id: PodcastEpisode['id']) => String(id).padStart(24, '0')
@@ -236,9 +247,6 @@ const element = (name: string, text: string | number) => `<${name}>${xml(text)}<
 
 function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string): string {
   const { audio } = episode
-  const audioPath = sermonAudioPath(audio)
-  // A recording without an address yet can't be an episode, as in toPodcastEpisode
-  if (!audioPath) return ''
   const lines = [
     // Titles and names as the site shows them
     element('title', curlyQuotes(episode.title)),
@@ -247,7 +255,7 @@ function itemXml(episode: PodcastEpisode, config: PodcastConfig, baseURL: string
     // RFC 2822 with a numeric zone, which validators prefer to "GMT"
     element('pubDate', new Date(episode.date).toUTCString().replace(/GMT$/, '+0000')),
     `<description>${cdata(textToHtml(episodeDescription(episode, config)))}</description>`,
-    `<enclosure url="${xml(`${baseURL}${audioPath}`)}" length="${Math.round(audio.filesize ?? 0)}" type="${audioType(audio)}"/>`,
+    `<enclosure url="${xml(`${baseURL}${audio.path}`)}" length="${Math.round(audio.filesize ?? 0)}" type="${audioType(audio)}"/>`,
     audio.duration ? element('itunes:duration', Math.round(audio.duration)) : '',
     element('itunes:explicit', String(config.explicit)),
     '<itunes:episodeType>full</itunes:episodeType>',

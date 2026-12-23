@@ -1,6 +1,7 @@
 import React from 'react'
 
 import type { SermonAudio } from '@/payload-types'
+import { fileInUse } from '@/sermons/sound/inUse'
 import { sermonAudioPath, storedFileURL } from '@/sermons/urls'
 import { fileDetails } from '@/utilities/fileDetails'
 import { cn } from '@/utilities/ui'
@@ -33,13 +34,15 @@ export const SermonPlayer: React.FC<{
   // address until the site gives it a public id as it starts, so until then it can only be played,
   // from where it's stored.
   const path = sermonAudioPath(audio)
-  const stored = storedFileURL(audio.url)
+  // The cleaned-up copy, or the original
+  const file = fileInUse(audio)
+  const stored = storedFileURL(file.url)
   const download = path && `${path}?download`
   // "Download Audio", as in the sermon lists, then what the file is: "(MP3, 45 min, 30 MB)"
   const details = fileDetails({
-    type: /\.m4a$/i.test(audio.filename ?? '') ? 'M4A' : 'MP3',
-    seconds: audio.duration,
-    bytes: audio.filesize,
+    type: file.extension === '.m4a' ? 'M4A' : 'MP3',
+    seconds: file.duration,
+    bytes: file.filesize,
   })
 
   // Played from the site's address, as the cards play it, so the two share its remembered place
@@ -52,7 +55,7 @@ export const SermonPlayer: React.FC<{
         <SermonListen
           download={download}
           fallback={stored ?? path}
-          track={{ src, title, speaker, href, duration: audio.duration }}
+          track={{ src, title, speaker, href, duration: file.duration }}
         />
       )}
       {download && (

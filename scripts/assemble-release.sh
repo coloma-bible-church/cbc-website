@@ -14,6 +14,8 @@ cp -R .next/static "$R/.next/static"
 cp -R public/. "$R/public/"
 cp -RL node_modules/@img/. "$R/node_modules/@img/" # sharp's native libvips isn't traced
 bash scripts/copy-voice-runtime.sh "$R"            # nor the speaker model's runtime
+# FFmpeg, which cleans up recordings (skipped for an older branch without it)
+if [ -f scripts/copy-ffmpeg.sh ]; then bash scripts/copy-ffmpeg.sh "$R"; fi
 test -z "$(find "$R" -type l)"                     # fail if any symlink is left
 (cd "$R" && node -e "require('sharp')")
 # Draws a page with the release's own pdf.js, for the bulletin previews (skipped for an older branch without it)

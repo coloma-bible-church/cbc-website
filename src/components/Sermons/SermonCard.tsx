@@ -2,6 +2,7 @@ import Link from '@/components/Link'
 import React from 'react'
 
 import type { SermonListItem } from '@/sermons/queries'
+import { fileInUse } from '@/sermons/sound/inUse'
 import {
   formatDuration,
   seriesPath,
@@ -48,12 +49,14 @@ export const SermonCard: React.FC<{
   const audio = typeof sermon.audio === 'object' ? sermon.audio : undefined
   const service = listed && hide !== 'service' ? sermon.service : undefined
   const audioPath = audio ? sermonAudioPath(audio) : undefined
+  // The length of the file the site plays, which a trim shortens
+  const duration = audio ? fileInUse(audio).duration : undefined
   const title = curlyQuotes(sermon.title)
   const href = sermonPath(sermon)
   // The now-playing bar names the speaker, even on the speaker's own page, where the card doesn't
   const speakerName = preacher ? curlyQuotes(preacher.name) : undefined
   // The list shows a recording's length until it's started; the latest sermon only the time left
-  const length = listed ? audio?.duration : undefined
+  const length = listed ? duration : undefined
 
   // The date may wrap inside itself: with no service between them, it and a short last part
   // ("1 hr 15 min") can be wider together than a 320px phone's card
@@ -112,7 +115,7 @@ export const SermonCard: React.FC<{
       <SermonPlayButton
         className={home ? 'md:size-[3.25rem]' : undefined}
         drawing={home ? 'home' : 'watch'}
-        duration={audio?.duration}
+        duration={duration}
         href={href}
         speaker={speakerName}
         src={audioPath}
