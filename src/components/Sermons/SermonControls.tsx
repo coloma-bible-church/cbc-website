@@ -27,6 +27,23 @@ const SLIDER_KEYS = new Set([
 const HOLD = 60
 
 /**
+ * A time that always takes the room of the longest one it can be, `longest`. Otherwise the slider
+ * beside it would change its width, and move under the pointer, as 9:59 turns into 10:00.
+ */
+const SteadyTime: React.FC<{
+  children: React.ReactNode
+  className?: string
+  longest: string
+}> = ({ children, className, longest }) => (
+  <span className={cn('grid', className)}>
+    <span aria-hidden="true" className="invisible col-start-1 row-start-1">
+      {longest}
+    </span>
+    <span className="col-start-1 row-start-1">{children}</span>
+  </span>
+)
+
+/**
  * The seek slider, with the time played before it and the time left after it. The slider moves as
  * it's dragged and the sermon goes there when it's let go (or at each key press), so dragging
  * doesn't jump the audio about. It lays itself out by its own width: the times beside it where
@@ -115,15 +132,21 @@ const SeekSlider: React.FC<{ className?: string; track: Track }> = ({ className,
           value={Math.floor(value)}
         />
         {/* Not live regions: they change every second, and the slider says where it is */}
-        <span className="@xs/seek:col-start-1 @xs/seek:row-start-1 @xs/seek:mr-3 @xs/seek:text-sm">
+        <SteadyTime
+          className="@xs/seek:col-start-1 @xs/seek:row-start-1 @xs/seek:mr-3 @xs/seek:text-sm"
+          longest={clock(length)}
+        >
           {clock(position)}
-        </span>
+        </SteadyTime>
         {length > 0 && (
-          <span className="text-right @xs/seek:col-start-3 @xs/seek:row-start-1 @xs/seek:ml-3 @xs/seek:text-sm">
+          <SteadyTime
+            className="text-right @xs/seek:col-start-3 @xs/seek:row-start-1 @xs/seek:ml-3 @xs/seek:text-sm"
+            longest={`−${clock(length)}`}
+          >
             <span aria-hidden="true">−</span>
             {clock(length - position)}
             <span className="sr-only"> left</span>
-          </span>
+          </SteadyTime>
         )}
       </div>
     </div>
