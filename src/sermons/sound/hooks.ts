@@ -1,11 +1,13 @@
-// The Sermon audio collection's part in cleaned-up copies: a save that needs a new one asks for it
-// and starts the work, and a deleted recording's files go with it.
+// The Sermon audio collection's part in cleaned-up copies: a save that needs a new one asks for it,
+// and a deleted recording's files go with it.
 import type { CollectionAfterChangeHook, CollectionAfterDeleteHook, Payload } from 'payload'
 
 import type { SermonAudio } from '@/payload-types'
 import { afterResponse } from '@/utilities/afterResponse'
 
-import { cleanUpNext } from './cleanUp'
+import { fromNow } from './claim'
+import { lookAfter } from './cleanUp'
+import { BROWSER_FIRST } from './handOver'
 import { originalKey, soundKey } from './inUse'
 import { removeCleanedFile } from './store'
 
@@ -34,8 +36,9 @@ const NO_COPY = {
 /**
  * Asks for a cleaned-up copy of a new recording, one whose file was replaced, or one with a new
  * trim. Emptying `runningUntil` also stops whoever is making a copy of it as it was. Written
- * straight to the database, so it doesn't run the hooks again or count as an edit. On the site, the
- * work starts once the save has been answered; a script's or an import's waits for the timer.
+ * straight to the database, so it doesn't run the hooks again or count as an edit. The editor's own
+ * browser may take the work first (./browserEndpoints). If none has within BROWSER_FIRST of a save
+ * on the site, the server starts on it; a script's or an import's waits for the timer.
  */
 export const askForCleanUp: CollectionAfterChangeHook<SermonAudio> = async ({
   doc,
@@ -52,7 +55,16 @@ export const askForCleanUp: CollectionAfterChangeHook<SermonAudio> = async ({
   // Such as only "Use the original" changed, which works at once
   if (!newFile && soundKey(doc) === soundKey(previousDoc)) return doc
 
-  const afresh = { tries: 0, runningUntil: null, nextTryAt: null, error: null, progress: null }
+  // Going back to the trim the copy already has needs no work
+  const due = newFile || soundKey(doc) !== doc.cleaned?.madeFrom
+  const asked = {
+    due,
+    tries: 0,
+    runningUntil: null,
+    nextTryAt: due ? fromNow(BROWSER_FIRST) : null,
+    error: null,
+    progress: null,
+  }
   const change: Pick<SermonAudio, 'sound' | 'cleaned' | 'cleaning'> = newFile
     ? {
         // A trim is about the old file: kept, it would cut the new one in the wrong place
@@ -60,15 +72,13 @@ export const askForCleanUp: CollectionAfterChangeHook<SermonAudio> = async ({
         // So the new original plays at once
         cleaned: NO_COPY,
         cleaning: {
-          ...afresh,
-          due: true,
+          ...asked,
           waveform: null,
           // A duplicate's are the first recording's
           ...(created && { leftover: null, leftoverUntil: null }),
         },
       }
-    : // Going back to the trim the copy already has needs no work
-      { cleaning: { ...afresh, due: soundKey(doc) !== doc.cleaned?.madeFrom } }
+    : { cleaning: asked }
   await req.payload.db.updateOne({
     collection: 'sermon-audio',
     id: doc.id,
@@ -76,7 +86,7 @@ export const askForCleanUp: CollectionAfterChangeHook<SermonAudio> = async ({
     req,
   })
   if (newFile && !created) await removeSoon(req.payload, [previousDoc.cleaned?.file])
-  if (change.cleaning?.due) afterResponse(() => cleanUpNext(req.payload))
+  if (due) lookAfter(req.payload, BROWSER_FIRST)
   return {
     ...doc,
     ...change,

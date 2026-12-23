@@ -176,6 +176,9 @@ importers:
       '@azure/storage-blob':
         specifier: 12.34.0
         version: 12.34.0(supports-color@7.2.0)
+      '@ffmpeg/ffmpeg':
+        specifier: 0.13.0
+        version: 0.13.0(@ffmpeg/core@0.13.0)
       '@napi-rs/canvas':
         specifier: 1.2.1
         version: 1.2.1
@@ -261,6 +264,9 @@ importers:
         specifier: ^3.7.3
         version: 3.7.3
     devDependencies:
+      '@ffmpeg/core':
+        specifier: 0.13.0
+        version: 0.13.0
       '@playwright/test':
         specifier: 1.66.1
         version: 1.66.1
@@ -984,6 +990,23 @@ packages:
     peerDependencies:
       react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
       react-dom: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+
+  '@ffmpeg/core@0.13.0':
+    resolution: {integrity: sha512-X1UxYeEXkfL26KLzw6sRw/fOq42rtNDHGyue1sX8gOTGVe5QHTaEgvD7Tu/fgQdoCqONrVHLaV2DZeK8xGJdPQ==}
+    engines: {node: '>=22'}
+
+  '@ffmpeg/ffmpeg@0.13.0':
+    resolution: {integrity: sha512-u/Oni6b2l3MuG11V+ymCrnqfNNyX3XdL5zL3E0/NkrE4wMINiiRipwDp8OroNmI4GqXnATX0gGpTNd0k+/ZcEw==}
+    engines: {node: '>=22'}
+    peerDependencies:
+      '@ffmpeg/core': ^0.13.0
+    peerDependenciesMeta:
+      '@ffmpeg/core':
+        optional: true
+
+  '@ffmpeg/types@0.13.0':
+    resolution: {integrity: sha512-gPZQ3ZOEjyhHuV7LSl80rKYXWaYUtAEVDitUjbpZfkBuLRHN/kciNJK9istk7OsloZYEUxmk30gRir9X5sVBTQ==}
+    engines: {node: '>=22'}
 
   '@floating-ui/core@1.8.0':
     resolution: {integrity: sha512-0CIZ5itps/8x7BG8dEIhs53BvCUH2PCoogtakwRTut+Arm58sJooJ0AuZhLw2HJYIR5cMLNPBSS728sPho2khQ==}
@@ -5675,6 +5698,16 @@ snapshots:
     dependencies:
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
+
+  '@ffmpeg/core@0.13.0': {}
+
+  '@ffmpeg/ffmpeg@0.13.0(@ffmpeg/core@0.13.0)':
+    dependencies:
+      '@ffmpeg/types': 0.13.0
+    optionalDependencies:
+      '@ffmpeg/core': 0.13.0
+
+  '@ffmpeg/types@0.13.0': {}
 
   '@floating-ui/core@1.8.0':
     dependencies:

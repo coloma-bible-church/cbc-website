@@ -25,6 +25,8 @@ const env = {
   PAYLOAD_SECRET: 'e2e-only',
   PREVIEW_SECRET: 'e2e-only',
   CRON_SECRET: 'e2e-only',
+  // The database has no accounts, so a test that signs in makes the first (soundBrowser.e2e.spec.ts)
+  ALLOW_FIRST_USER: 'true',
   NEXT_PUBLIC_SERVER_URL: `http://localhost:${port}`,
   NEXT_TELEMETRY_DISABLED: '1',
   PORT: port,

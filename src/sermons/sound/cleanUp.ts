@@ -1,51 +1,45 @@
-// Makes recordings' cleaned-up copies and puts them in use. The site does one at a time
-// (cleanUpNext), right after a save asks for one (./hooks) and on its timer (./task), and the batch
-// several (scripts/clean-up-recordings.ts), both with cleanUpRecording.
-//
-// Several may want the same recording at once: the batch, the site, and, during a deploy, the site's
-// next build. So whoever works on one first claims it, until a time a few minutes off
-// (`cleaning.runningUntil`), and pushes that time forward while it works. Whatever kills it, the
-// time soon passes, and the recording is free again. The time is also proof: every later write goes
-// through only where it's still the one this worker wrote last, so once a recording is changed,
-// replaced, deleted or taken over, nothing its old worker does can touch it.
-//
-// Every file is named in the database (`cleaning.leftover`) before it's written, so one that's left
-// behind is deleted later without anything having to search the storage.
+// Makes recordings' cleaned-up copies on the server and puts them in use. The site does one at a
+// time (cleanUpNext), a little after a save asks for one (./hooks), so that the editor's own browser
+// can take it first (./browserEndpoints), or once that browser lets go of it, and on its timer
+// (./task). The batch does several (scripts/clean-up-recordings.ts). Both use cleanUpRecording, and
+// whoever works on a recording claims it first (./claim).
 import { mkdtemp, rm } from 'fs/promises'
 import { revalidateTag } from 'next/cache'
 import os from 'os'
 import path from 'path'
-import type { Payload, Where } from 'payload'
+import type { Payload } from 'payload'
 
 import { retryDelay } from '@/bulletins/preview/make'
 import type { SermonAudio } from '@/payload-types'
+import { afterResponse } from '@/utilities/afterResponse'
 import { SERMONS_TAG } from '@/utilities/cacheTags'
 
 import { audioExtension } from '../urls'
-import { originalKey, soundKey, trimOf } from './inUse'
-import { type MadeCopy, makeCleanedCopy, PlainError } from './make'
-import { newCleanedFile, recordingStore, removeCleanedFile } from './store'
+import {
+  claimRecording,
+  fromNow,
+  passed,
+  putInUse,
+  releaseClaim,
+  renewClaim,
+  writeWhere,
+} from './claim'
+import { originalKey, trimOf } from './inUse'
+import { makeCleanedCopy, PlainError } from './make'
+import { recordingStore, removeCleanedFile } from './store'
 
-const MINUTE = 60_000
-/** How long a claim lasts unless it's pushed forward, which happens every BEAT */
-export const CLAIM = 5 * MINUTE
+/** How long the server's claim lasts unless it's pushed forward, which happens every BEAT */
+export const CLAIM = 5 * 60_000
 /** Often, since each also saves how far the work is, for the admin to show */
 export const BEAT = 10_000
 /** The longest one try may take, in beats: 90 minutes */
 export const MOST_BEATS = 540
-/**
- * How long a file that isn't in use stays: a visitor's browser remembers where /sermons/audio/…
- * sent it for an hour
- */
-export const LEFTOVER_KEPT = 24 * 60 * MINUTE
 
 const SITE_FAULT = 'Something went wrong on the website’s side.'
 
-/** The copy a recording was given, as its `cleaned` fields keep it */
-export type CleanedCopy = MadeCopy & { file: string; madeFrom: string }
-
 export type CleanUpResult =
-  | { result: 'made'; cleaned: CleanedCopy }
+  /** With the copy, as the recording now has it */
+  | { result: 'made'; cleaned: SermonAudio['cleaned'] }
   /**
    * gone: deleted, or has no file. busy: someone else is on it. changed: it was changed, replaced,
    * deleted or taken over meanwhile. stopped: `signal` stopped it.
@@ -54,62 +48,28 @@ export type CleanUpResult =
   /** With the reason in plain words */
   | { result: 'failed'; error: string }
 
-const fromNow = (ms: number) => new Date(Date.now() + ms).toISOString()
-
-/** That a time is empty or has passed */
-const passed = (field: string): Where => ({
-  or: [{ [field]: { exists: false } }, { [field]: { less_than_equal: new Date().toISOString() } }],
-})
-
-/**
- * Writes to a recording in one step, only where `where` still holds, and returns it as it then is,
- * or null if it didn't. Straight to the database: no hooks run, and it isn't an edit, so its
- * updatedAt stays.
- */
-const writeWhere = (
-  payload: Payload,
-  id: SermonAudio['id'],
-  where: Where,
-  data: { cleaned?: CleanedCopy; cleaning?: SermonAudio['cleaning'] },
-): Promise<SermonAudio | null> =>
-  payload.db.updateOne({
-    collection: 'sermon-audio',
-    where: { and: [{ id: { equals: id } }, where] },
-    data: { ...data, updatedAt: null },
-    options: { atomic: true },
-  })
-
-const heldUntil = (until: string): Where => ({ 'cleaning.runningUntil': { equals: until } })
-
-/** What the end of a claim empties, however it ends */
-const RELEASED = { runningUntil: null, progress: null }
-
 const LOST = new Error('The recording was changed, replaced, deleted or taken over')
 
-/** Pushes a claim forward every BEAT. `signal` aborts once it's lost, or has taken too long. */
-function keepClaim(payload: Payload, id: SermonAudio['id'], claimedUntil: string) {
+/**
+ * Pushes the claim on `file` forward every BEAT. `signal` aborts once it's lost, or has taken too
+ * long.
+ */
+function keepClaim(payload: Payload, id: SermonAudio['id'], file: string) {
   const stop = new AbortController()
-  let until = claimedUntil
   let progress: number | null = null
   let beats = 0
-  // One write at a time, as each goes by the time the last one wrote
-  let writing = Promise.resolve()
-  const renew = (found: Pick<NonNullable<SermonAudio['cleaning']>, 'waveform'> = {}) => {
-    writing = writing.then(async () => {
-      const next = fromNow(CLAIM)
-      const cleaning = { runningUntil: next, progress, ...found }
-      try {
-        if (await writeWhere(payload, id, heldUntil(until), { cleaning })) until = next
-        else stop.abort(LOST)
-      } catch (err) {
-        // The claim outlasts a few missed ones
-        payload.logger.warn({ err, msg: `Couldn’t renew the claim on recording ${id}` })
-      }
-    })
+  const renew = async (found: Pick<NonNullable<SermonAudio['cleaning']>, 'waveform'> = {}) => {
+    try {
+      const cleaning = { progress, ...found }
+      if (!(await renewClaim(payload, id, file, { lasts: CLAIM, cleaning }))) stop.abort(LOST)
+    } catch (err) {
+      // The claim outlasts a few missed ones
+      payload.logger.warn({ err, msg: `Couldn’t renew the claim on recording ${id}` })
+    }
   }
   const timer = setInterval(() => {
     if (++beats >= MOST_BEATS) stop.abort(new PlainError('It took too long.'))
-    else renew()
+    else void renew()
   }, BEAT)
   return {
     signal: stop.signal,
@@ -118,13 +78,8 @@ function keepClaim(payload: Payload, id: SermonAudio['id'], claimedUntil: string
       progress = percent
     },
     /** Saves the recording's picture at once, for the admin to show while the work goes on */
-    saveWaveform: (waveform: number[]) => renew({ waveform }),
-    /** Ends the claim with one last write, which must empty runningUntil. False if it was lost. */
-    finish: async (data: Parameters<typeof writeWhere>[3]): Promise<boolean> => {
-      clearInterval(timer)
-      await writing
-      return Boolean(await writeWhere(payload, id, heldUntil(until), data))
-    },
+    saveWaveform: (waveform: number[]) => void renew({ waveform }),
+    /** Stops pushing it forward. A push that comes after the claim's end does nothing. */
     drop: () => clearInterval(timer),
   }
 }
@@ -147,36 +102,15 @@ export async function cleanUpRecording(
   })
   if (!found?.filename) return { result: 'gone' }
 
-  const file = newCleanedFile()
-  const { leftover, tries, nextTryAt } = found.cleaning ?? {}
-  const until = fromNow(CLAIM)
+  const { tries, nextTryAt } = found.cleaning ?? {}
   const attempt = (tries ?? 0) + 1
-  // As it is once claimed, so nothing changed since `found` is missed
-  const recording = await writeWhere(
-    payload,
-    id,
-    {
-      and: [
-        passed('cleaning.runningUntil'),
-        // The one deleted below
-        { 'cleaning.leftover': leftover ? { equals: leftover } : { exists: false } },
-      ],
-    },
-    {
-      cleaning: {
-        runningUntil: until,
-        progress: null,
-        // Noted as if it will fail, so whatever stops it, the next try waits its turn
-        tries: attempt,
-        nextTryAt: fromNow(retryDelay(attempt)),
-        leftover: file,
-        leftoverUntil: fromNow(LEFTOVER_KEPT),
-      },
-    },
-  )
-  if (!recording) return { result: 'busy' }
+  // Noted as if it will fail, so whatever stops it, the next try waits its turn
+  const cleaning = { tries: attempt, nextTryAt: fromNow(retryDelay(attempt)) }
+  const claimed = await claimRecording(payload, found, { lasts: CLAIM, cleaning })
+  if (!claimed) return { result: 'busy' }
 
-  const claim = keepClaim(payload, id, until)
+  const { recording, file } = claimed
+  const claim = keepClaim(payload, id, file)
   const signal = asked ? AbortSignal.any([claim.signal, asked]) : claim.signal
   const about = { recording: id, file: recording.filename }
   let folder: string | undefined
@@ -184,7 +118,6 @@ export async function cleanUpRecording(
   // use, even if the write seemed to fail, so it isn't deleted
   let settled = false
   try {
-    if (leftover) await removeCleanedFile(payload, leftover)
     folder = await mkdtemp(path.join(os.tmpdir(), 'cbc-recording-'))
     const from = path.join(folder, `original${audioExtension(recording.filename)}`)
     const to = path.join(folder, 'cleaned.mp3')
@@ -201,27 +134,14 @@ export async function cleanUpRecording(
     await store.upload(to, file, signal)
     signal.throwIfAborted()
 
-    const cleaned = { file, madeFrom: soundKey(recording), ...copy }
-    const replaced = recording.cleaned?.file ?? null
     settled = true
-    const inUse = await claim.finish({
-      cleaned,
-      cleaning: {
-        due: false,
-        tries: 0,
-        ...RELEASED,
-        nextTryAt: null,
-        error: null,
-        leftover: replaced,
-        leftoverUntil: replaced ? fromNow(LEFTOVER_KEPT) : null,
-      },
-    })
+    const inUse = await putInUse(payload, recording, file, copy)
     if (!inUse) {
       await removeCleanedFile(payload, file)
       return { result: 'changed' }
     }
     payload.logger.info({ msg: 'Cleaned up a recording', ...about, ...copy })
-    return { result: 'made', cleaned }
+    return { result: 'made', cleaned: inUse.cleaned }
   } catch (err) {
     if (!settled) await removeCleanedFile(payload, file)
     const reason = signal.aborted ? signal.reason : err
@@ -235,15 +155,13 @@ export async function cleanUpRecording(
         ...about,
       })
     }
-    const asBefore = { ...RELEASED, tries: tries ?? null, nextTryAt: nextTryAt ?? null }
+    const asBefore = { tries: tries ?? null, nextTryAt: nextTryAt ?? null }
     try {
-      const ours = await claim.finish({
-        cleaning: stopped || !keepFailure ? asBefore : { ...RELEASED, due: true, error },
-      })
-      if (!ours) return { result: 'changed' }
-    } catch (finishError) {
+      const note = stopped || !keepFailure ? asBefore : { due: true, error }
+      if (!(await releaseClaim(payload, id, file, note))) return { result: 'changed' }
+    } catch (releaseError) {
       // The claim runs out by itself
-      payload.logger.error({ err: finishError, msg: 'Couldn’t release a recording', ...about })
+      payload.logger.error({ err: releaseError, msg: 'Couldn’t release a recording', ...about })
     }
     return stopped ? { result: 'stopped' } : { result: 'failed', error }
   } finally {
@@ -278,47 +196,59 @@ async function deleteLeftovers(payload: Payload): Promise<void> {
   }
 }
 
-// One at a time in this process: the server has one core, and pages come first
-let working = false
-
-/**
- * What a save that asks for a copy starts (./hooks), and the timer (./task): deletes the files whose
- * time is up, then makes the copy of the newest recording that's due one, if any. One a call, so the
- * pages, which are told once it's done, show each as it's ready. Never throws.
- */
-export async function cleanUpNext(payload: Payload): Promise<void> {
-  if (working) return
-  working = true
+/** cleanUpNext, once it's its turn. If it ever threw, no later call would have a turn. */
+async function doNext(payload: Payload): Promise<void> {
   try {
     await deleteLeftovers(payload)
-    let result: CleanUpResult['result']
-    do {
-      const {
-        docs: [next],
-      } = await payload.find({
-        collection: 'sermon-audio',
-        where: {
-          and: [
-            { 'cleaning.due': { equals: true } },
-            { filename: { exists: true } },
-            passed('cleaning.nextTryAt'),
-            passed('cleaning.runningUntil'),
-          ],
-        },
-        sort: '-createdAt',
-        select: { filename: true },
-        depth: 0,
-        limit: 1,
-        pagination: false,
-      })
-      if (!next) return
-      ;({ result } = await cleanUpRecording(payload, next.id))
-      // The save that changed it, such as a new trim, found this still working, so look again
-    } while (result === 'changed')
+    const {
+      docs: [next],
+    } = await payload.find({
+      collection: 'sermon-audio',
+      where: {
+        and: [
+          { 'cleaning.due': { equals: true } },
+          { filename: { exists: true } },
+          passed('cleaning.nextTryAt'),
+          passed('cleaning.runningUntil'),
+        ],
+      },
+      sort: '-createdAt',
+      select: { filename: true },
+      depth: 0,
+      limit: 1,
+      pagination: false,
+    })
+    if (!next) return
+    const { result } = await cleanUpRecording(payload, next.id)
     if (result === 'made') revalidateTag(SERMONS_TAG, { expire: 0 })
   } catch (err) {
     payload.logger.error({ err, msg: 'Couldn’t look for recordings to clean up' })
-  } finally {
-    working = false
   }
+}
+
+// One at a time in this process: the server has one core, and pages come first
+let last = Promise.resolve()
+
+/**
+ * Deletes the files whose time is up, then makes the copy of the newest recording that's due one,
+ * if any and if nobody holds it. One a call, so the pages, which are told once it's done, show each
+ * as it's ready. A call made while another works waits its turn, and then looks. Never throws.
+ */
+export const cleanUpNext = (payload: Payload): Promise<void> =>
+  (last = last.then(() => doNext(payload)))
+
+/** So that whatever time was agreed on has surely passed when it's looked at */
+const MARGIN = 500
+
+/**
+ * Once the request has been answered, and `wait` has passed, looks for a recording to clean up. The
+ * one way the server starts, but for its timer: after a save, in case no browser takes it (./hooks);
+ * and after a browser's claim, each of its check-ins, and when it lets go (./browserEndpoints).
+ * Outside a request, as in a script, it does nothing: the work waits for the timer.
+ */
+export function lookAfter(payload: Payload, wait = 0): void {
+  afterResponse(async () => {
+    if (wait) await new Promise((resolve) => setTimeout(resolve, wait + MARGIN))
+    await cleanUpNext(payload)
+  })
 }

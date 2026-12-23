@@ -48,6 +48,23 @@ const iconCaching = [
 ]
 
 /**
+ * FFmpeg's browser build, which cleans up recordings on an editor's device
+ * (scripts/copy-browser-ffmpeg.mjs puts it in public/). Its version is in the address, so browsers
+ * keep it for good. The wasm is already gzipped on disk, so it's labeled as such, and Next.js then
+ * doesn't compress it again.
+ */
+const ffmpegHeaders = [
+  {
+    source: '/ffmpeg/:path*',
+    headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+  },
+  {
+    source: '/ffmpeg/:version/ffmpeg-core.wasm',
+    headers: [{ key: 'Content-Encoding', value: 'gzip' }],
+  },
+]
+
+/**
  * Whether this is a build of the staging site: SITE_ENVIRONMENT set to anything but production, as
  * src/utilities/siteEnvironment.ts reads it at run time (the same rule, here so that the config loads
  * nothing from src). Next.js fixes the headers below when it builds, so the staging deploy builds
@@ -87,6 +104,7 @@ const nextConfig: NextConfig = {
     return [
       { source: '/:path*', headers: securityHeaders },
       ...iconPaths.map((source) => ({ source, headers: iconCaching })),
+      ...ffmpegHeaders,
       // The staging site stays out of search results whatever its hostname (docs/OPERATIONS.md,
       // "Staging")
       ...(buildsStaging()

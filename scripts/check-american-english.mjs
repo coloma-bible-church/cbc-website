@@ -254,6 +254,8 @@ const SKIP_FILES = [
   /(^|\/)payload-types\.ts$/,
   /^src\/migrations\/.*\.json$/,
   /^public\//,
+  // The GNU GPL as gnu.org publishes it, which dates things day first
+  /^scripts\/browser-ffmpeg\/COPYING\.txt$/,
   /^scripts\/voice\/requirements\.txt$/,
   /^scripts\/check-american-english\.mjs$/,
   /^tests\/int\/americanEnglish\.int\.spec\.ts$/,
