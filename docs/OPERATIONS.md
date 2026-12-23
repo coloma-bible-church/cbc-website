@@ -36,6 +36,7 @@ It takes about 15 minutes. If a run fails, start a new one the same way, not wit
 - **To sign in,** use your own email address and choose **Forgot password?**, after each refresh. A refresh copies no passwords, messages or activity. There are also two test accounts, whose passwords are in `~/.cbc-website/staging-accounts.txt` on the computer that set staging up. For new ones: `scripts/setup-staging.sh --new-passwords`, then deploy to staging.
 - **Switched off there:** GroupMe, the bulletin Doc, search engines, and all email but password resets.
 - After merging a change that removes tables, run "Back up database" before the next refresh.
+- **A change to `main.bicep` reaches staging only once it's in `main`.** The rest of a branch can be tried first.
 
 It costs about $30 a month, running or stopped. [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) sets it up, and says at the top how to take it down.
 
