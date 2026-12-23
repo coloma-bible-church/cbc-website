@@ -1,0 +1,60 @@
+name: Restore the database
+
+# Puts a nightly backup in place of everything in the live site's database (scripts/restore-database.sh does it;
+# docs/EMERGENCY.md says when to). Run without a backup's name, it only lists them. The restore drill rehearses
+# the same restore every month, on a copy of the site.
+on:
+  workflow_dispatch:
+    inputs:
+      backup:
+        description: The backup to restore, like daily/2026-12-20T0817Z.dump. Leave empty to only list them.
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never beside a deploy, whose preflight starts the new build on this database
+  group: production
+  cancel-in-progress: false
+
+env:
+  # Sets git's init.defaultBranch, which silences the "initial branch name" hint in actions/checkout
+  GIT_CONFIG_COUNT: 1
+  GIT_CONFIG_KEY_0: init.defaultBranch
+  GIT_CONFIG_VALUE_0: main
+
+jobs:
+  restore:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      id-token: write # OIDC login to Azure (same federated credential as deploy.yml)
+    # Nor beside the nightly backup, which would back up a half-restored database
+    concurrency:
+      group: backup
+      cancel-in-progress: false
+    env:
+      RG: ${{ vars.AZURE_RESOURCE_GROUP }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - name: Restore the backup, or list them
+        env:
+          BACKUP: ${{ inputs.backup }}
+        run: |
+          set -euo pipefail
+          bash scripts/restore-database.sh "$RG" "$BACKUP" | tee -a "$GITHUB_STEP_SUMMARY"
+      # The script closes the database's firewall itself, unless the run was canceled
+      - name: Close the database to this runner
+        if: cancelled() && inputs.backup != ''
+        run: bash scripts/pg-firewall.sh close "$RG" runner-restore

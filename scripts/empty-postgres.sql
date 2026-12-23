@@ -3,7 +3,7 @@
 -- them, which the server's admin can't always make again.
 --
 -- It deletes everything in the database, so first be sure which database it is. To restore one that has content
--- (docs/OPERATIONS.md, "Restoring"), stop the web app first.
+-- (scripts/restore-database.sh), stop the web app first.
 --
 --   psql "<the database's URL>" -v ON_ERROR_STOP=1 -f scripts/empty-postgres.sql
 do $$

@@ -63,7 +63,7 @@ if (/^postgres(ql)?:\/\//.test(dbUrl)) {
   // src/migrations, which production runs as it starts: first in the deploy's preflight, against
   // the live database, while the live site still runs the build before. So a migration may only
   // add (a table, a column, an index), never drop or rename what that build still uses; see
-  // "Changing the database's tables" in docs/OPERATIONS.md.
+  // src/migrations/README.md.
   let host: string
   try {
     host = new URL(dbUrl).hostname

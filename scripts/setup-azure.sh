@@ -13,8 +13,7 @@
 #   --alert-email ADDRESS  Where alerts go (the ALERT_EMAIL variable). Needed the first time.
 #   --skip-deploy          Set up Azure and GitHub, and stop before deploying.
 #
-# A new site starts empty. docs/OPERATIONS.md ("Rebuilding from scratch") covers restoring the
-# backups, email and the domain.
+# A new site starts empty. docs/REBUILD.md covers restoring the backups, email and the domain.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1 # Git Bash would otherwise rewrite /subscriptions/... arguments
 
@@ -77,7 +76,7 @@ if ! gh variable list --json name -q '.[].name' | grep -qx ALERT_EMAIL; then
   exit 2
 fi
 # Generated once and never shown. A new PAYLOAD_SECRET signs every editor out, so existing ones stay
-# (docs/OPERATIONS.md has how to rotate them).
+# (scripts/rotate-secrets.sh replaces them).
 secrets=$(gh secret list --json name -q '.[].name')
 for s in PAYLOAD_SECRET PREVIEW_SECRET CRON_SECRET; do
   if ! grep -qx "$s" <<<"$secrets"; then
@@ -121,7 +120,7 @@ gh variable set AZURE_BACKUP_ACCOUNT \
 site=$(az webapp list -g "$rg" --query "[0].defaultHostName" -o tsv)
 cat <<EOF
 
-Done: https://$site is running. A new site starts empty: docs/OPERATIONS.md, "Rebuilding from
-scratch", covers restoring the backups, email (scripts/setup-email.ps1) and the domain.
+Done: https://$site is running. A new site starts empty: docs/REBUILD.md
+covers restoring the backups, email (scripts/setup-email.ps1) and the domain.
 Once the site has its content, check that the backups restore: gh workflow run "Restore drill"
 EOF

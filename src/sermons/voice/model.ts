@@ -9,7 +9,8 @@ import type { InferenceSession } from 'onnxruntime-node'
  * The speaker-recognition model: SpeechBrain's ECAPA exported by scripts/voice/export-model.py and
  * stored by the Voice model workflow in the audio account's private voice-models container, named
  * by its SHA-256. It takes exactly SECONDS of 16 kHz audio and gives a 192-number voiceprint.
- * Changing it: build the new one with the workflow and put its SHA-256 here.
+ * Changing it: build the new one with the workflow and put its SHA-256 here, then, once that's
+ * deployed, run scripts/voiceprints.ts: the old model's voiceprints aren't compared with the new.
  */
 export const VOICE_MODEL = {
   sha256: '9cb6e1d9bfe5b9822489dfc1c12b1f814380e6364a10e54cd5daded89a53030d',

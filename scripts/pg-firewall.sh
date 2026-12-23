@@ -9,15 +9,23 @@
 #   scripts/pg-firewall.sh allow-app <resource group>
 #
 # Each rule has a fixed name, for the one workflow or person that uses it: runner-deploy (deploy.yml),
-# runner-backup (backup.yml) and admin. A workflow's runs never overlap, so its rule is its own. The server is
-# the site's own, named after its web app: a restore from PostgreSQL's own backups makes another in the group.
+# runner-backup (backup.yml), runner-restore (restore-database.yml) and admin. A workflow's runs never overlap,
+# so its rule is its own. The server is the site's own, named after its web app: a restore from PostgreSQL's own
+# backups makes another in the group.
 #
 # allow-app (the deploy runs it after the Bicep template) lets in the web app's outbound addresses, one rule
 # each, named app-<address with dashes>. Each change to a rule takes the server about a minute, even when
 # nothing changes, so it lists the rules once and writes only for an address no app-* rule covers. Then, once
 # every address is covered, it narrows the old every-address rule to 192.0.2.1. A deploy with nothing to do
 # makes no changes. Rules for addresses the app has since lost stay, since the delete lock forbids deleting
-# them: harmless, as they let in only addresses that were the app's. Close one by hand as the docs say.
+# them: harmless, as they let in only addresses that were the app's. To close one: az postgres flexible-server
+# firewall-rule create -g <resource group> --server-name <server> -n app-<address with dashes> \
+#   --start-ip-address 192.0.2.1 --end-ip-address 192.0.2.1
+#
+# From your own computer, with psql or a script: `open <resource group> admin` first and `close` after
+# (scripts/run-on-site.sh does both). psql needs PGSSLROOTCERT=system, or, where that finds no list, as on
+# Windows, a PEM file with Azure's roots (scripts/pg.sh names them), since the site's DATABASE_URL has it check the
+# server's certificate. A canceled workflow run may leave its rule open until the next: close it the same way.
 set -euo pipefail
 
 usage="Usage: $0 open|close <resource group> <rule>, or $0 allow-app <resource group>"

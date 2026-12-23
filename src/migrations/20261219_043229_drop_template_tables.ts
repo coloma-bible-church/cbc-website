@@ -6,7 +6,7 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
  * template heros, layout blocks, SEO title and publish date, and the Header's and Footer's choice
  * between a page, a post and an address. The build that stopped using them (pages_blocks, release
  * 1) must be live first, so the build a failed deploy goes back to never reads what this removes
- * (docs/OPERATIONS.md, "Changing the database's tables").
+ * (src/migrations/README.md).
  *
  * Destructive, by design: whatever was in them is gone once this runs, and the down doesn't bring
  * it back. Back up first (docs/OPERATIONS.md, "Backups").
@@ -227,8 +227,8 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
   // admin since pages_blocks, but only if every link has one. A Header link that doesn't (to a
   // draft, a deleted page or a post when pages_blocks ran) isn't on the site, and the admin asks for
   // its address the next time someone saves the Header; its column stays optional. The old Footer
-  // links are hidden in the admin and no longer read by the site (docs/OPERATIONS.md, "The menu and
-  // the footer"), so one with no address needs nothing done.
+  // links are hidden in the admin and no longer read by the site, whose footer shows the Header's
+  // links, so one with no address needs nothing done.
   const links = [
     [
       'header_nav_items',
@@ -259,8 +259,7 @@ export async function up({ db, payload }: MigrateUpArgs): Promise<void> {
 /**
  * Puts back the tables, columns and enums the up removed, empty, as the migrations before it left
  * them: their rows stay gone, and so do the activity log's and links' changes. For undoing this on
- * a copy of the database; never run it against the site's (docs/OPERATIONS.md, "Changing the
- * database's tables").
+ * a copy of the database; never run it against the site's (src/migrations/README.md).
  */
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`

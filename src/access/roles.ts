@@ -7,8 +7,11 @@ import type { CollectionSlug, GlobalSlug } from 'payload'
  * menu and dashboard, and the endpoints all ask this file (through ./byRole.ts), so a role is
  * changed here and nowhere else. It holds no server code, so the admin's own components use it too.
  *
- * Adding a role: add it to ROLES, then make a migration for its new option, as "Adding a role
- * later" in docs/OPERATIONS.md says.
+ * Adding a role: add it at the end of ROLES, make a migration (src/migrations/README.md), which
+ * should only add the option to `enum_users_roles`, and add it to tests/int/roles.int.spec.ts.
+ * Removing or renaming one takes two releases: first code that treats it as the roles it becomes,
+ * with a migration that gives its accounts those, then a migration that drops the option. A new
+ * collection or global needs a rule from ./byRole.ts for every operation, and a role that reads it.
  */
 
 /** A collection's or global's slug */
