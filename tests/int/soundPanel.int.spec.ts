@@ -14,6 +14,8 @@ type Doc = Record<string, unknown>
 // The admin around the panel: a recording's page, with the form's values as Payload keeps them
 const editor = vi.hoisted(() => ({
   id: 7 as number | string | undefined,
+  /** The recording as the page was last given it, and as it was last saved */
+  initial: undefined as Record<string, unknown> | undefined,
   saved: undefined as Record<string, unknown> | undefined,
   values: {} as Record<string, unknown>,
   /** The form's file, and what's done to the form */
@@ -30,7 +32,11 @@ vi.mock('@payloadcms/ui', async () => {
     useForm: () => form,
     useFormFields: (select: (context: [object]) => unknown) =>
       select([{ file: editor.file && { value: editor.file } }]),
-    useDocumentInfo: () => ({ id: editor.id, savedDocumentData: editor.saved }),
+    useDocumentInfo: () => ({
+      id: editor.id,
+      initialData: editor.initial,
+      savedDocumentData: editor.saved,
+    }),
     useConfig: () => ({ config: { routes: { api: '/api' }, serverURL: 'https://example.test' } }),
     useField: ({ path }: { path: string }) => {
       const [, changed] = useState(0)
@@ -94,7 +100,7 @@ const recording = (more: Doc = {}): Doc => ({
 })
 
 function open(doc: Doc | null = recording(), props: { readOnly?: boolean } = {}) {
-  editor.saved = doc ?? undefined
+  editor.initial = editor.saved = doc ?? undefined
   const values = (doc?.sound ?? {}) as Doc
   editor.values = {
     'sound.startAt': values.startAt ?? null,
@@ -923,12 +929,19 @@ describe('cleaning up in this browser', () => {
     expect(progressBar()!.getAttribute('value')).toBe('0')
   })
 
-  it('starts nothing for a recording that’s opened, waiting or not', async () => {
+  it('starts nothing for a recording that’s opened, or come back to, until a save', async () => {
     website.now = waiting()
-    open(website.now)
+    const { rerender } = open(recording())
+    await wait()
+    // Payload shows the page as it last was, then reads the recording again
+    editor.initial = editor.saved = website.now
+    rerender(draw())
     await wait()
     expect(here.offer).not.toHaveBeenCalled()
     expect(here.saved).not.toHaveBeenCalled()
+    editor.saved = waiting({ sound: { startAt: 5 } })
+    rerender(draw())
+    expect(here.saved.mock.calls).toEqual([[editor.saved]])
   })
 
   it('is told of each save, and only then takes a replaced file out of the form', () => {

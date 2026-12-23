@@ -67,7 +67,7 @@ type Asked = {
  * and says how far it is where that's about this form or this recording.
  */
 function useWorkHere() {
-  const { savedDocumentData } = useDocumentInfo()
+  const { initialData, savedDocumentData } = useDocumentInfo()
   const saved = savedDocumentData as Doc | undefined
   const { dispatchFields, getField } = useForm()
   const value = useFormFields(([fields]) => fields.file?.value)
@@ -87,8 +87,9 @@ function useWorkHere() {
   useEffect(() => {
     const before = last.current
     last.current = saved
-    // As it was opened: nothing starts by looking at a recording
-    if (!saved?.id || saved === before) return
+    // As it was opened, or read again, which Payload does when someone comes back to a page: nothing
+    // starts by looking at a recording
+    if (!saved?.id || saved === before || saved === initialData) return
     const newFile =
       before?.id === saved.id &&
       (originalKey(before as SermonAudio) !== originalKey(saved as SermonAudio) ||
@@ -100,7 +101,7 @@ function useWorkHere() {
       dispatchFields({ type: 'REMOVE', path: 'file' })
     }
     noteSaved(saved as SermonAudio)
-  }, [dispatchFields, getField, saved])
+  }, [dispatchFields, getField, initialData, saved])
 
   return {
     /** While this browser holds the recording. A drawer has its id as text, but not the document. */
@@ -776,8 +777,8 @@ function Controls({
 
 /**
  * The Sound part of a recording's page: what was done to make its cleaned-up copy, or how far that
- * is, here or on the website; one track to trim it on and listen to what a visitor will hear; and the switch back to the
- * original. It only warns: nothing here stops a save.
+ * is, here or on the website; one track to trim it on and listen to what a visitor will hear; and
+ * the switch back to the original. It only warns: nothing here stops a save.
  */
 export function SoundPanel({ field, path, readOnly }: GroupFieldClientProps) {
   const id = useId()
