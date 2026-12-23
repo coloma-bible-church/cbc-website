@@ -77,9 +77,11 @@ vi.mock('@ffmpeg/ffmpeg', () => {
 })
 
 const format = vi.hoisted(() => ({ original: {}, copy: {} }))
+// Only as a stream: parseBlob takes a browser minutes to count a long recording's frames
 vi.mock('music-metadata', () => ({
-  parseBlob: async (blob: Blob) => ({
-    format: blob instanceof File ? format.original : format.copy,
+  // The original has its file's name, which the copy has none of
+  parseWebStream: async (_: ReadableStream, { path }: { path?: string }) => ({
+    format: path ? format.original : format.copy,
   }),
 }))
 // soundBrowserEndpoints compares the real ones
@@ -403,6 +405,27 @@ describe('a file that’s chosen', () => {
     await wait(0)
     expect(website.finish).toHaveBeenCalledTimes(1)
     expect(work.getWork()).toMatchObject({ file: second, id: undefined })
+  })
+
+  it('takes over at once from a held one whose recording it replaces', async () => {
+    engine.hold = gate().closed
+    website.claim.mockReturnValue(HELD)
+    const [first, second] = [fileOf(), fileOf()]
+    work.offer(first)
+    await wait(1)
+    // Chosen in its place, then saved, which takes it out of the form
+    work.offer(undefined)
+    work.offer(second)
+    await wait(1)
+    expect(work.getWork()).toMatchObject({ file: first, id: 7 })
+    website.claim.mockReturnValue({ ...HELD, claim: 'cleaned/b.mp3' })
+    work.saved(recordingOf(second, { sound: { startAt: 5 } }))
+    work.offer(undefined)
+    await wait(1)
+    expect(leavings()).toEqual(['Its file was replaced'])
+    expect(work.getWork()).toMatchObject({ file: second, id: 7 })
+    expect(website.claim.mock.lastCall![0]).toMatchObject({ size: second.size, trim: { start: 5 } })
+    expect([engine.running.size, tickers.size, screenLocks]).toEqual([1, 1, 1])
   })
 
   it('is dropped once no form has it and no recording with it was saved for 30 seconds', async () => {

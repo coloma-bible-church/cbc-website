@@ -199,11 +199,11 @@ function end(mine: Job, why: unknown) {
  * Ends a job whose file is done with: its copy is in use, it was lost, or something went wrong. Then
  * starts on the file the form holds, if that's another.
  */
-function letGo(mine: Job, why: unknown) {
+function letGo(mine: Job, why: unknown, trim: Trim = {}) {
   if (mine !== job) return
   over.add(mine.file)
   end(mine, why)
-  if (offered && !over.has(offered)) start(offered, {})
+  if (offered && !over.has(offered)) start(offered, trim)
 }
 
 /** Something went wrong, or took too long: the server does the work. One line for the curious. */
@@ -445,9 +445,10 @@ export function offer(file: File | undefined): void {
 }
 
 /**
- * The panel's recording was saved. If that gave it a new trim, and its file is still in this page,
- * the work starts again from that file. Otherwise nothing starts here: the server cleans up a
- * recording whose file is gone.
+ * The panel's recording was saved. If that replaced the file being worked on, the work moves on to
+ * the new one, which the form still holds. If it gave the recording a new trim, and its file is
+ * still in this page, the work starts again from that file. Otherwise nothing starts here: the
+ * server cleans up a recording whose file is gone.
  */
 export function saved(
   recording: Pick<SermonAudio, 'id' | 'filesize' | 'duration' | 'sound' | 'cleaning'>,
@@ -456,6 +457,9 @@ export function saved(
   const trim = trimOf(recording.sound, recording.duration)
   if (!before || before.file.size !== recording.filesize || sameTrim(before.trim, trim)) {
     if (job && !job.claim) void askForClaim(job)
+    else if (job?.claim?.id === recording.id && job.file.size !== recording.filesize) {
+      letGo(job, 'Its file was replaced', trim)
+    }
     return
   }
   before.trim = trim

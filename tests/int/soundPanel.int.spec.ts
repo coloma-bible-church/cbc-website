@@ -440,6 +440,9 @@ describe('while a copy is made', () => {
     await wait()
     expect(asked.mock.calls[0][0]).toBe('https://example.test/api/sermon-audio/7?depth=0')
     expect(statuses()[0]).toMatch(/^Waiting for another recording to finish\./)
+    // Not one in someone's browser, which holds nothing up
+    const others = new URL(asked.mock.calls[1][0]).searchParams
+    expect(others.get('where[and][2][cleaning.nextTryAt][exists]')).toBe('true')
 
     website.now = running(10)
     await wait()
@@ -631,6 +634,21 @@ describe('cleaning up in this browser', () => {
     editor.saved = waiting({ sound: { startAt: 6 } })
     rerender(draw())
     expect(statuses()[0]).toMatch(/^Waiting to be cleaned up/)
+  })
+
+  it('stops saying it’s done here once it lets go, though the website can’t be asked', async () => {
+    website.now = waiting({ cleaning: { due: true, runningUntil: soon(60), progress: 20 } })
+    open(website.now)
+    now({ file: fileOf('a.mp3'), id: 7, progress: 60, secondsLeft: 50 })
+    await wait()
+    expect(statuses()[0]).toMatch(/^Being cleaned up on this device\./)
+
+    // Signed out, say, or deleted
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 403 }))
+    now(undefined)
+    await wait(0)
+    expect(statuses()[0]).toMatch(/^Being cleaned up now\./)
+    expect(progressBar()!.getAttribute('value')).toBe('20')
   })
 
   it('says nothing about this browser on another recording’s page', () => {

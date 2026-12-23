@@ -148,6 +148,8 @@ function useRecording(work: Work | undefined) {
           const others = new URLSearchParams({
             'where[and][0][id][not_equals]': String(id),
             'where[and][1][cleaning.runningUntil][greater_than]': new Date(now).toISOString(),
+            // Only the server's work makes others wait, and only its claims note a next try
+            'where[and][2][cleaning.nextTryAt][exists]': 'true',
             depth: '0',
             limit: '1',
           })
@@ -166,7 +168,9 @@ function useRecording(work: Work | undefined) {
         setAsked({ since: saved, doc, now, anotherRunning, left })
         if (!holding) setLast(undefined)
       } catch {
-        // Offline, say: the next time round asks again
+        // Offline, say: the next time round asks again. Once this browser has let go, what it last
+        // showed of its own work isn't true any more, so that goes meanwhile.
+        if (!stopped && !holding) setLast(undefined)
       }
       if (!stopped) timer = setTimeout(ask, ASK_EVERY_MS)
     }

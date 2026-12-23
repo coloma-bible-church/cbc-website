@@ -2,7 +2,7 @@
 // ever loaded with a dynamic import, once ./work has a recording to clean up: it brings
 // music-metadata, and then downloads FFmpeg's browser build, about 12 MB.
 import { FFFSType, FFmpeg } from '@ffmpeg/ffmpeg'
-import { parseBlob } from 'music-metadata'
+import { parseWebStream } from 'music-metadata'
 
 import type { Trim } from '../inUse'
 import { FfmpegError, type MadeCopy, makeCopy, type Tools } from '../steps'
@@ -21,10 +21,21 @@ const STDERR_KEPT = 8 * 1024
  */
 const MOST_MINUTES = 150
 
-const describe = async (sound: Blob) => ({
-  format: (await parseBlob(sound, { duration: true, skipCovers: true })).format,
-  size: sound.size,
-})
+/**
+ * What the recording says of itself, its length counted where it has to be. Read as a stream, as the
+ * server reads it: parseBlob fetches every frame's few bytes by themselves, which takes a browser
+ * minutes where an MP3 doesn't record its length.
+ */
+const describe = async (sound: Blob) => {
+  const info = {
+    size: sound.size,
+    mimeType: sound.type || undefined,
+    path: sound instanceof File ? sound.name : undefined,
+  }
+  const options = { duration: true, skipCovers: true }
+  const { format } = await parseWebStream(sound.stream(), info, options)
+  return { format, size: sound.size }
+}
 
 /**
  * Makes the cleaned-up copy of the recording `original` with this trim: all four steps, the listen
