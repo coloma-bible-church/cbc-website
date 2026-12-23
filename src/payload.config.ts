@@ -99,8 +99,8 @@ const appServiceOrigin = process.env.WEBSITE_HOSTNAME
 
 /**
  * When each scheduled job last ran, in the payload-jobs-stats global, which Payload adds as it
- * builds the config (after the plugins) with access for any signed-in account. Only admins may read
- * or change it through the API; the scheduler reads and writes it straight in the database.
+ * builds the config (after the plugins) with no access for anyone. Only admins may read or change
+ * it through the API; the scheduler reads and writes it straight in the database.
  */
 function onlyAdminsSeeJobStats(config: SanitizedConfig): SanitizedConfig {
   const stats = config.globals.find(({ slug }) => slug === 'payload-jobs-stats')

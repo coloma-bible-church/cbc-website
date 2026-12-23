@@ -18,10 +18,9 @@ import {
 
 /**
  * Pass `context: { [SKIP_DUPLICATE_CHECKS]: true }` to save a sermon without either check below.
- * Only scripts/import-sermons.ts and scripts/set-speakers.ts do, both through importContext in
- * src/sermons/importMapping.ts: the import mirrors the old site, duplicates and all, and editors
- * clean those up afterwards (see "Sermons" in docs/OPERATIONS.md). set-speakers writes as the
- * import does.
+ * Only scripts/import-sermons.ts does, through importContext in src/sermons/importMapping.ts: the
+ * import mirrors the old site, duplicates and all, and editors clean those up afterwards (see
+ * "Sermons" in docs/OPERATIONS.md).
  */
 export const SKIP_DUPLICATE_CHECKS = 'skipDuplicateChecks'
 

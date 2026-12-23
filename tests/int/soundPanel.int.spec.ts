@@ -125,8 +125,78 @@ const press = (name: 'Start' | 'End', key: string, shiftKey = false) => {
   fireEvent.keyDown(slider(name), { key, shiftKey })
   fireEvent.keyUp(slider(name), { key, shiftKey })
 }
-/** As the browser does once it has read a new file's start */
-const loaded = () => fireEvent.loadedMetadata(player())
+/** Drags a caliper through places on the track, given as onTrack's, and lets go unless told not to */
+function drag(name: 'Start' | 'End', through: number[], letGo = true) {
+  document.querySelector('.sound-panel__scale')!.getBoundingClientRect = () =>
+    ({ left: 100, width: 271 }) as DOMRect
+  const pointer = (type: string, clientX: number) =>
+    fireEvent(slider(name), new MouseEvent(type, { bubbles: true, clientX, button: 0 }))
+  pointer('pointerdown', through[0])
+  for (const x of through) pointer('pointermove', x)
+  if (letGo) pointer('pointerup', through.at(-1)!)
+}
+
+/**
+ * The browser's side of the <audio>, which jsdom leaves out. As browsers do, another file starts
+ * out paused and at 0, and whatever was still to be said of the last one never is.
+ */
+const browser = {
+  paused: true,
+  ready: false,
+  refuses: false,
+  ended: false,
+  error: null as { code: number } | null,
+  /** What it's about to say */
+  events: [] as string[],
+  /** Ends each play() that hasn't started */
+  waiting: [] as ((error: DOMException) => void)[],
+}
+const abort = () =>
+  browser.waiting.splice(0).forEach((end) => end(new DOMException('', 'AbortError')))
+function load(element: HTMLMediaElement) {
+  abort()
+  Object.assign(browser, { paused: true, ready: false, ended: false, error: null })
+  browser.events = ['emptied', 'timeupdate']
+  element.currentTime = 0
+}
+/** Lets the browser say what it was about to, and what play() came to */
+const said = () =>
+  act(async () => {
+    for (let event; (event = browser.events.shift());) fireEvent(player(), new Event(event))
+  })
+/** As the browser does once it has read a file's start */
+async function loaded() {
+  await said()
+  browser.ready = true
+  fireEvent.loadedMetadata(player())
+}
+/** Plays up to a place in the file */
+function playTo(seconds: number) {
+  expect(player().paused).toBe(false)
+  player().currentTime = seconds
+  fireEvent.timeUpdate(player())
+}
+/** Gets to the end of the file */
+function playOut() {
+  Object.assign(browser, { paused: true, ended: true })
+  browser.events.push('pause', 'ended')
+}
+/** What plays, where in the file it is, and that the button and the words agree */
+async function expectPlaying(src: string, at: number) {
+  await said()
+  expect(player().getAttribute('src')).toBe(src)
+  expect(player().paused).toBe(false)
+  expect(button('Pause')).toBeTruthy()
+  expect(player().currentTime).toBe(at)
+  expect(
+    screen.getByText(src === COPY ? 'Playing the cleaned-up copy' : 'Playing the original'),
+  ).toBeTruthy()
+}
+async function expectPaused() {
+  await said()
+  expect(player().paused).toBe(true)
+  expect(button('Play')).toBeTruthy()
+}
 const statuses = () => screen.getAllByRole('status').map((region) => region.textContent)
 
 beforeEach(() => {
@@ -135,9 +205,40 @@ beforeEach(() => {
   editor.dispatch = () => {}
   here.work = undefined
   for (const told of [here.offer, here.opened, here.closed, here.saved]) told.mockClear()
+  Object.assign(browser, { paused: true, ready: false, ended: false, error: null })
+  Object.assign(browser, { refuses: false, events: [], waiting: [] })
+  const media = HTMLMediaElement.prototype
+  vi.spyOn(media, 'paused', 'get').mockImplementation(() => browser.paused)
+  vi.spyOn(media, 'ended', 'get').mockImplementation(() => browser.ended)
+  vi.spyOn(media, 'readyState', 'get').mockImplementation(() => (browser.ready ? 1 : 0))
+  Object.defineProperty(media, 'error', { configurable: true, get: () => browser.error })
+  vi.spyOn(media, 'load').mockImplementation(function (this: HTMLMediaElement) {
+    load(this)
+  })
+  vi.spyOn(media, 'play').mockImplementation(async () => {
+    if (browser.refuses) throw new DOMException('', 'NotAllowedError')
+    if (browser.paused) browser.events.push('play')
+    browser.paused = false
+    if (!browser.ready) await new Promise((_, end) => browser.waiting.push(end))
+  })
+  vi.spyOn(media, 'pause').mockImplementation(() => {
+    if (!browser.paused) browser.events.push('pause')
+    browser.paused = true
+    abort()
+  })
+  const setAttribute = Element.prototype.setAttribute
+  vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (
+    this: Element,
+    name,
+    value,
+  ) {
+    setAttribute.call(this, name, value)
+    if (this instanceof HTMLMediaElement && name === 'src') load(this)
+  })
 })
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.useRealTimers()
   vi.unstubAllGlobals()
 })
@@ -177,16 +278,15 @@ describe('the Sound panel', () => {
     expect(progressBar()).toBeNull()
   })
 
-  it('moves a caliper with the keys, and puts the player where it can be heard', () => {
+  it('moves a caliper with the keys, and puts the player where it can be heard', async () => {
     open()
     press('Start', 'ArrowRight', true)
     press('Start', 'ArrowRight')
     expect(editor.values['sound.startAt']).toBe(11)
     expect(box('Start at').value).toBe('0:11')
-    // The copy has no such cut yet, so the original plays
-    expect(player().getAttribute('src')).toBe(ORIGINAL)
-    expect(screen.getByText('Playing the original')).toBeTruthy()
-    loaded()
+    // The copy has all of what's kept, so it goes on being the one that plays
+    expect(player().getAttribute('src')).toBe(COPY)
+    await loaded()
     expect(player().currentTime).toBe(11)
     expect(screen.getByText(/^Save to make the copy again with these times/)).toBeTruthy()
 
@@ -194,26 +294,19 @@ describe('the Sound panel', () => {
     expect(editor.values['sound.endAt']).toBe(2700)
     expect(screen.getByText('44:55 of 45:10')).toBeTruthy()
 
-    // Back to the start and end is empty again, and the copy it was made with
+    // Back to the start and end is empty again
     press('Start', 'Home')
     press('End', 'End')
     expect(editor.values).toMatchObject({ 'sound.startAt': null, 'sound.endAt': null })
-    expect(player().getAttribute('src')).toBe(COPY)
   })
 
-  it('drags a caliper along the track', () => {
-    const { container } = open()
-    const scale = container.querySelector('.sound-panel__scale')!
-    scale.getBoundingClientRect = () => ({ left: 100, width: 271 }) as DOMRect
-    const pointer = (type: string, clientX: number) =>
-      fireEvent(slider('Start'), new MouseEvent(type, { bubbles: true, clientX, button: 0 }))
-    pointer('pointermove', 200)
+  it('drags a caliper along the track', async () => {
+    open()
+    fireEvent(slider('Start'), new MouseEvent('pointermove', { bubbles: true, clientX: 200 }))
     expect(editor.values['sound.startAt']).toBeNull()
-    pointer('pointerdown', 100)
-    pointer('pointermove', 106.5)
-    pointer('pointerup', 106.5)
+    drag('Start', [100, 106.5])
     expect(editor.values['sound.startAt']).toBe(65)
-    loaded()
+    await loaded()
     expect(player().currentTime).toBe(65)
   })
 
@@ -250,33 +343,27 @@ describe('the Sound panel', () => {
     expect(screen.getByText(/^The end has to come after the start/)).toBeTruthy()
   })
 
-  it('plays what a visitor will hear of the original: from the start to the end chosen', () => {
-    open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned: null }))
-    loaded()
-    const element = player()
-    const play = vi.spyOn(element, 'play').mockImplementation(async () => {
-      fireEvent.play(element)
-    })
-    const pause = vi.spyOn(element, 'pause').mockImplementation(() => {
-      fireEvent.pause(element)
-    })
-    Object.defineProperty(element, 'readyState', { value: 1 })
+  it.each([
+    ['the original', ORIGINAL, null],
+    ['the cleaned-up copy', COPY, made()],
+  ])('plays what a visitor will hear of %s: from the Start to the End', async (_, src, cleaned) => {
+    open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned }))
+    await loaded()
     fireEvent.click(button('Play'))
-    expect(play).toHaveBeenCalled()
-    expect(element.currentTime).toBe(65)
-    element.currentTime = 1999
-    fireEvent.timeUpdate(element)
-    expect(pause).not.toHaveBeenCalled()
-    element.currentTime = 2000.1
-    fireEvent.timeUpdate(element)
-    expect(pause).toHaveBeenCalled()
-    expect(button('Play')).toBeTruthy()
+    await expectPlaying(src, 65)
+    playTo(1999)
+    await expectPlaying(src, 1999)
+    playTo(2000.1)
+    await expectPaused()
+    // Played out, so it starts over
+    fireEvent.click(button('Play'))
+    await expectPlaying(src, 65)
   })
 
-  it('plays the copy from the trim it was made with', () => {
+  it('plays the copy from the trim it was made with', async () => {
     open(recording({ sound: { startAt: 65 }, cleaned: made('65-') }))
     expect(player().getAttribute('src')).toBe(COPY)
-    loaded()
+    await loaded()
     expect(screen.getByText('1:05 of 45:10')).toBeTruthy()
     player().currentTime = 10
     fireEvent.timeUpdate(player())
@@ -288,7 +375,6 @@ describe('the Sound panel', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Use the original' }))
     expect(editor.values['sound.useOriginal']).toBe(true)
     expect(player().getAttribute('src')).toBe(ORIGINAL)
-    expect(screen.getByText('The original plays whole, as uploaded.')).toBeTruthy()
     expect(
       screen.getByText('Use the original is ticked, so the website plays the whole recording.'),
     ).toBeTruthy()
@@ -299,10 +385,28 @@ describe('the Sound panel', () => {
     expect((button('+1 s (Start at)') as HTMLButtonElement).disabled).toBe(true)
   })
 
-  it('jumps and scrubs on the track, leaving the calipers where they are', () => {
+  it.each([
+    ['without a trim', {}],
+    ['with a trim that isn’t saved', { 'sound.startAt': 65 }],
+  ])('puts nothing in or out above the box as it’s ticked, %s', (_, trim) => {
+    const { container, rerender } = open()
+    Object.assign(editor.values, trim)
+    rerender(createElement(SoundPanel, { field, path: 'sound' }))
+    // Or the box would move from under the pointer, and a second click would miss it
+    const above = () =>
+      [...container.querySelectorAll('p')]
+        .filter((line) => line.compareDocumentPosition(checkbox) & line.DOCUMENT_POSITION_FOLLOWING)
+        .map((line) => line.textContent)
+    const checkbox = screen.getByRole('checkbox')
+    const before = above()
+    expect(before.length).toBeGreaterThan(2)
+    fireEvent.click(checkbox)
+    expect(above()).toEqual(before)
+  })
+
+  it('jumps and scrubs on the track, leaving the calipers where they are', async () => {
     open()
-    loaded()
-    Object.defineProperty(player(), 'readyState', { value: 1 })
+    await loaded()
     tap(150)
     expect(player().currentTime).toBe(500)
     expect(position().getAttribute('aria-valuetext')).toBe('8 minutes 20 seconds')
@@ -334,10 +438,9 @@ describe('the Sound panel', () => {
     expect(position().getAttribute('aria-valuetext')).toBe('0 seconds')
   })
 
-  it('goes to the nearest place the copy has, from outside its calipers', () => {
+  it('goes to the nearest place the copy has, from outside its calipers', async () => {
     open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned: made('65-2000') }))
-    loaded()
-    Object.defineProperty(player(), 'readyState', { value: 1 })
+    await loaded()
     expect(position().getAttribute('aria-valuemin')).toBe('65')
     expect(position().getAttribute('aria-valuemax')).toBe('2000')
     tap(371)
@@ -348,57 +451,43 @@ describe('the Sound panel', () => {
     expect(screen.getByText('1:05 of 45:10')).toBeTruthy()
   })
 
-  it('plays on from a place chosen outside what a visitor gets of the original', () => {
-    open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned: null }))
-    loaded()
-    const element = player()
-    Object.defineProperty(element, 'readyState', { value: 1 })
-    vi.spyOn(element, 'play').mockImplementation(async () => {
-      fireEvent.play(element)
-    })
-    const pause = vi.spyOn(element, 'pause').mockImplementation(() => {})
+  it.each([
+    ['the original', ORIGINAL, null],
+    ['the cleaned-up copy', COPY, made()],
+  ])('plays on from a place chosen outside what a visitor gets of %s', async (_, src, cleaned) => {
+    open(recording({ sound: { startAt: 65, endAt: 2000 }, cleaned }))
+    await loaded()
     tap(350)
     fireEvent.click(button('Play'))
-    expect(element.currentTime).toBe(2500)
-    element.currentTime = 2501
-    fireEvent.timeUpdate(element)
+    await expectPlaying(src, 2500)
+    playTo(2501)
     // Nor does a jump past the End while playing stop it
     jumpKey('Home')
     jumpKey('End')
-    element.currentTime = 2710
-    fireEvent.timeUpdate(element)
-    expect(pause).not.toHaveBeenCalled()
+    playTo(2709)
+    await expectPlaying(src, 2709)
   })
 
   it.each([
     ['before the Start', 110, 100],
     ['after the End', 350, 2500],
-  ])('keeps a place chosen %s through a pause', (_, x, chosen) => {
+  ])('keeps a place chosen %s through a pause', async (_, x, chosen) => {
     open(recording({ sound: { startAt: 600, endAt: 2000 }, cleaned: null }))
-    loaded()
-    const element = player()
-    Object.defineProperty(element, 'readyState', { value: 1 })
-    vi.spyOn(element, 'play').mockImplementation(async () => {
-      fireEvent.play(element)
-    })
-    vi.spyOn(element, 'pause').mockImplementation(() => {
-      fireEvent.pause(element)
-    })
+    await loaded()
     tap(x)
     fireEvent.click(button('Play'))
-    element.currentTime = chosen + 2
-    fireEvent.timeUpdate(element)
+    playTo(chosen + 2)
     fireEvent.click(button('Pause'))
+    await expectPaused()
     fireEvent.click(button('Play'))
-    expect(element.currentTime).toBe(chosen + 2)
+    await expectPlaying(ORIGINAL, chosen + 2)
 
-    // Once it has played out, Play starts over from the Start
-    element.currentTime = 2710
-    fireEvent.timeUpdate(element)
-    fireEvent.ended(element)
-    fireEvent.pause(element)
+    // Once the file has played out, Play starts over from the Start
+    playTo(2710)
+    playOut()
+    await expectPaused()
     fireEvent.click(button('Play'))
-    expect(element.currentTime).toBe(600)
+    await expectPlaying(ORIGINAL, 600)
   })
 
   it('is read-only for a reviewer, who can still listen and jump', () => {
@@ -409,6 +498,154 @@ describe('the Sound panel', () => {
     expect(screen.getAllByRole('button').map((each) => each.textContent)).toEqual(['Play'])
     tap(150)
     expect(screen.getByText('8:20 of 45:10')).toBeTruthy()
+  })
+})
+
+describe('the player, while calipers and files change', () => {
+  /** Opens a recording and plays it up to a place in its file */
+  async function listen(doc: Doc, at: number) {
+    open(doc)
+    await loaded()
+    fireEvent.click(button('Play'))
+    await said()
+    playTo(at)
+  }
+
+  it('plays on, still the cleaned-up copy, when the Start is dragged past the player', async () => {
+    await listen(recording(), 300)
+    drag('Start', [100, 120, 150], false)
+    await expectPlaying(COPY, 300)
+    playTo(301)
+    // Let go of, it plays from the new Start
+    drag('Start', [150])
+    await expectPlaying(COPY, 500)
+  })
+
+  it('never says Pause with nothing playing, after a caliper has left the copy and come back', async () => {
+    await listen(
+      recording({ sound: { startAt: 600, endAt: 2000 }, cleaned: made('600-2000') }),
+      100,
+    )
+    drag('Start', [160, 130])
+    await loaded()
+    await expectPlaying(ORIGINAL, 300)
+    drag('Start', [130, 170])
+    await loaded()
+    // 700 in the recording is 100 into the copy
+    await expectPlaying(COPY, 100)
+    fireEvent.click(button('Pause'))
+    await expectPaused()
+  })
+
+  it('starts over from the Start, not the file’s own, once the file has played out', async () => {
+    await listen(recording({ sound: { startAt: 65 } }), 2709.9)
+    playOut()
+    await expectPaused()
+    fireEvent.click(button('Play'))
+    await expectPlaying(COPY, 65)
+  })
+
+  it('plays the 5 seconds before an End dragged to before the player, and stops there', async () => {
+    await listen(recording(), 1500)
+    drag('End', [371, 240, 200])
+    await expectPlaying(COPY, 995)
+    playTo(999.9)
+    await expectPlaying(COPY, 999.9)
+    playTo(1000.1)
+    await expectPaused()
+  })
+
+  it('leaves the player alone until a caliper is let go of', async () => {
+    await listen(
+      recording({ sound: { startAt: 600, endAt: 2000 }, cleaned: made('600-2000') }),
+      899.5,
+    )
+    // Out of the copy at the right, then right where the player is about to get to
+    drag('End', [300, 320, 250.01], false)
+    expect(editor.values['sound.endAt']).toBe(1500)
+    playTo(900.5)
+    await expectPlaying(COPY, 900.5)
+    fireEvent.blur(slider('End'))
+    await expectPlaying(COPY, 895)
+  })
+
+  it('compares the two from the same place, as the box is ticked and unticked', async () => {
+    await listen(recording({ sound: { startAt: 65 }, cleaned: made('65-') }), 100)
+    const element = player()
+    fireEvent.click(screen.getByRole('checkbox'))
+    await said()
+    expect(screen.getByText('2:45 of 45:10')).toBeTruthy()
+    await loaded()
+    await expectPlaying(ORIGINAL, 165)
+    playTo(170)
+    fireEvent.click(screen.getByRole('checkbox'))
+    await loaded()
+    await expectPlaying(COPY, 105)
+    // Some browsers let only the element someone started go on by itself
+    expect(player()).toBe(element)
+  })
+
+  it('keeps up with quick presses, though the browser says what it did only afterwards', async () => {
+    await listen(recording(), 100)
+    fireEvent.click(button('Pause'))
+    fireEvent.click(button('Play'))
+    // Of the first press
+    fireEvent(player(), new Event(browser.events.shift()!))
+    expect(button('Pause')).toBeTruthy()
+    await expectPlaying(COPY, 100)
+    fireEvent.click(button('Pause'))
+    await expectPaused()
+  })
+
+  it('stays paused in another file', async () => {
+    await listen(recording(), 100)
+    fireEvent.click(button('Pause'))
+    fireEvent.click(screen.getByRole('checkbox'))
+    await loaded()
+    await expectPaused()
+    expect(player().currentTime).toBe(100)
+  })
+
+  it('pauses while another file is still loading', async () => {
+    await listen(recording(), 100)
+    fireEvent.click(screen.getByRole('checkbox'))
+    await said()
+    fireEvent.click(button('Pause'))
+    await expectPaused()
+    await loaded()
+    await expectPaused()
+    // Nor does it start when the file has only just been changed
+    fireEvent.click(button('Play'))
+    await said()
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(button('Pause'))
+    await loaded()
+    await expectPaused()
+  })
+
+  it('says Play when the browser refuses, and plays when it no longer does', async () => {
+    open()
+    await loaded()
+    browser.refuses = true
+    fireEvent.click(button('Play'))
+    await expectPaused()
+    browser.refuses = false
+    fireEvent.click(button('Play'))
+    await expectPlaying(COPY, 0)
+    browser.refuses = true
+    fireEvent.click(screen.getByRole('checkbox'))
+    await expectPaused()
+  })
+
+  it('says Play after an error, and then loads the file again to go on', async () => {
+    await listen(recording(), 100)
+    browser.error = { code: 2 }
+    fireEvent.error(player())
+    await expectPaused()
+    fireEvent.click(button('Play'))
+    expect(browser.error).toBeNull()
+    await loaded()
+    await expectPlaying(COPY, 100)
   })
 })
 
@@ -487,6 +724,19 @@ describe('while a copy is made', () => {
     website.now = running(20)
     await wait()
     expect(screen.getByText('20% · About 1 minute left')).toBeTruthy()
+  })
+
+  it('plays on in a copy that arrives while someone listens, from the same place', async () => {
+    const sound = { startAt: 65 }
+    open(recording({ sound, cleaned: null, cleaning: { due: true } }))
+    await loaded()
+    fireEvent.click(button('Play'))
+    playTo(300)
+    await expectPlaying(ORIGINAL, 300)
+    website.now = recording({ sound, cleaned: made('65-') })
+    await wait()
+    await loaded()
+    await expectPlaying(COPY, 235)
   })
 
   it('keeps asking after a failure, which it tries again', async () => {

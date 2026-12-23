@@ -1,9 +1,10 @@
 import React from 'react'
 
-import { NotMeetingNote } from '@/components/Events/NotMeetingNote'
+import { ServiceChangeNote } from '@/components/Events/ServiceChangeNote'
 import { bigWordStyle, LABELED_COLUMN } from '@/components/LabeledBand'
 import { PhotoImage } from '@/components/PhotoImage'
 import { Section } from '@/components/Section'
+import type { ServiceChange } from '@/events/arrange'
 import type { Photo } from '@/utilities/mediaPhoto'
 import { cn } from '@/utilities/ui'
 
@@ -14,8 +15,8 @@ import { cn } from '@/utilities/ui'
 export type PhotoRow = {
   name: string
   when: string
-  /** A service's next date, YYYY-MM-DD, when that one is canceled: said under its day and time */
-  notMeeting?: string
+  /** What's different about a service's next date: said under its day and time */
+  changes?: ServiceChange[]
   lines: string[]
   photo: Photo
 }
@@ -46,7 +47,9 @@ const Row: React.FC<{ row: PhotoRow; Heading: 'h2' | 'h3' }> = ({ row, Heading }
       {row.when && (
         <p className="text-lead leading-normal font-semibold text-band-heading">{row.when}</p>
       )}
-      {row.notMeeting && <NotMeetingNote className="text-accent-hover" day={row.notMeeting} />}
+      {row.changes?.map((change) => (
+        <ServiceChangeNote change={change} className="text-accent-hover" key={change.day} />
+      ))}
       {row.lines.length === 1 && (
         <p className="mt-4 text-body-sm leading-[1.5] font-medium lg:text-body">{row.lines[0]}</p>
       )}

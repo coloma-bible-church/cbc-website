@@ -18,7 +18,7 @@ import {
   subscribe,
   type Work,
 } from './browser/work'
-import { originalKey, trimOf } from './inUse'
+import { originalKey, type Trim, trimOf } from './inUse'
 import {
   copyTrim,
   keptWarning,
@@ -266,6 +266,8 @@ function Caliper({
       aria-valuenow={Math.round(value)}
       aria-valuetext={spokenTime(value)}
       className={`${baseClass}__caliper ${baseClass}__caliper--${name.toLowerCase()}`}
+      // A key can be let go of in another window, which says nothing here
+      onBlur={release}
       onKeyDown={(event) => {
         const to = keys[event.key]
         if (!to || event.altKey || event.ctrlKey || event.metaKey) return
@@ -487,7 +489,10 @@ function Controls({
   const jumped = useRef(false)
   // Where the player is, in seconds along the original
   const [position, setPosition] = useState(0)
-  const [playing, setPlaying] = useState<string>()
+  // Whether it's playing, or will be once its file has loaded
+  const [playing, setPlaying] = useState(false)
+  // The trim from before the caliper now being moved, which chooses the file until it's let go of
+  const [held, setHeld] = useState<Trim>()
   const [heard, setHeard] = useState(0)
 
   const duration = saved.duration || heard
@@ -496,9 +501,10 @@ function Controls({
   const chosen = trimOf(sound, duration)
   const { cleaned } = recording
   const made = copyTrim(cleaned?.madeFrom)
-  // The copy, unless it isn't what a visitor would hear after a save
+  // The copy, for as long as it has everything the trim keeps
+  const { start = 0, end = Infinity } = held ?? chosen
   const copy =
-    !useOriginal && cleaned?.url && made.start === chosen.start && made.end === chosen.end
+    !useOriginal && cleaned?.url && start >= (made.start ?? 0) && end <= (made.end ?? Infinity)
       ? cleaned.url
       : undefined
   const src = copy ?? storedFileURL(saved.url)
@@ -507,8 +513,7 @@ function Controls({
   // Where it ends: a copy has no more of the recording than it was made with
   const until = (copy && made.end) || duration
   const at = Math.min(Math.max(position, offset), until || Infinity)
-  const isPlaying = playing !== undefined && playing === src
-  // What a visitor's copy starts and ends at, as far as the original can show it
+  // Where a visitor's copy would start and end, which the player keeps to in either file
   const kept = useOriginal ? {} : chosen
   const off = readOnly || Boolean(useOriginal)
 
@@ -541,15 +546,26 @@ function Controls({
     jump(((clientX - box.left) / box.width) * length)
   }
 
+  const playOn = () => {
+    setPlaying(true)
+    audio.current?.play()?.catch((error: Error) => {
+      // Aborted by a pause or by another file, which have seen to it themselves
+      if (error.name !== 'AbortError') setPlaying(false)
+    })
+  }
+  const stop = () => {
+    setPlaying(false)
+    audio.current?.pause()
+  }
   const play = () => {
-    const element = audio.current
-    if (!element) return
-    if (isPlaying) return element.pause()
-    // From the start a visitor gets, when the player is outside what they'd hear and nobody put
-    // it there
+    if (playing) return stop()
+    // From the start a visitor gets, once the file has played out, or when the player is outside
+    // what they'd hear and nobody put it there
     const outside = at < (kept.start ?? 0) || at >= (kept.end ?? Infinity)
-    if (outside && !jumped.current) seek(kept.start ?? 0)
-    element.play()?.catch(() => setPlaying(undefined))
+    if (audio.current?.ended || (outside && !jumped.current)) seek(kept.start ?? 0)
+    // A file that failed plays only once it's loaded again
+    if (audio.current?.error) audio.current.load()
+    playOn()
   }
 
   const cut = keptWarning(sound, duration)
@@ -620,8 +636,14 @@ function Controls({
                   disabled={off}
                   length={length}
                   name="Start"
-                  onMove={changeStart}
-                  onRelease={hearStart}
+                  onMove={(seconds) => {
+                    setHeld((trim) => trim ?? chosen)
+                    changeStart(seconds)
+                  }}
+                  onRelease={(seconds) => {
+                    setHeld(undefined)
+                    hearStart(seconds)
+                  }}
                   track={track}
                   value={startValue}
                 />
@@ -629,8 +651,14 @@ function Controls({
                   disabled={off}
                   length={length}
                   name="End"
-                  onMove={changeEnd}
-                  onRelease={hearEnd}
+                  onMove={(seconds) => {
+                    setHeld((trim) => trim ?? chosen)
+                    changeEnd(seconds)
+                  }}
+                  onRelease={(seconds) => {
+                    setHeld(undefined)
+                    hearEnd(seconds)
+                  }}
                   track={track}
                   value={endValue}
                 />
@@ -638,7 +666,6 @@ function Controls({
             )}
           </div>
         </div>
-        {useOriginal && <p className="field-description">The original plays whole, as uploaded.</p>}
         <div className={`${baseClass}__times`}>
           <TimeBox
             {...words('startAt')}
@@ -676,14 +703,14 @@ function Controls({
           />
         </div>
         <FieldWarning message={cut} />
-        {/* The copy as last asked for, which may be newer than the last save */}
-        <FieldWarning message={unsavedWarning(sound, { sound: saved.sound, cleaned }, duration)} />
       </fieldset>
 
       <div className={`${baseClass}__player`}>
+        {/* One element for every file, so a browser that let it play once lets it play on */}
         <audio
-          key={src}
-          onEnded={() => (jumped.current = false)}
+          // Another file starts out paused, without a word
+          onEmptied={() => playing && playOn()}
+          onError={stop}
           onLoadedMetadata={(event) => {
             const element = event.currentTarget
             if (!saved.duration && Number.isFinite(element.duration)) {
@@ -691,14 +718,17 @@ function Controls({
             }
             element.currentTime = Math.max(0, position - offset)
           }}
-          onPause={() => setPlaying(undefined)}
-          onPlay={() => setPlaying(src)}
+          // Said a little late: by then someone may have pressed the button again
+          onPause={(event) => setPlaying(!event.currentTarget.paused)}
+          onPlay={(event) => setPlaying(!event.currentTarget.paused)}
           onTimeUpdate={(event) => {
             const element = event.currentTarget
+            // Another file, at 0 until it has loaded
+            if (!element.readyState) return
             const now = offset + element.currentTime
-            // Stops where a visitor's copy would, to hear the cut
-            if (!copy && kept.end !== undefined && last.current < kept.end && now >= kept.end) {
-              element.pause()
+            // Stops where a visitor's copy would, to hear the cut, but not at a caliper on its way
+            if (!held && kept.end !== undefined && last.current < kept.end && now >= kept.end) {
+              stop()
               // Played out, so the next Play starts over
               jumped.current = false
             }
@@ -710,7 +740,7 @@ function Controls({
           src={src}
         />
         <button className={`${baseClass}__button ${baseClass}__play`} onClick={play} type="button">
-          {isPlaying ? 'Pause' : 'Play'}
+          {playing ? 'Pause' : 'Play'}
         </button>
         <span className={`${baseClass}__clock`}>{positionText(at, duration)}</span>
         <span>{copy ? 'Playing the cleaned-up copy' : 'Playing the original'}</span>
@@ -730,8 +760,14 @@ function Controls({
         <p className="field-description" id={`${id}-switch`}>
           {words('useOriginal').help}
         </p>
+        {/* What comes and goes with a tick is all below the box, which stays put for the next click */}
         <FieldWarning
-          message={useOriginal && (startAt != null || endAt != null) ? TICKED_WARNING : undefined}
+          message={
+            useOriginal && (startAt != null || endAt != null)
+              ? TICKED_WARNING
+              : // With the copy as last asked for, which may be newer than the last save
+                unsavedWarning(sound, { sound: saved.sound, cleaned }, duration)
+          }
         />
       </div>
     </>

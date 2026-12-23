@@ -1,22 +1,22 @@
-// An editor's browser cleaning up a recording with the real FFmpeg, as soon as its file is chosen.
-// These tests need a computer with FFmpeg (or FFMPEG_PATH), which makes the recordings and is the
-// website's own when it takes over. GitHub doesn't run them: run them after changing
-// src/sermons/sound.
+// An editor's browser cleaning up a recording with the real FFmpeg, as soon as its file is chosen,
+// or once an older one has a new trim. These tests need a computer with FFmpeg (or FFMPEG_PATH), which
+// makes the recordings and is the website's own when it takes over. GitHub skips them: run them after
+// changing src/sermons/sound.
 import { type APIResponse, type BrowserContext, expect, type Page, test } from '@playwright/test'
+import { randomUUID } from 'crypto'
 import { statSync } from 'fs'
 
 import type { SermonAudio } from '../../src/payload-types'
 import { runFfmpeg } from '../../src/sermons/sound/ffmpeg'
-import { login } from '../helpers/login'
-import { cleanupTestUser, seedTestUser, testUser } from '../helpers/seedUser'
 
-const SITE = process.env.NEXT_PUBLIC_SERVER_URL || 'http://localhost:3000'
-const RECORDINGS = `${SITE}/admin/collections/sermon-audio`
+const RECORDINGS = '/admin/collections/sermon-audio'
 
 test.describe('Cleaning up a recording in the browser', () => {
-  // The development server compiles each page the first time it's opened
+  test.skip(Boolean(process.env.CI), 'They need FFmpeg, and take minutes')
   test.describe.configure({ mode: 'serial', timeout: 300_000 })
 
+  /** The test's own requests. Payload takes a signed-in one only from the site itself. */
+  let headers: { Origin: string }
   let context: BrowserContext
   let page: Page
   /** What this browser's requests for its copies to be used were answered */
@@ -25,22 +25,23 @@ test.describe('Cleaning up a recording in the browser', () => {
   const made: number[] = []
 
   test.beforeAll(async ({ browser }) => {
-    await seedTestUser()
-    context = await browser.newContext()
+    const baseURL = test.info().project.use.baseURL!
+    headers = { Origin: baseURL }
+    context = await browser.newContext({ baseURL })
     context.on('response', (res) => {
       if (res.url().endsWith('/clean-up/finish')) used.push(res.json().catch(() => undefined))
     })
     page = await context.newPage()
-    await login({ page, serverURL: SITE, user: testUser })
+    // The scratch database has no accounts yet. The first is an admin's, and is signed in.
+    const user = { email: 'e2e-admin@example.test', name: 'E2E Tester', password: randomUUID() }
+    await json(await context.request.post('/api/users/first-register', { data: user, headers }))
   })
   test.beforeEach(() => {
     used = []
   })
   test.afterAll(async () => {
-    for (const id of made)
-      await context.request.delete(`${SITE}/api/sermon-audio/${id}`, { headers })
-    await context.close()
-    await cleanupTestUser()
+    for (const id of made) await context.request.delete(`/api/sermon-audio/${id}`, { headers })
+    await context?.close()
   })
 
   /** A minute of something like speech, with a hiss under it, unlike any other */
@@ -54,18 +55,14 @@ test.describe('Cleaning up a recording in the browser', () => {
     return file
   }
 
-  // The test's own requests. Payload takes a signed-in one only from the site itself.
-  const headers = { Origin: SITE }
   const json = async <T>(res: APIResponse) => {
     expect(res.ok(), `${res.url()} answered ${res.status()}`).toBe(true)
     return (await res.json()) as T
   }
   const recording = async (id: number) =>
-    json<SermonAudio>(
-      await context.request.get(`${SITE}/api/sermon-audio/${id}?depth=0`, { headers }),
-    )
+    json<SermonAudio>(await context.request.get(`/api/sermon-audio/${id}?depth=0`, { headers }))
   const newest = async () => {
-    const url = `${SITE}/api/sermon-audio?depth=0&limit=1&sort=-id`
+    const url = '/api/sermon-audio?depth=0&limit=1&sort=-id'
     const res = await context.request.get(url, { headers })
     return (await json<{ docs: SermonAudio[] }>(res)).docs[0]
   }
@@ -76,8 +73,8 @@ test.describe('Cleaning up a recording in the browser', () => {
       .toBe(false)
     const doc = await recording(id)
     expect(doc.cleaned?.file).toMatch(/^cleaned\//)
-    const copy = await context.request.get(new URL(doc.cleaned!.url!, SITE).href)
-    expect((await copy.body()).length).toBe(doc.cleaned!.filesize)
+    // On this computer, since `next start` serves only the files there were when it was built
+    expect(statSync(`public/sermon-audio/${doc.cleaned!.file}`).size).toBe(doc.cleaned!.filesize)
     return doc
   }
 
@@ -96,9 +93,21 @@ test.describe('Cleaning up a recording in the browser', () => {
     return id
   }
 
+  /** Has the copy start there, saves, and returns the save */
+  async function trim(on: Page, id: number, startAt: string) {
+    const start = on.getByLabel('Start at', { exact: true })
+    await start.fill(startAt)
+    await start.blur()
+    const saving = on.waitForRequest(
+      (req) => req.method() === 'PATCH' && req.url().includes(`/sermon-audio/${id}`),
+    )
+    await on.click('#action-save')
+    return saving
+  }
+
   test('from a sermon’s drawer to the browser’s copy in use', async () => {
     const file = await record('drawer.mp3')
-    await page.goto(`${SITE}/admin/collections/sermons/create`)
+    await page.goto('/admin/collections/sermons/create')
     await page.locator('.upload__createNewToggler').first().click()
     const drawer = page.locator('.doc-drawer')
     await drawer.locator('input[type=file]').setInputFiles(file)
@@ -153,15 +162,8 @@ test.describe('Cleaning up a recording in the browser', () => {
     const replaced = await cleaned(id)
     await expect(status(page)).toContainText('Made louder', { timeout: 20_000 })
 
-    const start = page.getByLabel('Start at', { exact: true })
-    await start.fill('0:05')
-    await start.blur()
-    const saving = page.waitForRequest(
-      (req) => req.method() === 'PATCH' && req.url().includes(`/sermon-audio/${id}`),
-    )
-    await page.click('#action-save')
     // The trim, and not the file again
-    expect((await saving).postDataBuffer()!.length).toBeLessThan(20_000)
+    expect((await trim(page, id, '0:05')).postDataBuffer()!.length).toBeLessThan(20_000)
     await expect(status(page)).toContainText('Being cleaned up on this device')
     const trimmed = await cleaned(id)
     expect(trimmed).toMatchObject({ filename: replaced.filename, sound: { startAt: 5 } })
@@ -171,5 +173,33 @@ test.describe('Cleaning up a recording in the browser', () => {
     await expect(status(page)).toContainText('Starts at 0:05.', { timeout: 20_000 })
     // “This document was recently updated by another user”
     await expect(page.locator('#document-stale-data')).toBeHidden()
+  })
+
+  test('trimming an older recording, whose file the page downloads once', async () => {
+    await choose(page, await record('older.mp3'))
+    const id = await saveNew(page)
+    const { url } = await cleaned(id)
+
+    // A page that never had the file, or anything else of the last one's
+    const tab = await context.newPage()
+    const downloads: string[] = []
+    tab.on('request', (req) => {
+      if (req.resourceType() === 'fetch' && req.url().endsWith(url!)) downloads.push(req.url())
+    })
+    await tab.goto(`${RECORDINGS}/${id}`)
+    await expect(status(tab)).toContainText('Made louder')
+    for (const [startAt, duration] of [
+      ['0:05', 55],
+      ['0:12', 48],
+    ] as const) {
+      await trim(tab, id, startAt)
+      await expect(status(tab)).toContainText('Being cleaned up on this device')
+      expect((await cleaned(id)).cleaned).toMatchObject({ duration })
+      await expect(status(tab)).toContainText(`Starts at ${startAt}.`, { timeout: 20_000 })
+    }
+    expect(downloads).toHaveLength(1)
+    // The new recording, and both of its trims, all in the browser
+    expect(await Promise.all(used)).toEqual([{ used: true }, { used: true }, { used: true }])
+    await tab.close()
   })
 })

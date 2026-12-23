@@ -207,7 +207,7 @@ export function episodeDescription(episode: PodcastEpisode, config: PodcastConfi
 const audioType = (audio: PodcastEpisode['audio']) =>
   /mp4|m4a/i.test(audio.mimeType ?? '') ? 'audio/x-m4a' : 'audio/mpeg'
 
-// Ids increase over time on both databases (SQLite's numbers, MongoDB's ObjectIds)
+// Ids increase over time
 const idOrder = (id: PodcastEpisode['id']) => String(id).padStart(24, '0')
 
 const newestFirst = (a: PodcastEpisode, b: PodcastEpisode) =>

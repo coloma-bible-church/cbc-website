@@ -284,8 +284,7 @@ describe('restoring a version of a fixed page', () => {
           }
         ).hero?.heading,
       ).toBe('Version B')
-      // A dozen saves and restores: well over the default 5 seconds while the whole suite runs
-    }, 60_000)
+    })
   }
 
   it('confirms a restore, and says what to do when one fails, in words that cover pages', async () => {

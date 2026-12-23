@@ -93,7 +93,7 @@ async function notesAt(day: string, time: string) {
   vi.setSystemTime(fromLocal(day, time))
   const { services } = await getWeeklyServices()
   return Object.fromEntries(
-    services.flatMap(({ title, notMeeting }) => (notMeeting ? [[title, notMeeting]] : [])),
+    services.flatMap(({ title, changes }) => (changes ? [[title, changes[0].day]] : [])),
   )
 }
 
@@ -125,7 +125,7 @@ describe('when a canceled date is said under its service’s time', () => {
   it('isn’t said for a cancellation further ahead, which the Events pages show', async () => {
     snapshot.current = calendar('wednesday_2027-01-13')
     expect(await notesAt('2026-12-14', '10:00')).toEqual({})
-    expect((await getUpcomingEvents())?.notMeeting).toHaveLength(1)
+    expect((await getUpcomingEvents())?.changes).toHaveLength(1)
   })
 
   it('passes to the second of two weeks running once the first has passed', async () => {
@@ -228,7 +228,7 @@ describe('the home, About and Contact pages', () => {
     const events = render(
       createElement(WeeklyServices, {
         services,
-        notMeeting: (await getUpcomingEvents())!.notMeeting,
+        changes: (await getUpcomingEvents())!.changes,
       }),
     ).container
     const words = 'Not meeting Wednesday, December\u00a023'

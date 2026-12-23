@@ -154,8 +154,47 @@ jobs:
       - name: Tests
         run: pnpm test:int
 
+  # What only a browser can show (tests/e2e): console errors, photos that don't load, pages that
+  # scroll sideways, the phone menu. On the release as the deploy builds it, on a scratch database.
+  browser-tests:
+    name: Browser tests
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      # As in the build job
+      NEXT_PUBLIC_SERVER_URL: http://localhost:3100
+      DATABASE_URL: postgres://placeholder.invalid/build
+      PAYLOAD_SECRET: build-placeholder
+      PNPM_CONFIG_NODE_LINKER: hoisted
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24' # keep in sync with linuxFxVersion in main.bicep
+      # Not pnpm/action-setup: it bundles pnpm 11 and self-updates, which prints a warning on every run
+      - name: Install pnpm
+        run: npm install --global --allow-scripts=pnpm pnpm@${{ env.PNPM_VERSION }}
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Build the release
+        run: |
+          set -euo pipefail
+          pnpm build:ci
+          bash scripts/assemble-release.sh "$RUNNER_TEMP/release"
+      - name: Browser tests
+        run: pnpm test:e2e
+        env:
+          E2E_RELEASE: ${{ runner.temp }}/release
+
   infra:
-    needs: [checks, tests-postgres]
+    needs: [checks, tests-postgres, browser-tests]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-26.04
     permissions:

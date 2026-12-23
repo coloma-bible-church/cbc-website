@@ -1,6 +1,7 @@
 // The church's calendar events as the site shows them, and how to write their dates and times.
 // No server code, so pages and client components alike can import it.
 
+import type { NewPlace } from '@/events/location'
 import { TIME_ZONE, addDays, fromLocal, localDate, noonUTC } from '@/utilities/churchTime'
 import { clockFromParts, formatTimeOfDay } from '@/utilities/clock'
 
@@ -26,6 +27,10 @@ export type CalendarEvent = {
   canceled?: boolean
   /** A weekly service's date moved to another day or time: when it was due, as `start` is written */
   movedFrom?: string
+  /** A changed date of a weekly service (arrangeEvents' `changes`): where, if not the usual place */
+  newPlace?: NewPlace
+  /** A changed date of a weekly service: when the usual meeting would have ended, as an ISO time */
+  usualEnd?: string
 }
 
 /** Which repeating event a date belongs to, and when it was due, even if it has been moved */

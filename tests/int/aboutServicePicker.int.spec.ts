@@ -37,8 +37,6 @@ import { HomePage } from '@/HomePage/config'
 import type { AboutPage as AboutPageData } from '@/payload-types'
 import { startTestPayload } from '../helpers/testPayload'
 
-vi.setConfig({ testTimeout: 60_000 })
-
 // What the website read of the calendar, as each test sets it
 const calendar = vi.hoisted(() => ({
   read: (async () => ({ services: [], source: 'none' })) as () => Promise<unknown>,

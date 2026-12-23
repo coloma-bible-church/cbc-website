@@ -23,9 +23,6 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }))
 
-// Building the whole config can take a while when other test files run beside this one
-vi.setConfig({ testTimeout: 60_000 })
-
 // One Payload for the whole file, started before anything reads the config: the config fixes its
 // database when it's first built, so building it any earlier would use .env's database, not the
 // scratch one startTestPayload sets up

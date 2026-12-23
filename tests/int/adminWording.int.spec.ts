@@ -16,9 +16,6 @@ vi.mock('next/cache', () => ({
   revalidateTag: vi.fn(),
 }))
 
-// Building the whole config can take a while when other test files run beside this one
-vi.setConfig({ testTimeout: 60_000 })
-
 describe('times in the admin', () => {
   it('take Coloma’s time zone from the one place that names it', () => {
     const src = path.resolve(process.cwd(), 'src')

@@ -75,8 +75,10 @@ export const sameTitle = (a: string, b: string) => comparable(a) === comparable(
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000
 
 // Whether a service that stops has had its last date: once that date has begun, since nobody can
-// plan to come to it anymore; an all-day one, once its day is over
-function hadLastDate({ through, time }: WeeklyService, now: Date): boolean {
+// plan to come to it anymore; an all-day one, once its day is over. A last date moved later begins
+// then (`until`).
+function hadLastDate({ through, time, until }: WeeklyService, now: Date): boolean {
+  if (until) return Date.parse(until) <= now.getTime()
   if (!through) return false
   return time ? fromLocal(through, time).getTime() <= now.getTime() : through < localDate(now)
 }

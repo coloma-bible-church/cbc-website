@@ -17,15 +17,6 @@ import {
 import { importContext } from '@/sermons/importMapping'
 import { startTestPayload } from '../helpers/testPayload'
 
-// Recordings stored by Payload itself, whatever .env says: the upload test mustn't reach a real
-// Azure container. The storage plugins read their settings when the config loads.
-vi.hoisted(() => {
-  delete process.env.AZURE_AUDIO_CONNECTION_STRING
-  delete process.env.AZURE_AUDIO_ACCOUNT_BASEURL
-  delete process.env.AZURE_AUDIO_CONTAINER_NAME
-  delete process.env.AZURE_STORAGE_CONNECTION_STRING
-})
-
 // Saving through the REST API asks Next.js to refresh pages, and Next.js isn't running here
 vi.mock('next/cache', () => ({
   unstable_cache: (fn: unknown) => fn,

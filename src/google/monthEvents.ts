@@ -4,6 +4,7 @@ import { eventYears, monthSpan, type YearRange } from '@/events/month'
 import { type CalendarSnapshot, fetchMonthEvents, monthReadSpan, snapshotSpan } from './calendar'
 import { cachedCalendarRead, REFRESH_SECONDS } from './calendarCache'
 import { arrangeSpan, getCalendarSnapshot } from './calendarSnapshot'
+import { churchAddress } from './churchAddress'
 import { calendarConfigured } from './config'
 
 // A month the snapshot doesn't hold, from before last year (or, for the few minutes after New Year
@@ -23,10 +24,10 @@ async function arrangeMonth(
   const { from, to } = monthSpan(key)
   const month = { from: from.toISOString(), to: to.toISOString() }
   if (calendar ? spanCovers(calendar, read) : spanCovers(snapshotSpan(), read)) {
-    return calendar && withinSpan(arrangeSpan(calendar, read), month)
+    return calendar && withinSpan(arrangeSpan(calendar, read, await churchAddress()), month)
   }
   const own = await ownMonth(key)
-  return own && withinSpan(arrangeEvents(own, own), month)
+  return own && withinSpan(arrangeEvents(own, own, { address: await churchAddress() }), month)
 }
 
 /**

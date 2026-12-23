@@ -126,9 +126,9 @@ export const refreshSermonsOnRename =
 
     // The latest versions that name it, each with text from its own fields: an editor's draft
     // can have another speaker or series than its main document. A version is written back whole
-    // (MongoDB replaces the version object, and SQLite takes no dotted keys), with its updatedAt,
-    // so Payload still finds the latest version by it and the import still reads a recording's
-    // history from it. Sorted by id, so the pages don't shift.
+    // (SQLite takes no dotted keys), with its updatedAt, so Payload still finds the latest version
+    // by it and the import still reads a recording's history from it. Sorted by id, so the pages
+    // don't shift.
     for (let page = 1; ; page++) {
       const { docs: versions } = await req.payload.db.findVersions<Sermon>({
         collection: 'sermons',

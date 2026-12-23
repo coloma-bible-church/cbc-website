@@ -343,7 +343,7 @@ describe('the calendar snapshot', () => {
       withoutEnded(arrangeEvents(coming, coming), NOW.getTime()),
     )
     // This morning's breakfast, called off, still says so until its hour is over
-    expect((await getUpcomingEvents())?.notMeeting[0]).toMatchObject({
+    expect((await getUpcomingEvents())?.changes[0]).toMatchObject({
       title: 'Men’s prayer breakfast',
       start: fromLocal('2026-12-14', '09:30').toISOString(),
     })

@@ -53,5 +53,5 @@ describe('the site', () => {
       }
     })
     expect(dark).toEqual([])
-  }, 30_000)
+  })
 })
