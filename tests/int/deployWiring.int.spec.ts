@@ -45,6 +45,19 @@ describe('the calendar’s API key', () => {
   })
 })
 
+describe('the recordings’ storage account', () => {
+  it('lets the site’s own pages, and no others, upload recordings and read them', () => {
+    const [, account] = bicep.split("resource audioStorage 'Microsoft.Storage/storageAccounts")
+    const [rules] = /corsRules: \[[\s\S]*?\n {8}\]/.exec(account)!
+    expect(rules.match(/allowedOrigins/g)).toHaveLength(1)
+    expect(rules).toContain(
+      "allowedOrigins: union(['https://${appService.properties.defaultHostName}'], empty(siteUrl) ? [] : [siteUrl])",
+    )
+    expect(rules).toContain("allowedMethods: ['GET', 'PUT', 'OPTIONS']")
+    expect(rules).toContain("allowedHeaders: ['content-type', 'x-ms-blob-type']")
+  })
+})
+
 describe('after a deploy', () => {
   it.each([
     ['deploy.yml', deploy],
