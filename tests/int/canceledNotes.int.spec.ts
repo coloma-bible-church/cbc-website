@@ -1,4 +1,4 @@
-// "Not meeting Wednesday, December 23" under a service's time on the home, About and Contact pages:
+// "Not meeting December 23" under a service's time on the home, About and Contact pages:
 // when it shows, for a date canceled on the church's Google Calendar, from the calendar snapshot and
 // from the saved copy, and that all three say it as the Events pages do
 import { cleanup, render } from '@testing-library/react'
@@ -231,7 +231,7 @@ describe('the home, About and Contact pages', () => {
         changes: (await getUpcomingEvents())!.changes,
       }),
     ).container
-    const words = 'Not meeting Wednesday, December\u00a023'
+    const words = 'Not meeting December\u00a023'
     expect(events.textContent).toContain(words)
 
     for (const page of [

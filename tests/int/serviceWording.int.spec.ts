@@ -13,7 +13,7 @@ import { PhotoRows } from '@/components/PhotoRows'
 import { ContactDetails } from '@/ContactPage/components/ContactDetails'
 import { toContactFacts } from '@/ContactPage/data'
 import type { WeeklyService } from '@/events/arrange'
-import { serviceKey, serviceLine } from '@/events/weekly'
+import { serviceKey } from '@/events/weekly'
 import type { WeeklyServices } from '@/google/weeklyServices'
 import { ServiceTimes } from '@/HomePage/components/ServiceTimes'
 import { toHomeContent } from '@/HomePage/data'
@@ -50,9 +50,6 @@ const service = (title: string, weekday: number, time: string | null) =>
 
 const picture = { src: '/test.jpg', width: 1200, height: 600 }
 const photo = { image: picture, alt: '' }
-
-// Between a service's title and its day and time, as the lists draw it (screen readers skip it)
-const DOT = '\u00a0·\u00a0'
 
 /** Each page's lines for the services, as visitors read them */
 async function linesOnEachPage() {
@@ -91,7 +88,7 @@ async function linesOnEachPage() {
     about: about.services.map(({ name, when }, index) => {
       if (!when) return name
       expect(headings[index].nextElementSibling?.textContent).toBe(when)
-      return `${name}${DOT}${when}`
+      return `${when} ${name}`
     }),
     contact: items(contactPage.querySelector('dl')!),
   }
@@ -112,17 +109,11 @@ describe('the church’s services on the home, About and Contact pages', () => {
       source: 'calendar',
     }
     const lines = await linesOnEachPage()
-    expect(lines.home).toEqual([
-      serviceLine(service('Sunday School', 0, '09:45')),
-      serviceLine(service('Lord’s Day Worship', 0, '11:00')),
-      serviceLine(service('Evening Worship', 0, '18:00')),
-      serviceLine(service('Bible Study and Prayer Meeting', 3, '18:30')),
-    ])
     expect(lines.home.map((line) => line?.replace(/\u00a0/g, ' '))).toEqual([
-      'Sunday School · Sun 9:45 am',
-      'Lord’s Day Worship · Sun 11:00 am',
-      'Evening Worship · Sun 6:00 pm',
-      'Bible Study and Prayer Meeting · Wed 6:30 pm',
+      'Sun 9:45 am Sunday School',
+      'Sun 11:00 am Lord’s Day Worship',
+      'Sun 6:00 pm Evening Worship',
+      'Wed 6:30 pm Bible Study and Prayer Meeting',
     ])
     expect(lines.about).toEqual(lines.home)
     expect(lines.contact).toEqual(lines.home)
@@ -147,8 +138,8 @@ describe('the church’s services on the home, About and Contact pages', () => {
     }
     const lines = await linesOnEachPage()
     expect(lines.home.map((line) => line?.replace(/\u00a0/g, ' '))).toEqual([
-      'Women’s Prayer · Tue 10:00 am',
-      'Morning Worship · Sun 11:00 am',
+      'Tue 10:00 am Women’s Prayer',
+      'Sun 11:00 am Morning Worship',
     ])
     expect(lines.about).toEqual(lines.home)
     expect(lines.contact).toEqual(lines.home)

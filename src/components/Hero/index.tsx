@@ -152,7 +152,7 @@ export const Hero: React.FC<HeroProps> = ({
         // grows with a larger default text size as the xl breakpoint and the menu do; at a fixed
         // 1440px the menu would run into the service times at 200% text
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 mx-auto hidden max-w-[90rem] xl:block">
-          <div className="pointer-events-auto absolute top-[2.0625rem] left-[79.5%] w-max max-w-[13rem]">
+          <div className="pointer-events-auto absolute top-[2.0625rem] left-[79.5%] w-max max-w-[15rem]">
             {aside}
           </div>
         </div>

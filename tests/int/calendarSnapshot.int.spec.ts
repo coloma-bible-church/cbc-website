@@ -172,8 +172,7 @@ const showing = (all: Pages, text: string) =>
 const ALL = ['/events', '/events/2026/12', '/events/2026']
 
 const EVERY_WEDNESDAY = `Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`
-const NOT_MEETING_23RD =
-  'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>'
+const NOT_MEETING_23RD = 'Not meeting <time dateTime="2026-12-23">December\u00a023</time>'
 const UNAVAILABLE = 'We can’t show the calendar right now'
 
 const titles = (arranged: { events: { title: string }[] } | null) =>

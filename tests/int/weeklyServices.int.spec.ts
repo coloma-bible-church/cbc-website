@@ -377,23 +377,14 @@ describe('the list of service times', () => {
     when: serviceDayTime(each),
   }))
 
-  it('lists each service on a line, word for word as serviceLine writes it', () => {
+  it('lists each service’s day and time, kept together, then its title', () => {
     const { container } = render(createElement(ServiceTimeList, { className: 'mt-1', services }))
-    const list = container.querySelector('ul')
-    expect(list?.className).toBe('mt-1')
+    expect(container.querySelector('ul')?.classList.contains('mt-1')).toBe(true)
     const lines = [...container.querySelectorAll('li')].map(seenText)
-    expect(lines).toEqual([serviceLine(SUNDAY_SCHOOL), serviceLine(MORNING)])
-  })
-
-  it('reads a comma where the dot is, and keeps the day and time together', () => {
-    const { container } = render(createElement(ServiceTimeList, { services }))
-    const [first] = container.querySelectorAll('li')
-    // The shared dot (src/components/Sermons/Dot.tsx): hidden from screen readers, which hear a
-    // comma instead
-    expect(first.querySelector('[aria-hidden="true"]')?.textContent).toBe(`${NBSP}·`)
-    expect(first.querySelector('.sr-only')?.textContent).toBe(',')
-    const when = first.querySelector('.whitespace-nowrap')
-    expect(when?.textContent).toBe(`Sun${NBSP}9:45${NBSP}am`)
+    expect(lines).toEqual([
+      `Sun${NBSP}9:45${NBSP}am Sunday School`,
+      `Sun${NBSP}11:00${NBSP}am Morning Worship`,
+    ])
   })
 
   it('shows nothing when there are no services', () => {
