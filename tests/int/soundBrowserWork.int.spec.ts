@@ -838,9 +838,12 @@ describe('a saved recording whose file isn’t in the page', () => {
       ],
     ])
     expect(work.getWork()).toBeUndefined()
-    send(500)
+    send(250)
+    await wait(5)
+    send(250)
     await wait(0)
-    expect(work.getWork()).toMatchObject({ id: 7, file: undefined, progress: 10, made: false })
+    // With no time left yet, which would go by the download's pace
+    expect(work.getWork()).toEqual({ id: 7, progress: 10, made: false })
     expect(screenLocks).toBe(1)
     const { closed, open } = gate()
     engine.hold = closed

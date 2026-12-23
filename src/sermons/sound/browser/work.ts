@@ -353,7 +353,8 @@ function moved(mine: Job) {
 
 function report(mine: Job, progress: number) {
   if (mine !== job) return
-  mine.first ??= { at: Date.now(), progress }
+  // How fast a download goes says nothing about the rest
+  if (mine.file) mine.first ??= { at: Date.now(), progress }
   if (progress === mine.progress) return
   mine.progress = progress
   show()
@@ -390,8 +391,6 @@ async function fileOf(mine: Job): Promise<File> {
   mine.file = file
   // The trim may have changed meanwhile (saved)
   known.set(id, { file, trim: mine.trim })
-  // Making the copy goes at a pace of its own
-  mine.first = undefined
   return file
 }
 

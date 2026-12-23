@@ -617,12 +617,12 @@ describe('cleaning up in this browser', () => {
 
   it('says the same while this browser downloads the file of an older recording', () => {
     open(waiting({ cleaned: made() }))
-    now({ id: 7, progress: 10, secondsLeft: 200 })
+    now({ id: 7, progress: 10 })
     expect(statuses()[0]).toBe(
       'Being cleaned up on this device. It usually takes a few minutes. You can close this page: the website will finish it. The website plays the last copy until it’s done.',
     )
     expect(progressBar()!.getAttribute('value')).toBe('10')
-    expect(screen.getByText('10% · About 4 minutes left')).toBeTruthy()
+    expect(screen.queryByText(/ left$/)).toBeNull()
   })
 
   it('says so in a sermon’s drawer too, which has the recording’s id as text', () => {
