@@ -1,8 +1,8 @@
 // What an editor's browser asks while it cleans up a recording in the server's place: for a saved
-// recording with the bytes it has (claim), every few seconds whether it may go on (check-in), and at
-// the end that its copy be used (finish). It holds the recording as the server's worker would
-// (./claim), but for a minute at a time. Whenever it lets go, goes quiet, or its copy can't be used,
-// the server does the work (lookAfter). ./handOver says what's sent and answered.
+// recording, by the bytes it has or by its number (claim), every few seconds whether it may go on
+// (check-in), and at the end that its copy be used (finish). It holds the recording as the server's
+// worker would (./claim), but for a minute at a time. Whenever it lets go, goes quiet, or its copy
+// can't be used, the server does the work (lookAfter). ./handOver says what's sent and answered.
 import { mkdtemp, rm, writeFile } from 'fs/promises'
 import { parseBuffer } from 'music-metadata'
 import { revalidateTag } from 'next/cache'
