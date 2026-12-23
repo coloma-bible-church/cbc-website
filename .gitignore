@@ -28,7 +28,7 @@ node_modules/
 /blob-report/
 /playwright/.cache/
 
-# Local databases, database dumps (docs/OPERATIONS.md) and the old site's exports that scripts/import-sermons.ts
+# Local databases, database dumps and the old site's exports that scripts/import-sermons.ts
 # reads. Dumps hold password hashes and visitors' details, and this repository may become public.
 *.db
 *.db-*

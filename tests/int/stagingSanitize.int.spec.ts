@@ -20,8 +20,8 @@ const sql = readFileSync(path.join(root, 'scripts/staging-sanitize.sql'), 'utf8'
 /**
  * The tables the database has once every migration has run: those the migrations' up functions
  * make, less those they drop. Not the newest migration's snapshot, which is what the code reads:
- * a migration that only adds, leaving the drops to a later one (docs/OPERATIONS.md, "Changing the
- * database's tables"), leaves tables in the database that the snapshot no longer has.
+ * a migration that only adds, leaving the drops to a later one (src/migrations/README.md), leaves
+ * tables in the database that the snapshot no longer has.
  */
 function migrationTables(): string[] {
   const dir = path.join(root, 'src/migrations')

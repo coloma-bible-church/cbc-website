@@ -25,6 +25,21 @@
 #      STAGING_EDITOR_PASSWORD secrets, which each deploy to staging gives the accounts. Keep the file, or copy the
 #      passwords into a password manager and delete it: GitHub never shows a secret again.
 #
+# Two things only a person can add, both optional, each followed by a deploy to staging:
+#   - Its address, staging.colomabible.org: run scripts/add-domain.sh, then set the STAGING_SITE_URL variable.
+#   - The church's calendar, which staging can't sign in to but may read with an API key, since it's public. At
+#     https://console.cloud.google.com/apis/credentials?project=coloma-bible-church-website, make an API key, restrict
+#     it to the Google Calendar API only, then: gh secret set STAGING_GOOGLE_CALENDAR_API_KEY --env staging
+#
+# To take the staging site down, which is the only way to stop paying for it (this script brings it back):
+#   az group delete -n rg-cbc-website-staging
+#   az identity delete -g rg-cbc-website-identity -n id-cbc-website-staging
+#   gh api -X DELETE "repos/{owner}/{repo}/environments/staging"
+#   gh variable delete STAGING_RESOURCE_GROUP
+# Then delete its DNS records and the accounts file, its access to send email in Exchange (the Website Mail.Send
+# assignment and the service principal named for its web app, which scripts/setup-email.ps1 makes), and the drill
+# identity's access to the backups' voice-models container.
+#
 # --dry-run prints what it would do and changes nothing. Every value made here reaches gh on its standard input,
 # never on a command line, where other processes could read it.
 set -euo pipefail

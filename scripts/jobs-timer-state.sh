@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Prints the jobs timer's state in resource group $1 (Enabled or Disabled), for the deploys to keep:
-# main.bicep would otherwise switch it back on, undoing an emergency stop (docs/OPERATIONS.md,
-# "Pausing the scheduled jobs"). A resource group without one yet (a first deploy) prints Enabled.
+# main.bicep would otherwise switch it back on, undoing an emergency stop (docs/EMERGENCY.md,
+# "Stop the scheduled jobs"). A resource group without one yet (a first deploy) prints Enabled.
 set -euo pipefail
 rg=${1:?usage: jobs-timer-state.sh <resource group>}
 id=$(az resource list -g "$rg" --resource-type Microsoft.Logic/workflows \

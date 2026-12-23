@@ -24,8 +24,8 @@ export function serviceDayTime({ weekday, time }: Pick<WeeklyService, 'weekday' 
 
 /**
  * A service on one line, as plain text: "Morning Worship · Sun 11:00 am", for the admin and the
- * Google status panel. The same words, dot and spaces as a line of the pages' ServiceTimeList
- * (src/components/ServiceTimes), so the two always read alike.
+ * Google status panel. The same title, day and time as the pages' ServiceTimeList shows
+ * (src/components/ServiceTimes).
  */
 export const serviceLine = (service: Pick<WeeklyService, 'title' | 'weekday' | 'time'>) =>
   `${service.title}${NO_BREAK}·${NO_BREAK}${serviceDayTime(service)}`

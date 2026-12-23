@@ -1,4 +1,4 @@
-// "Wednesday, December 30 moved to Thursday, December 31, 6:30 pm" and "Sunday, December 27 at
+// "December 30 moved to Thursday, December 31, 6:30 pm" and "Sunday, December 27 at
 // Hagar Park" under a service's time: which dates of the church's Google Calendar are said to be
 // moved or elsewhere, in what words, when, and from the saved copy too
 import { cleanup, render } from '@testing-library/react'
@@ -125,7 +125,7 @@ afterEach(() => {
 describe('a moved date', () => {
   it('to another day is said from the week before until both its times are over', async () => {
     snapshot.current = calendar({ 'wednesday_2026-12-30': { day: '2026-12-31' } })
-    const note = ['Wednesday, December 30 moved to Thursday, December 31, 6:30 pm']
+    const note = ['December 30 moved to Thursday, December 31, 6:30 pm']
     expect(await notesAt('2026-12-23', '19:29')).toEqual([])
     expect(await notesAt('2026-12-23', '19:30')).toEqual(note)
     expect(await notesAt('2026-12-31', '19:29')).toEqual(note)
@@ -134,7 +134,7 @@ describe('a moved date', () => {
 
   it('to an earlier day is still said until the usual time would have ended', async () => {
     snapshot.current = calendar({ 'wednesday_2026-12-30': { day: '2026-12-29' } })
-    const note = ['Wednesday, December 30 moved to Tuesday, December 29, 6:30 pm']
+    const note = ['December 30 moved to Tuesday, December 29, 6:30 pm']
     expect(await notesAt('2026-12-30', '19:29')).toEqual(note)
     expect(await notesAt('2026-12-30', '19:30')).toEqual([])
     // /events keeps it under "Every week" too, though no longer in its list
@@ -147,7 +147,7 @@ describe('a moved date', () => {
 
   it('to another time that day says the time alone', async () => {
     snapshot.current = calendar({ 'morning_2026-12-27': { time: '10:00' } })
-    expect(await notesAt('2026-12-21', '09:00')).toEqual(['Sunday, December 27 moved to 10:00 am'])
+    expect(await notesAt('2026-12-21', '09:00')).toEqual(['December 27 moved to 10:00 am'])
     expect(await notesAt('2026-12-27', '11:59')).toHaveLength(1)
     expect(await notesAt('2026-12-27', '12:00')).toEqual([])
   })
@@ -157,12 +157,9 @@ describe('a moved date', () => {
       'wednesday_2026-12-23': { day: '2027-01-08' },
       'wednesday_2026-12-30': { time: '19:00' },
     })
-    const far = 'Wednesday, December 23 moved to Friday, January 8, 2027, 6:30 pm'
+    const far = 'December 23 moved to Friday, January 8, 2027, 6:30 pm'
     expect(await notesAt('2026-12-21', '09:00')).toEqual([far])
-    expect(await notesAt('2026-12-24', '09:00')).toEqual([
-      far,
-      'Wednesday, December 30 moved to 7:00 pm',
-    ])
+    expect(await notesAt('2026-12-24', '09:00')).toEqual([far, 'December 30 moved to 7:00 pm'])
   })
 
   it.each([
@@ -180,14 +177,14 @@ describe('a moved date', () => {
     snapshot.current = calendar({
       'wednesday_2026-12-30': { day: '2026-12-31', canceled: true },
     })
-    expect(await notesAt('2026-12-28', '09:00')).toEqual(['Not meeting Wednesday, December 30'])
+    expect(await notesAt('2026-12-28', '09:00')).toEqual(['Not meeting December 30'])
   })
 
   it('is said for a retitled date too', async () => {
     snapshot.current = calendar({
       'morning_2026-12-27': { time: '10:00', title: 'Christmas Service' },
     })
-    expect(await notesAt('2026-12-21', '09:00')).toEqual(['Sunday, December 27 moved to 10:00 am'])
+    expect(await notesAt('2026-12-21', '09:00')).toEqual(['December 27 moved to 10:00 am'])
   })
 
   it('that was a stopping service’s last is said until the new time is over', async () => {
@@ -198,17 +195,17 @@ describe('a moved date', () => {
     )
     snapshot.current = all
     expect(await notesAt('2026-12-31', '09:00')).toEqual([
-      'Wednesday, December 30 moved to Thursday, December 31, 6:30 pm',
+      'December 30 moved to Thursday, December 31, 6:30 pm',
     ])
   })
 
   it.each([
-    ['later that day', { time: '20:00' }, '2026-12-30', 'Wednesday, December 30 moved to 8:00 pm'],
+    ['later that day', { time: '20:00' }, '2026-12-30', 'December 30 moved to 8:00 pm'],
     [
       'to a later time the next day',
       { day: '2026-12-31', time: '20:00' },
       '2026-12-31',
-      'Wednesday, December 30 moved to Thursday, December 31, 8:00 pm',
+      'December 30 moved to Thursday, December 31, 8:00 pm',
     ],
   ])(
     'keeps a stopping service until its last date, moved %s, begins',
@@ -253,7 +250,7 @@ describe('a moved date', () => {
 describe('a date at another place', () => {
   it('is said until the meeting ends, and listed with its place', async () => {
     snapshot.current = calendar({ 'morning_2026-12-27': { location: 'Hagar Park' } })
-    const note = ['Sunday, December 27 at Hagar Park']
+    const note = ['December 27 at Hagar Park']
     expect(await notesAt('2026-12-21', '09:00')).toEqual(note)
     expect(await notesAt('2026-12-27', '11:59')).toEqual(note)
     expect(await notesAt('2026-12-27', '12:00')).toEqual([])
@@ -269,8 +266,8 @@ describe('a date at another place', () => {
       'evening_2026-12-27': { location: 'https://example.com/meet' },
     })
     expect(await notesAt('2026-12-21', '09:00')).toEqual([
-      'Sunday, December 27 moved to 10:00 am at Hagar Park',
-      'Sunday, December 27 online',
+      'December 27 moved to 10:00 am at Hagar Park',
+      'December 27 online',
     ])
   })
 
@@ -355,7 +352,7 @@ describe('the saved copy, when Google can’t be read', () => {
     await expect(save()).resolves.toBe('saved')
     snapshot.current = null
     expect(await notesAt('2026-12-21', '09:00')).toEqual([
-      'Wednesday, December 23 moved to Thursday, December 24, 6:30 pm',
+      'December 23 moved to Thursday, December 24, 6:30 pm',
     ])
     expect(await notesAt('2026-12-24', '19:30')).toEqual([])
   })
@@ -368,7 +365,7 @@ describe('the saved copy, when Google can’t be read', () => {
         { ...series('wednesday', WEDNESDAY, '2026-12-23', 1, '18:30')[0], canceled: true },
       ],
     })
-    expect(await notesAt('2026-12-21', '09:00')).toEqual(['Not meeting Wednesday, December 23'])
+    expect(await notesAt('2026-12-21', '09:00')).toEqual(['Not meeting December 23'])
   })
 })
 
@@ -380,7 +377,7 @@ describe('the Events pages’ weekly services', () => {
     expect(changes.map(changeOf)).toHaveLength(1)
     const note = container.querySelector('time')!.closest('p')!
     expect(seenText(note).replace(/\s+/g, ' ')).toContain(
-      'Morning Worship: Sunday, December 27 at Hagar Park',
+      'Morning Worship: December 27 at Hagar Park',
     )
     expect(note.querySelector('a')!.getAttribute('target')).toBe('_blank')
   })

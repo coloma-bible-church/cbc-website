@@ -1,8 +1,8 @@
 /**
  * Slows down password guessing, reset-email and Contact page spam from any one client. Payload has
  * no rate limiting of its own: it only locks an account after 5 wrong passwords and sends one reset
- * email per account every 15 minutes. The site runs on one App Service instance, so counting in
- * memory is enough.
+ * email per account a minute. The site runs on one App Service instance, so counting in memory is
+ * enough.
  */
 import { CONTACT_ENDPOINT, resultPath, wantsJson } from '@/messages/form'
 

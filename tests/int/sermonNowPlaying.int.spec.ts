@@ -55,10 +55,10 @@ const bar = () => screen.queryByRole('region', { name: 'Now playing' })
 const inBar = () => within(bar()!)
 const slider = () => inBar().getByRole('slider', { name: `Position in ${TITLE}` })
 const inCard = (title = TITLE) => within(screen.getByTestId(title))
-/** The words on the screen, without what only screen readers hear */
+/** The words on the screen, without what only screen readers hear or what only takes up room */
 const visible = (element: Element | null | undefined) => {
   const copy = element?.cloneNode(true) as Element | undefined
-  copy?.querySelectorAll('.sr-only, [hidden]').forEach((hidden) => hidden.remove())
+  copy?.querySelectorAll('.sr-only, .invisible, [hidden]').forEach((hidden) => hidden.remove())
   return copy?.textContent?.replace(/\u00a0/g, ' ')
 }
 const details = (title = TITLE) => visible(screen.getByTestId(title).querySelector('p'))
@@ -168,6 +168,19 @@ describe('the now-playing bar', () => {
     expect(FakeAudio.last.currentTime).toBe(408)
     expect(FakeAudio.last.paused).toBe(true)
     expect(details()).toBe('18:12 left')
+  })
+
+  // Dragged past 10:00, the slider used to get narrower and jump about under the mouse
+  it('keeps room for the longest time on both sides, so the slider stays put', () => {
+    render(site(card()))
+    playFromCard(599)
+    const room = () =>
+      [...slider().parentElement!.querySelectorAll('.invisible')].map((held) => held.textContent)
+    expect(visible(slider().parentElement)).toBe('9:59−15:01')
+    expect(room()).toEqual(['25:00', '−25:00'])
+    FakeAudio.last.playTo(600)
+    expect(visible(slider().parentElement)).toBe('10:00−15:00')
+    expect(room()).toEqual(['25:00', '−25:00'])
   })
 
   it('starts over from 0:00, playing, even once finished', () => {
