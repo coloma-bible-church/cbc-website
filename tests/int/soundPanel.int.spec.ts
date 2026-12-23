@@ -335,7 +335,6 @@ describe('the Sound panel', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Use the original' }))
     expect(editor.values['sound.useOriginal']).toBe(true)
     expect(player().getAttribute('src')).toBe(ORIGINAL)
-    expect(screen.getByText('The original plays whole, as uploaded.')).toBeTruthy()
     expect(
       screen.getByText('Use the original is ticked, so the website plays the whole recording.'),
     ).toBeTruthy()
@@ -344,6 +343,25 @@ describe('the Sound panel', () => {
     expect(editor.values['sound.startAt']).toBe(65)
     expect(box('Start at').disabled).toBe(true)
     expect((button('+1 s (Start at)') as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it.each([
+    ['without a trim', {}],
+    ['with a trim that isn’t saved', { 'sound.startAt': 65 }],
+  ])('puts nothing in or out above the box as it’s ticked, %s', (_, trim) => {
+    const { container, rerender } = open()
+    Object.assign(editor.values, trim)
+    rerender(createElement(SoundPanel, { field, path: 'sound' }))
+    // Or the box would move from under the pointer, and a second click would miss it
+    const above = () =>
+      [...container.querySelectorAll('p')]
+        .filter((line) => line.compareDocumentPosition(checkbox) & line.DOCUMENT_POSITION_FOLLOWING)
+        .map((line) => line.textContent)
+    const checkbox = screen.getByRole('checkbox')
+    const before = above()
+    expect(before.length).toBeGreaterThan(2)
+    fireEvent.click(checkbox)
+    expect(above()).toEqual(before)
   })
 
   it('jumps and scrubs on the track, leaving the calipers where they are', async () => {

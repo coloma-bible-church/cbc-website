@@ -582,7 +582,6 @@ function Controls({
             )}
           </div>
         </div>
-        {useOriginal && <p className="field-description">The original plays whole, as uploaded.</p>}
         <div className={`${baseClass}__times`}>
           <TimeBox
             {...words('startAt')}
@@ -620,8 +619,6 @@ function Controls({
           />
         </div>
         <FieldWarning message={cut} />
-        {/* The copy as last asked for, which may be newer than the last save */}
-        <FieldWarning message={unsavedWarning(sound, { sound: saved.sound, cleaned }, duration)} />
       </fieldset>
 
       <div className={`${baseClass}__player`}>
@@ -679,8 +676,14 @@ function Controls({
         <p className="field-description" id={`${id}-switch`}>
           {words('useOriginal').help}
         </p>
+        {/* What comes and goes with a tick is all below the box, which stays put for the next click */}
         <FieldWarning
-          message={useOriginal && (startAt != null || endAt != null) ? TICKED_WARNING : undefined}
+          message={
+            useOriginal && (startAt != null || endAt != null)
+              ? TICKED_WARNING
+              : // With the copy as last asked for, which may be newer than the last save
+                unsavedWarning(sound, { sound: saved.sound, cleaned }, duration)
+          }
         />
       </div>
     </>
