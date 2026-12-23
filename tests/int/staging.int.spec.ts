@@ -128,7 +128,7 @@ describe('email', () => {
 
       await adapter?.sendEmail(reset())
       expect(sent).toHaveLength(1)
-      expect(sent[0].subject).toBe(`[Staging] ${PASSWORD_RESET_SUBJECT}`)
+      expect(sent[0].subject).toBe(`Staging site: ${PASSWORD_RESET_SUBJECT}`)
       expect(sent[0].toRecipients).toEqual([{ emailAddress: { address: 'ann@example.test' } }])
       expect(sent[0].body.content).toBe(`${STAGING_EMAIL_NOTE}${passwordResetHTML(token)}`)
       expect(sent[0].body.content).toContain(`<a href="${link}">`)
