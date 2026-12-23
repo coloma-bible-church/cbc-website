@@ -2,8 +2,9 @@ import { dot, meanOf } from './vectors'
 
 /**
  * Who a recording sounds like. Cosine similarity between voiceprints: the same speaker usually
- * scores well above STRONG, different speakers well below POSSIBLE (measured on this church's
- * recordings; see docs/OPERATIONS.md, "Speaker suggestions").
+ * scores well above STRONG, different speakers well below POSSIBLE. Measured on this church's 947
+ * recordings with a known speaker (2026-10-30), holding each out in turn: at least 0.76 with its
+ * own speaker (above 0.86 for 99% of them), and never above 0.50 with another.
  */
 export const STRONG = 0.75
 export const POSSIBLE = 0.55

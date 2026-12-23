@@ -8,12 +8,13 @@
 #   CNAME  preview        <web app>.azurewebsites.net   DNS only (gray cloud), for good
 #   TXT    asuid.preview  what this prints: az webapp show -g <resource group> -n <web app> \
 #                           --query customDomainVerificationId -o tsv
-# Afterward, set SITE_URL (or STAGING_SITE_URL) and deploy: docs/OPERATIONS.md, "The live site's
-# domain".
+# Afterward, tell the site: gh variable set SITE_URL --body https://<hostname> (STAGING_SITE_URL for staging), then
+# deploy. Not before: it calls itself by that address, and signing in there works only after the deploy. The
+# certificate is DigiCert's, so if the domain ever gets CAA records, one must be 0 issue "digicert.com".
 set -euo pipefail
 
 if [[ $# -ne 3 ]]; then
-  sed -n '2,12s/^# \{0,1\}//p' "$0"
+  sed -n '2,13s/^# \{0,1\}//p' "$0"
   exit 1
 fi
 group=$1 app=$2 host=$3

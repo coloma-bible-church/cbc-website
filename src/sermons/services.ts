@@ -5,7 +5,9 @@ import { localDate } from '@/utilities/churchTime'
 export { TIME_ZONE, addDays, fromLocal, localDate } from '@/utilities/churchTime'
 
 // When each kind of recording happens: a sermon's date is at its service's time (serviceTime),
-// which orders sermons on the same day
+// which orders sermons on the same day. Each label (but Other) is the title of a weekly event on the
+// church's Google Calendar, which src/google/serviceCheck.ts checks: if the church renames the event
+// for good, change the label. Never the value, which is stored and in the pages' addresses.
 export const SERVICES = [
   { value: 'sunday-school', label: 'Sunday School', time: '09:45' },
   { value: 'morning', label: 'Morning Worship', time: '11:00' },

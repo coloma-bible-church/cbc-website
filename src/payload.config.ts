@@ -63,7 +63,7 @@ if (/^postgres(ql)?:\/\//.test(dbUrl)) {
   // src/migrations, which production runs as it starts: first in the deploy's preflight, against
   // the live database, while the live site still runs the build before. So a migration may only
   // add (a table, a column, an index), never drop or rename what that build still uses; see
-  // "Changing the database's tables" in docs/OPERATIONS.md.
+  // src/migrations/README.md.
   let host: string
   try {
     host = new URL(dbUrl).hostname
@@ -184,8 +184,10 @@ export default buildConfig({
     // A document's Created and Updated, in lists and beside it, with the time as the site writes one
     dateFormat: `MMMM d, yyyy, ${CLOCK_PATTERN}`,
     components: {
-      // A line above the sign-in form
-      beforeLogin: ['@/components/BeforeLogin'],
+      // Finishes a Log out that the server didn't answer
+      providers: ['@/components/FinishSignOut#FinishSignOut'],
+      // A line above the sign-in form, and a note that whoever sees the form is logged out
+      beforeLogin: ['@/components/BeforeLogin', '@/components/FinishSignOut#SignedOut'],
       // Above every page once signed in: on the staging site only, a band saying so
       header: ['@/components/StagingBanner/Admin#AdminStagingBanner'],
       beforeDashboard: [

@@ -832,8 +832,8 @@ export interface SermonAudio {
    */
   legacyId?: number | null;
   publicId?: string | null;
-  _objectKey?: string | null;
   prefix?: string | null;
+  _objectKey?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -1723,8 +1723,8 @@ export interface SermonAudioSelect<T extends boolean = true> {
       };
   legacyId?: T;
   publicId?: T;
-  _objectKey?: T;
   prefix?: T;
+  _objectKey?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;

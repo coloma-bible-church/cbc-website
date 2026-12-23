@@ -9,7 +9,7 @@ updates:
     open-pull-requests-limit: 5
     groups:
       # Payload packages are pinned to one exact version and must move together.
-      # Don't merge these on green checks alone: CI never touches the production database. See docs/OPERATIONS.md.
+      # Don't merge these on green checks alone: CI never touches the production database. See "Monthly updates" in docs/OPERATIONS.md.
       payload:
         patterns: ['payload', '@payloadcms/*']
       nextjs:

@@ -52,7 +52,7 @@ param siteEnvironment string = 'production'
   'Enabled'
   'Disabled'
 ])
-@description('The jobs timer\'s state. The deploys pass the state it has now (scripts/jobs-timer-state.sh), so a timer switched off in an emergency stays off through deploys until someone switches it back on (docs/OPERATIONS.md, "Pausing the scheduled jobs").')
+@description('The jobs timer\'s state. The deploys pass the state it has now (scripts/jobs-timer-state.sh), so a timer switched off in an emergency stays off through deploys until someone switches it back on (docs/EMERGENCY.md, "Stop the scheduled jobs").')
 param jobsTimerState string = 'Enabled'
 @description('When this deploy runs; each deploy renews the backup check\'s link for a year from then')
 param now string = utcNow('u')
@@ -175,7 +175,8 @@ resource drillRunnerRules 'Microsoft.DBforPostgreSQL/flexibleServers/firewallRul
 // anyone can read a file there whose address they know, but nobody can list them, as with the recordings: nothing
 // private may go in Media or Bulletins. The staging site's account is the same. A drill's copy holds every file the
 // backups keep, those the live site has deleted included, so its container stays private and its pages show
-// photos through the site.
+// photos through the site. The first deploy that opens an account up (a new one, or one that was private) can fail with
+// PublicAccessNotPermitted, since Azure takes a while to let its containers follow: re-run the failed jobs.
 var mediaReadableByAddress = !drill
 
 resource storage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
@@ -798,7 +799,7 @@ resource postgresCreditsAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
   name: 'alert-pg-cpu-credits-${unique}'
   location: 'global'
   properties: {
-    description: 'The PostgreSQL server has had almost no CPU credits for an hour, so it runs at a fifth of its speed and pages will be slow. See "Alerts" in docs/OPERATIONS.md.'
+    description: 'The PostgreSQL server has had almost no CPU credits for an hour, so it runs at a fifth of its speed and pages will be slow. See "What an alert email means" in docs/EMERGENCY.md.'
     severity: 2
     enabled: true
     scopes: [
@@ -832,7 +833,7 @@ resource postgresStorageAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if 
   name: 'alert-pg-storage-${unique}'
   location: 'global'
   properties: {
-    description: 'The PostgreSQL server\'s disk is over 80% full. See "Alerts" in docs/OPERATIONS.md.'
+    description: 'The PostgreSQL server\'s disk is over 80% full. See "What an alert email means" in docs/EMERGENCY.md.'
     severity: 2
     enabled: true
     scopes: [
@@ -866,7 +867,7 @@ resource postgresFailedConnectionsAlert 'Microsoft.Insights/metricAlerts@2018-03
   name: 'alert-pg-failed-connections-${unique}'
   location: 'global'
   properties: {
-    description: '25 or more connections to PostgreSQL failed in 15 minutes: something has the wrong password, or someone is trying passwords. See "Alerts" in docs/OPERATIONS.md.'
+    description: '25 or more connections to PostgreSQL failed in 15 minutes: something has the wrong password, or someone is trying passwords. See "What an alert email means" in docs/EMERGENCY.md.'
     severity: 2
     enabled: true
     scopes: [
@@ -1028,7 +1029,7 @@ resource backupLateAlert 'Microsoft.Insights/metricAlerts@2018-03-01' = if (live
   name: 'alert-backup-late-${unique}'
   location: 'global'
   properties: {
-    description: 'The newest database backup is more than 2 days old, or the backup check can\'t list the backups. Check the "Back up database" workflow in GitHub Actions (docs/OPERATIONS.md, "Backups").'
+    description: 'The newest database backup is more than 2 days old, or the backup check can\'t list the backups. Check the "Back up database" workflow in GitHub Actions. See "What an alert email means" in docs/EMERGENCY.md.'
     severity: 1
     enabled: true
     scopes: [

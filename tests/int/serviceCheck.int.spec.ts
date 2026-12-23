@@ -68,8 +68,7 @@ describe('serviceCheck', () => {
       'Sermons are filed under the service “Evening Worship”, but no weekly event on the ' +
         'calendar has that title (the calendar has: “Sunday School”, “Morning Worship” and ' +
         '“Night Service”). Retitle the event in Google Calendar, or tell the webmaster, who ' +
-        'can rename the sermons’ service (docs/OPERATIONS.md, “Weekly services and ' +
-        'cancellations”).',
+        'can rename the sermons’ service (src/sermons/services.ts).',
     ])
   })
 

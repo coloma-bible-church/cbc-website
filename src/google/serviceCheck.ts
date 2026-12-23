@@ -9,7 +9,7 @@ import { SERVICES, TIME_ZONE } from '@/sermons/services'
 
 import type { WeeklyServices } from './weeklyServices'
 
-const HELP = 'docs/OPERATIONS.md, “Weekly services and cancellations”'
+const HELP = 'src/sermons/services.ts'
 
 /** The "Weekly services" line: a GoogleCheck (./status) with its notes */
 export type ServiceCheck = {

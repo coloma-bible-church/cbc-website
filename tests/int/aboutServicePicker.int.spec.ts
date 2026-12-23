@@ -512,7 +512,9 @@ describe('the admin’s words about the service times', () => {
         'Each row picks a weekly service from the church’s Google Calendar, and shows its name, ' +
         'day and time from there. The home page’s Service Times and the Contact page list these ' +
         'same services, in this order. To change a name or time, change the event in Google ' +
-        'Calendar; the website follows within 15 minutes.',
+        'Calendar; the website follows within 15 minutes. Change one, then the other: with both ' +
+        'at once, its row here loses it. To cancel one week, delete that date there (“This ' +
+        'event”), or start its title with “Canceled:”.',
     )
     const list = tabOf('Services').fields[0] as Field & { type: 'array' }
     expect(list.hooks?.beforeChange).toEqual([followCalendarServices])
