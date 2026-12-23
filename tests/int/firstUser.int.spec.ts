@@ -85,8 +85,9 @@ describe('first user', () => {
 })
 
 describe('forgot password', () => {
-  it('sends one reset email per account every 15 minutes', async () => {
+  it('sends one reset email per account a minute', async () => {
     const email = 'script@example.test'
+    expect(payload.collections.users.config.auth.forgotPassword?.minRequestInterval).toBe(60_000)
     const first = await payload.forgotPassword({ collection: 'users', data: { email } })
     expect(first).toEqual(expect.any(String))
     // Answered the same as an unknown email, with nothing sent
