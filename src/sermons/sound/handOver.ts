@@ -28,7 +28,7 @@ export const cleanUpURL = (endpoint: keyof typeof CLEAN_UP_PATHS): string =>
 export const MOST_WHY = 200
 
 /** “Has a recording with these bytes and this trim been saved? Then it's mine.” */
-export type ClaimSent = {
+type ClaimByFile = {
   /** The RECIPE this browser's script has: the server's own, or it gets nothing */
   recipe: number
   /** Bytes */
@@ -37,7 +37,15 @@ export type ClaimSent = {
   print: string
   /** trimOf the recording: nothing for a new file */
   trim: Trim
+  id?: undefined
 }
+/** “This recording is mine”, from a page that has it open but not its file */
+type ClaimById = {
+  id: number
+  /** Its soundKey, as the page knows it: the recipe, the file and the trim, all still the same */
+  sound: string
+}
+export type ClaimSent = ClaimByFile | ClaimById
 /** What a browser holds */
 export type Claimed = {
   id: number

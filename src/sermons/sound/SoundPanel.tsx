@@ -9,7 +9,15 @@ import { FieldWarning } from '@/fields/FieldWarning'
 import type { SermonAudio } from '@/payload-types'
 
 import { storedFileURL } from '../urls'
-import { getWork, offer, sameFile, saved as noteSaved, subscribe, type Work } from './browser/work'
+import {
+  getWork,
+  offer,
+  opened,
+  sameFile,
+  saved as noteSaved,
+  subscribe,
+  type Work,
+} from './browser/work'
 import { originalKey, trimOf } from './inUse'
 import {
   copyTrim,
@@ -72,6 +80,9 @@ function useWorkHere() {
     return () => offer(undefined)
   }, [file])
 
+  const savedId = saved?.id
+  useEffect(() => (savedId === undefined ? undefined : opened(savedId)), [savedId])
+
   const last = useRef(saved)
   useEffect(() => {
     const before = last.current
@@ -95,7 +106,7 @@ function useWorkHere() {
     /** While this browser holds the recording. A drawer has its id as text, but not the document. */
     holding: work?.id !== undefined && work.id === saved?.id ? work : undefined,
     /** While it works on the file that's been chosen, before that's saved */
-    chosen: work && file && sameFile(work.file, file) ? work : undefined,
+    chosen: work?.file && file && sameFile(work.file, file) ? work : undefined,
   }
 }
 

@@ -337,6 +337,11 @@ describe('the endpoints', () => {
         },
       ],
       [
+        'claim',
+        { id: 1, sound: '4|sermon.mp3|40|-' },
+        { id: [null, '1', 0, -1, 1.5, 2 ** 31], sound: [undefined, null, 5, {}] },
+      ],
+      [
         'checkIn',
         { ...held, progress: 5, waveform: WAVEFORM },
         {
@@ -465,6 +470,48 @@ describe('a claim', () => {
     expect(await claim(undefined, { start: 5, end: 30 })).toEqual({})
     // An end past the recording's is ignored, as everywhere
     expect((await claim(undefined, { start: 5 })).id).toBe(id)
+  })
+
+  it('is by number from a page without the file, which knows the recording as it is', async () => {
+    const id = await save(recordingOf(40), 'older.mp3')
+    // Another that's waiting too, with the same file
+    await save(recordingOf(40), 'other.mp3')
+    await setTrim(id, { startAt: 5 })
+    const recording = await read(id)
+    const asking = { id, sound: soundKey(recording) }
+    for (const role of ['reviewer', 'office', 'none'] as const) {
+      expect(await ask('claim', asking, role)).toBe(403)
+    }
+    expect((await request('POST', cleanUpURL('claim'), JSON.stringify(asking))).status).toBe(403)
+
+    // As it was before the save, or as another recipe, file or recording would have it
+    const others: Partial<SermonAudio>[] = [
+      { sound: {} },
+      { sound: { startAt: 6 } },
+      { filesize: recording.filesize! + 1 },
+      { filename: 'other.mp3' },
+    ]
+    for (const other of others) {
+      const sound = soundKey({ ...recording, ...other })
+      expect(await ask('claim', { id, sound }), JSON.stringify(other)).toEqual({})
+    }
+    expect(
+      await ask('claim', { id, sound: asking.sound.replace(/^\d+/, `${RECIPE + 1}`) }),
+    ).toEqual({})
+    expect(await ask('claim', { ...asking, id: id + 1 })).toEqual({})
+    expect(await ask('claim', { ...asking, id: id + 1000 })).toEqual({})
+
+    const mine: Claimed = await ask('claim', asking)
+    expect(mine).toEqual({ id, claim: expect.any(String), uploadTo: expect.any(String) })
+    expect((await read(id)).cleaning).toMatchObject({ due: true, leftover: mine.claim })
+    // Held, as by any other claim
+    expect(await ask('claim', asking)).toEqual({})
+    const copy = copyOf(35)
+    expect(await send(mine, copy)).toBe(201)
+    expect(await ask('finish', finishing(mine, copy))).toEqual({ used: true })
+    expect((await read(id)).cleaned).toMatchObject({ file: mine.claim, duration: 35 })
+    // Nor does one that needs nothing go to anyone
+    expect(await ask('claim', asking)).toEqual({})
   })
 
   it('is one browser’s of the many that ask at once', async () => {

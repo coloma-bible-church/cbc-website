@@ -97,6 +97,8 @@ const website = {
   'check-in': vi.fn<(sent: CheckInSent) => Answer>(),
   finish: vi.fn<(sent: FinishSent) => Answer>(),
 }
+/** The recordings' storage, which a page downloads an original from */
+const storage = vi.fn<(url: string, init: RequestInit) => Response | Promise<Response>>()
 const HELD = { id: 7, claim: 'cleaned/a.mp3', uploadTo: 'https://files.test/cleaned/a.mp3?signed' }
 const leavings = () =>
   website['check-in'].mock.calls.flatMap(([{ leaving }]) =>
@@ -168,10 +170,8 @@ function gate() {
   return { closed, open }
 }
 
-const DEVICE = { userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/143', maxTouchPoints: 0 }
 const browserIs = (more: object = {}) =>
   vi.stubGlobal('navigator', {
-    ...DEVICE,
     sendBeacon: beacon,
     wakeLock: {
       request: async () => {
@@ -188,6 +188,23 @@ const browserIs = (more: object = {}) =>
     ...more,
   })
 
+/** A download, whose pieces a test sends itself */
+function download() {
+  let body!: ReadableStreamDefaultController<Uint8Array>
+  storage.mockImplementationOnce((_, { signal }) => {
+    const stream = new ReadableStream<Uint8Array>({
+      start: (controller) => void (body = controller),
+    })
+    signal!.addEventListener('abort', () => body.error(signal!.reason))
+    return new Response(stream)
+  })
+  return {
+    send: (size: number) => body.enqueue(new Uint8Array(size)),
+    end: () => body.close(),
+    fail: () => body.error(new TypeError('network error')),
+  }
+}
+
 let bytes = 1000
 const fileOf = (name = 'sermon.mp3', size = ++bytes) =>
   new File([new Uint8Array(size)], name, { type: 'audio/mpeg', lastModified: 1 })
@@ -198,6 +215,10 @@ const renamed = (file: File, name: string) =>
 type Saved = Parameters<WorkModule['saved']>[0]
 const recordingOf = (file: File, more: Partial<Saved> = {}): Saved => ({
   id: 7,
+  _objectKey: 'folder',
+  filename: 'sermon #1.mp3',
+  url: 'https://files.test/sermons/folder/sermon #1.mp3',
+  mimeType: 'audio/mpeg',
   filesize: file.size,
   duration: 60,
   sound: {},
@@ -224,7 +245,9 @@ beforeEach(async () => {
   vi.stubGlobal('XMLHttpRequest', Request)
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (url: string, { body, signal }: { body: string; signal: AbortSignal }) => {
+    vi.fn(async (url: string, init: { body: string; signal: AbortSignal }) => {
+      if (!url.startsWith('/api/')) return storage(url, init)
+      const { body, signal } = init
       const answer = website[url.split('/').pop() as 'finish'](JSON.parse(body))
       if (answer === 'none') throw new TypeError('Failed to fetch')
       if (answer === 'never') {
@@ -243,6 +266,7 @@ beforeEach(async () => {
   website.claim.mockReset().mockReturnValue({})
   website['check-in'].mockReset().mockReturnValue({ held: true })
   website.finish.mockReset().mockReturnValue({ used: true })
+  storage.mockReset()
   Request.all = []
   Object.assign(engine, { ran: [], download: undefined, hold: undefined, exitCode: 0 })
   engine.running.clear()
@@ -383,7 +407,7 @@ describe('a file that’s chosen', () => {
     await wait(1)
     expect(work.getWork()!.file).toBe(second)
     expect([engine.running.size, tickers.size, screenLocks]).toEqual([1, 1, 1])
-    expect(website.claim.mock.lastCall![0].size).toBe(second.size)
+    expect(website.claim.mock.lastCall![0]).toMatchObject({ size: second.size })
     work.offer(first)
     await wait(1)
     expect(work.getWork()!.file).toBe(first)
@@ -745,7 +769,7 @@ describe('a new trim', () => {
     website.claim.mockReturnValue({ ...HELD, claim: 'cleaned/b.mp3' })
     work.saved(trimmed(file))
     await wait(10)
-    expect(website.claim.mock.lastCall![0].trim).toEqual({ start: 5 })
+    expect(website.claim.mock.lastCall![0]).toMatchObject({ trim: { start: 5 } })
     expect(checkIns().map(({ claim }) => claim)).toEqual(['cleaned/b.mp3'])
     expect([engine.running.size, tickers.size, screenLocks]).toEqual([1, 1, 1])
     // And once more before that one has been given to it
@@ -754,22 +778,7 @@ describe('a new trim', () => {
     await wait(1)
     work.saved(trimmed(file, { sound: { startAt: 7 } }))
     await wait(1)
-    expect(website.claim.mock.lastCall![0].trim).toEqual({ start: 7 })
-  })
-
-  it('is left to the website when its file isn’t in the page', async () => {
-    // Opened or saved, but never uploaded here
-    work.saved(trimmed(fileOf()))
-    await wait(5)
-    expect(website.claim).not.toHaveBeenCalled()
-
-    // Uploaded here, but replaced since, by someone else say
-    const file = await cleanUp()
-    work.saved(trimmed(file, { filesize: file.size + 1 }))
-    await wait(5)
-    expect(website.claim).not.toHaveBeenCalled()
-    expect(engine.ran).toEqual([])
-    expectOver()
+    expect(website.claim.mock.lastCall![0]).toMatchObject({ trim: { start: 7 } })
   })
 
   it('doesn’t stop the work on another recording', async () => {
@@ -794,6 +803,272 @@ describe('a new trim', () => {
   })
 })
 
+describe('a saved recording whose file isn’t in the page', () => {
+  const original = fileOf('older.mp3', 1000)
+  const older = (startAt?: number, more: Partial<Saved> = {}) =>
+    recordingOf(original, { sound: { startAt }, ...more })
+  const B = { ...HELD, claim: 'cleaned/b.mp3' }
+  const askedFor = (trim: string) => ({
+    id: 7,
+    sound: `${RECIPE}|folder/sermon #1.mp3|1000|${trim}`,
+  })
+  /** What FFmpeg was told to cut, in the last job */
+  const cut = () => /atrim=start=(\d+)/.exec(engine.ran.slice(-4).join())?.[1]
+  let leave: () => void
+  beforeEach(() => {
+    leave = work.opened(7)
+  })
+
+  it('is held first, then downloaded, and made with its new trim', async () => {
+    const { send, end } = download()
+    work.saved(older(5))
+    await wait(0)
+    expect(website.claim.mock.calls).toEqual([[askedFor('5-')]])
+    // Not before it's this browser's
+    expect(storage).not.toHaveBeenCalled()
+    expect(work.getWork()).toBeUndefined()
+
+    website.claim.mockReturnValue(HELD)
+    await wait(5)
+    // Past what the browser keeps: it may have the player's answer, which a script can't read
+    expect(storage.mock.calls).toEqual([
+      [
+        'https://files.test/sermons/folder/sermon%20%231.mp3',
+        expect.objectContaining({ cache: 'no-store' }),
+      ],
+    ])
+    expect(work.getWork()).toBeUndefined()
+    send(500)
+    await wait(0)
+    expect(work.getWork()).toMatchObject({ id: 7, file: undefined, progress: 10, made: false })
+    expect(screenLocks).toBe(1)
+    const { closed, open } = gate()
+    engine.hold = closed
+    send(500)
+    end()
+    await wait(0)
+    // The first step, which goes on from where the download ended
+    expect(work.getWork()).toMatchObject({ id: 7, progress: 25, made: false })
+    open()
+    await wait(0)
+    expect(work.getWork()).toMatchObject({ id: 7, progress: 90, made: true })
+    expect(cut()).toBe('5')
+    Request.last.answer(201)
+    await wait(0)
+    expect(website.finish.mock.calls).toMatchObject([[{ id: 7, claim: HELD.claim }]])
+    expectOver()
+  })
+
+  it('is left alone when it’s only opened, needs nothing, or someone else has it', async () => {
+    await wait(20)
+    work.saved(older(5, { cleaning: { due: false } }))
+    await wait(20)
+    expect(website.claim).not.toHaveBeenCalled()
+    work.saved(older(5))
+    await wait(36)
+    expect(website.claim).toHaveBeenCalledTimes(7)
+    expectOver()
+    expect(storage).not.toHaveBeenCalled()
+  })
+
+  it('checks in while it downloads, for as long as that goes on', async () => {
+    website.claim.mockReturnValue(HELD)
+    const { send } = download()
+    work.saved(older(5))
+    await wait(0)
+    for (let i = 0; i < 9; i++) {
+      send(100)
+      await wait(60)
+    }
+    expect(checkIns().length).toBeGreaterThan(50)
+    expect(checkIns().at(-1)).toEqual({ id: 7, claim: HELD.claim, progress: 18 })
+    expect(leavings()).toEqual([])
+    // Nothing for 3 minutes
+    await wait(125)
+    expectOver()
+    expect(leavings()).toEqual(['Nothing moved for 3 minutes'])
+  })
+
+  it.each<[string, () => void]>([
+    ['isn’t allowed', () => storage.mockRejectedValue(new TypeError('Failed to fetch'))],
+    ['finds nothing', () => storage.mockResolvedValue(new Response('', { status: 404 }))],
+    ['is cut short', () => storage.mockResolvedValue(new Response(new Uint8Array(999)))],
+    [
+      'dies halfway',
+      () => {
+        const { send, fail } = download()
+        setTimeout(() => send(500), 1000)
+        setTimeout(fail, 2000)
+      },
+    ],
+  ])('goes back to the website at once when its download %s', async (_, happens) => {
+    website.claim.mockReturnValue(HELD)
+    happens()
+    work.saved(older(5))
+    await wait(2)
+    expectOver()
+    expect(leavings()).toHaveLength(1)
+    expect(console.info).toHaveBeenCalledTimes(1)
+    expect(engine.ran).toEqual([])
+  })
+
+  it('goes on downloading when the trim is changed again, and is made with the last one', async () => {
+    const { send, end } = download()
+    website.claim.mockReturnValueOnce(HELD)
+    work.saved(older(5))
+    await wait(9)
+    send(500)
+    // A check-in that's answered only after the next save, which ended the claim it was about
+    let answer = (_: object) => {}
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = (body) => resolve(Response.json(body)))),
+    )
+    await wait(1)
+    website.claim.mockReturnValue(B)
+    work.saved(older(8))
+    answer({ held: false })
+    await wait(0)
+    expect(website.claim.mock.calls).toEqual([[askedFor('5-')], [askedFor('8-')]])
+    expect(work.getWork()).toMatchObject({ id: 7, progress: 10 })
+    await wait(10)
+    expect(checkIns().at(-1)!.claim).toBe(B.claim)
+    send(500)
+    end()
+    await wait(0)
+    expect(storage).toHaveBeenCalledTimes(1)
+    expect(cut()).toBe('8')
+    Request.last.answer(201)
+    await wait(0)
+    expect(website.finish.mock.calls).toMatchObject([[{ claim: B.claim }]])
+    expect(leavings()).toEqual([])
+    expectOver()
+  })
+
+  it('lets go of a claim for a trim that was changed before it was answered', async () => {
+    download()
+    website.claim.mockReturnValueOnce(HELD)
+    work.saved(older(5))
+    await wait(1)
+    let answer = (_: object) => {}
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise((resolve) => (answer = (body) => resolve(Response.json(body)))),
+    )
+    work.saved(older(6))
+    await wait(0)
+    work.saved(older(7))
+    website.claim.mockReturnValue({ ...HELD, claim: 'cleaned/c.mp3' })
+    answer(B)
+    await wait(5)
+    expect(website['check-in'].mock.calls).toEqual([
+      [{ id: 7, claim: B.claim, leaving: 'It was no longer wanted' }],
+    ])
+    expect(website.claim.mock.lastCall).toEqual([askedFor('7-')])
+    await wait(10)
+    expect(checkIns().at(-1)!.claim).toBe('cleaned/c.mp3')
+  })
+
+  it('stops when the trim goes back to the one its copy has', async () => {
+    download()
+    website.claim.mockReturnValue(HELD)
+    work.saved(older(5))
+    await wait(1)
+    work.saved(older(undefined, { cleaning: { due: false } }))
+    await wait(0)
+    expectOver()
+    expect(storage.mock.calls[0][1].signal!.aborted).toBe(true)
+  })
+
+  /** Has it download and clean up the older recording to the end */
+  const cleanUp = async (startAt: number) => {
+    website.claim.mockReturnValueOnce(HELD)
+    work.saved(older(startAt))
+    await wait(0)
+    Request.last.answer(201)
+    await wait(0)
+    expectOver()
+    expect(cut()).toBe(`${startAt}`)
+  }
+
+  it('is downloaded once for all the trims made on its page, and kept no longer', async () => {
+    storage.mockImplementation(() => new Response(new Uint8Array(1000)))
+    await cleanUp(5)
+    await cleanUp(6)
+    // Known by its file now, and in the middle of the work as well
+    expect(website.claim.mock.lastCall![0]).toMatchObject({ size: 1000, trim: { start: 6 } })
+    engine.hold = gate().closed
+    website.claim.mockReturnValueOnce(HELD)
+    work.saved(older(7))
+    await wait(1)
+    engine.hold = undefined
+    await cleanUp(8)
+    expect(storage).toHaveBeenCalledTimes(1)
+
+    leave()
+    leave = work.opened(7)
+    await cleanUp(9)
+    expect(storage).toHaveBeenCalledTimes(2)
+
+    // Left in the middle, the work goes on, and then lets go of the file
+    const { closed, open } = gate()
+    engine.hold = closed
+    website.claim.mockReturnValueOnce(HELD)
+    work.saved(older(10))
+    await wait(1)
+    leave()
+    open()
+    await wait(0)
+    expect(work.getWork()).toMatchObject({ id: 7, made: true })
+    Request.last.answer(201)
+    await wait(0)
+    expectOver()
+    work.opened(7)
+    await cleanUp(11)
+    expect(storage).toHaveBeenCalledTimes(3)
+  })
+
+  it('is downloaded when someone else has replaced the file this page had', async () => {
+    website.claim.mockReturnValueOnce(HELD)
+    work.offer(fileOf())
+    await wait(0)
+    work.offer(undefined)
+    Request.last.answer(201)
+    await wait(0)
+    storage.mockImplementation(() => new Response(new Uint8Array(1000)))
+    await cleanUp(5)
+    expect(storage).toHaveBeenCalledTimes(1)
+  })
+
+  it('isn’t downloaded when the form still holds its file, which couldn’t be cleaned up here', async () => {
+    engine.exitCode = 1
+    const file = fileOf()
+    work.offer(file)
+    await wait(0)
+    expectOver()
+    work.saved(recordingOf(file))
+    await wait(5)
+    expect(website.claim).toHaveBeenCalledTimes(1)
+    expect(storage).not.toHaveBeenCalled()
+  })
+
+  it('gives way to a new file that replaces it', async () => {
+    engine.hold = gate().closed
+    download()
+    website.claim.mockReturnValueOnce(HELD)
+    work.saved(older(5))
+    await wait(1)
+    const next = fileOf()
+    work.offer(next)
+    await wait(1)
+    expect(work.getWork()).toBeUndefined()
+    website.claim.mockReturnValue(B)
+    work.saved(recordingOf(next))
+    work.offer(undefined)
+    await wait(0)
+    expect(leavings()).toEqual(['Its file was replaced'])
+    expect(work.getWork()).toMatchObject({ file: next, id: 7 })
+  })
+})
+
 describe('what’s left to the website from the start', () => {
   const nothingStarts = async () => {
     work.offer(fileOf())
@@ -802,31 +1077,15 @@ describe('what’s left to the website from the start', () => {
     expect(website.claim).not.toHaveBeenCalled()
     expectOver()
   }
-  const SAFARI = 'AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15'
 
-  it.each([
-    ['an iPhone', { userAgent: `Mozilla/5.0 (iPhone; CPU iPhone OS 26_0) ${SAFARI}` }],
-    ['an iPad', { userAgent: `Mozilla/5.0 (iPad; CPU OS 26_0) ${SAFARI}` }],
-    [
-      'an iPad that says it’s a Mac',
-      { userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${SAFARI}`, maxTouchPoints: 5 },
-    ],
-    ['a device with little memory', { deviceMemory: 2 }],
-  ])('%s', async (_, device) => {
-    browserIs(device)
+  it('a device with little memory', async () => {
+    browserIs({ deviceMemory: 2 })
     await nothingStarts()
   })
 
   it.each(['WebAssembly', 'Worker', 'crypto'])('a browser without %s', async (missing) => {
     vi.stubGlobal(missing, undefined)
     await nothingStarts()
-  })
-
-  it('but not a Mac, or a browser that doesn’t say how much memory there is', async () => {
-    browserIs({ userAgent: `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) ${SAFARI}` })
-    work.offer(fileOf())
-    await wait(0)
-    expect(work.getWork()).toBeDefined()
   })
 
   it.each([

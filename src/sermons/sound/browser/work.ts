@@ -8,6 +8,9 @@
 // whether one with these bytes has been saved, and then holds it (../handOver): it checks in every 10
 // seconds, sends its copy to storage, and asks that it be used.
 //
+// A save can also leave an older recording waiting, with a new trim, say. Its file isn't in the page,
+// so the work first holds the recording, by its number, and then downloads the original.
+//
 // Whatever goes wrong ends in one place (giveUp), and nobody is shown an error: the server then does
 // the work, and the form and its Save never notice.
 import type { SermonAudio } from '@/payload-types'
@@ -25,7 +28,8 @@ import {
   MOST_WHY,
   printOf,
 } from '../handOver'
-import { type Trim, trimOf } from '../inUse'
+import { storedFileURL } from '../../urls'
+import { soundKey, type Trim, trimOf } from '../inUse'
 import { RECIPE } from '../recipe'
 import { sameTrim, secondsLeft, type Seen } from '../status'
 
@@ -43,12 +47,19 @@ const STUCK = 36
 /** How long the server has to answer, in milliseconds, so one that hangs doesn't hold up the next */
 const ANSWER_WITHIN = 8_000
 const FINISH_WITHIN = 30_000
-/** How much of the progress is the making of the copy. The rest is sending it. */
+/** How far the progress is once the original is downloaded, if it has to be */
+const DOWNLOADED = 20
+/** And once the copy is made. The rest is sending it. */
 const MAKING = 90
+
+/** A saved recording */
+type Recording = Pick<SermonAudio, 'id' | 'url' | 'mimeType' | 'sound' | 'cleaning'> &
+  Parameters<typeof soundKey>[0]
 
 /** What the panel shows */
 export type Work = {
-  file: File
+  /** Nothing while it's being downloaded */
+  file?: File
   /** The recording this browser holds, once it does */
   id?: number
   /** From 0 to 100 */
@@ -58,9 +69,14 @@ export type Work = {
   secondsLeft?: number
 }
 
-type Job = {
+/** What a job is for: a file, or a saved recording whose file isn't in the page */
+type Source =
   /** As the form last had it: renaming it there makes another File of the same bytes */
-  file: File
+  | { file: File; recording?: undefined }
+  /** The file, once it's downloaded */
+  | { file?: File; recording: Recording }
+
+type Job = Source & {
   trim: Trim
   /** printOf the file, once it's worked out */
   print?: string
@@ -72,7 +88,7 @@ type Job = {
   ticksSinceCheckIn: number
   /** Ticks since anything moved */
   ticksStill: number
-  /** Whether the file could be read, and the work is really under way */
+  /** Whether the file could be read, or its download began, and the work is really under way */
   begun: boolean
   progress: number
   /** Where the making, and then the sending, were first seen */
@@ -100,6 +116,10 @@ let lastOffered: File | undefined
 const over = new WeakSet<File>()
 /** The file of each recording held here, and the trim it last had, for a new trim */
 const known = new Map<SermonAudio['id'], { file: File; trim: Trim }>()
+/** Those of them that were downloaded: they're in memory, so they go once their page is left */
+const downloaded = new WeakSet<File>()
+/** The recordings whose pages are open */
+const open = new Set<SermonAudio['id']>()
 
 let shown: Work | undefined
 const listeners = new Set<() => void>()
@@ -125,19 +145,27 @@ export function subscribe(listener: () => void): () => void {
 /** The work under way in this page, if any */
 export const getWork = (): Work | undefined => shown
 
+/** Forgets the downloaded files that neither an open page nor the job needs */
+function forgetDownloads() {
+  for (const [id, { file }] of known) {
+    if (downloaded.has(file) && !open.has(id) && job?.file !== file) known.delete(id)
+  }
+}
+/** The page of a recording is open, until what this returns is called */
+export function opened(id: SermonAudio['id']): () => void {
+  open.add(id)
+  return () => {
+    open.delete(id)
+    forgetDownloads()
+  }
+}
+
 /** Whether two files are the same but for their names */
 export const sameFile = (a: File, b: File) =>
   a.size === b.size && a.lastModified === b.lastModified && a.type === b.type
 
-/** An iPhone or iPad. An iPad says it's a Mac, but no Mac has a touch screen. */
-const isAppleMobile = ({ userAgent, maxTouchPoints }: Navigator) =>
-  /iP(hone|ad|od)/.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)
-
 /** Whether this browser takes the work on. If not, the server does it, as it would anyway. */
 const isAble = () =>
-  // The work starts before Save, and a tab that runs out of memory takes the unsaved form with it.
-  // Nobody has tried that on one yet: once someone has, taking this line out turns it on.
-  !isAppleMobile(navigator) &&
   typeof WebAssembly === 'object' &&
   typeof Worker === 'function' &&
   Boolean(globalThis.crypto?.subtle) &&
@@ -192,6 +220,7 @@ function end(mine: Job, why: unknown) {
   job = undefined
   if (mine.claim && !mine.finishing) sayLeaving(mine.claim, why)
   mine.stop.abort(why)
+  forgetDownloads()
   show()
 }
 
@@ -201,9 +230,9 @@ function end(mine: Job, why: unknown) {
  */
 function letGo(mine: Job, why: unknown, trim: Trim = {}) {
   if (mine !== job) return
-  over.add(mine.file)
+  if (mine.file) over.add(mine.file)
   end(mine, why)
-  if (offered && !over.has(offered)) start(offered, trim)
+  if (offered && !over.has(offered)) start({ file: offered }, trim)
 }
 
 /** Something went wrong, or took too long: the server does the work. One line for the curious. */
@@ -212,20 +241,29 @@ function giveUp(mine: Job, why: unknown) {
   letGo(mine, why)
 }
 
-/** Asks for the recording with this file's bytes, if it has been saved */
+/** Which recording a job asks for: the one saved with its file's bytes, or the one it's for */
+async function wantedBy(mine: Job): Promise<ClaimSent> {
+  const { recording } = mine
+  if (recording) return { id: recording.id, sound: soundKey(recording) }
+  const { file, trim } = mine
+  mine.print ??= await printOf(file.size, (from, to) => file.slice(from, to).arrayBuffer())
+  return { recipe: RECIPE, size: file.size, print: mine.print, trim }
+}
+
+/** Asks for the job's recording, if it has been saved */
 async function askForClaim(mine: Job) {
   if (mine.asking) return
   mine.asking = true
   try {
-    const { file, trim } = mine
-    mine.print ??= await printOf(file.size, (from, to) => file.slice(from, to).arrayBuffer())
+    const { trim } = mine
+    const sent = await wantedBy(mine)
     if (mine !== job) return
-    const sent = { recipe: RECIPE, size: file.size, print: mine.print, trim }
     const answer = await ask('claim', sent)
     if (!answer?.claim) return
-    if (mine !== job) return sayLeaving(answer, 'It was no longer wanted')
+    // Or it's for a trim that was changed again meanwhile, during a download
+    if (mine !== job || mine.trim !== trim) return sayLeaving(answer, 'It was no longer wanted')
     mine.claim = answer
-    known.set(answer.id, { file: mine.file, trim })
+    if (mine.file) known.set(answer.id, { file: mine.file, trim })
     mine.wake?.()
     show()
   } catch (err) {
@@ -242,7 +280,8 @@ async function checkIn(mine: Job, { id, claim }: Claimed) {
   const waveform = mine.waveformSaved ? undefined : mine.waveform
   try {
     const answer = await ask('checkIn', { id, claim, progress, waveform })
-    if (!answer) return
+    // Or it's about a claim that a new trim has ended meanwhile, during a download
+    if (!answer || mine.claim?.claim !== claim) return
     if (waveform) mine.waveformSaved = true
     if (answer.held) return
     // Changed by another save, or taken over while this browser was quiet: there's nothing to leave
@@ -304,12 +343,56 @@ async function awake<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
+/** It got further, so it isn't stuck, and it's really under way */
+function moved(mine: Job) {
+  mine.ticksStill = 0
+  if (mine.begun) return
+  mine.begun = true
+  show()
+}
+
 function report(mine: Job, progress: number) {
   if (mine !== job) return
   mine.first ??= { at: Date.now(), progress }
   if (progress === mine.progress) return
   mine.progress = progress
   show()
+}
+
+/**
+ * The file a job is for: the recording's original is downloaded if this page doesn't have it. The
+ * player has asked storage for parts of that already, but not as a script must to be let read an
+ * answer from another address. A browser may keep such an answer and give it to a script too, which
+ * then can't read it, so this goes past anything the browser keeps.
+ */
+async function fileOf(mine: Job): Promise<File> {
+  if (!mine.recording) return mine.file
+  const { id, url, filename, filesize, mimeType } = mine.recording
+  const from = storedFileURL(url)
+  if (!from || !filename || !filesize) throw new Error('The recording has no file')
+  const { signal } = mine.stop
+  const res = await fetch(from, { cache: 'no-store', signal })
+  if (!res.ok || !res.body) throw new Error(`The recording’s download answered ${res.status}`)
+  let loaded = 0
+  const counted = new TransformStream<Uint8Array, Uint8Array>({
+    transform: (piece, on) => {
+      loaded += piece.length
+      moved(mine)
+      report(mine, Math.min(DOWNLOADED, Math.floor((DOWNLOADED * loaded) / filesize)))
+      on.enqueue(piece)
+    },
+  })
+  const whole = await new Response(res.body.pipeThrough(counted)).blob()
+  if (whole.size !== filesize) throw new Error('The recording’s download was cut short')
+  signal.throwIfAborted()
+  const file = new File([whole], filename, { type: mimeType ?? undefined })
+  downloaded.add(file)
+  mine.file = file
+  // The trim may have changed meanwhile (saved)
+  known.set(id, { file, trim: mine.trim })
+  // Making the copy goes at a pace of its own
+  mine.first = undefined
+  return file
 }
 
 /** Sends the copy to storage, trying again until it gets any answer that isn't trouble there */
@@ -353,20 +436,20 @@ async function run(mine: Job) {
     window.addEventListener('pagehide', leaveWithPage, { signal })
     void askForClaim(mine)
 
+    // Someone else may have it already, and then there's no use downloading it
+    while (mine.recording && !mine.claim) await nextTick(mine)
     const make = async () => {
+      const file = await fileOf(mine)
+      const before = mine.progress
       const { makeCopyHere } = await import('./ffmpeg')
-      return makeCopyHere(mine.file, mine.trim, {
+      return makeCopyHere(file, mine.trim, {
         signal,
-        onMoved: () => {
-          mine.ticksStill = 0
-          if (mine.begun) return
-          mine.begun = true
-          show()
-        },
+        onMoved: () => moved(mine),
         onWaveform: (waveform) => {
           mine.waveform = waveform
         },
-        onProgress: (percent) => report(mine, Math.round((percent * MAKING) / 100)),
+        onProgress: (percent) =>
+          report(mine, Math.round(before + (percent * (MAKING - before)) / 100)),
       })
     }
     const { made, copy } = await awake(() => orEnd(mine, make()))
@@ -394,7 +477,7 @@ async function run(mine: Job) {
 }
 
 /** `asksLeft` when it's for a recording that's saved already */
-function start(file: File, trim: Trim, asksLeft?: number) {
+function start(source: Source, trim: Trim, asksLeft?: number) {
   if (!isAble()) return
   const stop = new AbortController()
   const ended = new Promise<never>((_, reject) => {
@@ -402,7 +485,7 @@ function start(file: File, trim: Trim, asksLeft?: number) {
   })
   ended.catch(() => undefined)
   job = {
-    file,
+    ...source,
     trim,
     asking: false,
     asksLeft,
@@ -433,7 +516,7 @@ export function offer(file: File | undefined): void {
   if (before && before.name !== file.name && sameFile(before, file) && over.has(before)) {
     over.add(file)
   }
-  if (job && sameFile(job.file, file)) {
+  if (job?.file && sameFile(job.file, file)) {
     job.file = file
     if (!job.claim) job.asksLeft = undefined
     return
@@ -441,29 +524,46 @@ export function offer(file: File | undefined): void {
   // A recording that's held is finished first, and this one then starts, if it's still here
   if (job?.claim || over.has(file)) return
   if (job) end(job, 'Another file was chosen')
-  start(file, {})
+  start({ file }, {})
 }
 
 /**
- * The panel's recording was saved. If that replaced the file being worked on, the work moves on to
- * the new one, which the form still holds. If it gave the recording a new trim, and its file is
- * still in this page, the work starts again from that file. Otherwise nothing starts here: the
- * server cleans up a recording whose file is gone.
+ * The panel's recording was saved. If its new file is the one being worked on, the work asks for it
+ * at once. If a new file replaced that one, the work moves on to the new one, which the form still
+ * holds. If the recording has a new trim, the work starts again from the file it has. And if the save
+ * left it waiting and its file isn't in the page, the work downloads that. Only a save starts
+ * anything: a recording that's opened while it waits is the server's.
  */
-export function saved(
-  recording: Pick<SermonAudio, 'id' | 'filesize' | 'duration' | 'sound' | 'cleaning'>,
-): void {
-  const before = known.get(recording.id)
+export function saved(recording: Recording): void {
+  const { id, filesize } = recording
   const trim = trimOf(recording.sound, recording.duration)
-  if (!before || before.file.size !== recording.filesize || sameTrim(before.trim, trim)) {
-    if (job && !job.claim) void askForClaim(job)
-    else if (job?.claim?.id === recording.id && job.file.size !== recording.filesize) {
-      letGo(job, 'Its file was replaced', trim)
-    }
+  const due = Boolean(recording.cleaning?.due)
+  const newTrim = 'The recording has a new start or end'
+  const here = known.get(id)
+  if (here && here.file.size === filesize && !sameTrim(here.trim, trim)) {
+    here.trim = trim
+    if (job && !(job.file && sameFile(job.file, here.file))) return
+    if (job) end(job, newTrim)
+    if (due) start({ file: here.file }, trim, LAST_ASKS)
     return
   }
-  before.trim = trim
-  if (job && !sameFile(job.file, before.file)) return
-  if (job) end(job, 'The recording has a new start or end')
-  if (recording.cleaning?.due) start(before.file, trim, LAST_ASKS)
+  const downloading = job?.recording?.id === id && job.recording.filesize === filesize && !job.file
+  if (job?.recording && downloading && !sameTrim(job.trim, trim)) {
+    if (!due) return end(job, newTrim)
+    // The file on its way is still the right one. The save ended the claim, so it asks for another.
+    job.recording = recording
+    job.trim = trim
+    job.claim = undefined
+    job.asksLeft = LAST_ASKS
+    show()
+  }
+  if (!job) {
+    const has = (file: File | undefined) => file?.size === filesize
+    // One that the form still holds was tried here already
+    if (due && !has(here?.file) && !has(offered)) start({ recording }, trim, LAST_ASKS)
+  } else if (!job.claim) {
+    void askForClaim(job)
+  } else if (job.claim.id === id && !downloading && job.file?.size !== filesize) {
+    letGo(job, 'Its file was replaced', trim)
+  }
 }

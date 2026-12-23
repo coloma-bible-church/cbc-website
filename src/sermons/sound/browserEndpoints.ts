@@ -28,9 +28,10 @@ import {
   MOST_WHY,
   printOf,
 } from './handOver'
-import { originalKey, type Trim, trimOf } from './inUse'
+import { originalKey, soundKey, type Trim, trimOf } from './inUse'
 import { RECIPE } from './recipe'
-import { isCleanedFile, recordingStore, removeCleanedFile } from './store'
+import { sameTrim } from './status'
+import { isCleanedFile, recordingStore, type RecordingStore, removeCleanedFile } from './store'
 
 /** The most a body may be, in bytes: the largest, a finish with its picture, is under 3,000 */
 const MOST_SENT = 20_000
@@ -62,11 +63,13 @@ const isLoudness = (value: unknown): value is number => between(value, -200, 200
 const isClaimed = ({ id, claim }: Fields) => whole(id, 1, MOST_ID) && isCleanedFile(claim)
 
 const isClaimSent = (sent: Fields): sent is ClaimSent =>
-  whole(sent.recipe) &&
-  whole(sent.size, 1) &&
-  typeof sent.print === 'string' &&
-  /^[0-9a-f]{64}$/.test(sent.print) &&
-  isTrim(sent.trim)
+  sent.id !== undefined
+    ? whole(sent.id, 1, MOST_ID) && typeof sent.sound === 'string'
+    : whole(sent.recipe) &&
+      whole(sent.size, 1) &&
+      typeof sent.print === 'string' &&
+      /^[0-9a-f]{64}$/.test(sent.print) &&
+      isTrim(sent.trim)
 
 const isCheckInSent = (sent: Fields): sent is CheckInSent =>
   isClaimed(sent) &&
@@ -118,15 +121,28 @@ const post = <Sent extends object, Answer extends object>(
 const about = (req: PayloadRequest, recording: number) => ({ recording, user: req.user?.id })
 
 /**
+ * Whether a recording has what the browser would make its copy from: the file and the trim, and the
+ * same recipe. A page opened before a deploy may have another, and its copy wouldn't be the server's.
+ */
+async function isAskedFor(
+  { part }: Pick<RecordingStore, 'part'>,
+  found: SermonAudio,
+  sent: ClaimSent,
+): Promise<boolean> {
+  if (sent.id !== undefined) return soundKey(found) === sent.sound
+  const { recipe, size, print, trim } = sent
+  if (recipe !== RECIPE || !sameTrim(trimOf(found.sound, found.duration), trim)) return false
+  return (await printOf(size, (from, to) => part(originalKey(found), from, to))) === print
+}
+
+/**
  * Gives a browser a recording that's waiting to be cleaned up, saved with the file and the trim it
- * has. It goes by the file's bytes, since the browser may never be told the recording's number: a
- * sermon's drawer closes once it's saved.
+ * has. It goes by the file's bytes where the browser has the file, since it may never be told the
+ * recording's number: a sermon's drawer closes once it's saved. A page that has the recording open
+ * without its file asks by number, and downloads the file once it holds the recording.
  */
 const claim = post(CLEAN_UP_PATHS.claim, isClaimSent, async (req, sent): Promise<ClaimAnswer> => {
   const { payload } = req
-  const { recipe, size, print, trim } = sent
-  // A page opened before a deploy, whose copy would be another than the server's
-  if (recipe !== RECIPE) return {}
   const store = recordingStore(payload)
   const due: Where = { 'cleaning.due': { equals: true } }
   const { docs } = await payload.find({
@@ -136,7 +152,7 @@ const claim = post(CLEAN_UP_PATHS.claim, isClaimSent, async (req, sent): Promise
         due,
         passed('cleaning.runningUntil'),
         { filename: { exists: true } },
-        { filesize: { equals: size } },
+        sent.id !== undefined ? { id: { equals: sent.id } } : { filesize: { equals: sent.size } },
       ],
     },
     sort: '-updatedAt',
@@ -145,11 +161,8 @@ const claim = post(CLEAN_UP_PATHS.claim, isClaimSent, async (req, sent): Promise
     pagination: false,
   })
   for (const found of docs) {
-    const { start, end } = trimOf(found.sound, found.duration)
     // The finished copy's length is checked against the recording's
-    if (!found.duration || start !== trim.start || end !== trim.end) continue
-    const stored = await printOf(size, (from, to) => store.part(originalKey(found), from, to))
-    if (stored !== print) continue
+    if (!found.duration || !(await isAskedFor(store, found, sent))) continue
     const claimed = await claimRecording(payload, found, {
       lasts: BROWSER_CLAIM,
       // Not if a save changed it meanwhile

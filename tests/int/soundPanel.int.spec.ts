@@ -50,6 +50,8 @@ const here = vi.hoisted(() => ({
   work: undefined as Record<string, unknown> | undefined,
   changed: () => {},
   offer: vi.fn(),
+  opened: vi.fn(),
+  closed: vi.fn(),
   saved: vi.fn(),
 }))
 vi.mock('@/sermons/sound/browser/work', async (importOriginal) => ({
@@ -60,6 +62,10 @@ vi.mock('@/sermons/sound/browser/work', async (importOriginal) => ({
     return () => {}
   },
   offer: here.offer,
+  opened: (id: number) => {
+    here.opened(id)
+    return () => here.closed(id)
+  },
   saved: here.saved,
 }))
 
@@ -128,8 +134,7 @@ beforeEach(() => {
   editor.file = undefined
   editor.dispatch = () => {}
   here.work = undefined
-  here.offer.mockClear()
-  here.saved.mockClear()
+  for (const told of [here.offer, here.opened, here.closed, here.saved]) told.mockClear()
 })
 afterEach(() => {
   cleanup()
@@ -610,6 +615,16 @@ describe('cleaning up in this browser', () => {
     expect(progressBar()).toBeNull()
   })
 
+  it('says the same while this browser downloads the file of an older recording', () => {
+    open(waiting({ cleaned: made() }))
+    now({ id: 7, progress: 10, secondsLeft: 200 })
+    expect(statuses()[0]).toBe(
+      'Being cleaned up on this device. It usually takes a few minutes. You can close this page: the website will finish it. The website plays the last copy until it’s done.',
+    )
+    expect(progressBar()!.getAttribute('value')).toBe('10')
+    expect(screen.getByText('10% · About 4 minutes left')).toBeTruthy()
+  })
+
   it('says so in a sermon’s drawer too, which has the recording’s id as text', () => {
     editor.id = '7'
     open(waiting())
@@ -705,8 +720,23 @@ describe('cleaning up in this browser', () => {
   it('is told of a new recording’s save before the page moves on', () => {
     editor.id = undefined
     const { rerender } = open(null)
+    expect(here.opened).not.toHaveBeenCalled()
     editor.saved = waiting()
     rerender(draw())
     expect(here.saved.mock.calls).toEqual([[editor.saved]])
+  })
+
+  it('is told which recording’s page is open, from first to last', () => {
+    const { rerender, unmount } = open(waiting())
+    editor.saved = waiting({ sound: { startAt: 5 } })
+    rerender(draw())
+    expect(here.opened.mock.calls).toEqual([[7]])
+    expect(here.closed).not.toHaveBeenCalled()
+    editor.saved = waiting({ id: 8 })
+    rerender(draw())
+    expect(here.closed.mock.calls).toEqual([[7]])
+    expect(here.opened.mock.lastCall).toEqual([8])
+    unmount()
+    expect(here.closed.mock.lastCall).toEqual([8])
   })
 })
