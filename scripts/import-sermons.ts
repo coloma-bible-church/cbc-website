@@ -2,11 +2,11 @@
  * Imports the old Church Plant Media sermon archive: copies the recordings into the site's audio
  * storage, then creates the speakers, series, recordings and sermons in Payload. Safe to run
  * again: sermons are matched by their old id, speakers by name, series by title and recordings by
- * file name, and sermons imported before are left as editors have them unless --overwrite is
- * passed. The one exception: a sermon the import created without its recording, e.g. because its
- * copy failed, gets it once it's in storage, unless an editor has an unpublished draft of it (then
- * the import warns, and leaves it to them). Each run lists the sermons it gave a recording. New
- * sermons are published when the old site published them, and drafts otherwise.
+ * file name, and sermons imported before are left as editors have them. The one exception: a
+ * sermon the import created without its recording, e.g. because its copy failed, gets it once
+ * it's in storage, unless an editor has an unpublished draft of it (then the import warns, and
+ * leaves it to them). Each run lists the sermons it gave a recording. New sermons are published
+ * when the old site published them, and drafts otherwise.
  *
  * Taking a recording off an imported sermon on purpose is safe: the import only gives a sermon a
  * recording when none of its versions has had one, so it doesn't put it back, and a recording
@@ -17,12 +17,11 @@
  * can't say, e.g. after Payload pruned old ones) until AUDIO_OVERRIDES[<its old id>] = null in
  * src/sermons/importMapping.ts settles it.
  *
- * That holds on MongoDB, which the site ran on until 2026-11-03. SQLite clears a recording deleted under Sermon
- * audio from every version that had it, so there the import only links a missing recording to a
- * sermon nobody has saved, unpublished or otherwise changed since it was created (and warns about
- * the rest), and a recording deleted while such a sermon still had it comes back on the next run
- * (see audioHistory). The admin turns that delete away, so it happens only outside it, e.g. straight
- * from the database.
+ * Deleting a recording under Sermon audio clears it from every version that had it, so the import
+ * only links a missing recording to a sermon nobody has saved, unpublished or otherwise changed
+ * since it was created (and warns about the rest), and a recording deleted while such a sermon
+ * still had it comes back on the next run (see audioHistory). The admin turns that delete away,
+ * so it happens only outside it, e.g. straight from the database.
  *
  * Deleting an imported sermon: add its old id to SKIP_LEGACY_IDS in src/sermons/importMapping.ts
  * before the next run, or that run creates it again. Each run lists the sermons it created, so
@@ -54,12 +53,8 @@
  *   --skip-audio-copy       Don't copy recordings into storage.
  *   --durations-from-local  Read recording lengths only from the local archive, never by
  *                           downloading. Recordings with no local copy are left without one.
- *   --overwrite             Put the old site's values back over sermons imported before, editors'
- *                           changes and unpublished drafts included. Never publishes or
- *                           unpublishes one. Never for the site itself, where speakers, dates and
- *                           recordings have been corrected since (scripts/run-on-site.sh refuses).
  *   --delay MS              Pause between database writes (default 250), to leave room for the
- *                           website. Busy responses are retried anyway.
+ *                           website.
  *
  * The warnings point out what the old site leaves unclear. Settle them by editing AUDIO_OVERRIDES,
  * SERVICE_OVERRIDES, SERIES_RENAMES and SKIP_LEGACY_IDS in src/sermons/importMapping.ts.
@@ -92,8 +87,6 @@ import {
   existingSermonWrite,
   idRanges,
   importContext,
-  isThrottled,
-  keepsDeletedIds,
   newSermon,
   outlineToLexical,
   planAudioDocs,
@@ -132,7 +125,6 @@ const OLD_SITE = 'https://cpmfiles1.com/colomabible.org/'
 const CACHE_CONTROL = 'public, max-age=31536000, immutable'
 const COPY_CONCURRENCY = 6
 const DURATION_CONCURRENCY = 4
-const MAX_ATTEMPTS = 8
 
 const { values: args } = parseArgs({
   args: process.argv.slice(2),
@@ -146,7 +138,6 @@ const { values: args } = parseArgs({
     limit: { type: 'string' },
     'skip-audio-copy': { type: 'boolean', default: false },
     'durations-from-local': { type: 'boolean', default: false },
-    overwrite: { type: 'boolean', default: false },
     delay: { type: 'string', default: '250' },
   },
 })
@@ -175,27 +166,6 @@ async function eachLimit<T>(items: T[], concurrency: number, fn: (item: T) => Pr
   }
   await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker))
 }
-
-const backoff = (attempt: number) => Math.min(30_000, 500 * 2 ** attempt)
-
-/** Runs a database call, waiting and retrying while Cosmos DB is too busy for it */
-async function retrying<T>(fn: (attempt: number) => Promise<T>): Promise<T> {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await fn(attempt)
-    } catch (err) {
-      if (!isThrottled(err) || attempt >= MAX_ATTEMPTS) throw err
-      await sleep(backoff(attempt))
-    }
-  }
-}
-
-/**
- * Creates a document, retrying while Cosmos DB is busy. An attempt that timed out may have saved
- * it after all, so later attempts look for it first.
- */
-const createOnce = <T>(find: () => Promise<T | undefined>, create: () => Promise<T>) =>
-  retrying(async (attempt) => (attempt > 1 ? await find() : undefined) ?? (await create()))
 
 /** Where DATABASE_URL points, without credentials */
 function databaseName(url = '') {
@@ -558,15 +528,7 @@ async function run() {
     series: { created: 0, existing: 0 },
     audio: { created: 0, completed: 0, existing: 0, noLength: 0, oldIds: 0 },
     oldSiteRecords: { created: 0, updated: 0, unchanged: 0, failed: 0 },
-    sermons: {
-      created: 0,
-      updated: 0,
-      repaired: 0,
-      linked: 0,
-      unchanged: 0,
-      skipped: 0,
-      failed: 0,
-    },
+    sermons: { created: 0, repaired: 0, linked: 0, skipped: 0, failed: 0 },
   }
 
   const sermonSelect = {
@@ -583,31 +545,25 @@ async function run() {
     slug: true,
     _status: true,
   } as const
-  const existingSermons = (
-    await retrying(() =>
-      payload.find({
-        collection: 'sermons',
-        depth: 0,
-        pagination: false,
-        select: sermonSelect,
-        overrideAccess: true,
-      }),
-    )
-  ).docs
+  const { docs: existingSermons } = await payload.find({
+    collection: 'sermons',
+    depth: 0,
+    pagination: false,
+    select: sermonSelect,
+    overrideAccess: true,
+  })
   const byLegacyId = new Map(
     existingSermons.filter((d) => d.legacyId != null).map((d) => [d.legacyId!, d]),
   )
   // Each sermon's latest version, which is what the admin lists and edits
-  const latestVersions = await retrying(() =>
-    payload.find({
-      collection: 'sermons',
-      draft: true,
-      depth: 0,
-      pagination: false,
-      select: VERSION_SELECT,
-      overrideAccess: true,
-    }),
-  )
+  const latestVersions = await payload.find({
+    collection: 'sermons',
+    draft: true,
+    depth: 0,
+    pagination: false,
+    select: VERSION_SELECT,
+    overrideAccess: true,
+  })
   const latestById = new Map(latestVersions.docs.map((d) => [String(d.id), d]))
   const slugs = planSlugs(plan.sermons, {
     imported: new Map([...byLegacyId].map(([id, d]) => [id, d.slug])),
@@ -624,44 +580,39 @@ async function run() {
     )
   }
   // Only these get the speakers and series made below, so a re-run adds no empty ones
-  const toWrite = args.overwrite ? sermons : sermons.filter((s) => !byLegacyId.has(s.legacyId))
+  const toWrite = sermons.filter((s) => !byLegacyId.has(s.legacyId))
 
   // The recordings that have documents, by file name
-  const audioDocs = await retrying(() =>
-    payload.find({
-      collection: 'sermon-audio',
-      depth: 0,
-      pagination: false,
-      select: { filename: true, filesize: true, duration: true, legacyId: true },
-      overrideAccess: true,
-    }),
-  )
+  const audioDocs = await payload.find({
+    collection: 'sermon-audio',
+    depth: 0,
+    pagination: false,
+    select: { filename: true, filesize: true, duration: true, legacyId: true },
+    overrideAccess: true,
+  })
   const audioByName = new Map(audioDocs.docs.map((doc) => [doc.filename ?? '', doc]))
 
   // What each sermon does with its recording. One imported before that's missing it gets it only
   // when none of its versions has had one, so those sermons' versions are read first.
   const latestOf = (doc?: { id: number }) => doc && latestById.get(String(doc.id))
-  const db = { keepsDeletedIds: keepsDeletedIds(payload.db.name) }
   const withoutAudio = sermons.flatMap((s) => {
     const existing = byLegacyId.get(s.legacyId)
-    if (!s.audio || !existing || args.overwrite) return []
+    if (!s.audio || !existing) return []
     return audioMissing(existing, latestOf(existing)) ? [existing] : []
   })
   const histories = new Map<number, AudioHistory>()
   for (let i = 0; i < withoutAudio.length; i += 100) {
     const chunk = withoutAudio.slice(i, i + 100)
-    const { docs: versions } = await retrying(() =>
-      payload.findVersions({
-        collection: 'sermons',
-        where: { parent: { in: chunk.map((doc) => doc.id) } },
-        depth: 0,
-        pagination: false,
-        overrideAccess: true,
-      }),
-    )
+    const { docs: versions } = await payload.findVersions({
+      collection: 'sermons',
+      where: { parent: { in: chunk.map((doc) => doc.id) } },
+      depth: 0,
+      pagination: false,
+      overrideAccess: true,
+    })
     for (const doc of chunk) {
       const own = versions.filter((v) => String(v.parent) === String(doc.id))
-      histories.set(doc.legacyId!, audioHistory(own, maxVersions, db))
+      histories.set(doc.legacyId!, audioHistory(own, maxVersions))
     }
   }
   const uses = new Map<number, AudioUse>()
@@ -671,7 +622,6 @@ async function run() {
     const use = audioUse(existing, latestOf(existing), {
       docId: audioByName.get(s.audio)?.id,
       history: histories.get(s.legacyId),
-      overwrite: args.overwrite,
     })
     uses.set(s.legacyId, use)
   }
@@ -684,39 +634,24 @@ async function run() {
   // Speakers, matched by name
   const speakerKey = (name: string) => cleanText(name).toLowerCase()
   const speakerIds = new Map<string, Sermon['speaker']>()
-  const speakerDocs = await retrying(() =>
-    payload.find({
-      collection: 'speakers',
-      depth: 0,
-      pagination: false,
-      select: { name: true },
-      overrideAccess: true,
-    }),
-  )
+  const speakerDocs = await payload.find({
+    collection: 'speakers',
+    depth: 0,
+    pagination: false,
+    select: { name: true },
+    overrideAccess: true,
+  })
   for (const doc of speakerDocs.docs) speakerIds.set(speakerKey(doc.name), doc.id)
   for (const name of new Set(toWrite.flatMap((s) => s.speaker ?? []))) {
     if (speakerIds.has(speakerKey(name))) {
       stats.speakers.existing++
       continue
     }
-    const doc = await createOnce(
-      async () =>
-        (
-          await payload.find({
-            collection: 'speakers',
-            where: { name: { equals: name } },
-            depth: 0,
-            limit: 1,
-            overrideAccess: true,
-          })
-        ).docs[0],
-      () =>
-        payload.create({
-          collection: 'speakers',
-          data: { name, slug: kebab(name) },
-          ...asImport(),
-        }),
-    )
+    const doc = await payload.create({
+      collection: 'speakers',
+      data: { name, slug: kebab(name) },
+      ...asImport(),
+    })
     speakerIds.set(speakerKey(name), doc.id)
     stats.speakers.created++
     await sleep(delay)
@@ -724,39 +659,24 @@ async function run() {
 
   // Series, matched by title the same way the import merges them
   const seriesIds = new Map<string, Sermon['series']>()
-  const seriesDocs = await retrying(() =>
-    payload.find({
-      collection: 'series',
-      depth: 0,
-      pagination: false,
-      select: { title: true },
-      overrideAccess: true,
-    }),
-  )
+  const seriesDocs = await payload.find({
+    collection: 'series',
+    depth: 0,
+    pagination: false,
+    select: { title: true },
+    overrideAccess: true,
+  })
   for (const doc of seriesDocs.docs) seriesIds.set(seriesKey(doc.title), doc.id)
   for (const title of new Set(toWrite.flatMap((s) => s.series ?? []))) {
     if (seriesIds.has(seriesKey(title))) {
       stats.series.existing++
       continue
     }
-    const doc = await createOnce(
-      async () =>
-        (
-          await payload.find({
-            collection: 'series',
-            where: { title: { equals: title } },
-            depth: 0,
-            limit: 1,
-            overrideAccess: true,
-          })
-        ).docs[0],
-      () =>
-        payload.create({
-          collection: 'series',
-          data: { title, slug: kebab(title) },
-          ...asImport(),
-        }),
-    )
+    const doc = await payload.create({
+      collection: 'series',
+      data: { title, slug: kebab(title) },
+      ...asImport(),
+    })
     seriesIds.set(seriesKey(title), doc.id)
     stats.series.created++
     await sleep(delay)
@@ -764,17 +684,6 @@ async function run() {
 
   // Recordings. The files are already in storage, so the documents are written directly: an upload
   // through Payload would need the file itself.
-  const findAudioDoc = async (fileName: string) =>
-    (
-      await payload.find({
-        collection: 'sermon-audio',
-        where: { filename: { equals: fileName } },
-        depth: 0,
-        limit: 1,
-        select: { filename: true, filesize: true, duration: true },
-        overrideAccess: true,
-      })
-    ).docs[0]
   const { ids: audioIds, todo } = planAudioDocs(toCopy, audioByName, copyFailed)
   stats.audio.existing = toCopy.filter(
     (r) => audioByName.has(r.fileName) && !todo.includes(r),
@@ -818,35 +727,29 @@ async function run() {
     if (duration === null) stats.audio.noLength++
     if (doc) {
       if (duration === doc.duration && filesize === doc.filesize) continue
-      await retrying(() =>
-        payload.db.updateOne({
-          collection: 'sermon-audio',
-          id: doc.id,
-          data: { duration, filesize },
-        }),
-      )
+      await payload.db.updateOne({
+        collection: 'sermon-audio',
+        id: doc.id,
+        data: { duration, filesize },
+      })
       stats.audio.completed++
     } else {
       const now = new Date().toISOString()
-      const created = await createOnce(
-        () => findAudioDoc(r.fileName),
-        () =>
-          payload.db.create({
-            collection: 'sermon-audio',
-            data: {
-              filename: r.fileName,
-              mimeType: r.mimeType,
-              filesize: filesize ?? null,
-              duration,
-              legacyId: oldFiles.get(r.fileName) ?? null,
-              // What its address is made from, which the field's hook gives a recording saved
-              // through Payload (recordingPublicId)
-              publicId: globalThis.crypto.randomUUID(),
-              createdAt: now,
-              updatedAt: now,
-            },
-          }),
-      )
+      const created = await payload.db.create({
+        collection: 'sermon-audio',
+        data: {
+          filename: r.fileName,
+          mimeType: r.mimeType,
+          filesize: filesize ?? null,
+          duration,
+          legacyId: oldFiles.get(r.fileName) ?? null,
+          // What its address is made from, which the field's hook gives a recording saved
+          // through Payload (recordingPublicId)
+          publicId: globalThis.crypto.randomUUID(),
+          createdAt: now,
+          updatedAt: now,
+        },
+      })
       audioIds.set(r.fileName, created.id as number)
       stats.audio.created++
     }
@@ -857,81 +760,43 @@ async function run() {
   for (const doc of keepOldSite ? audioDocs.docs : []) {
     const legacyId = oldFiles.get(doc.filename ?? '')
     if (legacyId === undefined || doc.legacyId === legacyId) continue
-    await retrying(() =>
-      payload.db.updateOne({ collection: 'sermon-audio', id: doc.id, data: { legacyId } }),
-    )
+    await payload.db.updateOne({ collection: 'sermon-audio', id: doc.id, data: { legacyId } })
     stats.audio.oldIds++
     await sleep(delay)
   }
 
   // Sermons
-  const findByLegacyId = async (legacyId: number) =>
-    (
-      await payload.find({
-        collection: 'sermons',
-        where: { legacyId: { equals: legacyId } },
-        depth: 0,
-        limit: 1,
-        select: sermonSelect,
-        overrideAccess: true,
-      })
-    ).docs[0]
-  const findLatestVersion = async (id: number) =>
-    (
-      await payload.find({
-        collection: 'sermons',
-        draft: true,
-        where: { id: { equals: id } },
-        depth: 0,
-        limit: 1,
-        select: VERSION_SELECT,
-        overrideAccess: true,
-      })
-    ).docs[0]
-
   type Result = keyof typeof stats.sermons
   // Sermons imported before that this run gives a recording, or the version they were missing
   const linkedIds: number[] = []
   const versionSavedIds = new Set<number>()
   async function importSermon(s: PlannedSermon, d: SermonData): Promise<Result> {
-    const imported = byLegacyId.has(d.legacyId)
-    return retrying(async (attempt): Promise<Result> => {
-      // After a failed attempt the sermon may exist without its version: Cosmos DB has no
-      // transactions here. Look again, and finish it with an update.
-      const existing = attempt === 1 ? byLegacyId.get(d.legacyId) : await findByLegacyId(d.legacyId)
-      if (!existing) {
-        const slug = slugs.get(s.legacyId)!
-        const doc = await payload.create({
-          collection: 'sermons',
-          data: newSermon(d, slug, s.published),
-          ...asImport(),
-        })
-        if (doc.slug !== slug) warn('slug', `got slug ${doc.slug}, expected ${slug}`, d.legacyId)
-        return 'created'
-      }
-
-      const latest =
-        attempt === 1 ? latestById.get(String(existing.id)) : await findLatestVersion(existing.id)
-      const history = histories.get(d.legacyId)
-      const write = existingSermonWrite(existing, latest, d, args.overwrite, history)
-      if (write.action === 'none') {
-        if (!imported) return 'created'
-        return args.overwrite ? 'unchanged' : 'skipped'
-      }
-      // A save writes a new latest version from what's sent, with the sermon's status; linking a
-      // recording sends only that, and Payload keeps the rest of the latest version
-      await payload.update({
+    const existing = byLegacyId.get(d.legacyId)
+    if (!existing) {
+      const slug = slugs.get(s.legacyId)!
+      const doc = await payload.create({
         collection: 'sermons',
-        id: existing.id,
-        data: write.data,
+        data: newSermon(d, slug, s.published),
         ...asImport(),
       })
-      if (!imported) return 'created'
-      if (write.action === 'save') versionSavedIds.add(d.legacyId)
-      if (write.action === 'link-audio' || write.linksAudio) linkedIds.push(d.legacyId)
-      if (write.action === 'link-audio') return 'linked'
-      return write.changed.length ? 'updated' : 'repaired'
+      if (doc.slug !== slug) warn('slug', `got slug ${doc.slug}, expected ${slug}`, d.legacyId)
+      return 'created'
+    }
+
+    const latest = latestById.get(String(existing.id))
+    const write = existingSermonWrite(existing, latest, d, histories.get(d.legacyId))
+    if (write.action === 'none') return 'skipped'
+    // A save writes a new latest version from what's sent, with the sermon's status; linking a
+    // recording sends only that, and Payload keeps the rest of the latest version
+    await payload.update({
+      collection: 'sermons',
+      id: existing.id,
+      data: write.data,
+      ...asImport(),
     })
+    if (write.action === 'save') versionSavedIds.add(d.legacyId)
+    if (write.action === 'link-audio' || write.linksAudio) linkedIds.push(d.legacyId)
+    return write.action === 'link-audio' ? 'linked' : 'repaired'
   }
 
   console.log(`Importing ${sermons.length} sermons`)
@@ -953,7 +818,7 @@ async function run() {
       const result = await importSermon(s, d)
       stats.sermons[result]++
       if (result === 'created') createdIds.push(s.legacyId)
-      if (result !== 'unchanged' && result !== 'skipped') await sleep(delay)
+      if (result !== 'skipped') await sleep(delay)
     } catch (err) {
       stats.sermons.failed++
       console.error(`Sermon ${s.legacyId} (${s.title}) failed: ${errorText(err)}`)
@@ -1015,10 +880,9 @@ async function run() {
   }
   const s = stats.sermons
   console.log(
-    `  Sermons: ${s.created} created, ${s.updated} updated, ${s.repaired} given their missing ` +
-      `version, ${linkedIds.length} given their missing recording, ${s.unchanged} unchanged, ` +
-      `${s.skipped} imported before and left alone` +
-      `${args.overwrite ? '' : ' (--overwrite updates them)'}, ${s.failed} failed`,
+    `  Sermons: ${s.created} created, ${s.repaired} given their missing version, ` +
+      `${linkedIds.length} given their missing recording, ` +
+      `${s.skipped} imported before and left alone, ${s.failed} failed`,
   )
   console.log(`  Created in this run: ${createdIds.length ? idRanges(createdIds) : 'none'}`)
   if (createdIds.length && byLegacyId.size) {
@@ -1059,33 +923,26 @@ async function keepOldSiteRecords(
   stats: { created: number; updated: number; unchanged: number; failed: number },
 ) {
   console.log(`Keeping ${oldRecords.length} old-site records`)
-  const all = <T>(find: () => Promise<{ docs: T[] }>) => retrying(find).then((r) => r.docs)
-  const saved = await all(() =>
-    payload.find({
-      collection: 'old-site-records',
-      depth: 0,
-      pagination: false,
-      overrideAccess: true,
-    }),
-  )
-  const sermonDocs = await all(() =>
-    payload.find({
-      collection: 'sermons',
-      depth: 0,
-      pagination: false,
-      select: { legacyId: true },
-      overrideAccess: true,
-    }),
-  )
-  const audioDocs = await all(() =>
-    payload.find({
-      collection: 'sermon-audio',
-      depth: 0,
-      pagination: false,
-      select: { filename: true, mimeType: true, filesize: true },
-      overrideAccess: true,
-    }),
-  )
+  const { docs: saved } = await payload.find({
+    collection: 'old-site-records',
+    depth: 0,
+    pagination: false,
+    overrideAccess: true,
+  })
+  const { docs: sermonDocs } = await payload.find({
+    collection: 'sermons',
+    depth: 0,
+    pagination: false,
+    select: { legacyId: true },
+    overrideAccess: true,
+  })
+  const { docs: audioDocs } = await payload.find({
+    collection: 'sermon-audio',
+    depth: 0,
+    pagination: false,
+    select: { filename: true, mimeType: true, filesize: true },
+    overrideAccess: true,
+  })
   const key = (r: Pick<OldSiteRecord, 'kind' | 'oldId'>) => `${r.kind} ${r.oldId}`
   const savedByKey = new Map(saved.map((doc) => [key(doc), doc]))
   const sermonIds = new Map(sermonDocs.map((doc) => [doc.legacyId, doc.id]))
@@ -1116,16 +973,6 @@ async function keepOldSiteRecords(
     }
   })
 
-  const findRecord = async (r: OldSiteRecord) =>
-    (
-      await payload.find({
-        collection: 'old-site-records',
-        where: { and: [{ kind: { equals: r.kind } }, { oldId: { equals: r.oldId } }] },
-        depth: 0,
-        limit: 1,
-        overrideAccess: true,
-      })
-    ).docs[0]
   const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
   for (const r of oldRecords) {
     const doc = savedByKey.get(key(r))
@@ -1151,15 +998,15 @@ async function keepOldSiteRecords(
     }
     try {
       if (doc) {
-        await retrying(() =>
-          payload.update({ collection: 'old-site-records', id: doc.id, data, ...asImport() }),
-        )
+        await payload.update({
+          collection: 'old-site-records',
+          id: doc.id,
+          data,
+          ...asImport(),
+        })
         stats.updated++
       } else {
-        await createOnce(
-          () => findRecord(r),
-          () => payload.create({ collection: 'old-site-records', data, ...asImport() }),
-        )
+        await payload.create({ collection: 'old-site-records', data, ...asImport() })
         stats.created++
       }
     } catch (err) {

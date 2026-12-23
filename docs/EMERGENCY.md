@@ -151,7 +151,7 @@ If a day's work would be lost, Azure can also go back to any minute of the last 
 
 ## Someone can't sign in, or emails don't arrive
 
-- They forgot their password: **Forgot password?** on the sign-in page. It sends at most one email every 15 minutes.
+- They forgot their password: **Forgot password?** on the sign-in page. It sends at most one email a minute.
 - Five wrong passwords lock an account for 15 minutes. Wait, or an admin opens it under **Users** and unlocks it.
 - "Your account has no access yet": an admin gives it a role under **Users**.
 - **No email comes.** Look for "Error sending email" in [the log](#the-site-is-down). `ErrorAccessDenied` means the site lost its permission to send: the church's Microsoft 365 admin runs `pwsh -File scripts/setup-email.ps1 -Admin <their address>` ([what it needs](../scripts/setup-email.ps1) is at the top), and it can take two hours to work. To follow one email, use **Mail flow → Message trace** in the Exchange admin center.

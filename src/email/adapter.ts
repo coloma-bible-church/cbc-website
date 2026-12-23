@@ -16,11 +16,15 @@ export const STAGING_EMAIL_NOTE =
   'website.</strong> The link below sets your password on the test copy only: your password on ' +
   'the real website stays as it is. Please choose a different password from your real one.</p>'
 
-/** A reset email as the staging site sends it: "[Staging]" in its subject, and the note first */
+/**
+ * A reset email as the staging site sends it: its subject says so first, and the note comes before
+ * the link. Not "[Staging] …": mail apps leave a word in brackets out when they group emails by
+ * subject, so the live site's resets would show in one conversation under the staging site's.
+ */
 export function asStagingEmail(message: SendEmailOptions): SendEmailOptions {
   return {
     ...message,
-    subject: `[Staging] ${message.subject}`,
+    subject: `Staging site: ${message.subject}`,
     html: `${STAGING_EMAIL_NOTE}${message.html}`,
   }
 }

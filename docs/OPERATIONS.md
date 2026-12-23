@@ -102,7 +102,7 @@ All of them take 3 to 5 hours. It's safe to stop with **Ctrl+C** and run again: 
    scripts/run-on-site.sh live scripts/import-sermons.ts --old-site cms-old-site.json --dry-run
    ```
 
-It only adds what's missing. The script says at the top how to settle a warning, or keep out a sermon you deleted. **Never use `--overwrite`:** sermons have been corrected on this site since they were imported.
+It only adds what's missing. The script says at the top how to settle a warning, or keep out a sermon you deleted.
 
 ## Google
 

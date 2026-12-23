@@ -1,0 +1,266 @@
+@import '@payloadcms/ui/scss';
+
+// The Sound part of a recording's page (SoundPanel.tsx)
+.sound-panel {
+  &__heading {
+    margin: 0 0 base(0.5);
+  }
+
+  &__status p {
+    margin: 0 0 base(0.25);
+  }
+
+  &__numbers {
+    font-size: 0.85em;
+    color: var(--theme-elevation-650);
+  }
+
+  &__progress {
+    display: flex;
+    flex-wrap: wrap;
+    gap: base(0.5);
+    align-items: center;
+    margin-bottom: base(0.5);
+
+    label {
+      margin: 0;
+    }
+
+    progress {
+      flex: 1;
+      min-width: 8rem;
+      accent-color: var(--theme-elevation-800);
+    }
+  }
+
+  &__trim {
+    min-width: 0;
+    margin: base(0.5) 0 0;
+    padding: 0;
+    border: 0;
+  }
+
+  // Room at both ends and above and below for the calipers' grips
+  &__track {
+    padding: 26px 26px;
+
+    // Only the trim is off: the recording still plays and can be jumped about in
+    &--off .sound-panel__caliper {
+      opacity: 0.5;
+    }
+  }
+
+  &__scale {
+    position: relative;
+    height: 4rem;
+  }
+
+  &__wave {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 1px solid var(--theme-elevation-150);
+    background: var(--theme-elevation-50);
+    fill: var(--theme-elevation-500);
+    cursor: pointer;
+    // A sideways drag scrubs; an upward or downward one still scrolls the page
+    touch-action: pan-y;
+  }
+
+  &__dim {
+    fill: var(--theme-bg);
+    opacity: 0.75;
+  }
+
+  // Where the player is: dashed with a ring, so it doesn't pass for a caliper
+  &__position {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    margin-left: -1px;
+    border-left: 2px dashed var(--theme-elevation-1000);
+    pointer-events: none;
+
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: -1px;
+      box-sizing: border-box;
+      width: 16px;
+      height: 16px;
+      border: 3px solid var(--theme-elevation-1000);
+      border-radius: 50%;
+      background: var(--theme-bg);
+      transform: translate(-50%, -50%);
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible::after {
+      outline: 2px solid var(--theme-elevation-1000);
+      outline-offset: 3px;
+    }
+  }
+
+  // A line down the track with a grip at one end: Start's above and End's below, so neither ever
+  // covers the other
+  &__caliper {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    // Wide enough to take hold of, and always over the track
+    width: 24px;
+    margin-left: -12px;
+    cursor: ew-resize;
+    touch-action: none;
+
+    &::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 11px;
+      width: 2px;
+      background: var(--theme-elevation-900);
+    }
+
+    &[aria-disabled='true'] {
+      cursor: default;
+    }
+
+    &:focus-visible {
+      outline: none;
+    }
+
+    &:focus-visible .sound-panel__grip {
+      outline: 2px solid var(--theme-elevation-900);
+      outline-offset: 2px;
+    }
+  }
+
+  &__grip {
+    position: absolute;
+    left: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 48px;
+    height: 26px;
+    border: 1px solid var(--theme-elevation-900);
+    border-radius: var(--style-radius-s);
+    background: var(--theme-elevation-900);
+    color: var(--theme-bg);
+    font-size: 0.85em;
+    transform: translateX(-50%);
+    user-select: none;
+  }
+
+  &__caliper--start &__grip {
+    bottom: 100%;
+  }
+
+  &__caliper--end &__grip {
+    top: 100%;
+  }
+
+  &__times {
+    display: flex;
+    flex-wrap: wrap;
+    gap: base(1);
+    justify-content: space-between;
+    margin-top: base(0.5);
+  }
+
+  &__time {
+    flex: 1 1 15rem;
+    max-width: 22rem;
+  }
+
+  &__row,
+  &__player {
+    display: flex;
+    flex-wrap: wrap;
+    gap: base(0.25);
+    align-items: center;
+  }
+
+  &__input {
+    width: 7rem;
+    min-height: 2rem;
+    padding: 0 base(0.4);
+    border: 1px solid var(--theme-elevation-400);
+    border-radius: var(--style-radius-s);
+    background: var(--theme-input-bg);
+    color: var(--theme-elevation-800);
+    font: inherit;
+  }
+
+  &__button {
+    min-width: 2.75rem;
+    min-height: 2rem;
+    padding: 0 base(0.5);
+    border: 1px solid var(--theme-elevation-400);
+    border-radius: var(--style-radius-s);
+    background: var(--theme-elevation-50);
+    color: var(--theme-elevation-800);
+    font: inherit;
+    cursor: pointer;
+
+    &:disabled {
+      opacity: 0.5;
+      cursor: default;
+    }
+  }
+
+  &__player {
+    gap: base(0.5);
+    margin: base(0.75) 0;
+  }
+
+  &__play {
+    min-width: 5rem;
+  }
+
+  &__clock {
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__check {
+    display: inline-flex;
+    gap: base(0.4);
+    align-items: center;
+    min-height: 24px;
+    margin: 0;
+
+    input {
+      width: 1.1rem;
+      height: 1.1rem;
+    }
+  }
+
+  @media (forced-colors: active) {
+    &__wave {
+      fill: CanvasText;
+    }
+
+    &__dim {
+      fill: Canvas;
+    }
+
+    &__position {
+      border-color: CanvasText;
+
+      &::after {
+        border-color: CanvasText;
+        background: Canvas;
+      }
+    }
+
+    &__caliper::before {
+      background: CanvasText;
+    }
+  }
+}

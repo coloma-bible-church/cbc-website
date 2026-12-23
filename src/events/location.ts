@@ -56,3 +56,55 @@ export function eventLocation(location: string, address?: Address | null): Event
   }
   return { kind: 'place', text, href: mapsSearchUrl(text) }
 }
+
+/** Where a date of a weekly service is, when that isn't its usual place: for its note */
+export type NewPlace = {
+  name: string
+  href: string
+  /** The link is to the online meeting itself, said as "online" rather than "at …" */
+  web?: boolean
+}
+
+// Letters and numbers alone, so capitals, spaces and punctuation make no difference
+const bare = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
+
+// Whether a location mentions the church's name or street, "Street" being "St"
+function atChurch(location: string, address?: Address | null): boolean {
+  const short = (text: string) => bare(text.replace(/\bstreet\b/gi, 'st'))
+  const written = short(location)
+  const street = short(address?.street ?? '')
+  return written.includes(bare(SITE_NAME)) || (street !== '' && written.includes(street))
+}
+
+// A location as places are compared: the church is '', and so is an empty one
+function placeKey(location = '', address?: Address | null): string {
+  if (eventLocation(location, address).kind === 'web') return 'online'
+  return atChurch(location, address) ? '' : bare(location)
+}
+
+/**
+ * Where a date is, if that's not the place most of the service's dates have (`usual`, their
+ * locations; the earliest wins a tie). Never for a date with no location.
+ */
+export function newPlace(
+  location: string | undefined,
+  usual: (string | undefined)[],
+  address?: Address | null,
+): NewPlace | undefined {
+  const text = location?.trim()
+  if (!text) return undefined
+  const counts = new Map<string, number>()
+  for (const each of usual) {
+    const key = placeKey(each, address)
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  const [usually] = [...counts].sort((a, b) => b[1] - a[1])[0] ?? []
+  const key = placeKey(text, address)
+  if (usually === undefined || key === usually) return undefined
+  if (key === '') return { name: SITE_NAME, href: mapsUrl(address) ?? mapsSearchUrl(SITE_NAME) }
+  const { kind, href } = eventLocation(text, address)
+  if (kind === 'web') return { name: 'online', href, web: true }
+  // A street address after the first comma isn't part of the name
+  const [first, ...rest] = text.split(',')
+  return { name: (/\d/.test(rest.join()) && first.trim()) || text, href }
+}

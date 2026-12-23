@@ -70,7 +70,7 @@ describe('email from the staging site', () => {
     expect(token).toEqual(expect.any(String))
     expect(sent).toHaveLength(1)
     const [email] = sent
-    expect(email.subject).toBe(`[Staging] ${PASSWORD_RESET_SUBJECT}`)
+    expect(email.subject).toBe(`Staging site: ${PASSWORD_RESET_SUBJECT}`)
     expect(email.toRecipients).toEqual([{ emailAddress: { address: 'ed@example.test' } }])
     expect(email.body.content.startsWith(STAGING_EMAIL_NOTE)).toBe(true)
     expect(email.body.content).toContain(`${getServerSideURL()}/admin/reset/${token}`)

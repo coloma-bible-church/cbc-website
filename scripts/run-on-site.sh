@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs one of the scripts that work on the site's own data (import-sermons.ts, clean-up-recordings.ts, voiceprints.ts,
-# set-speakers.ts, regenerate-media-copies.ts) from your computer, on the staging site or the live one. It opens that site's
+# regenerate-media-copies.ts) from your computer, on the staging site or the live one. It opens that site's
 # database to your computer, gives the script the site's database, storage and secret, and closes the database again,
 # also when the script fails or you stop it with Ctrl+C.
 #
@@ -22,11 +22,6 @@ if [ ! -f "$script" ]; then
   exit 2
 fi
 shift 2
-# import-sermons.ts's: people have corrected the sermons here since they were imported
-if [[ " $* " == *' --overwrite '* ]]; then
-  echo "Not with --overwrite: it would put the old site's mistakes back over what's been corrected here" >&2
-  exit 2
-fi
 
 app=$(az webapp list -g "$rg" --query "[0].name" -o tsv | tr -d '\r')
 settings=$(az webapp config appsettings list -g "$rg" -n "$app" --query "[].[name,value]" -o tsv | tr -d '\r')

@@ -28,6 +28,7 @@ import { PossibleDuplicates as PossibleDuplicates_a94c50dcc0750760f801fd3c4618cd
 import { OldSiteRecordLink as OldSiteRecordLink_3d85af100c4a0670f3befacdd95e7543 } from '@/collections/OldSiteRecordLink'
 import { SermonsUsingRecording as SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde } from '@/collections/SermonsUsingRecording'
 import { DurationCell as DurationCell_d531778806b5e2255af44e9006d0067e } from '@/components/DurationCell'
+import { SoundPanel as SoundPanel_d420012d29db7c0a84b80e6272c8db9e } from '@/sermons/sound/SoundPanel'
 import { GoogleStatus as GoogleStatus_c65be34a7be23c3177266aada1512b19 } from '@/collections/Bulletins/GoogleStatus'
 import { PostToGroupMe as PostToGroupMe_54a42d2e42c2bf400e067b8c37df37fe } from '@/collections/GroupMePosts/PostToGroupMe'
 import { RolesField as RolesField_cff234370a1e3c9052169ea17dd1d3e8 } from '@/collections/Users/RolesField'
@@ -100,6 +101,7 @@ export const importMap = {
   '@/collections/SermonsUsingRecording#SermonsUsingRecording':
     SermonsUsingRecording_6bd29cc233a6d08b3a4a64c0bd1ebfde,
   '@/components/DurationCell#DurationCell': DurationCell_d531778806b5e2255af44e9006d0067e,
+  '@/sermons/sound/SoundPanel#SoundPanel': SoundPanel_d420012d29db7c0a84b80e6272c8db9e,
   '@/collections/Bulletins/GoogleStatus#GoogleStatus':
     GoogleStatus_c65be34a7be23c3177266aada1512b19,
   '@/collections/GroupMePosts/PostToGroupMe#PostToGroupMe':

@@ -181,6 +181,36 @@ describe('recordings in Azure', () => {
     expect((await GET(...request(`${publicIds.draft}.mp3`, '?download'))).status).toBe(404)
   })
 
+  it('are served as the cleaned-up copy, at the address they always had', async () => {
+    const { GET } = await import('@/app/(frontend)/sermons/audio/[file]/route')
+    const copy = `cleaned/${globalThis.crypto.randomUUID()}.mp3`
+    const set = (data: Record<string, unknown>) =>
+      payload.db.updateOne({ collection: 'sermon-audio', id: audio.percent, data })
+    await set({ cleaned: { file: copy, filesize: 900, duration: 50 } })
+    try {
+      const container = `${ACCOUNT}/sermons`
+      // The M4A's own address, as subscribers' apps and old links have it, and the MP3's
+      for (const extension of ['m4a', 'mp3']) {
+        const file = `${publicIds.percent}.${extension}`
+        const played = await GET(...request(file))
+        expect(played.headers.get('location'), extension).toBe(`${container}/${copy}`)
+        const saved = await GET(...request(file, '?download'))
+        const link = new URL(saved.headers.get('location')!)
+        expect(`${link.origin}${link.pathname}`).toBe(`${container}/${copy}`)
+        expect(link.searchParams.get('rscd')).toBe('attachment; filename="grace-and-truth-1.mp3"')
+      }
+      // Until an editor chooses the original
+      await set({ sound: { useOriginal: true } })
+      const res = await GET(...request(`${publicIds.percent}.mp3`))
+      expect(res.headers.get('location')).toBe(`${CONTAINER}/100%25%20Grace.m4a`)
+    } finally {
+      await set({
+        cleaned: { file: null, filesize: null, duration: null },
+        sound: { useOriginal: false },
+      })
+    }
+  })
+
   it('aren’t served to visitors through Payload’s file route, which isn’t needed', async () => {
     // Turned away before anything asks Azure for the file
     const res = await api(`/api/sermon-audio/file/${encodeURIComponent('Sermon #3.mp3')}`)

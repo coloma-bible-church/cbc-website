@@ -10,18 +10,12 @@ import { fromBase64, toBase64 } from './vectors'
 import { canListenTo, readRangeFrom, SLICING, voiceprintSlices } from './voiceprint'
 import { cached } from '@/utilities/cache'
 import { payloadClient } from '@/utilities/payloadClient'
+import { relatedId } from '@/utilities/relatedId'
 
 export type Recording = Pick<
   SermonAudio,
   'id' | 'url' | 'filename' | 'mimeType' | 'filesize' | 'duration'
 >
-
-const idOf = (value: unknown) =>
-  value && typeof value === 'object' && 'id' in value
-    ? String(value.id)
-    : value == null
-      ? ''
-      : String(value)
 
 /** The current model's voiceprint of a recording, if one was made */
 async function storedVoiceprint(payload: Payload, recording: Recording['id']) {
@@ -157,8 +151,8 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
   const speakerOf = new Map<string, string | null>()
   const sermonOf = new Map<string, KnownSermon>()
   for (const sermon of sermons.docs) {
-    const recording = idOf(sermon.audio)
-    const speaker = idOf(sermon.speaker)
+    const recording = relatedId(sermon.audio)
+    const speaker = relatedId(sermon.speaker)
     if (!recording || !speaker) continue
     const before = speakerOf.get(recording)
     speakerOf.set(recording, before === undefined || before === speaker ? speaker : null)
@@ -168,7 +162,7 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
   }
   const references: StoredReferences['references'] = []
   for (const print of prints.docs) {
-    const recording = idOf(print.recording)
+    const recording = relatedId(print.recording)
     const speaker = speakerOf.get(recording)
     const sermon = sermonOf.get(recording)
     if (speaker && sermon && print.voice) {
@@ -177,7 +171,7 @@ export async function loadReferences(payload: Payload): Promise<StoredReferences
   }
   const confirmed: StoredReferences['confirmed'] = {}
   for (const recording of confirmations.docs) {
-    const speaker = idOf(recording.speakerConfirmed?.speaker)
+    const speaker = relatedId(recording.speakerConfirmed?.speaker)
     if (speaker) confirmed[String(recording.id)] = speaker
   }
   return {

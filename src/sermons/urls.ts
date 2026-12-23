@@ -2,19 +2,22 @@ import type { Breadcrumb } from '@/components/Breadcrumbs'
 import type { SermonAudio } from '@/payload-types'
 import { formatMinutes } from '@/utilities/format'
 import type { Service } from './services'
+import { fileInUse } from './sound/inUse'
 
 /**
  * The site's own address for a recording, which redirects to wherever the file is stored. Links
  * and the podcast feed use it, so recordings can move hosts without breaking subscribers' feeds.
  * Made from its public id (recordingPublicId), never its id, which moving to another database
- * changes. Ends in the file's extension, which some podcast apps rely on. Nothing for a recording
+ * changes. Ends in the extension of the file in use (fileInUse), which some podcast apps rely on;
+ * either extension goes on working. Nothing for a recording
  * saved before there were public ids, until the site gives it one as it starts.
  */
 export function sermonAudioPath(
-  audio: Pick<SermonAudio, 'publicId' | 'filename'>,
+  audio: Pick<SermonAudio, 'publicId' | 'filename'> &
+    Partial<Pick<SermonAudio, 'sound' | 'cleaned'>>,
 ): string | undefined {
   if (!audio.publicId) return undefined
-  return `/sermons/audio/${audio.publicId}${audioExtension(audio.filename)}`
+  return `/sermons/audio/${audio.publicId}${fileInUse(audio).extension}`
 }
 
 /** ".m4a" or ".mp3": the extension the site gives a recording */

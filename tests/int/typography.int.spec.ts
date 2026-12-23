@@ -157,7 +157,7 @@ describe('the calendar’s words', () => {
       },
     ])
     expect(arranged.weekly.map(({ title }) => title)).toEqual(['Men’s Prayer Breakfast'])
-    expect(arranged.notMeeting.map(({ title }) => title)).toEqual(['Men’s Prayer Breakfast'])
+    expect(arranged.changes.map(({ title }) => title)).toEqual(['Men’s Prayer Breakfast'])
     expect(arranged.events.map(({ title, location }) => [title, location])).toEqual([
       ['Men’s Prayer Breakfast', undefined],
       ['“O Come, All Ye Faithful” Carol Sing', 'Pastor’s House'],

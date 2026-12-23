@@ -105,6 +105,34 @@ describe('the sermon player', () => {
     expect(visible(player(m4a).querySelector('p'))).toBe('Download Audio (M4A)')
   })
 
+  it('plays and describes the cleaned-up copy, and the original when that’s chosen', () => {
+    const copy = 'https://staudabc123.blob.core.windows.net/sermons/cleaned/x.mp3'
+    const cleaned: SermonAudio = {
+      ...recording,
+      filename: 'Sermon 3.m4a',
+      mimeType: 'audio/mp4',
+      cleaned: { file: 'cleaned/x.mp3', url: copy, filesize: 30_000_000, duration: 2400 },
+    }
+    const details = (audio: SermonAudio) => {
+      const html = document.createElement('div')
+      html.innerHTML = renderToString(page(audio))
+      return [html.querySelector('audio')?.getAttribute('src'), visible(html.querySelector('p'))]
+    }
+    expect(details(cleaned)).toEqual([copy, 'Download Audio (MP3, 40 min, 30 MB)'])
+    expect(details({ ...cleaned, sound: { useOriginal: true } })).toEqual([
+      STORED,
+      'Download Audio (M4A, 45 min, 40 MB)',
+    ])
+
+    // The card's length and address are the copy's too
+    const sermon = { id: 1, title: 'Grace', slug: 'grace', date: '2024-03-10T16:00:00.000Z' }
+    const { container } = render(
+      createElement(ui.SermonCard, { sermon: { ...sermon, audio: cleaned } as SermonListItem }),
+    )
+    expect(container.textContent).toContain('40 min')
+    expect(container.querySelector('a[download]')?.getAttribute('href')).toBe(`${SRC}?download`)
+  })
+
   // Was: an underlined link in the body's font, unlike the lists' and without the sermon's title
   it('is the sermon lists’ Download Audio link, from the same component', () => {
     const card = render(

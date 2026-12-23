@@ -12,6 +12,9 @@ const bicep = read('main.bicep')
 const bicepParams = read('main.bicepparam')
 const deploy = read('.github/workflows/deploy.yml')
 const staging = read('.github/workflows/deploy-staging.yml')
+const drill = read('.github/workflows/restore-drill.yml')
+const assemble = read('scripts/assemble-release.sh')
+const copyFfmpeg = read('scripts/copy-ffmpeg.sh')
 
 // A workflow's step names, in order
 const steps = (workflow: string) =>
@@ -64,5 +67,43 @@ describe('after a deploy', () => {
 
   it('tests the warm-up with the other deploy scripts', () => {
     expect(deploy).toContain('run: bash scripts/test-warm-site.sh')
+  })
+})
+
+describe('FFmpeg', () => {
+  it('comes from one wheel on PyPI, checked by SHA-256 before it’s unpacked', () => {
+    expect(copyFfmpeg).toMatch(
+      /^url=https:\/\/files\.pythonhosted\.org\/packages\/\S+\/imageio_ffmpeg-[\d.]+-\S+x86_64\.whl$/m,
+    )
+    expect(copyFfmpeg).toMatch(/^sha256=[0-9a-f]{64}$/m)
+    const checked = copyFfmpeg.indexOf('| sha256sum -c')
+    expect(checked).toBeGreaterThan(0)
+    expect(copyFfmpeg.indexOf('unzip -p')).toBeGreaterThan(checked)
+  })
+
+  it('goes into every release, assembled the same way by all three workflows', () => {
+    expect(assemble).toContain(
+      'if [ -f scripts/copy-ffmpeg.sh ]; then bash scripts/copy-ffmpeg.sh "$R"; fi',
+    )
+    expect(deploy).toContain('bash scripts/assemble-release.sh "$RUNNER_TEMP/release"')
+    expect(staging).toContain('assemble=scripts/assemble-release.sh')
+    expect(drill).toContain('bash scripts/assemble-release.sh "$R"')
+    expect(drill).not.toContain('copy-voice-runtime.sh')
+  })
+
+  it('is fetched for the tests on every pull request', () => {
+    const names = steps(deploy)
+    expect(names.indexOf('Fetch FFmpeg')).toBe(names.indexOf('Tests') - 1)
+    expect(deploy).toContain('run: bash scripts/copy-ffmpeg.sh "$RUNNER_TEMP/release-tools"')
+    expect(deploy).toContain('FFMPEG_PATH: ${{ runner.temp }}/release-tools/bin/ffmpeg')
+  })
+})
+
+describe('the files a database names', () => {
+  it.each([
+    ['deploy-staging.yml', staging],
+    ['restore-drill.yml', drill],
+  ])('%s counts a recording’s cleaned-up copy among them', (_, workflow) => {
+    expect(workflow).toMatch(/files\(\) \{[\s\S]{0,300}\(\.cleaned_file \/\/ empty\)"\n\s+\}/)
   })
 })

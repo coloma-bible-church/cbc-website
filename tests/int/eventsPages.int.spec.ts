@@ -104,7 +104,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-14T15:00:00Z'))
   calendar.getEventYears.mockResolvedValue({ first: 2026, last: 2027 })
   calendar.getMonthEvents.mockImplementation(async (key: string) =>
-    key === '2026-12' ? december() : { weekly: [], events: [], notMeeting: [] },
+    key === '2026-12' ? december() : { weekly: [], events: [], changes: [] },
   )
 })
 
@@ -139,9 +139,7 @@ describe('a month’s page', () => {
     // The Wednesday service, once, and the week it isn't meeting; times as the rest of the site
     // writes them, a no-break space keeping "pm" with its time
     expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`)
-    expect(markup).toContain(
-      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
-    )
+    expect(markup).toContain('Not meeting <time dateTime="2026-12-23">December\u00a023</time>')
     // In the list, canceled in words, not only struck out
     expect(markup).toMatch(
       new RegExp(
@@ -213,9 +211,7 @@ describe('a year’s page', () => {
     // The weekly services, worded as on the month's page and /events, and the week not meeting
     expect(markup).toContain('id="every-week"')
     expect(markup).toContain(`Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`)
-    expect(markup).toContain(
-      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
-    )
+    expect(markup).toContain('Not meeting <time dateTime="2026-12-23">December\u00a023</time>')
     expect(markup).toContain('Subscribe to the calendar')
 
     const months = links(markup).filter(([href]) => /^\/events\/2026\/\d\d$/.test(href))
@@ -232,8 +228,8 @@ describe('a year’s page', () => {
   it('counts plain events in a year without weekly services', async () => {
     calendar.getMonthEvents.mockImplementation(async (key: string) =>
       key === '2026-12'
-        ? { ...december(), weekly: [], notMeeting: [] }
-        : { weekly: [], events: [], notMeeting: [] },
+        ? { ...december(), weekly: [], changes: [] }
+        : { weekly: [], events: [], changes: [] },
     )
     const markup = await html(YearPage(yearArgs('2026')))
     expect(markup).not.toContain('id="every-week"')
@@ -290,7 +286,7 @@ describe('the coming events on /events', () => {
     )
     // The weekly services say the week they aren't meeting, as a month's and a year's page do
     const notMeeting = markup.indexOf(
-      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
+      'Not meeting <time dateTime="2026-12-23">December\u00a023</time>',
     )
     expect(notMeeting).toBeGreaterThan(weekly)
     expect(notMeeting).toBeLessThan(list)
@@ -303,9 +299,7 @@ describe('the coming events on /events', () => {
     calendar.getUpcomingEvents.mockResolvedValue(december())
     const markup = await html(createElement(UpcomingEvents))
     expect(markup).not.toContain('canceled-soon')
-    expect(markup).toContain(
-      'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>',
-    )
+    expect(markup).toContain('Not meeting <time dateTime="2026-12-23">December\u00a023</time>')
   })
 
   it('leaves the notice out when nothing is canceled soon', async () => {
@@ -354,17 +348,23 @@ describe('the coming events on /events', () => {
 describe('the weeks not meeting', () => {
   it('keep a date’s month with its day, and its year when it’s another year’s', async () => {
     const { WeeklyServices } = await import('@/components/Events/WeeklyServices')
-    const { weekly, notMeeting } = december()
-    const nextYear = { ...notMeeting[0], id: 'wed_2027-01-06', start: '2027-01-06T23:30:00.000Z' }
+    const { weekly, changes: notMeeting } = december()
+    const due = '2027-01-06T23:30:00.000Z'
+    const nextYear = {
+      ...notMeeting[0],
+      id: 'wed_2027-01-06',
+      start: due,
+      occurrence: { seriesId: 'wed', originalStart: due },
+    }
     const markup = await html(
       createElement(WeeklyServices, {
-        notMeeting: [...notMeeting, nextYear],
+        changes: [...notMeeting, nextYear],
         now: new Date('2026-12-14T15:00:00Z'),
         services: weekly,
       }),
     )
-    // A narrow screen may wrap after the weekday, never between the month and the day
-    expect(markup).toContain('<time dateTime="2026-12-23">Wednesday, December\u00a023</time>')
-    expect(markup).toContain('<time dateTime="2027-01-06">Wednesday, January\u00a06, 2027</time>')
+    // Never wrapped between the month and the day
+    expect(markup).toContain('<time dateTime="2026-12-23">December\u00a023</time>')
+    expect(markup).toContain('<time dateTime="2027-01-06">January\u00a06, 2027</time>')
   })
 })

@@ -62,8 +62,6 @@ try 0 run-on-site.sh staging scripts/voiceprints.ts --limit 5
 did "$ran"
 FAIL=3 try 3 run-on-site.sh live scripts/voiceprints.ts --limit 5
 did "$ran"
-try 2 run-on-site.sh live scripts/import-sermons.ts --old-site x.json --overwrite
-did ''
 try 2 run-on-site.sh elsewhere scripts/voiceprints.ts
 did ''
 

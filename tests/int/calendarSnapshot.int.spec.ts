@@ -172,8 +172,7 @@ const showing = (all: Pages, text: string) =>
 const ALL = ['/events', '/events/2026/12', '/events/2026']
 
 const EVERY_WEDNESDAY = `Every Wednesday:</span> ${WEDNESDAY} 6:30\u00a0pm`
-const NOT_MEETING_23RD =
-  'Not meeting <time dateTime="2026-12-23">Wednesday, December\u00a023</time>'
+const NOT_MEETING_23RD = 'Not meeting <time dateTime="2026-12-23">December\u00a023</time>'
 const UNAVAILABLE = 'We can’t show the calendar right now'
 
 const titles = (arranged: { events: { title: string }[] } | null) =>
@@ -343,7 +342,7 @@ describe('the calendar snapshot', () => {
       withoutEnded(arrangeEvents(coming, coming), NOW.getTime()),
     )
     // This morning's breakfast, called off, still says so until its hour is over
-    expect((await getUpcomingEvents())?.notMeeting[0]).toMatchObject({
+    expect((await getUpcomingEvents())?.changes[0]).toMatchObject({
       title: 'Men’s prayer breakfast',
       start: fromLocal('2026-12-14', '09:30').toISOString(),
     })

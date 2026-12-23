@@ -76,11 +76,15 @@ jobs:
         run: bash scripts/test-site-scripts.sh
       - name: Test the warm-up after a deploy
         run: bash scripts/test-warm-site.sh
+      # The FFmpeg that releases carry, so every pull request checks its pin and the tests use it
+      - name: Fetch FFmpeg
+        run: bash scripts/copy-ffmpeg.sh "$RUNNER_TEMP/release-tools"
       - name: Tests
         run: pnpm test:int
         env:
           # A throwaway SQLite database. Outside production, Payload creates the tables itself.
           DATABASE_URL: file:${{ runner.temp }}/test.db
+          FFMPEG_PATH: ${{ runner.temp }}/release-tools/bin/ffmpeg
 
   # The site runs on PostgreSQL in production, whose tables are made only from the migrations in
   # src/migrations (src/migrations/README.md). The checks above

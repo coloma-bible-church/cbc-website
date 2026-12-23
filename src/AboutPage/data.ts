@@ -91,15 +91,15 @@ export function toConstitution(
 
 /**
  * A weekly service as the pages write it: its title, with curly quotes, and its day and time, "Sun
- * 11:00 am" (serviceDayTime), and its next date if that one is canceled. The About page's rows, the home page's Service Times and the Contact
+ * 11:00 am" (serviceDayTime), and what's different about its next date. The About page's rows, the home page's Service Times and the Contact
  * page's "Join us" all write a service with this, so the three read alike, word for word.
  */
 export const toServiceTime = (
-  service: Pick<WeeklyService, 'title' | 'weekday' | 'time' | 'notMeeting'>,
+  service: Pick<WeeklyService, 'title' | 'weekday' | 'time' | 'changes'>,
 ): ServiceTime => ({
   title: curlyQuotes(service.title.trim()),
   when: serviceDayTime(service),
-  ...(service.notMeeting ? { notMeeting: service.notMeeting } : {}),
+  ...(service.changes ? { changes: service.changes } : {}),
 })
 
 // The service each built-in photo was made for, in the photos' order: the default rows' services
@@ -196,7 +196,7 @@ export function toAboutContent({
         {
           name: shown.title,
           when: shown.when,
-          ...(shown.notMeeting ? { notMeeting: shown.notMeeting } : {}),
+          ...(shown.changes ? { changes: shown.changes } : {}),
           lines: (service.lines ?? []).flatMap(({ text }) =>
             text?.trim() ? [curlyQuotes(text.trim())] : [],
           ),

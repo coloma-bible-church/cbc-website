@@ -93,7 +93,7 @@ export const ContactDetails: React.FC<{
           {services.length > 0 && (
             <Fact label="Join us">
               <ServiceTimeList
-                className="grid gap-2"
+                className="gap-y-2"
                 noteClassName="text-accent-hover"
                 services={services}
               />

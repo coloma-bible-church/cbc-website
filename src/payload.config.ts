@@ -38,6 +38,7 @@ import { SiteSettings } from './SiteSettings/config'
 import { plugins } from './plugins'
 import { defaultLexical } from '@/fields/defaultLexical'
 import { givePublicIdsToOldRecordings } from './sermons/audioPublicId'
+import { cleanUpRecordingTask } from './sermons/sound/task'
 import { getServerSideURL } from './utilities/getURL'
 import { DEFAULT_OG_IMAGE } from './utilities/mergeOpenGraph'
 import { SITE_NAME } from './utilities/siteName'
@@ -98,8 +99,8 @@ const appServiceOrigin = process.env.WEBSITE_HOSTNAME
 
 /**
  * When each scheduled job last ran, in the payload-jobs-stats global, which Payload adds as it
- * builds the config (after the plugins) with access for any signed-in account. Only admins may read
- * or change it through the API; the scheduler reads and writes it straight in the database.
+ * builds the config (after the plugins) with no access for anyone. Only admins may read or change
+ * it through the API; the scheduler reads and writes it straight in the database.
  */
 function onlyAdminsSeeJobStats(config: SanitizedConfig): SanitizedConfig {
   const stats = config.globals.find(({ slug }) => slug === 'payload-jobs-stats')
@@ -351,14 +352,16 @@ export default buildConfig({
         return authHeader === `Bearer ${secret}`
       },
     },
-    // Scheduled publishing adds its own task. The snapshot's, the previews' and the calendar
-    // refresh's schedules make each call to /api/payload-jobs/run (every 5 minutes, from the Logic
-    // App) queue them; see src/bulletins/snapshot.ts, src/bulletins/preview/backfill.ts and
-    // src/google/refreshCalendar.ts. The Pages tidy runs daily (src/collections/Pages/tidyEmptyDrafts.ts).
+    // Scheduled publishing adds its own task. The snapshot's, the previews', the calendar refresh's
+    // and the recordings' clean-up's schedules make each call to /api/payload-jobs/run (every 5
+    // minutes, from the Logic App) queue them; see src/bulletins/snapshot.ts,
+    // src/bulletins/preview/backfill.ts, src/google/refreshCalendar.ts and src/sermons/sound/task.ts.
+    // The Pages tidy runs daily (src/collections/Pages/tidyEmptyDrafts.ts).
     tasks: [
       snapshotBulletinTask,
       bulletinPreviewsTask,
       refreshCalendarTask,
+      cleanUpRecordingTask,
       tidyEmptyPageDraftsTask,
     ],
   },

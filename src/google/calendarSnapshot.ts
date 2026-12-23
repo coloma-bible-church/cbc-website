@@ -7,7 +7,14 @@
 // (snapshotSpan in ./calendar), and replaced as a whole, so every page shows the same read.
 import { cache } from 'react'
 
-import { type ArrangedEvents, arrangeEvents, itemsWithin, type Span } from '@/events/arrange'
+import {
+  type ArrangedEvents,
+  arrangeEvents,
+  itemsWithin,
+  overlaps,
+  type Span,
+} from '@/events/arrange'
+import type { Address } from '@/SiteSettings/format'
 import { type CalendarSnapshot, fetchCalendarSnapshot } from './calendar'
 import { cachedCalendarRead, REFRESH_SECONDS, type RefreshOutcome } from './calendarCache'
 import { calendarConfigured } from './config'
@@ -38,5 +45,15 @@ export const refreshCalendarSnapshot = (): Promise<RefreshOutcome> => snapshot.r
  * A span of the snapshot (which must hold it), arranged as a read of that span alone would be: its
  * weekly services, and everything else by date (src/events/arrange.ts)
  */
-export const arrangeSpan = (calendar: CalendarSnapshot, span: Span): ArrangedEvents =>
-  arrangeEvents(itemsWithin(calendar, span), span)
+export function arrangeSpan(
+  calendar: CalendarSnapshot,
+  span: Span,
+  address?: Address,
+): ArrangedEvents {
+  const arranged = arrangeEvents(itemsWithin(calendar, span), span, {
+    address,
+    allDates: calendar.events,
+  })
+  // itemsWithin also gives the moved dates that were due in the span, for their notes alone
+  return { ...arranged, events: arranged.events.filter(overlaps(span)) }
+}
