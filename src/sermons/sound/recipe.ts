@@ -6,13 +6,12 @@ import type { Trim } from './inUse'
  * Raised whenever a change here would make a different copy. Every copy says which it was made
  * with (soundKey), so the batch (scripts/clean-up-recordings.ts) then makes them all again.
  */
-export const RECIPE = 3
-
-/** Noise is reduced only where the pauses are louder than this, in dB */
-export const NOISY_ABOVE = -60
+export const RECIPE = 4
 
 /** What the pauses sound like: how loud the quietest twentieth of the windows are */
 const PAUSES = 0.05
+/** What full voice sounds like: only a tenth of the windows are louder */
+const FULL_VOICE = 0.9
 /** A window at or below this, in dB, is digital silence, which says nothing about the room */
 const DIGITAL_SILENCE = -100
 
@@ -20,7 +19,27 @@ const DIGITAL_SILENCE = -100
 // cleaned: otherwise the gain would be worked out from the wrong sound
 const MIX_DOWN = 'aformat=channel_layouts=mono|stereo'
 const RUMBLE_CUT = 'highpass=f=70'
-const NOISE_REDUCTION = 'afftdn=nr=12:nf=-50'
+/**
+ * The most the pauses are turned down, in dB: about as much as the leveling and compression then
+ * bring them up, so the room is as loud in a pause as behind the words
+ */
+const MOST_TURNED_DOWN = 10
+/**
+ * How far under the pauses' own level the turning down starts, in dB. Without their deep noise
+ * they're quieter than that, and any closer costs quiet words more.
+ */
+const UNDER_PAUSES = 4
+/**
+ * And how far under full voice at least, in dB, for a recording whose quietest parts aren't pauses,
+ * such as one with music all through it
+ */
+const UNDER_FULL_VOICE = 35
+// Turns down what's under `below` dB, without which the next two would bring the room's noise up in
+// every pause. It listens to a copy with everything under 300 Hz taken out: most of the noise is
+// deeper than that, and would hide quiet s, t and f sounds from it.
+const turnDownPauses = (below: number) =>
+  'asplit[voice][ear];[ear]highpass=f=300[heard];[voice][heard]' +
+  `sidechaingate=threshold=${below}dB:ratio=2:range=-${MOST_TURNED_DOWN}dB:attack=5:release=200`
 // Every word has to be heard wherever people listen, so every recording gets both of these: quiet
 // stretches brought up, then the quiet words within them
 const LEVELING = 'dynaudnorm=f=500:g=15:p=0.9:m=8'
@@ -48,14 +67,6 @@ const CEILING = -2
 const MOST_HELD_BACK = 12
 /** ebur128 says this, in LUFS, when there was nothing to hear */
 const NOTHING_HEARD = -70
-
-/** Which of the optional steps a recording needs */
-export type Steps = { reduceNoise: boolean }
-
-/** The steps for a recording with this noise floor (none if it's all silence) */
-export const stepsFor = ({ noiseFloor }: { noiseFloor: number | undefined }): Steps => ({
-  reduceNoise: noiseFloor !== undefined && noiseFloor > NOISY_ABOVE,
-})
 
 /** The MP3 to make: how many channels, samples a second and thousand bits a second */
 export type Mp3Settings = { channels: 1 | 2; rate: number; kbps: number }
@@ -111,8 +122,14 @@ function trimFilter({ start, end }: Trim): string {
   return ends.length ? `atrim=${ends.join(':')},asetpts=PTS-STARTPTS,` : ''
 }
 
-const chain = ({ reduceNoise }: Steps) =>
-  [MIX_DOWN, RUMBLE_CUT, ...(reduceNoise ? [NOISE_REDUCTION] : []), LEVELING, COMPRESSION].join(',')
+const chain = (pausesBelow: number | undefined) =>
+  [
+    MIX_DOWN,
+    RUMBLE_CUT,
+    ...(pausesBelow === undefined ? [] : [turnDownPauses(pausesBelow)]),
+    LEVELING,
+    COMPRESSION,
+  ].join(',')
 
 // Steps 2 and on say on stdout how far they are (parseProgressLine)
 const SAY_PROGRESS = ['-progress', 'pipe:1']
@@ -140,15 +157,15 @@ export const listenArgs = (from: string, trim: Trim, sampleRate: number): string
 ]
 
 /**
- * Step 2: cleans the recording once, keeps that sound as a FLAC file at `to`, with the copy's
- * channels and sample rate, and measures it (parseMeasured). Cover art is left out, and the title
- * and artist kept.
+ * Step 2: cleans the recording once, turning down what's under `pausesBelow` dB (none if it's not
+ * given), keeps that sound as a FLAC file at `to`, with the copy's channels and sample rate, and
+ * measures it (parseMeasured). Cover art is left out, and the title and artist kept.
  */
 export const cleanArgs = (
   from: string,
   to: string,
   trim: Trim,
-  steps: Steps,
+  pausesBelow: number | undefined,
   { channels, rate }: Mp3Settings,
 ): string[] => [
   ...inputArgs(from),
@@ -156,7 +173,7 @@ export const cleanArgs = (
   '-map',
   '0:a:0',
   '-af',
-  `${trimFilter(trim)}${chain(steps)},ebur128=framelog=quiet:peak=true`,
+  `${trimFilter(trim)}${chain(pausesBelow)},ebur128=framelog=quiet:peak=true`,
   '-c:a',
   'flac',
   '-compression_level',
@@ -263,12 +280,17 @@ export function waveformOf(peaks: number[]): number[] {
 }
 
 /**
- * How loud the pauses are, in dB, from every window's peak. Not astats' own "Noise floor", which is
- * the quietest single moment, so one short gap decides it. Nothing if it's all digital silence.
+ * How quiet a recording has to be, in dB, to be turned down as a pause, from every window's peak.
+ * Not from astats' own "Noise floor", which is the quietest single moment, so one short gap decides
+ * it. Nothing if it's all digital silence.
  */
-export function noiseFloor(peaks: number[]): number | undefined {
+export function pausesBelow(peaks: number[]): number | undefined {
   const heard = peaks.filter((peak) => peak > DIGITAL_SILENCE).sort((a, b) => a - b)
-  return heard[Math.floor(heard.length * PAUSES)]
+  if (!heard.length) return undefined
+  const [pauses, fullVoice] = [PAUSES, FULL_VOICE].map(
+    (part) => heard[Math.floor(heard.length * part)],
+  )
+  return Math.round((Math.min(pauses, fullVoice - UNDER_FULL_VOICE) - UNDER_PAUSES) * 10) / 10
 }
 
 /** A number from ebur128's closing summary, the last on stderr; "-inf" is nothing at all */

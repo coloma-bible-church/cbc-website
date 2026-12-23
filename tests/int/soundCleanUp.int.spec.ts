@@ -68,7 +68,6 @@ const MADE = {
   duration: 8,
   loudnessBefore: -33.2,
   loudnessAfter: -19.02,
-  noiseReduced: true,
 }
 const WAVEFORM = [0, 62, 70, 0]
 /** Makes the copy at once */

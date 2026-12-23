@@ -760,8 +760,8 @@ Recordings arrive much quieter than other podcasts, so the website makes a secon
 - **When.** Saving a new recording, a replaced file or a new trim asks for a copy, and the site starts on it at once, one recording at a time. It usually takes a few minutes. Publishing never waits: the site, the download and the podcast play the original (or the last copy) until the new one is ready.
 - **What's done to it:**
   - A low-rumble cut (below 70 Hz).
-  - Light noise reduction, only where the pauses are louder than -60 dB.
-  - Leveling and light compression, always, so quiet speech can be heard.
+  - The pauses turned down by up to 10 dB, so the next step doesn't bring the room's noise up in them. How quiet a pause is comes from the recording's own quietest parts, and it's judged without the sound below 300 Hz, where most of that noise is.
+  - Leveling and light compression, so quiet speech can be heard.
   - Loudness to -19 LUFS for one channel, -16 for two, by turning the whole recording up or down, with a limiter that keeps the peaks under -1 dBTP. A recording whose peaks would have to be held back more than 12 dB stays quieter than that instead.
   - An MP3 with the original's channels (more than two are mixed down to two) and sample rate, at least its bitrate and at least 96 kbps (128 for two channels).
 - **In the admin,** the recording's page (**Sound**) says what was done, or that it's waiting or running (with a progress bar) or failed, and why. Its track has **Start** and **End** calipers to cut off the ends of the copy, and one play button that plays from **Start** to **End** and says whether it's playing the copy or the original. It plays the original while there's no copy, or when the calipers keep something the copy doesn't have. Clicking or dragging elsewhere on the track, or the arrow keys on its **Play position**, moves where it plays from. **Use the original** makes the site play the upload, whole. A trim that would leave under 10 seconds, or that's past the end, is ignored.

@@ -44,7 +44,6 @@ const made = (trim = '-') => ({
   madeFrom: `1|folder/sermon.mp3|100|${trim}`,
   loudnessBefore: -35.5,
   loudnessAfter: -19,
-  noiseReduced: true,
 })
 const recording = (more: Doc = {}): Doc => ({
   id: 7,
@@ -215,7 +214,7 @@ describe('the Sound panel', () => {
     open(null)
     expect(screen.getByRole('heading', { name: 'Sound' })).toBeTruthy()
     expect(screen.getByRole('status').textContent).toBe(
-      'After you save, the website makes a cleaned-up copy by itself: as loud as other podcasts, with less background noise. The original is always kept.',
+      'After you save, the website makes a cleaned-up copy by itself: as loud as other podcasts, with quiet parts brought up and pauses kept quiet. The original is always kept.',
     )
     expect(screen.queryByRole('slider')).toBeNull()
     expect(screen.queryByRole('checkbox')).toBeNull()
@@ -224,7 +223,7 @@ describe('the Sound panel', () => {
   it('says what was done, and plays the copy on one track', () => {
     const { container } = open()
     expect(statuses()[0]).toBe(
-      'Made louder, to match other podcasts. Quiet parts brought up. Background noise reduced.Loudness: -35.5 before, -19 now (LUFS).',
+      'Made louder, to match other podcasts. Quiet parts brought up, and pauses kept quiet.Loudness: -35.5 before, -19 now (LUFS).',
     )
     expect(container.querySelectorAll('audio')).toHaveLength(1)
     expect(player().getAttribute('src')).toBe(COPY)

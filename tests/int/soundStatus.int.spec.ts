@@ -23,7 +23,6 @@ const cleaned = {
   madeFrom: '1|folder/sermon.mp3|100|-',
   loudnessBefore: -35.53,
   loudnessAfter: -19.02,
-  noiseReduced: true,
 }
 const say = (recording: Parameters<typeof statusLine>[0], anotherRunning = false) =>
   statusLine(recording, { anotherRunning, now: NOW })
@@ -43,21 +42,21 @@ describe('the state of a recording’s copy', () => {
 describe('the Done line', () => {
   it('says in plain words what was done, with the numbers apart', () => {
     expect(doneLine(cleaned)).toBe(
-      'Made louder, to match other podcasts. Quiet parts brought up. Background noise reduced.',
+      'Made louder, to match other podcasts. Quiet parts brought up, and pauses kept quiet.',
     )
     expect(loudnessLine(cleaned)).toBe('Loudness: -35.5 before, -19 now (LUFS).')
-    expect(doneLine({ ...cleaned, loudnessBefore: -14.2, noiseReduced: false })).toBe(
-      'Made quieter, to match other podcasts. Quiet parts brought up.',
+    expect(doneLine({ ...cleaned, loudnessBefore: -14.2 })).toBe(
+      'Made quieter, to match other podcasts. Quiet parts brought up, and pauses kept quiet.',
     )
-    expect(doneLine({ ...cleaned, loudnessBefore: -19.4, noiseReduced: false })).toBe(
-      'Already as loud as other podcasts. Quiet parts brought up.',
+    expect(doneLine({ ...cleaned, loudnessBefore: -19.4 })).toBe(
+      'Already as loud as other podcasts. Quiet parts brought up, and pauses kept quiet.',
     )
   })
 
   it('doesn’t claim that a copy still quieter than podcasts matches them', () => {
-    const quiet = { ...cleaned, loudnessBefore: -23.3, loudnessAfter: -36.5, noiseReduced: false }
+    const quiet = { ...cleaned, loudnessBefore: -23.3, loudnessAfter: -36.5 }
     expect(doneLine(quiet)).toBe(
-      'Still quieter than other podcasts, because it has some very loud moments. Quiet parts brought up.',
+      'Still quieter than other podcasts, because it has some very loud moments. Quiet parts brought up, and pauses kept quiet.',
     )
     expect(doneLine({ ...quiet, loudnessAfter: -20.5 })).toMatch(/to match other podcasts/)
   })
@@ -68,7 +67,7 @@ describe('the Done line', () => {
     ['-2900', 'Ends at 48:20.'],
   ])('ends with the trim %s the copy was made with', (trim, words) => {
     const madeFrom = `1|folder/a - b|c.mp3|100|${trim}`
-    expect(doneLine({ ...cleaned, madeFrom }).endsWith(`reduced. ${words}`)).toBe(true)
+    expect(doneLine({ ...cleaned, madeFrom }).endsWith(`kept quiet. ${words}`)).toBe(true)
   })
 
   it('reads the trim from what a copy was made from', () => {
