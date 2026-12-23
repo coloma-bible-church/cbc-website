@@ -42,7 +42,10 @@ const TICK = 5_000
 const CHECK_IN_TICKS = CHECK_IN_EVERY / TICK
 /** How long it goes on asking for its recording once there's nothing left to save: 30 seconds */
 const LAST_ASKS = 6
-/** How long it waits while nothing moves before it gives up: 3 minutes */
+/**
+ * How long it waits while nothing moves before it gives up: 3 minutes. A download has that long in
+ * all: with a slower connection than that, the server is done sooner.
+ */
 const STUCK = 36
 /** How long the server has to answer, in milliseconds, so one that hangs doesn't hold up the next */
 const ANSWER_WITHIN = 8_000
@@ -297,7 +300,9 @@ function tick(mine: Job) {
   mine.wake?.()
   // A finished copy may wait as long as it takes someone to save
   mine.ticksStill = mine.made && !mine.claim ? 0 : mine.ticksStill + 1
-  if (mine.ticksStill >= STUCK) return giveUp(mine, 'Nothing moved for 3 minutes')
+  if (mine.ticksStill >= STUCK) {
+    return giveUp(mine, `${mine.file ? 'Nothing moved' : 'It was downloading'} for 3 minutes`)
+  }
   if (mine.claim) {
     if (++mine.ticksSinceCheckIn >= CHECK_IN_TICKS) void checkIn(mine, mine.claim)
   } else if (mine.asksLeft === 0) {
@@ -374,11 +379,11 @@ async function fileOf(mine: Job): Promise<File> {
   const { signal } = mine.stop
   const res = await fetch(from, { cache: 'no-store', signal })
   if (!res.ok || !res.body) throw new Error(`The recording’s download answered ${res.status}`)
+  moved(mine)
   let loaded = 0
   const counted = new TransformStream<Uint8Array, Uint8Array>({
     transform: (piece, on) => {
       loaded += piece.length
-      moved(mine)
       report(mine, Math.min(DOWNLOADED, Math.floor((DOWNLOADED * loaded) / filesize)))
       on.enqueue(piece)
     },
@@ -386,6 +391,7 @@ async function fileOf(mine: Job): Promise<File> {
   const whole = await new Response(res.body.pipeThrough(counted)).blob()
   if (whole.size !== filesize) throw new Error('The recording’s download was cut short')
   signal.throwIfAborted()
+  moved(mine)
   const file = new File([whole], filename, { type: mimeType ?? undefined })
   downloaded.add(file)
   mine.file = file

@@ -837,7 +837,7 @@ describe('a saved recording whose file isn’t in the page', () => {
         expect.objectContaining({ cache: 'no-store' }),
       ],
     ])
-    expect(work.getWork()).toBeUndefined()
+    expect(work.getWork()).toEqual({ id: 7, progress: 0, made: false })
     send(250)
     await wait(5)
     send(250)
@@ -874,20 +874,36 @@ describe('a saved recording whose file isn’t in the page', () => {
     expect(storage).not.toHaveBeenCalled()
   })
 
-  it('checks in while it downloads, for as long as that goes on', async () => {
+  it('checks in while it downloads, for 3 minutes in all', async () => {
     website.claim.mockReturnValue(HELD)
     const { send } = download()
     work.saved(older(5))
     await wait(0)
-    for (let i = 0; i < 9; i++) {
-      send(100)
-      await wait(60)
+    // Steadily, but too slowly
+    for (let i = 0; i < 17; i++) {
+      send(50)
+      await wait(10)
     }
-    expect(checkIns().length).toBeGreaterThan(50)
-    expect(checkIns().at(-1)).toEqual({ id: 7, claim: HELD.claim, progress: 18 })
+    expect(checkIns()).toHaveLength(17)
+    expect(checkIns().at(-1)).toEqual({ id: 7, claim: HELD.claim, progress: 17 })
     expect(leavings()).toEqual([])
-    // Nothing for 3 minutes
-    await wait(125)
+    await wait(10)
+    expectOver()
+    expect(leavings()).toEqual(['It was downloading for 3 minutes'])
+    expect(storage.mock.calls[0][1].signal!.aborted).toBe(true)
+  })
+
+  it('has 3 minutes afresh for the work once its download is here', async () => {
+    website.claim.mockReturnValue(HELD)
+    engine.download = gate().closed
+    const { send, end } = download()
+    work.saved(older(5))
+    await wait(170)
+    send(1000)
+    end()
+    await wait(175)
+    expect(leavings()).toEqual([])
+    await wait(5)
     expectOver()
     expect(leavings()).toEqual(['Nothing moved for 3 minutes'])
   })
@@ -1062,7 +1078,7 @@ describe('a saved recording whose file isn’t in the page', () => {
     const next = fileOf()
     work.offer(next)
     await wait(1)
-    expect(work.getWork()).toBeUndefined()
+    expect(work.getWork()).toEqual({ id: 7, progress: 0, made: false })
     website.claim.mockReturnValue(B)
     work.saved(recordingOf(next))
     work.offer(undefined)
