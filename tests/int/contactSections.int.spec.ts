@@ -75,7 +75,7 @@ describe('ContactDetails', () => {
     const lines = within(joinUs)
       .getAllByRole('listitem')
       .map((li) => seenText(li).replace(/\u00a0/g, ' '))
-    expect(lines).toEqual(['Sunday School · Sun 9:45 am', 'Morning Worship · Sun 11:00 am'])
+    expect(lines).toEqual(['Sun 9:45 am Sunday School', 'Sun 11:00 am Morning Worship'])
   })
 
   it('has a lazy map named with the address, and the note in its own box', () => {

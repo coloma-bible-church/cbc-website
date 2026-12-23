@@ -129,7 +129,7 @@ describe('ServiceTimes', () => {
   it('lists each service with its day and time, in order, under its heading', () => {
     render(createElement(ServiceTimes, { times }))
     const items = screen.getAllByRole('listitem').map((li) => seenText(li).replace(/\u00a0/g, ' '))
-    expect(items).toEqual(['Sunday School · Sun 9:45 am', 'Morning Worship · Sun 11:00 am'])
+    expect(items).toEqual(['Sun 9:45 am Sunday School', 'Sun 11:00 am Morning Worship'])
     // The list the Contact page has too (tests/int/serviceWording.int.spec.ts)
     expect(screen.getByRole('heading', { level: 2, name: 'Service Times' })).toBeTruthy()
   })

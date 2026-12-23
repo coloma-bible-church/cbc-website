@@ -547,10 +547,10 @@ describe('the weekly services', () => {
     const items = screen.getAllByRole('listitem').map((li) => plain(li.textContent))
     expect(items).toEqual([
       'Every Sunday: Sunday School 9:45 am, Sunday Morning Worship 11:00 am, Sunday Evening Worship 6:00 pm' +
-        'Not meeting Sunday, January 24: Sunday Evening Worship',
+        'Not meeting January 24: Sunday Evening Worship',
       `Every Wednesday: ${WEDNESDAY} 6:30 pm` +
-        'Wednesday, January 13 moved to Thursday, January 14, 6:30 pm' +
-        'Not meeting Wednesday, January 20',
+        'January 13 moved to Thursday, January 14, 6:30 pm' +
+        'Not meeting January 20',
       // It began on January 15, which isn't said: a series' first date is when someone put it on
       // the calendar, not when the church began meeting
       'Every Friday: Youth group 7:00 pm',
@@ -570,7 +570,7 @@ describe('a weekday’s services that share a title', () => {
     const { weekly, changes: notMeeting } = arrangeEvents(normalizeItems(items), span)
     render(createElement(WeeklyServices, { changes: notMeeting, now: from, services: weekly }))
     const text = plain(screen.getAllByRole('listitem')[0].textContent)
-    expect(text).toContain('Not meeting Sunday, January 10: Worship 11:00 am')
+    expect(text).toContain('Not meeting January 10: Worship 11:00 am')
   })
 })
 
