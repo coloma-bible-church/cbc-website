@@ -28,8 +28,8 @@ jobs:
     services:
       # A throwaway database to prove every dump actually restores
       postgres:
-        # 17.11, as in scripts/pg.sh, which runs pg_dump and pg_restore from the same image
-        image: postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+        # The newest 17, as in scripts/pg.sh, which says why
+        image: postgres:17
         env:
           # A throwaway server that only this job can reach
           POSTGRES_PASSWORD: test-only
@@ -131,8 +131,11 @@ jobs:
           echo "Database: $(du -h "$dump" | cut -f1) to $bak/database/daily/$stamp.dump" >> "$GITHUB_STEP_SUMMARY"
 
       # Server-side copy of new and changed media, sermon recordings and voice models. Deleted files
-      # stay in the copy; replaced files keep their old versions for 120 days.
+      # stay in the copy; replaced files keep their old versions for 120 days. Also when something
+      # above went wrong: the files don't depend on the database's backup.
       - name: Copy media, sermon audio and voice models to the backup account
+        id: copy
+        if: ${{ !cancelled() }}
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
         run: |
@@ -165,6 +168,7 @@ jobs:
       # Copies must match their sources, not just exist: compare a random sample, byte for byte.
       # Names and contents stay out of the log; only counts are reported.
       - name: Check a sample of the copies against their sources
+        if: ${{ !cancelled() && steps.copy.outcome == 'success' }}
         env:
           RG: ${{ vars.AZURE_RESOURCE_GROUP }}
           SAMPLE: 5
