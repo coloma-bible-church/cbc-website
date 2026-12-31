@@ -1,195 +1,23 @@
-// Makes a recording's cleaned-up copy, from one file on this computer to another: FFmpeg listens
-// to it, cleans it, then makes the copy (./recipe). ./cleanUp does the rest.
+// Makes a recording's cleaned-up copy on this computer: the steps (./steps), run with its own FFmpeg
+// (./ffmpeg). ./cleanUp does the rest.
 import { stat } from 'fs/promises'
 import { parseFile } from 'music-metadata'
 
-import { clock } from '@/components/Sermons/progress'
+import { runFfmpeg } from './ffmpeg'
+import { listen, makeCopy, type Tools } from './steps'
 
-import { FfmpegError, runFfmpeg } from './ffmpeg'
-import type { Trim } from './inUse'
-import {
-  checkArgs,
-  cleanArgs,
-  gainFor,
-  isSilent,
-  listenArgs,
-  makeArgs,
-  mp3Settings,
-  type Mp3Settings,
-  noiseFloor,
-  parseLoudness,
-  parseMeasured,
-  parseProgressLine,
-  parseWindowLine,
-  type Steps,
-  stepsFor,
-  waveformOf,
-  WINDOW_SECONDS,
-} from './recipe'
+export { type Heard, type MadeCopy, PlainError } from './steps'
 
-/** A failure whose message is the reason in plain words, which the admin shows as it is */
-export class PlainError extends Error {}
-
-const UNREADABLE = 'The file couldn’t be read as a recording.'
-
-/** What the first step finds out */
-export type Heard = {
-  /** How long the kept part is, in seconds, as far as it could be read */
-  seconds: number
-  /** LUFS */
-  loudness: number
-  /** How loud the pauses are, in dB; nothing if it's all digital silence */
-  noiseFloor: number | undefined
-  /** How loud the whole recording is along its length, whatever the trim (waveformOf) */
-  waveform: number[]
-  /** What the copy needs */
-  steps: Steps
-  settings: Mp3Settings
+const TOOLS: Tools = {
+  describe: async (path) => ({
+    format: (await parseFile(path, { duration: true, skipCovers: true })).format,
+    size: (await stat(path)).size,
+  }),
+  run: runFfmpeg,
 }
 
-/** What's known of a copy once it's made: `cleaned`, but for its name and what it was made from */
-export type MadeCopy = {
-  filesize: number
-  duration: number
-  loudnessBefore: number
-  loudnessAfter: number
-  noiseReduced: boolean
-}
+/** listen (./steps), with this computer's FFmpeg */
+export const listenTo = listen.bind(undefined, TOOLS)
 
-// How much of the time each step takes, in percent, on a 45-minute sermon
-const LISTENING = 7
-const CLEANING = 47
-const MAKING = 37
-const CHECKING = 9
-
-// nice's own exit codes for a program it can't start, which say nothing about the recording
-const NOT_STARTED = [126, 127]
-
-/**
- * Step 1: listens to the recording at `from`, and says what its copy needs. Fails if it can't be
- * read, or not all of it: less than its length says, by 10 seconds or 2%, whichever is more.
- */
-export async function listenTo(
-  from: string,
-  trim: Trim,
-  {
-    signal,
-    onProgress,
-  }: {
-    signal?: AbortSignal
-    /** Given how much of it has been listened to, from 0 to 1, as it goes */
-    onProgress?: (part: number) => void
-  } = {},
-): Promise<Heard> {
-  const { format } = await parseFile(from, { duration: true, skipCovers: true }).catch((cause) => {
-    throw new PlainError(UNREADABLE, { cause })
-  })
-  // music-metadata gives 0 for a rate past what it can read, such as a 96 kHz M4A, which FFmpeg
-  // reads well. A file that's no recording at all is still refused, by FFmpeg.
-  const sampleRate = format.sampleRate || 48000
-
-  // Every window of the whole recording: when it starts, and its peak
-  const windows: { at: number; peak: number }[] = []
-  let now = 0
-  const stderr = await runFfmpeg(listenArgs(from, trim, sampleRate), {
-    signal,
-    onLine: (line) => {
-      const { at, peak } = parseWindowLine(line)
-      if (at !== undefined) {
-        now = at
-        if (format.duration) onProgress?.(now / format.duration)
-      }
-      if (peak !== undefined) windows.push({ at: now, peak })
-    },
-  }).catch((cause) => {
-    if (cause instanceof FfmpegError && cause.code && !NOT_STARTED.includes(cause.code)) {
-      throw new PlainError(UNREADABLE, { cause })
-    }
-    throw cause
-  })
-
-  const { start = 0, end = Infinity } = trim
-  const kept = windows.filter(({ at }) => at >= start && at < end)
-  const seconds = kept.length && kept[kept.length - 1].at - kept[0].at + WINDOW_SECONDS
-  if (format.duration) {
-    const expected = (trim.end ?? format.duration) - start
-    if (seconds < expected - Math.max(10, expected * 0.02)) {
-      throw new PlainError(`Only ${clock(seconds)} of its ${clock(expected)} could be read.`)
-    }
-  }
-  const floor = noiseFloor(kept.map(({ peak }) => peak))
-  return {
-    seconds,
-    loudness: parseLoudness(stderr),
-    noiseFloor: floor,
-    waveform: waveformOf(windows.map(({ peak }) => peak)),
-    steps: stepsFor({ noiseFloor: floor }),
-    settings: mp3Settings({ ...format, sampleRate }),
-  }
-}
-
-/**
- * Makes the cleaned-up copy of the recording at `from`, as `to`, and says what was done. The cleaned
- * sound is kept beside `to` on the way, so `to` belongs in a temporary folder. Fails with
- * a PlainError where an editor can be told why, and with the signal's reason when it aborts.
- */
-export async function makeCleanedCopy(
-  from: string,
-  to: string,
-  trim: Trim,
-  {
-    signal,
-    onWaveform,
-    onProgress,
-  }: {
-    signal?: AbortSignal
-    /** Given the recording's picture once it's been listened to, long before the copy is made */
-    onWaveform?: (waveform: number[]) => void
-    /** Given how much is done, from 0 to 100, as it goes */
-    onProgress?: (percent: number) => void
-  } = {},
-): Promise<MadeCopy> {
-  // For a step that starts with `before` percent done and takes `share`: says how much is done once
-  // `part` of it is
-  const during = (before: number, share: number) => (part: number) =>
-    onProgress?.(Math.round(before + share * Math.min(part, 1)))
-  const heard = await listenTo(from, trim, { signal, onProgress: during(0, LISTENING) })
-  const { seconds, loudness, steps, settings } = heard
-  onWaveform?.(heard.waveform)
-  const follow = (say: (part: number) => void) => (line: string) => {
-    const done = parseProgressLine(line)
-    if (done !== undefined) say(done / seconds)
-  }
-
-  const cleaned = `${to}.flac`
-  const measured = parseMeasured(
-    await runFfmpeg(cleanArgs(from, cleaned, trim, steps, settings), {
-      signal,
-      onLine: follow(during(LISTENING, CLEANING)),
-    }),
-  )
-  if (isSilent(measured)) throw new PlainError('There’s no sound in it.')
-
-  await runFfmpeg(makeArgs(cleaned, to, settings, gainFor(measured, settings)), {
-    signal,
-    onLine: follow(during(LISTENING + CLEANING, MAKING)),
-  })
-  // Of the finished file, so it's what listeners get
-  const loudnessAfter = parseLoudness(
-    await runFfmpeg(checkArgs(to), {
-      signal,
-      onLine: follow(during(LISTENING + CLEANING + MAKING, CHECKING)),
-    }),
-  )
-  const { duration = 0 } = (await parseFile(to, { duration: true })).format
-  if (Math.abs(duration - seconds) > 2) {
-    throw new Error(`The copy is ${duration} seconds long, but ${seconds} were read`)
-  }
-  return {
-    filesize: (await stat(to)).size,
-    duration: Math.round(duration),
-    loudnessBefore: loudness,
-    loudnessAfter,
-    noiseReduced: steps.reduceNoise,
-  }
-}
+/** makeCopy (./steps), with this computer's FFmpeg */
+export const makeCleanedCopy = makeCopy.bind(undefined, TOOLS)

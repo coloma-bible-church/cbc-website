@@ -184,8 +184,10 @@ export default buildConfig({
     // A document's Created and Updated, in lists and beside it, with the time as the site writes one
     dateFormat: `MMMM d, yyyy, ${CLOCK_PATTERN}`,
     components: {
-      // A line above the sign-in form
-      beforeLogin: ['@/components/BeforeLogin'],
+      // Finishes a Log out that the server didn't answer
+      providers: ['@/components/FinishSignOut#FinishSignOut'],
+      // A line above the sign-in form, and a note that whoever sees the form is logged out
+      beforeLogin: ['@/components/BeforeLogin', '@/components/FinishSignOut#SignedOut'],
       // Above every page once signed in: on the staging site only, a band saying so
       header: ['@/components/StagingBanner/Admin#AdminStagingBanner'],
       beforeDashboard: [

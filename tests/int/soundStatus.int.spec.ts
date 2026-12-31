@@ -1,6 +1,6 @@
 // @vitest-environment node
 // What the admin and the batch say about a cleaned-up copy, and the times they read
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
   copyTrim,
@@ -8,6 +8,7 @@ import {
   keptWarning,
   loudnessLine,
   parseClock,
+  secondsLeft,
   soundState,
   spokenTime,
   statusLine,
@@ -79,7 +80,7 @@ describe('the Done line', () => {
 
 describe('the status line', () => {
   it('says when a try that was cut short starts again', () => {
-    const cleaning = { due: true, nextTryAt: '2026-12-22T21:57:00Z' }
+    const cleaning = { due: true, tries: 1, nextTryAt: '2026-12-22T21:57:00Z' }
     for (const anotherRunning of [false, true]) {
       expect(say({ cleaning }, anotherRunning)).toBe(
         'Waiting to be cleaned up. It starts again soon after 4:57\u00a0pm. You don’t need to wait to publish: the website plays the original until then.',
@@ -87,16 +88,24 @@ describe('the status line', () => {
     }
     expect(say({ cleaning, cleaned })).toContain('new start and end. It starts again soon after')
     expect(say({ cleaning: { ...cleaning, nextTryAt: later(-1) } })).toContain(
-      'It usually starts within 5 minutes',
+      'It usually starts right away',
     )
+  })
+
+  it('doesn’t say that of a recording just saved, which is left to a browser for a moment', () => {
+    const cleaning = { due: true, tries: 0, nextTryAt: later(0.25) }
+    expect(say({ cleaning })).toMatch(
+      /^Waiting to be cleaned up\. It usually starts right away and takes a few minutes\./,
+    )
+    expect(say({ cleaning, cleaned })).toContain('It usually starts right away')
   })
 
   it('says a copy is waiting, or waiting its turn', () => {
     expect(say({ cleaning: { due: true } })).toBe(
-      'Waiting to be cleaned up. It usually starts within 5 minutes and takes a few minutes. You don’t need to wait to publish: the website plays the original until then.',
+      'Waiting to be cleaned up. It usually starts right away and takes a few minutes. You don’t need to wait to publish: the website plays the original until then.',
     )
     expect(say({ cleaning: { due: true }, cleaned })).toBe(
-      'Waiting to be made again with the new start and end. It usually starts within 5 minutes and takes a few minutes. The website plays the last copy until then.',
+      'Waiting to be made again with the new start and end. It usually starts right away and takes a few minutes. The website plays the last copy until then.',
     )
     expect(say({ cleaning: { due: true } }, true)).toBe(
       'Waiting for another recording to finish. They’re done one at a time, newest first. You don’t need to wait to publish: the website plays the original until then.',
@@ -112,6 +121,21 @@ describe('the status line', () => {
       'Being cleaned up now. It usually takes a few minutes. The website plays the original until it’s done.',
     )
     expect(say({ cleaning, cleaned })).toContain('The website plays the last copy until it’s done.')
+  })
+
+  it('says a copy is being made on this device, whatever the website last said', () => {
+    const here = (recording: Parameters<typeof statusLine>[0]) =>
+      statusLine(recording, { onThisDevice: true, now: NOW })
+    const line =
+      'Being cleaned up on this device. It usually takes a few minutes. You can close this page: the website will finish it.'
+    const cleaning = { due: true }
+    expect(here({ cleaning })).toBe(`${line} The website plays the original until it’s done.`)
+    expect(here({ cleaning, cleaned })).toBe(
+      `${line} The website plays the last copy until it’s done.`,
+    )
+    expect(here({ cleaning, sound: { useOriginal: true } })).toBe(
+      `${line} The website plays the original, as ticked below.`,
+    )
   })
 
   it('says why it failed and when it tries again, in Coloma’s time', () => {
@@ -170,6 +194,17 @@ describe('times', () => {
     expect(spokenTime(0)).toBe('0 seconds')
     expect(timeLeftLine(181)).toBe('About 4 minutes left')
     expect(timeLeftLine(5)).toBe('About 1 minute left')
+  })
+})
+
+describe('how long is left', () => {
+  afterEach(() => vi.useRealTimers())
+
+  it('is judged by the pace since the work was first seen, once there’s enough to go by', () => {
+    vi.useFakeTimers({ now: NOW })
+    const first = { at: NOW - 60_000, progress: 10 }
+    expect(secondsLeft(first, 12)).toBeUndefined()
+    expect(secondsLeft(first, 40)).toBe(120)
   })
 })
 

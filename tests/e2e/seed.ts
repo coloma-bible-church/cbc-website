@@ -1,6 +1,7 @@
 // What the browser tests see (server.mjs runs this on its scratch database): one sermon with its
-// speaker, series and recording, one bulletin, and a photo from Media on the home page. Everything
-// else is the site's built-in words and photos. All made up: the repository is public.
+// speaker, series and recording, one bulletin, a photo from Media on the home page, and an account for
+// the admin. Everything else is the site's built-in words and photos. All made up: the repository is
+// public.
 import { readdirSync, readFileSync, rmSync } from 'fs'
 import path from 'path'
 import { getPayload, type File } from 'payload'
@@ -9,6 +10,7 @@ import sharp from 'sharp'
 import { makeBulletinPreview } from '../../src/bulletins/preview/make.js'
 import { samplePdf } from '../../src/bulletins/preview/samplePdf.js'
 import config from '../../src/payload.config.js'
+import { ADMIN } from './account.js'
 
 // Only server.mjs's scratch database: never one with real content
 const database = process.env.DATABASE_URL
@@ -101,6 +103,12 @@ const bulletin = await payload.create({
 // The site makes it just after a save has answered, which a script has no request for
 const preview = await makeBulletinPreview(payload, bulletin.id, { context })
 if (preview !== 'made') throw new Error(`The bulletin's preview wasn't made: ${preview}`)
+
+await payload.create({
+  collection: 'users',
+  data: { ...ADMIN, name: 'An Editor', roles: ['admin'] },
+  context,
+})
 
 await payload.destroy()
 process.exit(0)

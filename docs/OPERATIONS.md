@@ -36,6 +36,7 @@ It takes about 15 minutes. If a run fails, start a new one the same way, not wit
 - **To sign in,** use your own email address and choose **Forgot password?**, after each refresh. A refresh copies no passwords, messages or activity. There are also two test accounts, whose passwords are in `~/.cbc-website/staging-accounts.txt` on the computer that set staging up. For new ones: `scripts/setup-staging.sh --new-passwords`, then deploy to staging.
 - **Switched off there:** GroupMe, the bulletin Doc, search engines, and all email but password resets.
 - After merging a change that removes tables, run "Back up database" before the next refresh.
+- **A change to `main.bicep` reaches staging only once it's in `main`.** The rest of a branch can be tried first.
 
 It costs about $30 a month, running or stopped. [`scripts/setup-staging.sh`](../scripts/setup-staging.sh) sets it up, and says at the top how to take it down.
 
@@ -84,7 +85,9 @@ The site moves from `preview.colomabible.org` to `www.colomabible.org`, and `col
 
 ## Cleaning up recordings
 
-The site makes a clearer, louder copy of each new recording by itself. For the ones from before it did, after restoring an old backup, or after a change to how it's done, run this on a computer with FFmpeg, Node.js and pnpm, from the repository's root, after `git pull` and `pnpm install`:
+The site makes a clearer, louder copy of each new recording by itself, in the editor's own browser when it can and on the server otherwise. If some kind of device proves a problem, leave it to the server: have `isAble` in [`src/sermons/sound/browser/work.ts`](../src/sermons/sound/browser/work.ts) return false for it.
+
+For the recordings from before it did this, after restoring an old backup, or after a change to how it's done, run this on a computer with FFmpeg, Node.js and pnpm, from the repository's root, after `git pull` and `pnpm install`:
 
 ```bash
 scripts/run-on-site.sh staging scripts/clean-up-recordings.ts --limit 40
@@ -155,7 +158,7 @@ Every night, "Back up database" copies the database, photos, PDFs and recordings
 - Remove accounts of people who no longer help, everywhere.
 - See under **Actions** that "Back up database" and "Restore drill" still run. GitHub switches them off after 60 days without a change to the repository.
 - Read this guide against what's real, and fix it.
-- FFmpeg: move to the newest, as [`scripts/copy-ffmpeg.sh`](../scripts/copy-ffmpeg.sh) says.
+- FFmpeg: move to the newest, as [`scripts/copy-ffmpeg.sh`](../scripts/copy-ffmpeg.sh) says for the server's, and [`src/sermons/sound/browser/core.ts`](../src/sermons/sound/browser/core.ts) for the browser's.
 - Node.js 24 ends in April 2028: change `linuxFxVersion` in `main.bicep` and `node-version` in the workflows before then.
 - PostgreSQL 17 ends in November 2029: before then, back up, upgrade the server in Azure, and change `version` in `main.bicep` and the `postgres:17` images in the workflows and `scripts/pg.sh`.
 

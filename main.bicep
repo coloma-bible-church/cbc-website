@@ -300,12 +300,13 @@ resource audioStorage 'Microsoft.Storage/storageAccounts@2025-06-01' = {
         days: 120
       }
       isVersioningEnabled: true
-      // The admin uploads recordings straight from the browser
+      // The admin uploads recordings straight from the browser, and may read an older one there to
+      // clean it up again
       cors: {
         corsRules: [
           {
             allowedOrigins: union(['https://${appService.properties.defaultHostName}'], empty(siteUrl) ? [] : [siteUrl])
-            allowedMethods: ['PUT', 'OPTIONS']
+            allowedMethods: ['GET', 'PUT', 'OPTIONS']
             allowedHeaders: ['content-type', 'x-ms-blob-type']
             exposedHeaders: ['etag']
             maxAgeInSeconds: 86400

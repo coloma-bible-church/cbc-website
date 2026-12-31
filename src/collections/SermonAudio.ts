@@ -19,6 +19,7 @@ import type { SermonAudio as SermonAudioDoc } from '../payload-types'
 import { audioDurationFromUrl } from '../sermons/audioDuration'
 import { recordingPublicId } from '../sermons/audioPublicId'
 import { findDuplicateRecording } from '../sermons/duplicates'
+import { browserEndpoints } from '../sermons/sound/browserEndpoints'
 import { askForCleanUp, forgetCleanedFiles } from '../sermons/sound/hooks'
 import { cleanedFileURL } from '../sermons/sound/store'
 import { storedFileURL } from '../sermons/urls'
@@ -57,7 +58,8 @@ const onlyAudioFiles: CollectionBeforeValidateHook<SermonAudioDoc> = ({ data }) 
 
 // Reads the length once a new file is in place, and notes a recording it may duplicate: one of
 // about the same length and size uploaded lately. Written straight to the database, so it doesn't
-// run the hooks again or count as an edit.
+// run the hooks again or count as an edit: the updatedAt stays the save's own, or the page that saved
+// it would warn that another user had changed it.
 const setDuration: CollectionAfterChangeHook<SermonAudioDoc> = async ({
   doc,
   previousDoc,
@@ -72,7 +74,12 @@ const setDuration: CollectionAfterChangeHook<SermonAudioDoc> = async ({
       (await findDuplicateRecording(req, { id: doc.id, duration, filesize: doc.filesize })) ?? null
     // A new file is a new match, so an editor's earlier Not a duplicate no longer applies
     const found = { duration, possibleDuplicateOf, notADuplicate: false }
-    await req.payload.db.updateOne({ collection: 'sermon-audio', id: doc.id, data: found, req })
+    await req.payload.db.updateOne({
+      collection: 'sermon-audio',
+      id: doc.id,
+      data: { ...found, updatedAt: null },
+      req,
+    })
     return { ...doc, ...found }
   }
   req.payload.logger.warn(`Couldn't read the length of ${doc.filename}`)
@@ -93,7 +100,8 @@ const forgetVoices: CollectionAfterChangeHook<SermonAudioDoc> = async ({
       await req.payload.db.updateOne({
         collection: 'sermon-audio',
         id: doc.id,
-        data: cleared(),
+        // As in setDuration, so the page that saved isn't told someone else did
+        data: { ...cleared(), updatedAt: null },
         req,
       })
       return { ...doc, ...cleared() }
@@ -167,8 +175,8 @@ const CLEANED = siteGroup('cleaned', [
 ])
 
 /**
- * Where making the copy is up to (src/sermons/sound/cleanUp.ts). There's no "running" to get stuck:
- * whoever is working on it holds it until a time that soon passes.
+ * Where making the copy is up to (src/sermons/sound/claim.ts). There's no "running" to get stuck:
+ * whoever is working on it, the site or an editor's browser, holds it until a time that soon passes.
  */
 const CLEANING = siteGroup('cleaning', [
   // A copy needs making
@@ -184,7 +192,7 @@ const CLEANING = siteGroup('cleaning', [
   // Why the last try failed, in plain words
   { name: 'error', type: 'text' },
   // A file in storage that isn't in use, one being written or one just replaced, and when it may be
-  // deleted
+  // deleted. While someone is working on it, the name is also their proof that it's them.
   { name: 'leftover', type: 'text' },
   { name: 'leftoverUntil', type: 'date' },
   // The original's picture: how loud it is along its whole length, in up to 600 numbers from 0 to
@@ -408,6 +416,8 @@ export const SermonAudio: CollectionConfig<'sermon-audio'> = {
       },
     },
   ],
+  // For an editor's browser that makes the cleaned-up copy itself
+  endpoints: browserEndpoints,
   hooks: {
     beforeOperation: [capPublicReads()],
     beforeValidate: [onlyAudioFiles],
