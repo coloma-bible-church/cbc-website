@@ -823,10 +823,10 @@ describe('from the browser to the server', () => {
   it('but not while a browser that slept past its minute goes on, if nobody took over', async () => {
     const id = await save()
     const mine = await claim()
-    vi.advanceTimersByTime(BROWSER_CLAIM * 3)
-    // Before the server's look gets to it
-    await set(id, { cleaning: { nextTryAt: new Date(Date.now() + 1000).toISOString() } })
-    await theOnesDue()
+    // Not yet the server's turn when it looks
+    const later = new Date(Date.now() + BROWSER_CLAIM * 4).toISOString()
+    await set(id, { cleaning: { nextTryAt: later } })
+    await pass(BROWSER_CLAIM * 3)
     expect(await ask('checkIn', { ...mine, progress: 50 })).toEqual({ held: true })
   })
 })
