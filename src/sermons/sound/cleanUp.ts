@@ -57,6 +57,7 @@ const LOST = new Error('The recording was changed, replaced, deleted or taken ov
 function keepClaim(payload: Payload, id: SermonAudio['id'], file: string) {
   const stop = new AbortController()
   let progress: number | null = null
+  let picture: Promise<void> | undefined
   let beats = 0
   const renew = async (found: Pick<NonNullable<SermonAudio['cleaning']>, 'waveform'> = {}) => {
     try {
@@ -78,7 +79,11 @@ function keepClaim(payload: Payload, id: SermonAudio['id'], file: string) {
       progress = percent
     },
     /** Saves the recording's picture at once, for the admin to show while the work goes on */
-    saveWaveform: (waveform: number[]) => void renew({ waveform }),
+    saveWaveform: (waveform: number[]) => {
+      picture = renew({ waveform })
+    },
+    /** Once the picture is saved: the claim's end would leave it out */
+    pictureSaved: () => picture,
     /** Stops pushing it forward. A push that comes after the claim's end does nothing. */
     drop: () => clearInterval(timer),
   }
@@ -132,6 +137,7 @@ export async function cleanUpRecording(
       onProgress: claim.noteProgress,
     })
     await store.upload(to, file, signal)
+    await claim.pictureSaved()
     signal.throwIfAborted()
 
     settled = true
