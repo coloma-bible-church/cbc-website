@@ -232,6 +232,8 @@ beforeEach(() => {
     browser.paused = true
     abort()
   })
+  // jsdom captures only a pointer that's really down, and the ones here are made up
+  vi.spyOn(Element.prototype, 'setPointerCapture').mockImplementation(() => {})
   const setAttribute = Element.prototype.setAttribute
   vi.spyOn(Element.prototype, 'setAttribute').mockImplementation(function (
     this: Element,
