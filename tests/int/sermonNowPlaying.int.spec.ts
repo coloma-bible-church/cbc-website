@@ -384,7 +384,11 @@ describe('the now-playing bar', () => {
   it('moves the slider every second with the mouse or a finger on it', () => {
     render(site(card()))
     playFromCard()
-    // A click's focus, not the keyboard's
+    // A click's focus, not the keyboard's: jsdom calls every focus :focus-visible, as browsers don't
+    const matches = Element.prototype.matches
+    vi.spyOn(slider(), 'matches').mockImplementation(function (this: Element, selector) {
+      return selector !== ':focus-visible' && matches.call(this, selector)
+    })
     act(() => slider().focus())
     FakeAudio.last.playTo(379)
     expect(slider().getAttribute('aria-valuetext')).toBe('6:19 of 25:00')
