@@ -11,10 +11,11 @@
 #
 # Without PG_URL it connects nowhere, for what works on a file alone, like `pg_restore --list`.
 set -euo pipefail
-# PostgreSQL 17, the server's major version (main.bicep): pg_dump can't dump a newer server than itself. The same
-# image as the tests' service in deploy.yml and the backup's in backup.yml. Dependabot doesn't update it: refresh
-# the digest by hand, from `docker buildx imagetools inspect postgres:17-bookworm`.
-image=postgres:17-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+# PostgreSQL 17.12. Never older than the server, which Azure moves to new 17.x releases by itself: 17.11's pg_dump
+# wrote a setting of 17.12's own into the dumps, which then couldn't be restored. The same image as the services in
+# deploy.yml, deploy-staging.yml and backup.yml. Dependabot doesn't update it: refresh the digest in all four by
+# hand, from `docker buildx imagetools inspect postgres:17-bookworm`.
+image=postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
 
 args=(
   --rm --interactive --network host
