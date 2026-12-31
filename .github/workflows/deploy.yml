@@ -96,10 +96,8 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        # 17.12, the major version of the Azure server in main.bicep. Dependabot doesn't update
-        # service images: refresh the digest by hand, from
-        # `docker buildx imagetools inspect postgres:17-bookworm`.
-        image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+        # The newest 17, as the Azure server is or soon will be (scripts/pg.sh says why)
+        image: postgres:17
         env:
           # A throwaway server that only this job can reach
           POSTGRES_PASSWORD: test-only

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Runs a PostgreSQL client tool (psql, pg_dump or pg_restore) from a pinned PostgreSQL 17 image, against the
-# database in PG_URL. The nightly backup and the restore drill use it on GitHub's runners, so there's nothing to install, and its version always matches the server's.
+# Runs a PostgreSQL client tool (psql, pg_dump or pg_restore) from the official PostgreSQL 17 image, against the
+# database in PG_URL. The nightly backup and the restore drill use it on GitHub's runners, so there's nothing to
+# install, and its version is never behind the server's.
 #
 # The connection's details reach the tool in its environment, not on a command line, where other processes could
 # read them. The container sees none of the runner's files but PG_DIR, if given, mounted as its working folder
@@ -11,11 +12,11 @@
 #
 # Without PG_URL it connects nowhere, for what works on a file alone, like `pg_restore --list`.
 set -euo pipefail
-# PostgreSQL 17.12. Never older than the server, which Azure moves to new 17.x releases by itself: 17.11's pg_dump
-# wrote a setting of 17.12's own into the dumps, which then couldn't be restored. The same image as the services in
-# deploy.yml, deploy-staging.yml and backup.yml. Dependabot doesn't update it: refresh the digest in all four by
-# hand, from `docker buildx imagetools inspect postgres:17-bookworm`.
-image=postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+# The newest PostgreSQL 17, the server's major version (main.bicep), and not pinned to a digest as other tools are.
+# Azure moves the server to new 17.x releases by itself, and the tools must never be older: 17.11's pg_dump wrote a
+# setting of 17.12's own into the dumps, which then couldn't be restored, so for a week there were no backups. A
+# release reaches this image well before Azure. The workflows' own throwaway servers use the same.
+image=postgres:17
 
 args=(
   --rm --interactive --network host
@@ -60,4 +61,6 @@ if [ -n "${PG_URL:-}" ]; then
   args+=(--env PGUSER --env PGPASSWORD --env PGHOST --env PGPORT --env PGDATABASE --env PGSSLMODE)
 fi
 if [ -n "${PG_DIR:-}" ]; then args+=(--volume "$PG_DIR:/work" --workdir /work); fi
+# A computer that has run this before may hold an older one
+docker pull --quiet "$image" >/dev/null 2>&1 || echo "Couldn't ask for the newest $image, so using the one here" >&2
 exec docker run "${args[@]}" "$image" "$@"
