@@ -56,7 +56,7 @@ jobs:
           fi
           case "$DRILL_RG" in *-drill) ;; *) echo "::error::$DRILL_RG isn't a drill resource group"; exit 1 ;; esac
           if [ "$DRILL_RG" = "$SITE_RG" ]; then echo "::error::$DRILL_RG is the site's own"; exit 1; fi
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -137,7 +137,7 @@ jobs:
         with:
           name: restore-drill-release
           path: ${{ runner.temp }}
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -192,7 +192,7 @@ jobs:
 
       # GitHub's token for azure/login lasts about 5 minutes, and deploying the copy took longer:
       # the zip deploy needs a new Azure token (for App Service), and so do the storage steps below
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -227,7 +227,7 @@ jobs:
           echo "Restored \`$DUMP\`: $tables tables" >> "$GITHUB_STEP_SUMMARY"
 
       # The restore can outlast GitHub's token too, and the deploy below needs a new Azure one
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -263,7 +263,7 @@ jobs:
           exit 1
 
       # Starting the copy can take a while too
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -417,7 +417,7 @@ jobs:
       actions: write # to delete the build
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
