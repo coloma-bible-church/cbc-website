@@ -89,7 +89,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -289,7 +289,7 @@ jobs:
         with:
           sparse-checkout: scripts
           persist-credentials: false
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -365,7 +365,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # The deploy can take a while, and so can the restore: a fresh token for each
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -417,7 +417,7 @@ jobs:
           fi
           echo "- The staging database is replaced: its test accounts come next, in the deploy" >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -517,7 +517,7 @@ jobs:
 
       # Signed in again, since the steps above can outlast GitHub's token for Azure. After a cancel it's best
       # effort; the next refresh closes it if this didn't.
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         if: always() && steps.open-db.outcome != 'skipped'
         with:
           client-id: ${{ secrets.AZURE_DRILL_CLIENT_ID }}
@@ -583,7 +583,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24' # keep in sync with linuxFxVersion in main.bicep
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -629,7 +629,7 @@ jobs:
           az webapp config appsettings list --resource-group "$STAGING_RG" --name "$APP" -o json |
             bash scripts/preflight.sh "$RUNNER_TEMP/build/release.zip"
       # Again: the zip deploy needs a token for App Service, and the first sign-in's GitHub token may have expired
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         with:
           client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
           tenant-id: ${{ secrets.AZURE_TENANT_ID }}
@@ -683,7 +683,7 @@ jobs:
         timeout-minutes: 5
         run: bash scripts/warm-site.sh "$SITE"
       # Signed in again, since the deploy can outlast GitHub's token for Azure
-      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+      - uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
         if: always() && steps.open-db.outcome != 'skipped'
         with:
           client-id: ${{ secrets.AZURE_STAGING_CLIENT_ID }}
